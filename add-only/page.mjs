@@ -1,7 +1,7 @@
 import {RunControl} from './controller.mjs';
 const $=id=>document.getElementById(id);
 let manifest,control;
-$('manifest').onchange=async()=>{try{const file=$('manifest').files[0],text=await file.text();const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(text));const hash=Array.from(new Uint8Array(bytes),x=>x.toString(16).padStart(2,'0')).join('');if(hash!=='51e6dbceec9d68010bbbabed73d20e66f82b1ff0b42490498ac447d58142620e')throw Error('MANIFEST');manifest=JSON.parse(text);await initialize();$('manifest').disabled=true;}catch{$('message').textContent='清單不符，未啟用操作。';}};
+$('manifest').onchange=async()=>{try{const file=$('manifest').files[0],text=await file.text();const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(text));const hash=Array.from(new Uint8Array(bytes),x=>x.toString(16).padStart(2,'0')).join('');if(hash!=='11204f7562859a50ad11a4efa5637325fd35fed139ef4cab9e7d60a80da0b537')throw Error('MANIFEST');manifest=JSON.parse(text);await initialize();$('manifest').disabled=true;}catch{$('message').textContent='清單不符，未啟用操作。';}};
 async function initialize(){
 let callerToken;
 const caller=async expected=>{const s=JSON.parse(localStorage.getItem('zhuge_ai_os_google_auth_session_v1')||'null');if(!s?.access_token)throw Error('CALLER_REQUIRED');const c=JSON.parse(atob(s.access_token.split('.')[1].replace(/-/g,'+').replace(/_/g,'/')));if(c.sub!==manifest.owner||c.session_id!==expected||c.aal!=='aal2'||c.exp*1000<Date.now()+120000)throw Error('CALLER_CHANGED_OR_EXPIRED');callerToken=s.access_token;};
