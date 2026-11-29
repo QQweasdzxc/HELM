@@ -1,5 +1,5 @@
 export class RunControl {
- constructor({batches,storage,send,verifyCaller,now=Date.now}){Object.assign(this,{batches,storage,send,verifyCaller,now});this.key='trqn.addonly.80.6e46b9f2.remaining6';this.state=JSON.parse(storage.getItem(this.key)||'{"index":0,"phase":"ready","used":[]}');}
+ constructor({batches,storage,send,verifyCaller,now=Date.now}){Object.assign(this,{batches,storage,send,verifyCaller,now});this.key='trqn.addonly.80.6e46b9f2.remaining5';this.state=JSON.parse(storage.getItem(this.key)||'{"index":0,"phase":"ready","used":[]}');}
  save(){this.storage.setItem(this.key,JSON.stringify(this.state));}
  async execute(runId){
   if(this.state.phase!=='ready'||this.state.index>=this.batches.length)throw Error('LOCKED');
