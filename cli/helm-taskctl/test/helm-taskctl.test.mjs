@@ -148,3 +148,10 @@ test("prints help without requiring credentials", async () => {
   assert.equal(code, 0);
   assert.match(io.output().out, /helm-taskctl/);
 });
+
+test('label add uses supported owner update contract',async()=>{
+ let labels=[],seen=[];const {fetchImpl}=harness({onRpc(name,body){seen.push({name,body});if(name==='helm_owner_media_read_20261127_v1'&&body.p_issue_id!==null)return{issue:task,labels,label_catalog:[{id:'22222222-2222-4222-8222-222222222222',name:'feature'}]};if(name==='ownboard_owner_issue_basic_update_20261126_v1'){labels=[{id:body.p_patch.label.id,name:'feature'}];return{state:'committed',request_id:body.p_request_id,issue_id:task.id,revision:5}}}});const io=streams();assert.equal(await runCli(['issue','label','add','TQ-12','--label','feature'],{env:environment,fetchImpl,...io}),0,io.output().err);assert.equal(seen.some(x=>x.name==='helm_task_op_v1'&&x.body.p_op==='update'),false);assert.equal(seen.find(x=>x.name==='ownboard_owner_issue_basic_update_20261126_v1').body.p_patch.label.detach,false);
+});
+test('project name and README options reach their handlers',async()=>{
+ const {fetchImpl}=harness({onRpc(name,body){if(name==='helm_project_op_v1'&&body.p_op==='project_create')return{id:'p'};if(name==='ownboard_owner_display_config_20261126_v1')return{projects:[{id:'p',title:'HELM-TEST'}],statuses:[]};if(name==='helm_project_op_v1'&&body.p_op==='readme_save')return{project_id:'p',content:body.p_body.content,version:1}}});let io=streams();assert.equal(await runCli(['project','create','--name','HELM-TEST'],{env:environment,fetchImpl,...io}),0,io.output().err);io=streams();assert.equal(await runCli(['project','readme','set','p','--content','test','--if-version','0'],{env:environment,fetchImpl,...io}),0,io.output().err);
+});
