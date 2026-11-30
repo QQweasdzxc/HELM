@@ -343,6 +343,18 @@ export async function applyMigration(bundle, client) {
   const supportedStatuses = new Set(workspace.statuses.map((status) => status.key));
   for (const task of plan.tasks) {
     const targetProjectId = task.project_id == null ? null : projectIdMap.get(task.project_id) ?? null;
+    const sourceLabels = parseList(task.labels, `Labels for task '${task.title}'`);
+    if (sourceLabels.length && !targetProjectId) throw new MigrationError("Selected labels require a target project; task was not created.", { exitCode: 1 });
+    const selectedLabelIds = [];
+    if (sourceLabels.length) {
+      const catalog = await client.rpc("helm_project_label_catalog_v1", { p_project_id: targetProjectId });
+      if (catalog?.project_id !== targetProjectId || !Array.isArray(catalog.labels)) throw new MigrationError("Project label catalog was not confirmed; task was not created.", { exitCode: 1 });
+      for (const name of sourceLabels) {
+        const matches = catalog.labels.filter((label) => label.name === name && typeof label.id === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(label.id));
+        if (matches.length !== 1) throw new MigrationError(`Label '${name}' is missing or ambiguous; task was not created.`, { exitCode: 1 });
+        selectedLabelIds.push(matches[0].id);
+      }
+    }
     const receipt = await ownerWrite(client, "create", {
       p_body: {
         title: task.title.trim(),
@@ -352,6 +364,7 @@ export async function applyMigration(bundle, client) {
         project_id: targetProjectId,
         start_date: task.start_date ?? null,
         due_date: task.due_date ?? null,
+        label_ids: [...new Set(selectedLabelIds)],
       },
     });
     if (!receipt.issue_id) throw new MigrationError("Created task receipt is missing its task id.", { exitCode: 1 });
@@ -359,28 +372,11 @@ export async function applyMigration(bundle, client) {
     migratedTasks.push({ source: task, id: receipt.issue_id, projectId: targetProjectId });
   }
 
-  for (const { source, id, projectId } of migratedTasks) {
-    const sourceLabels = projectId == null ? [] : parseList(source.labels, `Labels for task '${source.title}'`);
-    if (sourceLabels.length) {
-      const detail = await client.rpc(RPC.detail, { p_issue_id: id });
-      if (!Array.isArray(detail?.label_catalog) || !Array.isArray(detail?.labels)) {
-        throw new MigrationError(`HELM label data is missing for '${source.title}'.`, { exitCode: 1 });
-      }
-      for (const label of sourceLabels) {
-        const catalogEntry = detail.label_catalog.find((item) => item.name === label);
-        if (!catalogEntry) throw new MigrationError(`Label '${label}' was not confirmed for '${source.title}'.`, { exitCode: 1 });
-        const attached = detail.labels.some((item) => (typeof item === "string" ? item : item.name) === label);
-        if (attached) continue;
-        await taskWrite(client, "update", {
-          p_issue_id: id,
-          p_expected_revision: detail.issue?.revision ?? detail.issue?.version ?? detail.revision,
-          p_patch: { label: { id: catalogEntry.id, detach: false } },
-        });
-        const latest = await client.rpc(RPC.detail, { p_issue_id: id });
-        if (!latest?.labels?.some((item) => (typeof item === "string" ? item : item.name) === label)) {
-          throw new MigrationError(`Label '${label}' was not confirmed after attachment.`, { exitCode: 1 });
-        }
-      }
+  for (const { source, id } of migratedTasks) {
+    const detail = await client.rpc(RPC.detail, { p_issue_id: id });
+    const expected = parseList(source.labels, `Labels for task '${source.title}'`);
+    if (detail?.issue?.id !== id || !Array.isArray(detail.labels) || expected.some((name) => !detail.labels.some((label) => label.name === name))) {
+      throw new MigrationError("Created task or selected labels were not confirmed. Inspect HELM before resuming.", { exitCode: 1 });
     }
   }
 
