@@ -5,7 +5,7 @@ import { readFile } from "node:fs/promises";
 import { pathToFileURL } from "node:url";
 
 const RPC = {
-  workspace: "ownboard_owner_media_read_20261127_v1",
+  workspace: "helm_owner_media_read_20261127_v1",
   display: "ownboard_owner_display_config_20261126_v1",
   detail: "helm_owner_media_read_20261127_v1",
   taskReads: "helm_task_reads_v1",
