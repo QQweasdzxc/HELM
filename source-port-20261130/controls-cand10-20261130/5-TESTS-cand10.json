@@ -1,0 +1,12 @@
+{
+ "candidate": "cand10.js",
+ "sha256": "2b8b7a97e1820e183659aa71459a05b35866d9cd238ec10d5721224c3f0c9a3f",
+ "harness": "archive2.mjs (mock Supabase RPC + own-write dispatcher), root /downloads/work/c10",
+ "scenarios": {
+  "A11_project_create": {"result": "PASS", "notes": "menu item enabled (Connect Jira stays disabled); dialog; one helm_project_op_v1 {op:'project_create',title:'合成新專案'}; project appears in sidebar"},
+  "A12_project_readme": {"result": "PASS", "notes": "readme tab enabled; readme_get fired; content rendered; edit via .issue-description-read -> composer -> typed -> blur -> one readme_save {version:3,new content}; mock stored v4; refetch OK"},
+  "A13_labels_picker": {"result": "PASS", "notes": "detail picker enabled; popover listbox lists 合成標籤 from selected project catalog; click -> exactly one update RPC p_patch {label:{id:'b0000000-0000-4000-8000-0000000000b1',detach:false}}; refetch shows label on TQ-2; requires issue in a real project (local/未分類 project has hardcoded empty label catalog)"}
+ },
+ "pending": ["A14 copy-menu scenario not run", "property-control panel picker render location untested", "stray alert '附件結果待確認，請先查回' artifact under characterization"],
+ "delta": "cand9->cand10 exactly 4 hunks: copy-menu, project-create-menu, readme-tab, labels-panel-picker"
+}
