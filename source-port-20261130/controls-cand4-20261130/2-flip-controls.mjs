@@ -1,0 +1,13 @@
+// usage: node flip-controls.mjs <delta.js> <out.js>. Flips ONLY archive menu item and archived tab. Each anchor must match once.
+import fs from 'fs';
+const [,,src,out]=process.argv;let s=fs.readFileSync(src,'utf8');
+const must=(a,b,n)=>{const c=s.split(a).length-1;if(c!==1)throw Error('anchor '+n+' count '+c);s=s.replace(a,()=>b);};
+must('{disabled:!0,label:h(`歸檔議題（尚未接入）`,`Archive issue (not connected)`)','{disabled:!1,label:h(`歸檔議題`,`Archive issue`)','archive-menu');
+must('disabled:e===`archived`,title:e===`archived`?`封存來源尚未接入`:`${n} ${a}`','disabled:!1,title:`${n} ${a}`','archived-tab');
+must('children:e===`archived`?`?`:a})]},e)','children:a})]},e)','archived-count');
+must('(0,K.jsx)(`div`,{className:`archive-capability-note`,role:`note`,children:u(`封存功能尚未連接，封存數量未知。此處顯示未封存任務。`,`Archive is not connected; archived count is unknown. This view shows active issues.`)}),','null,','archive-note');
+must('o(`封存資料尚未接入，不代表零筆。`,`Archive data is not connected, not zero.`)','o(`目前沒有已歸檔議題`,`No archived issues`)','archived-empty');
+must('function ta(e,t){return ea(e,`false`,t)}','function ta(e,t){return ea(e,`false`,t)}function __archT(e,t){return ea(e,`true`,t)}','archived-fn');
+must('Promise.all([ta(r,t.signal),Promise.resolve([])])','Promise.all([ta(r,t.signal),__archT(r,t.signal).catch(e=>(U(Ln(e)),[]))])','archived-load');
+must('N?M(`封存資料尚未接入，不代表零筆。`,`Archive data is not connected, not zero.`)','N?M(`目前沒有已歸檔議題`,`No archived issues`)','archived-empty-sidebar');
+fs.writeFileSync(out,s);console.log('ok',s.length);
