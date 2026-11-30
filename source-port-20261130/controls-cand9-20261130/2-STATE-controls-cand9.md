@@ -22,5 +22,5 @@ cand9 = cand8 + assignee picker enablement (2 anchors, each matched exactly once
 
 ## Status
 - mock-tested only. Real assign writes on real tasks are NOT authorized.
-- helm_task_assign_v1 server-side existence/signature: NOT yet verified read-only (only create/recover were verified earlier). Marked untested against the real backend.
+- helm_task_assign_v1 server-side signature verified READ-ONLY 2026-11-30 13:26 CST via Supabase dashboard function list (project lenpbbhwxyyfwgvjcozf): helm_task_assign_v1(p_request_id uuid, p_issue_id uuid, p_version bigint, p_assignee text) returns jsonb, SECURITY DEFINER. Matches the client call exactly. The WRITE itself remains mock-tested only; real assign writes are not authorized.
 - Deploying to the formal site is a separate decision; not requested.
