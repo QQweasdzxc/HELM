@@ -109,7 +109,7 @@ test("apply creates projects, labels, tasks, comments, and relations through moc
     if (route === "ownboard_owner_display_config_20261126_v1") {
       return response({ projects: [], statuses: [{ key: "todo" }, { key: "done" }] });
     }
-    if (route === "helm_task_reads_v1") return response({ archived_issues: [], dependencies: [] });
+    if (route === "helm_task_reads_v1") return response({ archived_issues: [], dependencies: relations.map((r) => ({ issue_id:r.issue_id, depends_on_issue_id:r.related_id, type:r.type })) });
     if (route === "helm_project_op_v1") {
       if (body.p_op === "project_create") return response({ id: "target-project" });
       if (body.p_op === "label_list") return response({ labels: [...(labels.get(body.p_body.project_id) ?? [])].map((name) => ({ id: `label-${name}`, name })) });
