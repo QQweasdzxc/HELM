@@ -58,6 +58,17 @@ test("plan skips existing titles and excludes their comments and relations", asy
   assert.deepEqual(plan.counts, { tasks: 1, comments: 0, labels: 1, relations: 0, skippedTasks: 1 });
 });
 
+test("plan skips archived tasks and their dependent records", async (t) => {
+  const directory = await makeExport({
+    tasks: [{ id: "src-archived", project_id: "p-local", title: "Finished", archived_at: "2025-01-01T00:00:00Z", labels: '["feature"]' }],
+    comments: [{ id: "comment-archived", task_id: "src-archived", body: "old note" }],
+    relations: [],
+  });
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  const plan = buildMigrationPlan(await readSourceBundle(directory));
+  assert.deepEqual(plan.counts, { tasks: 0, comments: 0, labels: 0, relations: 0, skippedTasks: 1 });
+});
+
 test("apply refuses missing credentials before making a request", async (t) => {
   const directory = await makeExport(fixtureRows());
   t.after(() => rm(directory, { recursive: true, force: true }));
