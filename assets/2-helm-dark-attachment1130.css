@@ -1,0 +1,6 @@
+/* Stage 1: dark-mode fix for the attachment workflow card (light-only base styles made it unreadable in dark theme) */
+[data-theme=dark] .helm-attachment-workflow{background:var(--surface-raised);border-color:#3a3a3f;color:var(--text-primary)}
+[data-theme=dark] .helm-attachment-workflow h3,[data-theme=dark] .helm-attachment-workflow p,[data-theme=dark] .helm-attachment-workflow label{color:var(--text-primary)}
+[data-theme=dark] .helm-attachment-workflow button{background:var(--surface-muted);color:var(--text-primary);border-color:#4a4a50}
+[data-theme=dark] .helm-attachment-workflow button:disabled{opacity:.55}
+[data-theme=dark] .helm-attachment-workflow [role=alert]{color:#e08a8a}
