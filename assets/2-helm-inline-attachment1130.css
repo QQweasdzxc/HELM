@@ -1,0 +1,14 @@
+/* Candidate only. Existing description/comment composer paperclips and Drive workflow are retained. */
+.helm-attachment-inline{color:var(--text-primary);font-size:12px;line-height:1.6;margin:4px 0;display:flex;flex-wrap:wrap;align-items:center;gap:6px;background:transparent;border:0;padding:0}
+.helm-attachment-inline:empty{display:none}
+.helm-attachment-inline p{margin:2px 0;flex-basis:100%;color:var(--text-secondary)}
+.helm-attachment-inline [role=alert]{color:var(--danger,#c44)}
+.helm-attachment-inline button{color:inherit;background:transparent;border:0;cursor:pointer;font:inherit;padding:2px 4px}
+.helm-attachment-inline button:disabled{opacity:.5;cursor:wait}
+.helm-attachment-inline button:focus-visible{outline:2px solid var(--text-secondary);outline-offset:2px}
+.helm-attachment-inline .helm-attachment-recover{text-decoration:underline;color:var(--text-secondary)}
+.helm-attachment-chip{display:inline-flex;align-items:center;gap:5px;max-width:100%;padding:3px 7px;border:1px solid var(--border-color,#7776);border-radius:5px;background:var(--surface-muted,transparent)}
+.helm-attachment-chip svg{width:14px;height:14px;flex-shrink:0}
+.helm-attachment-filename{overflow-wrap:anywhere;min-width:0}
+.helm-attachment-chip button{font-size:16px;line-height:1}
+[data-theme=dark] .helm-attachment-inline [role=alert]{color:#e08a8a}
