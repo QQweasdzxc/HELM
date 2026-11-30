@@ -121,10 +121,12 @@ test("apply creates projects, labels, tasks, comments, and relations through moc
       }
       return new Response("unexpected project operation", { status: 400 });
     }
+    if (route === "helm_project_label_catalog_v1") return response({ project_id: body.p_project_id, labels: [{ id: "22222222-2222-4222-8222-222222222222", name: "feature" }] });
     if (route === "ownboard_owner_issue_create_20261126_v1") {
       const id = `helm-${nextTask++}`;
       const task = { id, title: body.p_body.title, revision: 1, project_id: body.p_body.project_id };
       createdTasks.push(task);
+      attachedLabels.set(id, new Set((body.p_body.label_ids ?? []).map(() => "feature")));
       return response({ request_id: body.p_request_id, state: "committed", issue_id: id, revision: 1 });
     }
     if (route === "helm_owner_media_read_20261127_v1") {
@@ -138,14 +140,6 @@ test("apply creates projects, labels, tasks, comments, and relations through moc
       });
     }
     if (route === "helm_task_op_v1") {
-      if (body.p_op === "update") {
-        const issueId = body.p_body.p_issue_id;
-        const labelId = body.p_body.p_patch.label.id;
-        const names = attachedLabels.get(issueId) ?? new Set();
-        names.add(labelId.replace("label-", ""));
-        attachedLabels.set(issueId, names);
-        return response({ request_id: body.p_request_id });
-      }
       if (body.p_op === "relation_add") {
         relations.push(body.p_body);
         return response({ request_id: body.p_request_id });
@@ -168,6 +162,8 @@ test("apply creates projects, labels, tasks, comments, and relations through moc
   assert.equal(code, 0, output);
   assert.deepEqual(JSON.parse(output), { tasks: 2, comments: 1, labels: 1, relations: 1, skippedTasks: 0 });
   assert.deepEqual(createdTasks.map((task) => task.title), ["Plan migration", "Review migration"]);
+  assert.deepEqual(events.filter((e) => e.route === "ownboard_owner_issue_create_20261126_v1").map((e) => e.body.p_body.label_ids), [["22222222-2222-4222-8222-222222222222"], []]);
+  assert.equal(events.some((e) => e.route === "helm_task_op_v1" && e.body.p_op === "update"), false);
   assert.equal(comments.length, 1);
   assert.equal(relations.length, 1);
   assert.equal(relations[0].type, "blocks");
@@ -184,4 +180,20 @@ test("manifest table paths cannot escape the export directory", async (t) => {
   manifest.tables.tasks.file = "../../outside.json";
   await writeFile(manifestPath, JSON.stringify(manifest));
   await assert.rejects(readSourceBundle(directory), /outside its directory/);
+});
+
+test('missing selected label stops before task create', async (t) => {
+  const directory = await makeExport(fixtureRows());t.after(()=>rm(directory,{recursive:true,force:true}));
+  const {applyMigration}=await import('../migrate-local-to-helm.mjs');let creates=0;
+  await assert.rejects(applyMigration(await readSourceBundle(directory),{
+    verifyUser:async()=>({id:'a'}),rpc:async(name,args)=>{
+      if(name==='helm_owner_media_read_20261127_v1')return{prefix:'TQ',issues:[]};
+      if(name==='ownboard_owner_display_config_20261126_v1')return{projects:[{id:'target-project',title:'Local'}],statuses:[{key:'todo'}]};
+      if(name==='helm_task_reads_v1')return{archived_issues:[]};
+      if(name==='helm_project_op_v1')return args.p_op==='label_list'?{labels:['feature']}:{};
+      if(name==='helm_project_label_catalog_v1')return{project_id:args.p_project_id,labels:[]};
+      if(name==='ownboard_owner_issue_create_20261126_v1'){creates++;throw Error('must not create')};
+      throw Error(name);
+    }
+  }),/missing or ambiguous/);assert.equal(creates,0);
 });
