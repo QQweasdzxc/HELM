@@ -103,7 +103,7 @@ test("apply creates projects, labels, tasks, comments, and relations through moc
     if (url.pathname.endsWith("/auth/v1/user")) return response({ id: "user-1", is_anonymous: false });
     if (!url.pathname.includes("/rest/v1/rpc/")) return new Response("not found", { status: 404 });
     events.push({ route, body });
-    if (route === "ownboard_owner_media_read_20261127_v1") {
+    if (route === "helm_owner_media_read_20261127_v1" && body.p_issue_id === null) {
       return response({ prefix: "TQ", issues: createdTasks.map((item) => ({ ...item, revision: 1 })) });
     }
     if (route === "ownboard_owner_display_config_20261126_v1") {
