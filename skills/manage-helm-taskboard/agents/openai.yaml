@@ -1,0 +1,4 @@
+interface:
+  display_name: "Manage HELM Taskboard"
+  short_description: "Manage HELM tasks with helm-taskctl"
+  default_prompt: "Manage the referenced HELM task with helm-taskctl and keep its status synchronized."
