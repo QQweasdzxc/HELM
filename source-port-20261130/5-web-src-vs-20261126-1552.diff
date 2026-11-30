@@ -1,0 +1,248 @@
+diff -ruN -x node_modules -x dist hs8orig/web/src/App.tsx hs8/web/src/App.tsx
+--- hs8orig/web/src/App.tsx	2026-11-26 15:51:50.000000000 +0800
++++ hs8/web/src/App.tsx	2026-11-30 10:17:17.139871155 +0800
+@@ -2041,7 +2041,7 @@
+       const taskProjectId = projectId === ALL_PROJECTS_ID ? undefined : projectId;
+       const [nextTasks, nextArchivedTasks] = await Promise.all([
+         listTasks(taskProjectId, options.signal),
+-        Promise.resolve([]),
++        taskWrites ? listArchivedTasks(taskProjectId, options.signal) : Promise.resolve([]),
+       ]);
+       if (requestId !== tasksRequestRef.current) return;
+       setTasks(sortTasks(nextTasks));
+@@ -2355,7 +2355,7 @@
+     ) as Record<TaskStatus, Task[]>;
+   }, [filteredTasks]);
+ 
+-  const mainBoardItems = statusKeys(selectedProjectId) as (TaskStatus | "archived")[];
++  const mainBoardItems = (taskWrites ? [...statusKeys(selectedProjectId), "archived"] : statusKeys(selectedProjectId)) as (TaskStatus | "archived")[];
+   const mainColumnCount = Math.max(mainBoardItems.length, 1);
+   const mainBoardMinWidth = (mainColumnCount * 300) + ((mainColumnCount - 1) * 24);
+   const mainBoardMaxWidth = (mainColumnCount * 400) + ((mainColumnCount - 1) * 24);
+@@ -3914,7 +3914,7 @@
+                         onEdit={openTaskDetail}
+                         onUpdate={updateTaskProperties}
+                         onComplete={(task) => moveTask(task, "done")}
+-                        onContextMenu={()=>setActionError("正式資料唯讀，修改尚未開放") }
++                        onContextMenu={taskWrites?openTaskContextMenu:()=>setActionError("正式資料唯讀，修改尚未開放")}
+                         onDragStart={startTaskDrag}
+                         onDragEnd={endTaskDrag}
+                         onDragEnter={setDropTarget}
+@@ -3956,7 +3956,7 @@
+                     onDelete={setPendingArchivedTaskDelete}
+                     onEdit={openTaskDetail}
+                     onUpdate={updateTaskProperties}
+-                    onContextMenu={()=>setActionError("正式資料唯讀，修改尚未開放") }
++                    onContextMenu={taskWrites?openTaskContextMenu:()=>setActionError("正式資料唯讀，修改尚未開放")}
+                     onDragStart={startTaskDrag}
+                     onDragEnd={endTaskDrag}
+                     onDragEnter={setDropTarget}
+diff -ruN -x node_modules -x dist hs8orig/web/src/supabase/connection.ts hs8/web/src/supabase/connection.ts
+--- hs8orig/web/src/supabase/connection.ts	2026-11-26 15:51:50.000000000 +0800
++++ hs8/web/src/supabase/connection.ts	2026-11-30 10:19:27.709435227 +0800
+@@ -3,6 +3,9 @@
+ /* Modified 2026-11-26 for the separate owner-gated Supabase read-only integration. Upstream Apache-2.0 retained; see SOURCE-AND-LICENSE.md. */
+ import config from './public-config.json';
+ import {projectSnapshot,taskProjection,scopedStatuses} from './read-model';
++import {recoverOps,opsPending} from './task-ops';
++import {createOpsRoutes} from './ops-routes';
++const tp=(i:any)=>ops.taskView(i);
+ let token:string|null=null;let epoch=0;let snapshot:any=null;const details=new Map<string,any>();
+ const workspace='01a1247f-520e-78eb-aa58-0a0e458185f6';
+ export const readOnly=!taskWrites;
+@@ -10,20 +13,24 @@
+ export function currentSnapshot(){return snapshot;}
+ export function generation(){return epoch;}
+ export function clearConnection(){bindTaskActor(null);uncertainCommentDrafts.clear();epoch++;token=null;snapshot=null;details.clear();}
+-async function rpc(name:string,body:any){if(!token)throw Error('請先登入');const g=epoch;const r=await fetch(config.url+'/rest/v1/rpc/'+name,{method:'POST',headers:{apikey:config.anonKey,Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify(body),cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer'});if(g!==epoch)throw Error('登入已改變');if(!r.ok){if(r.status===401||r.status===403){clearConnection();window.dispatchEvent(new Event('tf-auth-ended'));}throw Error('正式資料讀取未完成，未以示範資料替代');}const result=await r.json();if(g!==epoch)throw Error('登入已改變');return result;}
+-export async function connect(accessToken:string){clearConnection();token=accessToken;const g=epoch;try{const r=await fetch(config.url+'/auth/v1/user',{headers:{apikey:config.anonKey,Authorization:'Bearer '+token},cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer'});if(!r.ok)throw Error('登入驗證失敗');const u=await r.json();if(g!==epoch||!u.id||u.is_anonymous)throw Error('登入驗證不符');bindTaskActor(u.id);const list=await rpc(taskWrites?'ownboard_owner_issue_read_20261126_v1':'ownboard_owner_read_v1',{p_issue_id:null});const display=await rpc(taskWrites?'ownboard_owner_display_config_20261126_v1':'ownboard_owner_display_config_v1',{});if(g!==epoch||display.workspace_id!==workspace)throw Error('工作空間不符');snapshot=projectSnapshot(list,display);return snapshot;}catch(e){if(g===epoch)clearConnection();throw e;}}
+-export async function reload(){const g=epoch;const list=await rpc(taskWrites?'ownboard_owner_issue_read_20261126_v1':'ownboard_owner_read_v1',{p_issue_id:null});const display=await rpc(taskWrites?'ownboard_owner_display_config_20261126_v1':'ownboard_owner_display_config_v1',{});if(g!==epoch)throw Error('登入已改變');snapshot=projectSnapshot(list,display);details.clear();return snapshot;}
++async function rpc(name:string,body:any){if(!token)throw Error('請先登入');const g=epoch;const r=await fetch(config.url+'/rest/v1/rpc/'+name,{method:'POST',headers:{apikey:config.anonKey,Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify(body),cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer'});if(g!==epoch)throw Error('登入已改變');if(!r.ok){if(r.status===401||r.status===403){clearConnection();window.dispatchEvent(new Event('tf-auth-ended'));}let pg:any=null;try{pg=await r.clone().json();}catch{}const er:any=Error(pg?.code==='40001'?'資料已被更新，請重新讀取後再操作':pg?.code==='23505'?'此操作已是目前狀態':pg?.code==='23514'?'此操作不符合規則，未儲存':pg?.code==='23503'?'專案內仍有任務，不能刪除':pg?.code==='P0002'||pg?.code==='42501'?'找不到目標或無權限':'正式資料讀取未完成，未以示範資料替代');er.status=r.status;er.pgcode=pg?.code;throw er;}const result=await r.json();if(g!==epoch)throw Error('登入已改變');return result;}
++export async function recoverOpsPending(){return recoverOps(rpc);}
++export {opsPending};
++async function loadExtras(g:number){if(g===epoch)await ops.load();}
++export async function connect(accessToken:string){clearConnection();token=accessToken;const g=epoch;try{const r=await fetch(config.url+'/auth/v1/user',{headers:{apikey:config.anonKey,Authorization:'Bearer '+token},cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer'});if(!r.ok)throw Error('登入驗證失敗');const u=await r.json();if(g!==epoch||!u.id||u.is_anonymous)throw Error('登入驗證不符');bindTaskActor(u.id);const list=await rpc(taskWrites?'ownboard_owner_issue_read_20261126_v1':'ownboard_owner_read_v1',{p_issue_id:null});const display=await rpc(taskWrites?'ownboard_owner_display_config_20261126_v1':'ownboard_owner_display_config_v1',{});if(g!==epoch||display.workspace_id!==workspace)throw Error('工作空間不符');snapshot=projectSnapshot(list,display);await loadExtras(g);return snapshot;}catch(e){if(g===epoch)clearConnection();throw e;}}
++export async function reload(){const g=epoch;const list=await rpc(taskWrites?'ownboard_owner_issue_read_20261126_v1':'ownboard_owner_read_v1',{p_issue_id:null});const display=await rpc(taskWrites?'ownboard_owner_display_config_20261126_v1':'ownboard_owner_display_config_v1',{});if(g!==epoch)throw Error('登入已改變');snapshot=projectSnapshot(list,display);await loadExtras(g);details.clear();return snapshot;}
+ export async function logout(){const old=token;clearConnection();try{localStorage.setItem('trqn_helm_signed_out_v1',String(Date.now()));}catch{}if(old){const r=await fetch(config.url+'/auth/v1/logout?scope=local',{method:'POST',headers:{apikey:config.anonKey,Authorization:'Bearer '+old},cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer'});if(!r.ok)throw Error('畫面已清空，伺服器登出未確認');}}
+ async function detail(id:string){if(details.has(id))return details.get(id);const g=epoch;const d=await rpc(taskWrites?'ownboard_owner_issue_read_20261126_v1':'ownboard_owner_read_v1',{p_issue_id:id});if(g!==epoch)throw Error('登入已改變');if(taskWrites&&!Array.isArray(d.labels)){const list=await rpc('ownboard_owner_issue_read_20261126_v1',{p_issue_id:null});if(g!==epoch)throw Error('登入已改變');const raw=list?.issues?.find((i:any)=>i.id===id);if(!raw||!Array.isArray(raw.labels))throw Error('標籤尚未讀回');d.labels=raw.labels;}details.set(id,d);return d;}
+ export function statusLabel(key:string){return scopedStatuses(snapshot,new URLSearchParams(location.search).get('project')).find((s:any)=>s.key===key)?.name||key;}
+ export function statusKeys(project:string|null=null){return scopedStatuses(snapshot,project).map((s:any)=>s.key);}
+ export async function readAPI(path:string,init?:RequestInit):Promise<any>{const method=(init?.method||'GET').toUpperCase();if(method!=='GET'&&method!=='HEAD'){if(taskWrites)return writeAPI(path,init);throw Error('正式資料目前僅開放讀取，本次未儲存。新增正式寫入操作待核實批准後開放。');}if(!snapshot)throw Error('請先登入');const u=new URL(path,location.origin),p=u.pathname;let m;
++ {const o=await ops.read(p,u.searchParams);if(o!==undefined)return o;}
+  if(p==='/api/meta')return {mode:'cloud',capabilities:{localAiChat:false},localCapabilities:{available:false}};
+  if(p==='/api/projects')return {projects:snapshot.projects};
+  if(p==='/api/local/jira-connection')return {connection:{configured:false,baseUrl:null,username:null,displayName:null,projects:[],projectId:'jira-my-tasks',lastSyncedAt:null,insecureHttp:false}};
+  if(p==='/api/device-workspaces')return {workspaces:{}};
+- if(p==='/api/tasks'){if(u.searchParams.get('archived')==='true')throw Error('正式來源尚未提供封存狀態，不能顯示為零筆');const project=u.searchParams.get('projectId');return {tasks:snapshot.issues.filter((i:any)=>!project||(i.project_id||'local')===project).map((i:any)=>taskProjection(i,snapshot.prefix))};}
+- if((m=p.match(/^\/api\/tasks\/([^/]+)$/))){const d=await detail(decodeURIComponent(m[1]));return {task:taskProjection({...d.issue,labels:d.labels,property_definitions:d.property_definitions,label_catalog:d.label_catalog,property_members:d.property_members},snapshot.prefix)};}
++ if(p==='/api/tasks'){if(u.searchParams.get('archived')==='true')return ops.read(p,u.searchParams);const project=u.searchParams.get('projectId');return {tasks:snapshot.issues.filter((i:any)=>!project||(i.project_id||'local')===project).map((i:any)=>tp(i))};}
++ if((m=p.match(/^\/api\/tasks\/([^/]+)$/))){const d=await detail(decodeURIComponent(m[1]));return {task:tp({...d.issue,labels:d.labels,property_definitions:d.property_definitions,label_catalog:d.label_catalog,property_members:d.property_members})};}
+  if((m=p.match(/^\/api\/tasks\/([^/]+)\/comments$/))){const d=await detail(decodeURIComponent(m[1]));return {comments:d.comments.filter((c:any)=>!c.deleted_at).map((c:any)=>({id:c.id,taskId:c.issue_id,body:c.content,tfParentId:c.parent_id??null,tfResolvedAt:c.resolved_at??null,authorType:['agent','user','system','member'].includes(c.author_type)?c.author_type:'system',authorId:c.author_id,authorName:c.author_type==='system'?'系統紀錄':c.author_type==='agent'?'代理紀錄（未提供名稱）':c.author_type==='member'?'成員紀錄（未提供名稱）':'未識別來源',authorAvatarUrl:null,threadId:null,threadBinding:null,legacyLocalThreadId:null,attachments:[],version:c.revision,createdAt:c.created_at,updatedAt:c.updated_at}))};}
+  if((m=p.match(/^\/api\/tasks\/([^/]+)\/activities$/))){const d=await detail(decodeURIComponent(m[1]));return {activities:d.activity.map((a:any)=>({id:a.id,taskId:a.issue_id,actorType:['agent','user','system','member'].includes(a.actor_type)?a.actor_type:'system',actorId:a.actor_id,actorName:a.actor_type==='system'?'系統紀錄':a.actor_type==='agent'?'代理紀錄（未提供名稱）':a.actor_type==='member'?'成員紀錄（未提供名稱）':'未識別來源',actorAvatarUrl:null,changes:[{field:'tf_log:'+a.action,before:null,after:a.details??null}],createdAt:a.created_at}))};}
+  if(p.endsWith('/activities')||p.endsWith('/attachments')||p.includes('/api/local/'))throw Error('此資訊尚未接入正式來源，並非沒有紀錄');
+@@ -36,15 +43,16 @@
+ 
+ async function verifyTaskWriter(){const g=epoch;if(!token||!snapshot)throw Error('請先登入');const r=await fetch(config.url+'/auth/v1/user',{headers:{apikey:config.anonKey,Authorization:'Bearer '+token},cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer'});if(!r.ok)throw Error('登入驗證失敗');const u=await r.json();if(g!==epoch||!u.id||u.is_anonymous)throw Error('登入驗證不符');const scope=await rpc(taskWrites?'ownboard_owner_display_config_20261126_v1':'ownboard_owner_display_config_v1',{});if(g!==epoch||scope.workspace_id!==workspace)throw Error('工作空間不符');}
+ const writerDeps={verify:verifyTaskWriter,generation,rpc,read:async(id:string)=>{details.delete(id);return detail(id);},reload};
++const ops=createOpsRoutes({rpc,reload:async()=>{await reload();},snapshot:()=>snapshot,project:(i:any)=>taskProjection(i,snapshot.prefix),detail,forget:(id:string)=>void details.delete(id),commentView:(c:any)=>commentProjection(c),cachedDetails:()=>details.entries()});
+ const uncertainCommentDrafts=new Map<string,{issueId:string,body:string}>();
+ export async function recoverPendingTask(){const pending=taskPending();const r=await recoverTask(writerDeps);const submitted=pending&&uncertainCommentDrafts.get(pending.requestId);if(r?.state==='committed'&&submitted&&submitted.issueId===r.issue_id){const key='taskboard.comment-draft.'+r.issue_id;if(taskboardStorage.getItem(key)?.trim()===submitted.body.trim())taskboardStorage.removeItem(key);}if(pending)uncertainCommentDrafts.delete(pending.requestId);return r;}
+ 
+-export async function saveTFLabel(issueId:string,revision:number,id:string,detach:boolean){const r=await submitTask('update',issueId,{p_issue_id:issueId,p_expected_revision:revision,p_patch:{label:{id,detach}}},writerDeps);if(r.state!=='committed')throw Error(r.userMessage||'標籤未儲存');const d=await detail(issueId);return taskProjection({...d.issue,labels:d.labels,property_definitions:d.property_definitions,label_catalog:d.label_catalog,property_members:d.property_members},snapshot.prefix);}
++export async function saveTFLabel(issueId:string,revision:number,id:string,detach:boolean){const r=await submitTask('update',issueId,{p_issue_id:issueId,p_expected_revision:revision,p_patch:{label:{id,detach}}},writerDeps);if(r.state!=='committed')throw Error(r.userMessage||'標籤未儲存');const d=await detail(issueId);return tp({...d.issue,labels:d.labels,property_definitions:d.property_definitions,label_catalog:d.label_catalog,property_members:d.property_members});}
+ 
+ export async function saveTFProperty(issueId:string,revision:number,id:string,value:unknown,unset=false){
+  const r=await submitTask('update',issueId,{p_issue_id:issueId,p_expected_revision:revision,p_patch:{property:{id,...(unset?{unset:true}:{value})}}},writerDeps);
+  if(r.state!=='committed')throw Error(r.userMessage||'自訂欄位未儲存');
+- const d=await detail(issueId);return taskProjection({...d.issue,labels:d.labels,property_definitions:d.property_definitions,label_catalog:d.label_catalog,property_members:d.property_members},snapshot.prefix);
++ const d=await detail(issueId);return tp({...d.issue,labels:d.labels,property_definitions:d.property_definitions,label_catalog:d.label_catalog,property_members:d.property_members});
+ }
+ 
+ function commentProjection(c:any){return {id:c.id,taskId:c.issue_id,body:c.content,tfParentId:c.parent_id??null,tfResolvedAt:c.resolved_at??null,authorType:c.author_type,authorId:c.author_id,authorName:'本人',authorAvatarUrl:null,threadId:null,threadBinding:null,legacyLocalThreadId:null,attachments:[],version:c.revision,createdAt:c.created_at,updatedAt:c.updated_at};}
+@@ -52,7 +60,7 @@
+  if(!snapshot)throw Error('請先登入');const p=new URL(path,location.origin).pathname,method=(init?.method||'GET').toUpperCase();if(typeof init?.body!=='string')throw Error('操作格式不符');const b=JSON.parse(init.body);let m,receipt:any;
+  if(p==='/api/tasks'&&method==='POST'){
+   for(const k of Object.keys(b))if(!['projectId','title','description','status','priority','labels','startDate','dueDate','developmentContext','recurrence','assigneeTarget'].includes(k))throw Error('此新增欄位尚未承接，未送出');
+-  if((b.labels?.length)||b.developmentContext||b.recurrence||b.assigneeTarget)throw Error('此新增操作涉及尚未承接的標籤/代理/週期設定，未送出');
++  if((b.labels?.length)||b.developmentContext||b.recurrence||(b.assigneeTarget&&b.assigneeTarget!=='current-user'))throw Error('此新增操作涉及尚未承接的標籤/代理/週期設定，未送出');
+   receipt=await submitTask('create',null,{p_body:{title:b.title,description:b.description||null,status:b.status,priority:b.priority,project_id:b.projectId==='local'?null:b.projectId,start_date:b.startDate||null,due_date:b.dueDate||null}},writerDeps);
+  }else if((m=p.match(/^\/api\/tasks\/([^/]+)\/move$/))&&method==='POST'){
+   const id=decodeURIComponent(m[1]),old=snapshot.issues.find((i:any)=>i.id===id);if(!old||b.version!==old.revision||!Object.hasOwn(b,'beforeTaskId')||Object.keys(b).some(k=>!['version','status','sortOrder','beforeTaskId'].includes(k)))throw Error('拖移基準不符，請重讀');
+@@ -61,10 +69,13 @@
+  }else if((m=p.match(/^\/api\/tasks\/([^/]+)\/comments$/))&&method==='POST'){
+   if(Object.keys(b).some(k=>!['body','tfParentId'].includes(k))||typeof b.body!=='string')throw Error('此留言包含尚未承接的代理連動，未送出');const id=decodeURIComponent(m[1]);const priorPending=taskPending();try{receipt=await submitTask('comment',id,{p_issue_id:id,p_body:{content:b.body,...(b.tfParentId?{parent_id:b.tfParentId}:{})}},writerDeps);}catch(e){const pending=taskPending();if(!priorPending&&pending?.operation==='comment'&&pending.issueId===id)uncertainCommentDrafts.set(pending.requestId,{issueId:id,body:b.body});throw e;}if(receipt.state!=='committed')throw Error(receipt.userMessage||'此次留言已確認未儲存');const d=await detail(id);return {comment:commentProjection(d.comments.find((c:any)=>c.id===receipt.comment_id))};
+  }else if((m=p.match(/^\/api\/tasks\/([^/]+)$/))&&method==='PATCH'){
+-  const id=decodeURIComponent(m[1]),old=snapshot.issues.find((i:any)=>i.id===id);if(!old||b.version!==old.revision)throw Error('任務版本已變更，請重讀');const full=await detail(id);const projected:any=taskProjection({...old,...full.issue,labels:full.labels},snapshot.prefix),patch:any={},map:any={title:'title',priority:'priority',startDate:'start_date',dueDate:'due_date',description:'description'};
+-  for(const k of Object.keys(b)){if(k==='version')continue;if(Object.hasOwn(map,k)){if(JSON.stringify(b[k]??null)!==JSON.stringify(projected[k]??null))patch[map[k]]=b[k]??null;continue;}if(!Object.hasOwn(projected,k)||JSON.stringify(b[k])!==JSON.stringify(projected[k]))throw Error('此欄位或連動尚未承接，未送出');}
++  const id=decodeURIComponent(m[1]),old=snapshot.issues.find((i:any)=>i.id===id);if(!old||b.version!==old.revision)throw Error('任務版本已變更，請重讀');const full=await detail(id);const projected:any=tp({...old,...full.issue,labels:full.labels}),patch:any={},map:any={title:'title',priority:'priority',startDate:'start_date',dueDate:'due_date',description:'description'};
++  let assignTo:any;if(Object.hasOwn(b,'assigneeTarget')){const t=b.assigneeTarget;if(t==='current-user')assignTo='self';else if(t===null||t==='none')assignTo='none';else throw Error('代理指派尚未接入，未送出');}
++  for(const k of Object.keys(b)){if(k==='version'||k==='assigneeTarget')continue;if(Object.hasOwn(map,k)){if(JSON.stringify(b[k]??null)!==JSON.stringify(projected[k]??null))patch[map[k]]=b[k]??null;continue;}if(!Object.hasOwn(projected,k)||JSON.stringify(b[k])!==JSON.stringify(projected[k]))throw Error('此欄位或連動尚未承接，未送出');}
+   if(patch.description!==undefined)patch.description_base=projected.description;
++  let ver=b.version;if(assignTo&&Object.keys(patch).length){const r0=await submitTask('update',id,{p_issue_id:id,p_expected_revision:ver,p_patch:patch},writerDeps);if(r0.state!=='committed')throw Error(r0.userMessage||'此次操作已確認未儲存');ver=r0.revision??(await detail(id)).issue.revision;for(const k of Object.keys(patch))delete patch[k];}
++  if(assignTo){return ops.assign(id,ver,b.assigneeTarget);}
+   if(!Object.keys(patch).length)return {task:projected};receipt=await submitTask('update',id,{p_issue_id:id,p_expected_revision:b.version,p_patch:patch},writerDeps);
+- }else throw Error('此操作尚未承接，未送出');
+- if(receipt.state!=='committed')throw Error(receipt.userMessage||'此次操作已確認未儲存');const d=await detail(receipt.issue_id);return {task:taskProjection({...d.issue,labels:d.labels,property_definitions:d.property_definitions,label_catalog:d.label_catalog,property_members:d.property_members},snapshot.prefix)};
++ }else{const o=await ops.write(p,method,b);if(o!==undefined)return o;throw Error('此操作尚未承接，未送出');}
++ if(receipt.state!=='committed')throw Error(receipt.userMessage||'此次操作已確認未儲存');if(p==='/api/tasks'&&b.assigneeTarget==='current-user'){const d0=await detail(receipt.issue_id);await ops.assign(receipt.issue_id,d0.issue.revision,'current-user');details.delete(receipt.issue_id);}const d=await detail(receipt.issue_id);return {task:tp({...d.issue,labels:d.labels,property_definitions:d.property_definitions,label_catalog:d.label_catalog,property_members:d.property_members})};
+ }
+diff -ruN -x node_modules -x dist hs8orig/web/src/supabase/ops-routes.ts hs8/web/src/supabase/ops-routes.ts
+--- hs8orig/web/src/supabase/ops-routes.ts	1970-01-01 08:00:00.000000000 +0800
++++ hs8/web/src/supabase/ops-routes.ts	2026-11-30 10:19:04.453156638 +0800
+@@ -0,0 +1,74 @@
++/* HELM owner operations routes (reconstructed, dependency-injected so the same code serves the TS tree
++   and the compiled-bundle hook). Maps the original taskboard HTTP routes onto the live RPCs
++   helm_task_op_v1 / helm_task_assign_v1 / helm_task_reads_v1 / helm_project_op_v1. */
++import {taskOp,projectOp,assignOp,relationsFor,isUuid} from './task-ops';
++export type OpsDeps={
++ rpc:(name:string,body:any)=>Promise<any>,
++ reload:()=>Promise<any>,                 // re-reads snapshot (list + display config)
++ snapshot:()=>any,                        // current snapshot {issues,projects,prefix}
++ project:(row:any)=>any,                  // row -> task projection (original shape)
++ detail:(id:string)=>Promise<any>,        // cached issue detail read
++ forget:(id:string)=>void,                // drop cached detail
++ commentView:(c:any,d:any)=>any,          // comment row -> original comment shape
++ cachedDetails:()=>Iterable<[string,any]>,
++};
++export function createOpsRoutes(D:OpsDeps){
++ let extras:{archived:any[],deps:any[]}={archived:[],deps:[]};
++ let loaded=false;
++ const load=async()=>{try{const x=await D.rpc('helm_task_reads_v1',{});extras={archived:Array.isArray(x?.archived_issues)?x.archived_issues:[],deps:Array.isArray(x?.dependencies)?x.dependencies:[]};loaded=true;}catch{extras={archived:[],deps:[]};loaded=false;}};
++ const tp=(row:any)=>{const t:any=D.project(row);t.relations=relationsFor(row.id,D.snapshot(),extras.deps,D.project);return t;};
++ const after=async()=>{await D.reload();await load();};
++ const snapRow=(id:string)=>D.snapshot().issues.find((i:any)=>i.id===id);
++ const ver=(b:any)=>{if(!Number.isSafeInteger(b?.version))throw Error('操作格式不符');return b.version as number;};
++ const only=(b:any,keys:string[])=>{if(Object.keys(b).some(k=>!keys.includes(k)))throw Error('操作格式不符');};
++ return {
++  load,
++  taskView:tp,
++  /** GET routes; returns undefined when the path is not owned by this module */
++  async read(path:string,params:URLSearchParams){
++   let m:RegExpMatchArray|null;
++   if(path==='/api/tasks'&&params.get('archived')==='true'){if(!loaded)await load();if(!loaded)throw Error('封存清單讀取失敗，不顯示為零筆');const pid=params.get('projectId');return {tasks:extras.archived.filter((i:any)=>!pid||(i.project_id||'local')===pid).map((i:any)=>({...tp(i),archivedAt:i.archived_at}))};}
++   if((m=path.match(/^\/api\/projects\/([^/]+)\/readme$/))){const r=await projectOp(D.rpc,'readme_get',{project_id:decodeURIComponent(m[1])});return {readme:{projectId:r.project_id,content:r.content,version:r.version,createdAt:null,updatedAt:r.updated_at}};}
++   return undefined;
++  },
++  /** decorate an original task view with relations (used by list and detail GETs) */
++  async decorate(task:any){if(!loaded)await load();const row=snapRow(task.id)||extras.archived.find((i:any)=>i.id===task.id);return row?{...task,relations:relationsFor(task.id,D.snapshot(),extras.deps,D.project)}:task;},
++  /** write routes; returns undefined when the path is not owned by this module */
++  async write(path:string,method:string,b:any){
++   let m:RegExpMatchArray|null;
++   if((m=path.match(/^\/api\/tasks\/([^/]+)\/(archive|restore)$/))&&method==='POST'){
++    only(b,['version','threadId']);const id=decodeURIComponent(m[1]);await taskOp(D.rpc,m[2],{issue_id:id,version:ver(b)});await after();
++    const row=m[2]==='archive'?extras.archived.find((i:any)=>i.id===id):snapRow(id);if(!row)throw Error('操作已送出但尚未讀回，請重新整理確認');
++    return {task:{...tp(row),...(m[2]==='archive'?{archivedAt:row.archived_at}:{})}};
++   }
++   if((m=path.match(/^\/api\/tasks\/([^/]+)$/))&&method==='DELETE'){only(b,['version']);await taskOp(D.rpc,'delete_archived',{issue_id:decodeURIComponent(m[1]),version:ver(b)});await after();return {};}
++   if((m=path.match(/^\/api\/tasks\/([^/]+)\/relations\/([^/]+)\/([^/]+)$/))&&(method==='POST'||method==='DELETE')){
++    const id=decodeURIComponent(m[1]),type=decodeURIComponent(m[2]),rel=decodeURIComponent(m[3]);
++    if(!['parent','blocks','blocked_by','related'].includes(type)||!isUuid(rel))throw Error('操作格式不符');only(b,['version','origin','threadId']);
++    await taskOp(D.rpc,method==='POST'?'relation_add':'relation_remove',{issue_id:id,version:ver(b),type,related_id:rel});await after();
++    const a=snapRow(id),c=snapRow(rel);if(!a||!c)throw Error('操作已送出但尚未讀回，請重新整理確認');return {task:tp(a),relatedTask:tp(c)};
++   }
++   if((m=path.match(/^\/api\/comments\/([^/]+)$/))&&(method==='PATCH'||method==='DELETE')){
++    const cid=decodeURIComponent(m[1]);let issueId:string|null=null;for(const [k,v] of D.cachedDetails())if(v.comments?.some((c:any)=>c.id===cid))issueId=k;
++    if(!issueId)throw Error('留言任務尚未確認');
++    if(method==='PATCH'){only(b,['version','body','threadId']);if(typeof b.body!=='string')throw Error('操作格式不符');await taskOp(D.rpc,'comment_update',{comment_id:cid,version:ver(b),content:b.body});}
++    else{only(b,['version','threadId']);await taskOp(D.rpc,'comment_delete',{comment_id:cid,version:ver(b)});}
++    D.forget(issueId);if(method==='DELETE')return {};const d=await D.detail(issueId);return {comment:D.commentView(d.comments.find((c:any)=>c.id===cid),d)};
++   }
++   if(path==='/api/projects'&&method==='POST'){if(typeof b.name!=='string')throw Error('操作格式不符');const r=await projectOp(D.rpc,'project_create',{title:b.name});await after();const pr=D.snapshot().projects.find((x:any)=>x.id===r.id);if(!pr)throw Error('專案已送出但尚未讀回');return {project:pr};}
++   if((m=path.match(/^\/api\/projects\/([^/]+)$/))&&method==='DELETE'){await projectOp(D.rpc,'project_delete',{project_id:decodeURIComponent(m[1])});await after();return {};}
++   if((m=path.match(/^\/api\/projects\/([^/]+)\/readme$/))&&method==='PUT'){const r=await projectOp(D.rpc,'readme_save',{project_id:decodeURIComponent(m[1]),content:b.content,...(b.version!==undefined?{version:b.version}:{})});return {readme:{projectId:r.project_id,content:r.content,version:r.version,createdAt:null,updatedAt:r.updated_at}};}
++   if((m=path.match(/^\/api\/projects\/([^/]+)\/labels$/))&&(method==='POST'||method==='DELETE')){
++    const pid=decodeURIComponent(m[1]);if(typeof b.label!=='string')throw Error('操作格式不符');
++    await projectOp(D.rpc,method==='POST'?'label_create':'label_delete',{project_id:pid,label:b.label});await after();
++    const pr=D.snapshot().projects.find((x:any)=>x.id===pid);const names=await projectOp(D.rpc,'label_list',{project_id:pid});return {project:{...pr,labels:names.labels}};
++   }
++   return undefined;
++  },
++  /** assignee change for PATCH /api/tasks/:id {assigneeTarget}; returns the refreshed task */
++  async assign(id:string,version:number,target:any){
++   const to=target==='current-user'?'self':(target===null||target==='none')?'none':null;if(!to)throw Error('代理指派尚未接入，未送出');
++   await assignOp(D.rpc,id,version,to);await after();const row=snapRow(id);if(!row)throw Error('指派已送出但尚未讀回');return {task:tp(row)};
++  },
++ };
++}
+diff -ruN -x node_modules -x dist hs8orig/web/src/supabase/task-ops.ts hs8/web/src/supabase/task-ops.ts
+--- hs8orig/web/src/supabase/task-ops.ts	1970-01-01 08:00:00.000000000 +0800
++++ hs8/web/src/supabase/task-ops.ts	2026-11-30 10:15:21.214482379 +0800
+@@ -0,0 +1,38 @@
++/* HELM owner task/project operations adapter. Maps the original taskboard HTTP routes onto the live
++   helm_task_op_v1 / helm_task_assign_v1 / helm_task_reads_v1 / helm_project_op_v1 RPCs.
++   Every call carries a request id kept in localStorage until the answer is confirmed, so an uncertain
++   result is replayed with the SAME id (server ledger makes that idempotent) and never re-sent as a new action. */
++export type Rpc=(name:string,body:any)=>Promise<any>;
++const uuid=(x:any)=>typeof x==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(x);
++const KEY='trqn_helm_ops_pending_20261130_v1';
++type Pending={fn:string,op:string,requestId:string,body:any};
++export function opsPending():Pending|null{try{const r=localStorage.getItem(KEY);return r?JSON.parse(r):null;}catch{return null;}}
++async function call(rpc:Rpc,fn:'helm_task_op_v1'|'helm_project_op_v1'|'helm_task_assign_v1',op:string,body:any,requestId?:string){
++ const prior=opsPending();
++ if(prior&&prior.requestId!==requestId)throw Error('前次操作待確認，請先查回，未另送新請求');
++ const id=requestId??crypto.randomUUID();
++ localStorage.setItem(KEY,JSON.stringify({fn,op,requestId:id,body}));
++ const args=fn==='helm_task_assign_v1'?{p_request_id:id,...body}:{p_request_id:id,p_op:op,p_body:body};
++ try{const r=await rpc(fn,args);localStorage.removeItem(KEY);return r;}
++ catch(e:any){
++  if(e&&e.status&&e.status>=400&&e.status<500&&e.status!==408&&e.status!==429){localStorage.removeItem(KEY);throw e;}
++  throw Error('操作結果待確認，已保留請求識別，請按查回，勿重複送出。');
++ }
++}
++export async function recoverOps(rpc:Rpc){const p=opsPending();if(!p)return null;return call(rpc,p.fn as any,p.op,p.body,p.requestId);}
++export const taskOp=(rpc:Rpc,op:string,body:any)=>call(rpc,'helm_task_op_v1',op,body);
++export const projectOp=(rpc:Rpc,op:string,body:any)=>call(rpc,'helm_project_op_v1',op,body);
++export const assignOp=(rpc:Rpc,issueId:string,version:number,assignee:'self'|'none')=>call(rpc,'helm_task_assign_v1','assign',{p_issue_id:issueId,p_version:version,p_assignee:assignee});
++export function relationsFor(id:string,snap:any,deps:any[],project:(i:any)=>any){
++ const by=new Map<string,any>();for(const i of snap.issues)by.set(i.id,i);
++ const sum=(i:any)=>i?project(i):null;
++ const me=by.get(id);
++ const s=(i:any)=>{const p=project(i);return {id:p.id,identifier:p.identifier,externalKey:null,projectId:p.projectId,title:p.title,status:p.status,priority:p.priority,assignee:p.assignee,archivedAt:null};};
++ const out:any={parent:me?.parent_issue_id&&by.get(me.parent_issue_id)?s(by.get(me.parent_issue_id)):null,subIssues:snap.issues.filter((i:any)=>i.parent_issue_id===id).map(s),blockedBy:[],blocks:[],related:[]};
++ for(const d of deps){
++  if(d.type==='blocks'){if(d.issue_id===id&&by.get(d.depends_on_issue_id))out.blocks.push(s(by.get(d.depends_on_issue_id)));if(d.depends_on_issue_id===id&&by.get(d.issue_id))out.blockedBy.push(s(by.get(d.issue_id)));}
++  else if(d.type==='related'){const o=d.issue_id===id?d.depends_on_issue_id:d.depends_on_issue_id===id?d.issue_id:null;if(o&&by.get(o))out.related.push(s(by.get(o)));}
++ }
++ void sum;return out;
++}
++export const isUuid=uuid;
