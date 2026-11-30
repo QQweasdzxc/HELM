@@ -319,7 +319,7 @@ async function runCommand(parsed, client, stdout) {
   }
   const [resource, action, ...operands] = positionals;
   const json = options.json === true;
-  validateOptions(options, ["archived", "json", "help", "project", "status", "title", "description", "priority", "due-date", "start-date", "value", "date", "type", "issue", "label", "body"]);
+  validateOptions(options, ["archived", "json", "help", "project", "status", "title", "description", "priority", "due-date", "start-date", "value", "date", "type", "issue", "label", "body", "name", "content", "file", "if-version"]);
   await client.verifyUser();
 
   if (resource === "project" && action === "list") {
@@ -688,7 +688,7 @@ async function runCommand(parsed, client, stdout) {
     if (matches.length !== 1) throw new TaskctlError(`Label '${label}' must exist exactly once in this task's label catalog.`);
     const attached = details.labels.some((item) => (typeof item === "string" ? item : item.name) === label);
     if (attached === (labelAction === "add")) throw new TaskctlError(`Label '${label}' is already ${attached ? "attached" : "absent"}.`);
-    await taskWrite(client, "update", {
+    await ownerWrite(client, "update", issue.id, {
       p_issue_id: issue.id,
       p_expected_revision: version,
       p_patch: { label: { id: matches[0].id, detach: labelAction === "remove" } },
