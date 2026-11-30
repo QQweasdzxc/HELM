@@ -412,6 +412,15 @@ export async function applyMigration(bundle, client) {
       type: type === "parent" ? "parent" : type,
       related_id: parentId,
     });
+    const relationState = await client.rpc(RPC.taskReads, {});
+    const afterRelation = await loadWorkspace(client);
+    const present = type === "parent"
+      ? afterRelation.issues.some((item) => item.id === childId && item.parent_issue_id === parentId)
+      : requireArray(relationState, "dependencies").some((item) => item.type === type &&
+        (type === "related"
+          ? (item.issue_id === childId && item.depends_on_issue_id === parentId) || (item.issue_id === parentId && item.depends_on_issue_id === childId)
+          : item.issue_id === childId && item.depends_on_issue_id === parentId));
+    if (!present) throw new MigrationError("Relation write returned but was not confirmed. Inspect HELM before resuming.", { exitCode: 1 });
     importedRelations += 1;
   }
 
