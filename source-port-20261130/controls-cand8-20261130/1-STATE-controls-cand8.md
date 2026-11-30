@@ -1,0 +1,6 @@
+# Controls candidate 8 (cand7 relations + comment menu), 2026-11-30. NOT deployed. Mock-tested only.
+Chain: base index-repair-candidate.js 1abe8e45868f7723c5493fc5be7d43314e30f55ef5cb0c2a912c001c9f3874e3 -> delta6.js 0076aee5...a16dd5 (apply-delta with ops-routes.ts + task-ops.ts from controls-cand6/7) -> flip-controls8.mjs (18 anchors, each matched once) = cand8.js 714875ac7e9c75af74eee9214ab70f8244b27434d841c296c4dcf64529b4de15. ESM parse ok. Rollback: base bytes.
+Note: task-ops.ts here is the UNGATED cand6/7 adapter. ops-routes.ts in this dir is the gated-build copy's routes file (same content as cand6/7).
+New vs cand7: enables the comment action menu trigger (Edit comment / Delete comment).
+Mock results (SC=K, 0 page errors): trigger enabled; menu = Edit comment, Delete comment; edit via the ProseMirror editor + Save sends comment_update {comment_id, version:1, content}; mock revision becomes 2, text shows; Delete comment shows "Delete this comment?" dialog, confirm sends comment_delete, comment gone from the page.
+Not tested: real backend, version conflict through the comment UI, comment create (still disabled in both base and cand), any comment on a real task. Not enabled: assignee pickers, project create/readme, copy, labels, upload, recurrence.
