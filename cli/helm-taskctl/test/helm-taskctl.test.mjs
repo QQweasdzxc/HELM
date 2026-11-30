@@ -42,7 +42,7 @@ function harness({ issues = [task], getIssues, onRpc } = {}) {
       const result = await onRpc(name, calls.at(-1).body, calls);
       if (result !== undefined) return response(result);
     }
-    if (name === "ownboard_owner_media_read_20261127_v1") return response({ prefix: "TQ", issues: getIssues ? getIssues() : issues });
+    if (name === "helm_owner_media_read_20261127_v1" && (init.body ? JSON.parse(init.body).p_issue_id : undefined) === null) return response({ prefix: "TQ", issues: getIssues ? getIssues() : issues });
     if (name === "ownboard_owner_display_config_20261126_v1") return response({
       projects: [],
       statuses: ["todo", "in_progress", "done"].map((key) => ({ key })),
