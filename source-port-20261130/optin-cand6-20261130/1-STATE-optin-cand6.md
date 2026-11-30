@@ -1,0 +1,7 @@
+# Opt-in same-origin candidate page for cand6. NOT deployed, nothing uploaded to the site.
+Idea: add two NEW files next to the formal site (cand.html + the candidate entry js). The formal index.html and every formal asset stay untouched; ordinary users never load the candidate. The owner opens cand.html directly, same origin, so the existing owner session/storage is used and no session goes to another origin.
+Local proof (served from a formal-assets copy + cand.html; mocks): only cand6-entry.js is requested (the formal entry is never fetched); archive scenarios A pass; Gantt renders through cand.html (fixed chunk 4024113c...c792, 2 bars, 0 errors); Archived tab count and list correct.
+Preservation harness (pres.mjs) base vs cand6, same mocks: worklog tab text and buttons identical; calendar read rpc identical; media-read rpc identical; issue detail buttons identical; page errors 0 in both; extra rpc in cand6 is helm_task_reads_v1 (archived list read). Comment submit is still disabled in BOTH (known gap, not a regression).
+Notes: GitHub web upload prefixes numeric names, so after uploading the entry the import-map target and the page name must be regenerated from the readback names (make-cand-html.py takes the final paths). Inline script hashes are in the CSP of cand.html only.
+Rollback: delete the two new files (cand.html and the entry); nothing else changed.
+Risk: anyone who has the URL can load it (it still needs login and the owner gate). State this to the user before upload.
