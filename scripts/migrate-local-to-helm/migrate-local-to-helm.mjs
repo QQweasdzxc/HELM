@@ -108,6 +108,10 @@ export function buildMigrationPlan(bundle, existingIssues = []) {
     if (task.project_id != null && !projectIds.has(task.project_id)) {
       throw new MigrationError(`Task '${task.id}' refers to a project missing from the local export.`);
     }
+    if (task.archived_at != null || task.deleted_at != null) {
+      skippedTasks.push(task.id);
+      continue;
+    }
     const key = titleKey(task.title);
     if (seenTitles.has(key)) {
       skippedTasks.push(task.id);
@@ -118,9 +122,12 @@ export function buildMigrationPlan(bundle, existingIssues = []) {
     sourceToTask.set(task.id, task);
   }
 
+  const importedProjectIds = new Set(importTasks.map((task) => task.project_id).filter(Boolean));
   const projectLabels = new Map();
   for (const project of projects) {
-    projectLabels.set(project.id, new Set(parseList(project.labels, `Labels for project '${project.name}'`)));
+    if (importedProjectIds.has(project.id)) {
+      projectLabels.set(project.id, new Set(parseList(project.labels, `Labels for project '${project.name}'`)));
+    }
   }
   for (const task of importTasks) {
     if (task.project_id == null) continue;
@@ -128,7 +135,7 @@ export function buildMigrationPlan(bundle, existingIssues = []) {
     for (const label of parseList(task.labels, `Labels for task '${task.title}'`)) labels.add(label);
   }
 
-  const importComments = comments.filter((comment) => sourceToTask.has(comment.task_id) &&
+  const importComments = comments.filter((comment) => comment.deleted_at == null && sourceToTask.has(comment.task_id) &&
     typeof comment.body === "string" && comment.body.trim());
   const validRelations = new Set(["parent", "blocks", "related"]);
   const importRelations = [];

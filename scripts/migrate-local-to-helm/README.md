@@ -35,11 +35,11 @@ Then run:
 node migrate-local-to-helm.mjs --input /absolute/path/to/taskboard-export --apply
 ```
 
-The importer requires a verified HELM user session. It skips tasks whose trimmed titles already exist, including archived tasks. Unsupported source statuses become `todo`; unsupported priorities become `none`. It creates missing destination projects and labels, and attributes imported comments to the authenticated HELM user. It never deletes data. If an apply stops partway through, inspect HELM before rerunning; already created titles will be skipped.
+The importer requires a verified HELM user session. It skips tasks whose trimmed titles already exist in HELM, along with source tasks already archived or deleted. Unsupported source statuses become `todo`; unsupported priorities become `none`. It creates missing destination projects and labels, and attributes imported comments to the authenticated HELM user. It never deletes data. If an apply stops partway through, inspect HELM before rerunning; already created titles will be skipped.
 
 ## Not covered
 
-Attachments, project readmes, archived state, original authors and assignees, worktree/thread bindings, recurrence, source task identifiers, and other device-specific metadata are not migrated. Relations are imported only when both endpoint tasks are new in the current run. The first dry-run count is based on the export alone; apply additionally checks current HELM titles and skips matches.
+Attachments, project readmes, archived tasks, original authors and assignees, worktree/thread bindings, recurrence, source task identifiers, and other device-specific metadata are not migrated. Relations are imported only when both endpoint tasks are new in the current run. The first dry-run count is based on the export alone; apply additionally checks current HELM titles and skips matches.
 
 ## Tests
 
