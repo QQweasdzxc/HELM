@@ -1,0 +1,401 @@
+/* HELM native 金銀島 (stage51). 投資總覽 read-only + 訂閱與現額 (new zone, per-user RLS tables).
+   Exposes window.__helmInvestOpen(). Quotes offline; cost data only. */
+(function () {
+  if (window.__helmInvest) return; window.__helmInvest = 1;
+  var SB = 'https://lenpbbhwxyyfwgvjcozf.supabase.co';
+  var ANON = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImxlbnBiYmh3eHl5Zndndmpjb3pmIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODAyOTM1ODksImV4cCI6MjA5NTg2OTU4OX0.TAFfLoMC8Tqr4r7nlAtsOke3YcjBIBmr5fN1a6iwSFQ';
+  function esc(v){ return String(v==null?'':v).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+  function fmt(n, d){ if (n==null || n==='' || isNaN(Number(n))) return '—'; return Number(n).toLocaleString('zh-TW', {maximumFractionDigits: d==null?2:d}); }
+  function getSession(){ try { return JSON.parse(localStorage.getItem('zhuge_ai_os_session_v1')||'null'); } catch(e){ return null; } }
+  async function accessToken(){
+    var s = getSession();
+    if (s && s.access_token && s.expires_at && Date.now() < s.expires_at - 60000) return s.access_token;
+    if (s && s.refresh_token) {
+      try {
+        var r = await fetch(SB + '/auth/v1/token?grant_type=refresh_token', {method:'POST', headers:{'Content-Type':'application/json', apikey:ANON}, body:JSON.stringify({refresh_token:s.refresh_token})});
+        if (r.ok) { var j = await r.json(); s.access_token=j.access_token; s.refresh_token=j.refresh_token||s.refresh_token; s.expires_at=Date.now()+(j.expires_in||3600)*1000; try{localStorage.setItem('zhuge_ai_os_session_v1', JSON.stringify(s));}catch(e){} return s.access_token; }
+      } catch(e){}
+    }
+    return (s && s.access_token) || '';
+  }
+  async function q(path){
+    var tok = await accessToken();
+    var r = await fetch(SB + '/rest/v1/' + path, {headers:{apikey:ANON, Authorization:'Bearer '+(tok||ANON)}});
+    if (r.status === 401 || r.status === 403) throw new Error('登入授權已過期，請開啟一次舊站或重新登入後再試。');
+    if (!r.ok) throw new Error('讀取失敗（HTTP ' + r.status + '）');
+    return r.json();
+  }
+
+  async function rest(path, method, payload){
+    var tok = await accessToken();
+    var opt = {method:method, headers:{apikey:ANON, Authorization:'Bearer '+(tok||ANON), 'Content-Type':'application/json', Prefer:'return=representation'}};
+    if (payload !== undefined) opt.body = JSON.stringify(payload);
+    var r = await fetch(SB + '/rest/v1/' + path, opt);
+    if (r.status === 401 || r.status === 403) throw new Error('登入授權已過期，請開啟一次舊站或重新登入後再試。');
+    if (!r.ok) { var t = await r.text(); throw new Error('寫入失敗（HTTP ' + r.status + '）' + t.slice(0,120)); }
+    var txt = await r.text();
+    return txt ? JSON.parse(txt) : null;
+  }
+  async function rpc(name, payload){
+    var tok = await accessToken();
+    var r = await fetch(SB + '/rest/v1/rpc/' + name, {method:'POST', headers:{apikey:ANON, Authorization:'Bearer '+(tok||ANON), 'Content-Type':'application/json'}, body:JSON.stringify(payload||{})});
+    if (!r.ok) { var t = await r.text(); throw new Error('操作失敗（HTTP ' + r.status + '）' + t.slice(0,120)); }
+    return r.json();
+  }
+  function todayTW(){ return new Date().toLocaleDateString('en-CA', {timeZone:'Asia/Taipei'}); }
+  function daysUntil(dateStr){ var t = todayTW(); return Math.round((new Date(dateStr+'T00:00:00') - new Date(t+'T00:00:00')) / 86400000); }
+  function addMonths(dateStr, n){
+    var p = dateStr.split('-');
+    var d = new Date(Number(p[0]), Number(p[1]) - 1 + n, Number(p[2]));
+    if (d.getDate() < Number(p[2])) d.setDate(0);
+    return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
+  }
+
+  function card(label, value, note){
+    return '<div class="hi-card"><small>'+esc(label)+'</small><b>'+esc(value)+'</b>'+(note?'<span>'+esc(note)+'</span>':'')+'</div>';
+  }
+  function table(heads, rows){
+    return '<div class="hi-table-wrap"><table class="hi-table"><thead><tr>'+heads.map(function(h){return '<th>'+esc(h)+'</th>';}).join('')+'</tr></thead><tbody>'+
+      (rows.length ? rows.join('') : '<tr><td colspan="'+heads.length+'" class="hi-empty">目前沒有資料</td></tr>') +
+      '</tbody></table></div>';
+  }
+  function tds(vals){ return '<tr>'+vals.map(function(v){ return '<td>'+v+'</td>'; }).join('')+'</tr>'; }
+
+  async function load(root){
+    var status = root.querySelector('[data-hi-status]');
+    status.textContent = '讀取中…';
+    try {
+      var pos = await q('investment_current_positions_view?select=symbol,name,market,asset_type,quantity,avg_cost,invested_cost,realized_pnl,currency,position_status&order=market,symbol');
+      var recv = await q('investment_receivables?select=amount,currency,counterparty,reason,occurred_on,status,task_ref,note&order=occurred_on.desc');
+      var tx = await q('transactions?select=trade_date,trade_type,symbol,name,quantity,price,net_amount,currency&order=trade_date.desc,created_at.desc&limit=20');
+      render(root, pos, recv, tx);
+      status.textContent = '已更新 · ' + new Date().toLocaleTimeString('zh-TW', {hour:'2-digit', minute:'2-digit'});
+    } catch (e) { status.textContent = e.message || '讀取失敗'; }
+  }
+
+  function render(root, pos, recv, tx){
+    var cur = pos.filter(function(p){ return p.position_status === 'current' && Number(p.quantity) > 0; });
+    var sum = {};
+    cur.forEach(function(p){ var c = p.currency || '?'; sum[c] = (sum[c]||0) + Number(p.invested_cost||0); });
+    var realized = {};
+    pos.forEach(function(p){ var c = p.currency || '?'; realized[c] = (realized[c]||0) + Number(p.realized_pnl||0); });
+    var COLLECTED = {'received':1,'collected':1,'已收':1};
+    function statusLabel(v){ var k=String(v||'').toLowerCase(); if(COLLECTED[k]||COLLECTED[v]) return '已收'; if(k==='pending'||v==='待收') return '待收'; return v||'—'; }
+    var pend = recv.filter(function(r){ return !COLLECTED[String(r.status||'').toLowerCase()] && !COLLECTED[r.status]; });
+    var pendSum = {};
+    pend.forEach(function(r){ var c = r.currency || 'TWD'; pendSum[c] = (pendSum[c]||0) + Number(r.amount||0); });
+    function money(map){ var ks = Object.keys(map); if (!ks.length) return '—'; return ks.map(function(k){ return fmt(map[k],0)+' '+k; }).join(' · '); }
+
+    var holdRows = cur.map(function(p){
+      return tds([
+        '<b>'+esc(p.name||p.symbol)+'</b><br><small class="hi-dim">'+esc(p.symbol)+' · '+esc(p.market||'')+'</small>',
+        fmt(p.quantity,0),
+        fmt(p.avg_cost),
+        fmt(p.invested_cost,0)+' '+esc(p.currency||''),
+        fmt(p.realized_pnl,0)
+      ]);
+    });
+    var recvRows = recv.map(function(r){
+      return tds([
+        '<b>'+esc(r.counterparty||'—')+'</b><br><small class="hi-dim">'+esc(r.reason||'')+'</small>',
+        fmt(r.amount,0)+' '+esc(r.currency||'TWD'),
+        esc(r.occurred_on||'—'),
+        esc(statusLabel(r.status)),
+        r.task_ref ? '<small class="hi-dim">'+esc(r.task_ref)+'</small>' : '—'
+      ]);
+    });
+    var txRows = tx.map(function(t){
+      return tds([
+        esc(t.trade_date||'—'),
+        esc(t.trade_type||'—'),
+        '<b>'+esc(t.name||t.symbol)+'</b> <small class="hi-dim">'+esc(t.symbol||'')+'</small>',
+        fmt(t.quantity,0),
+        fmt(t.price),
+        fmt(t.net_amount,0)+' '+esc(t.currency||'')
+      ]);
+    });
+
+    root.querySelector('[data-hi-main]').innerHTML =
+      '<div class="hi-note">唯讀 · 行情來源目前離線，以下為成本與帳面資料，不含即時市值。</div>'+
+      '<div class="hi-cards">'+
+        card('在手持股', cur.length + ' 檔', '')+
+        card('全部投入成本', money(sum), '依幣別分開，不換匯')+
+        card('已實現損益', money(realized), '自持股基準起')+
+        card('待收應收款', pend.length + ' 筆', money(pendSum))+
+      '</div>'+
+      '<h3>持股（在手）</h3>'+ table(['名稱','股數','平均成本','投入成本','已實現損益'], holdRows)+
+      '<h3>應收款</h3>'+ table(['對象／事由','金額','日期','狀態','關聯任務'], recvRows)+
+      '<h3>最近交易（20 筆）</h3>'+ table(['日期','類型','名稱','股數','價格','淨額'], txRows);
+  }
+
+
+  /* ---- 訂閱與現額 (third zone) ---- */
+  var SZ = {subs:[], cards:[], balances:{}, events:[], ledgerFor:null, editing:null, formOpen:false, cardFormOpen:false, busy:false};
+
+  function badge(days){
+    if (days < 0) return '<span class="sz-badge sz-red">已過期 '+(-days)+' 天</span>';
+    if (days <= 7) return '<span class="sz-badge sz-red">還剩 '+days+' 天</span>';
+    if (days <= 30) return '<span class="sz-badge sz-orange">還剩 '+days+' 天</span>';
+    return '<span class="sz-badge sz-green">還剩 '+days+' 天</span>';
+  }
+  function cardName(id){ var c = SZ.cards.find(function(x){return x.id===id;}); return c ? c.name : ''; }
+
+  function topupInfo(card){
+    var linked = SZ.subs.filter(function(s){ return s.pay_method==='gift_card' && s.gift_card_id===card.id && s.active; });
+    var B = Number(SZ.balances[card.id]||0);
+    var burn = linked.filter(function(s){return s.cycle==='monthly';}).reduce(function(a,s){return a+Number(s.amount||0);},0);
+    var events = [];
+    linked.forEach(function(s){
+      var step = s.cycle==='yearly' ? 12 : 1;
+      for (var i=0;i<24;i+=step) events.push({date: addMonths(s.next_renewal_on, i), amount: Number(s.amount||0)});
+    });
+    events.sort(function(a,b){ return a.date < b.date ? -1 : 1; });
+    var cum = 0, firstShort = null, coveredUntil = null;
+    for (var j=0;j<events.length;j++){
+      cum += events[j].amount;
+      if (cum <= B) coveredUntil = events[j].date;
+      else { firstShort = {date: events[j].date, short: cum - B}; break; }
+    }
+    return {balance:B, burn:burn, linkedCount:linked.length, coveredUntil:coveredUntil, firstShort:firstShort};
+  }
+
+  function ledgerHtml(cardId){
+    var rows = SZ.events.filter(function(ev){return ev.gift_card_id===cardId;}).slice(0,10).map(function(ev){
+      var sign = ev.kind==='topup' ? '+' : '\u2212';
+      var extra = [];
+      if (ev.paid_amount != null) extra.push('\u5be6\u4ed8 '+fmt(ev.paid_amount,0)+' '+esc(ev.paid_currency||'TWD'));
+      if (ev.reference) extra.push(esc(ev.reference));
+      if (ev.note) extra.push(esc(ev.note));
+      return '<tr><td>'+esc(ev.occurred_on)+'</td><td>'+(ev.kind==='topup'?'\u5132\u503c':'\u6263\u6b3e')+'</td><td>'+sign+fmt(Math.abs(ev.amount),0)+'</td><td><small class="hi-dim">'+extra.join(' \u00b7 ')+'</small></td></tr>';
+    });
+    if (!rows.length) return '<p class="hi-dim">\u5c1a\u7121\u7d00\u9304</p>';
+    return '<table class="hi-table sz-ledger"><thead><tr><th>\u65e5\u671f</th><th>\u884c\u70ba</th><th>\u9ede\u6578</th><th>\u5099\u8a3b</th></tr></thead><tbody>'+rows.join('')+'</tbody></table>';
+  }
+
+  function renderSubs(root){
+    var today = todayTW();
+    var act = SZ.subs.filter(function(s){return s.active;});
+    var expired = act.filter(function(s){return daysUntil(s.next_renewal_on)<0;}).length;
+    var soon = act.filter(function(s){var d=daysUntil(s.next_renewal_on);return d>=0&&d<=30;}).length;
+    var safe = act.filter(function(s){return daysUntil(s.next_renewal_on)>30;}).length;
+
+    var rows = act.map(function(s){
+      var d = daysUntil(s.next_renewal_on);
+      var pay = s.pay_method==='gift_card' ? ('禮物卡'+(cardName(s.gift_card_id)?' · '+esc(cardName(s.gift_card_id)):'')) : '現金';
+      return '<tr>'+
+        '<td><b>'+esc(s.name)+'</b>'+(s.category?'<br><small class="hi-dim">'+esc(s.category)+'</small>':'')+'</td>'+
+        '<td>'+fmt(s.amount,0)+' '+esc(s.currency)+'<br><small class="hi-dim">'+(s.cycle==='yearly'?'年繳':'月繳')+'</small></td>'+
+        '<td>'+esc(s.next_renewal_on)+'</td>'+
+        '<td>'+badge(d)+'</td>'+
+        '<td>'+esc(s.owner||'我')+'</td>'+
+        '<td><small class="hi-dim">'+pay+'</small></td>'+
+        '<td class="sz-acts"><button type="button" data-sz-deduct="'+s.id+'">記一次扣款</button><button type="button" data-sz-edit="'+s.id+'">編輯</button></td>'+
+      '</tr>';
+    });
+
+    var cardsHtml = SZ.cards.filter(function(c){return c.active;}).map(function(c){
+      var info = topupInfo(c);
+      var cover = info.linkedCount===0 ? '尚未連結訂閱' :
+        (info.firstShort ? '可用到 '+(info.coveredUntil?info.coveredUntil.slice(0,7):'（不足一期）')+' · <b class="sz-warn">建議 '+info.firstShort.date+' 前儲值 '+fmt(info.firstShort.short,0)+' '+esc(c.currency)+'</b>'
+                         : '未來 24 個月內現額足夠');
+      return '<div class="sz-card"><div class="sz-card-head"><b>'+esc(c.name)+'</b><span>'+esc(c.currency)+'</span></div>'+
+        ((c.card_type||c.region||c.purchase_account)?'<div class="sz-card-sub">'+[c.card_type,c.region,c.purchase_account].filter(Boolean).map(esc).join(' · ')+'</div>':'')+
+        '<div class="sz-card-bal">現額 <b>'+fmt(info.balance,0)+'</b></div>'+
+        '<div class="sz-card-sub">每月固定扣款 '+fmt(info.burn,0)+' · 連結訂閱 '+info.linkedCount+' 個</div>'+
+        '<div class="sz-card-sub">'+cover+'</div>'+
+        '<div class="sz-card-acts"><input type="number" min="1" step="1" placeholder="儲值點數" data-sz-topup-amt="'+c.id+'">'+
+        '<input type="number" min="0" step="1" placeholder="實付台幣（可留空）" data-sz-topup-paid="'+c.id+'">'+
+        '<input type="text" placeholder="來源／單號（可留空）" data-sz-topup-src="'+c.id+'"><button type="button" data-sz-topup="'+c.id+'">儲值</button></div>'+
+        '<div class="sz-card-acts"><button type="button" data-sz-ledger="'+c.id+'">'+(SZ.ledgerFor===c.id?'收合明細':'明細')+'</button></div>'+
+        (SZ.ledgerFor===c.id?ledgerHtml(c.id):'')+
+      '</div>';
+    });
+
+    var cardOpts = SZ.cards.filter(function(c){return c.active;}).map(function(c){ return '<option value="'+c.id+'">'+esc(c.name)+'</option>'; }).join('');
+    var e = SZ.editing || {};
+    var formHtml = SZ.formOpen ? '<div class="sz-form"><h4>'+(SZ.editing?'編輯訂閱':'新增訂閱')+'</h4>'+
+      '<div class="sz-grid">'+
+      '<label>名稱<input data-szf="name" value="'+esc(e.name||'')+'"></label>'+
+      '<label>分類<input data-szf="category" value="'+esc(e.category||'')+'"></label>'+
+      '<label>金額<input type="number" min="0" step="1" data-szf="amount" value="'+(e.amount!=null?e.amount:'')+'"></label>'+
+      '<label>幣別<input data-szf="currency" value="'+esc(e.currency||'TWD')+'"></label>'+
+      '<label>週期<select data-szf="cycle"><option value="monthly"'+(e.cycle!=='yearly'?' selected':'')+'>月繳</option><option value="yearly"'+(e.cycle==='yearly'?' selected':'')+'>年繳</option></select></label>'+
+      '<label>下次續訂日<input type="date" data-szf="next_renewal_on" value="'+esc(e.next_renewal_on||today)+'"></label>'+
+      '<label>付款方式<select data-szf="pay_method"><option value="cash"'+(e.pay_method!=='gift_card'?' selected':'')+'>現金</option><option value="gift_card"'+(e.pay_method==='gift_card'?' selected':'')+'>禮物卡</option></select></label>'+
+      '<label>禮物卡<select data-szf="gift_card_id"><option value="">（選擇卡片）</option>'+cardOpts+'</select></label>'+
+      '<label>持有者<input data-szf="owner" value="'+esc(e.owner||'我')+'"></label>'+
+      '<label>備註<input data-szf="note" value="'+esc(e.note||'')+'"></label>'+
+      '</div><div class="sz-form-acts"><button type="button" data-sz-save>'+(SZ.editing?'儲存':'新增')+'</button>'+(SZ.editing?'<button type="button" data-sz-deact>停用</button>':'')+'<button type="button" data-sz-cancel>取消</button></div></div>' : '';
+
+    var cardFormHtml = SZ.cardFormOpen ? '<div class="sz-form"><h4>新增禮物卡</h4><div class="sz-grid">'+
+      '<label>卡片名稱<input data-szc="name"></label><label>幣別<input data-szc="currency" value="TWD"></label>'+
+      '<label>類型<input data-szc="card_type" placeholder="例：Apple Gift Card"></label><label>地區<input data-szc="region" placeholder="例：土耳其"></label><label>購買帳號<input data-szc="purchase_account"></label>'+
+      '</div><div class="sz-form-acts"><button type="button" data-sz-card-save>新增</button><button type="button" data-sz-card-cancel>取消</button></div></div>' : '';
+
+    return '<div class="hi-note">訂閱提醒與禮物卡現額 · 資料只存在你自己的帳號下</div>'+
+      '<div class="hi-cards sz-tiles">'+
+        '<div class="hi-card sz-t-red"><small>已過期</small><b>'+expired+'</b></div>'+
+        '<div class="hi-card sz-t-orange"><small>即將到期（30 天內）</small><b>'+soon+'</b></div>'+
+        '<div class="hi-card sz-t-green"><small>安全</small><b>'+safe+'</b></div>'+
+      '</div>'+
+      '<div class="sz-toolbar"><button type="button" data-sz-add>＋ 新增訂閱</button><button type="button" data-sz-card-add>＋ 新增禮物卡</button></div>'+
+      formHtml + cardFormHtml +
+      '<h3>訂閱</h3>'+ table(['名稱','金額','續訂日','狀態','持有者','付款','操作'], rows) +
+      '<h3>禮物卡現額</h3>'+ (cardsHtml.length ? '<div class="sz-cards">'+cardsHtml.join('')+'</div>' : '<p class="hi-dim">還沒有禮物卡。點「＋ 新增禮物卡」建立，再把用卡扣款的訂閱連過來。</p>');
+  }
+
+  function bindSubs(root){
+    function on(sel, fn){ Array.prototype.forEach.call(root.querySelectorAll(sel), function(el){ el.addEventListener('click', function(ev){ fn(el, ev); }); }); }
+    on('[data-sz-add]', function(){ SZ.editing=null; SZ.formOpen=true; paint(root); });
+    on('[data-sz-cancel]', function(){ SZ.formOpen=false; SZ.editing=null; paint(root); });
+    on('[data-sz-card-add]', function(){ SZ.cardFormOpen=true; paint(root); });
+    on('[data-sz-card-cancel]', function(){ SZ.cardFormOpen=false; paint(root); });
+    on('[data-sz-edit]', function(el){
+      var s = SZ.subs.find(function(x){return x.id===el.getAttribute('data-sz-edit');});
+      if (s) { SZ.editing=s; SZ.formOpen=true; paint(root); }
+    });
+    on('[data-sz-save]', function(){
+      var f = {}; Array.prototype.forEach.call(root.querySelectorAll('[data-szf]'), function(i){ f[i.getAttribute('data-szf')] = i.value; });
+      if (!f.name || !f.amount || !f.next_renewal_on) { alert('名稱、金額、續訂日必填'); return; }
+      var payload = {name:f.name, category:f.category||'', amount:Number(f.amount), currency:(f.currency||'TWD').toUpperCase(), cycle:f.cycle, next_renewal_on:f.next_renewal_on, pay_method:f.pay_method, gift_card_id:f.pay_method==='gift_card'?(f.gift_card_id||null):null, owner:f.owner||'我', note:f.note||''};
+      (SZ.editing
+        ? rest('investment_subscriptions?id=eq.'+SZ.editing.id, 'PATCH', payload)
+        : rest('investment_subscriptions', 'POST', payload)
+      ).then(function(){ SZ.formOpen=false; SZ.editing=null; return loadSubs(root); })
+       .catch(function(err){ alert(err.message); });
+    });
+    on('[data-sz-deact]', function(){
+      if (!SZ.editing || !confirm('停用「'+SZ.editing.name+'」？（不會刪除，只是不再顯示）')) return;
+      rest('investment_subscriptions?id=eq.'+SZ.editing.id, 'PATCH', {active:false, updated_at:new Date().toISOString()})
+        .then(function(){ SZ.formOpen=false; SZ.editing=null; return loadSubs(root); })
+        .catch(function(err){ alert(err.message); });
+    });
+    on('[data-sz-card-save]', function(){
+      var f = {}; Array.prototype.forEach.call(root.querySelectorAll('[data-szc]'), function(i){ f[i.getAttribute('data-szc')] = i.value; });
+      if (!f.name) { alert('卡片名稱必填'); return; }
+      rest('investment_gift_cards', 'POST', {name:f.name, currency:(f.currency||'TWD').toUpperCase(), card_type:f.card_type||'', region:f.region||'', purchase_account:f.purchase_account||''})
+        .then(function(){ SZ.cardFormOpen=false; return loadSubs(root); })
+        .catch(function(err){ alert(err.message); });
+    });
+    on('[data-sz-topup]', function(el){
+      var id = el.getAttribute('data-sz-topup');
+      var amt = Number(root.querySelector('[data-sz-topup-amt="'+id+'"]').value);
+      if (!amt || amt <= 0) { alert('請輸入儲值點數'); return; }
+      var paidRaw = root.querySelector('[data-sz-topup-paid="'+id+'"]').value;
+      var srcRaw = root.querySelector('[data-sz-topup-src="'+id+'"]').value.trim();
+      var payload = {gift_card_id:id, kind:'topup', amount:amt, occurred_on:todayTW()};
+      if (paidRaw) { payload.paid_amount = Number(paidRaw); payload.paid_currency = 'TWD'; }
+      if (srcRaw) payload.reference = srcRaw;
+      rest('investment_gift_card_events', 'POST', payload)
+        .then(function(){ return loadSubs(root); })
+        .catch(function(err){ alert(err.message); });
+    });
+    on('[data-sz-ledger]', function(el){
+      var id = el.getAttribute('data-sz-ledger');
+      SZ.ledgerFor = (SZ.ledgerFor===id) ? null : id;
+      paint(root);
+    });
+    on('[data-sz-deduct]', function(el){
+      var s = SZ.subs.find(function(x){return x.id===el.getAttribute('data-sz-deduct');});
+      if (!s) return;
+      if (!confirm('記一次扣款：'+s.name+' '+s.amount+' '+s.currency+'？續訂日會自動推到下一期'+(s.pay_method==='gift_card'?'，並從禮物卡現額扣除':'')+'。')) return;
+      el.disabled = true;
+      rpc('subscription_record_deduction', {p_subscription_id:s.id, p_occurred_on:todayTW(), p_idempotency_key:(crypto.randomUUID?crypto.randomUUID():String(Date.now())+'-'+Math.random())})
+        .then(function(){ return loadSubs(root); })
+        .catch(function(err){ el.disabled=false; alert(err.message); });
+    });
+  }
+
+  async function loadSubs(root){
+    var status = root.querySelector('[data-hi-status]');
+    status.textContent = '讀取中…';
+    try {
+      SZ.subs = await q('investment_subscriptions?select=*&order=next_renewal_on');
+      SZ.cards = await q('investment_gift_cards?select=*&order=created_at');
+      var bals = await q('investment_gift_card_balances?select=gift_card_id,balance');
+      SZ.balances = {}; (bals||[]).forEach(function(b){ SZ.balances[b.gift_card_id] = b.balance; });
+      SZ.events = await q('investment_gift_card_events?select=gift_card_id,kind,amount,occurred_on,paid_amount,paid_currency,reference,note&order=occurred_on.desc,created_at.desc&limit=300');
+      paint(root);
+      status.textContent = '已更新 · ' + new Date().toLocaleTimeString('zh-TW', {hour:'2-digit', minute:'2-digit'});
+    } catch (e) { status.textContent = e.message || '讀取失敗'; }
+  }
+
+  function paint(root){
+    root.querySelector('[data-hi-main]').innerHTML = renderSubs(root);
+    bindSubs(root);
+  }
+
+  function ensureStyle(){
+    if (document.getElementById('helm-invest-style')) return;
+    var st = document.createElement('style');
+    st.id = 'helm-invest-style';
+    st.textContent = ''
+      + '#helm-invest-overlay{position:fixed;inset:0;z-index:90000;background:#04121a;color:#cfeef7;display:flex;flex-direction:column;font-family:inherit}'
+      + '#helm-invest-overlay .hi-head{display:flex;align-items:center;gap:12px;padding:12px 18px;border-bottom:1px solid rgba(63,217,255,.35)}'
+      + '#helm-invest-overlay .hi-head h2{margin:0;font-size:18px;color:#3fd9ff;flex:1}'
+      + '#helm-invest-overlay .hi-status{font-size:12px;opacity:.75}'
+      + '#helm-invest-overlay .hi-close{background:none;border:1px solid rgba(63,217,255,.5);color:#bfefff;border-radius:6px;padding:6px 14px;cursor:pointer;font-size:14px}'
+      + '#helm-invest-overlay .hi-close:hover{background:rgba(63,217,255,.12)}'
+      + '#helm-invest-overlay [data-hi-main]{flex:1;overflow:auto;padding:14px 18px 40px}'
+      + '#helm-invest-overlay .hi-note{font-size:12px;opacity:.65;margin-bottom:10px}'
+      + '#helm-invest-overlay .hi-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;margin-bottom:16px}'
+      + '#helm-invest-overlay .hi-card{background:#0b2230;border:1px solid rgba(63,217,255,.3);border-radius:10px;padding:12px 14px;display:flex;flex-direction:column;gap:4px}'
+      + '#helm-invest-overlay .hi-card small{font-size:12px;opacity:.7}'
+      + '#helm-invest-overlay .hi-card b{font-size:18px;color:#3fd9ff}'
+      + '#helm-invest-overlay .hi-card span{font-size:11px;opacity:.6}'
+      + '#helm-invest-overlay h3{color:#3fd9ff;font-size:15px;margin:18px 0 8px}'
+      + '#helm-invest-overlay .hi-table-wrap{overflow:auto;border:1px solid rgba(63,217,255,.25);border-radius:8px}'
+      + '#helm-invest-overlay .hi-table{border-collapse:collapse;width:100%;font-size:13px}'
+      + '#helm-invest-overlay .hi-table th{position:sticky;top:0;background:#0b2230;color:#3fd9ff;text-align:left;padding:8px 10px;border-bottom:1px solid rgba(63,217,255,.35);white-space:nowrap}'
+      + '#helm-invest-overlay .hi-table td{padding:7px 10px;border-bottom:1px solid rgba(63,217,255,.12);vertical-align:top}'
+      + '#helm-invest-overlay .hi-table tr:hover td{background:rgba(63,217,255,.06)}'
+      + '#helm-invest-overlay .hi-dim{opacity:.6}'
+      + '#helm-invest-overlay .hi-empty{text-align:center;opacity:.6;padding:18px}'
+      + '#helm-invest-overlay .hi-tabs{display:flex;gap:8px;padding:0 18px 10px}'
+      + '#helm-invest-overlay .hi-tabs button{background:none;border:1px solid rgba(63,217,255,.4);color:#bfefff;border-radius:6px;padding:6px 14px;cursor:pointer;font-size:13px}'
+      + '#helm-invest-overlay .hi-tabs button.on{background:rgba(63,217,255,.15);border-color:#3fd9ff;color:#3fd9ff}'
+      + '#helm-invest-overlay .sz-t-red b{color:#ff5f56}'+ '#helm-invest-overlay .sz-t-orange b{color:#f5a623}'+ '#helm-invest-overlay .sz-t-green b{color:#3ddc84}'
+      + '#helm-invest-overlay .sz-badge{display:inline-block;border-radius:10px;padding:2px 10px;font-size:12px;white-space:nowrap}'
+      + '#helm-invest-overlay .sz-red{background:rgba(255,95,86,.18);color:#ff8f88}'
+      + '#helm-invest-overlay .sz-orange{background:rgba(245,166,35,.15);color:#f5bd62}'
+      + '#helm-invest-overlay .sz-green{background:rgba(61,220,132,.15);color:#5fe3a1}'
+      + '#helm-invest-overlay .sz-toolbar{display:flex;gap:8px;margin-bottom:10px}'
+      + '#helm-invest-overlay .sz-toolbar button,#helm-invest-overlay .sz-acts button,#helm-invest-overlay .sz-form-acts button,#helm-invest-overlay .sz-card-acts button{background:#0b2230;border:1px solid rgba(63,217,255,.5);color:#bfefff;border-radius:6px;padding:6px 12px;cursor:pointer;font-size:12px}'
+      + '#helm-invest-overlay .sz-acts button{margin-right:6px}'
+      + '#helm-invest-overlay .sz-form{background:#0b2230;border:1px solid rgba(63,217,255,.35);border-radius:10px;padding:14px;margin-bottom:14px}'
+      + '#helm-invest-overlay .sz-form h4{margin:0 0 10px;color:#3fd9ff;font-size:14px}'
+      + '#helm-invest-overlay .sz-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:8px}'
+      + '#helm-invest-overlay .sz-grid label{display:flex;flex-direction:column;gap:4px;font-size:12px;opacity:.9}'
+      + '#helm-invest-overlay .sz-grid input,#helm-invest-overlay .sz-grid select{background:#04121a;border:1px solid rgba(63,217,255,.35);color:#cfeef7;border-radius:6px;padding:7px 9px;font-size:13px}'
+      + '#helm-invest-overlay .sz-form-acts{display:flex;gap:8px;margin-top:12px}'
+      + '#helm-invest-overlay .sz-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px}'
+      + '#helm-invest-overlay .sz-card{background:#0b2230;border:1px solid rgba(63,217,255,.3);border-radius:10px;padding:12px 14px}'
+      + '#helm-invest-overlay .sz-card-head{display:flex;justify-content:space-between;font-size:14px}'
+      + '#helm-invest-overlay .sz-card-bal{margin:6px 0;font-size:13px}#helm-invest-overlay .sz-card-bal b{color:#3fd9ff;font-size:17px}'
+      + '#helm-invest-overlay .sz-card-sub{font-size:12px;opacity:.75;margin:2px 0}'
+      + '#helm-invest-overlay .sz-warn{color:#f5a623}'
+      + '#helm-invest-overlay .sz-card-acts{display:flex;gap:6px;margin-top:8px}'
+      + '#helm-invest-overlay .sz-ledger{margin-top:8px}'
+      + '#helm-invest-overlay .sz-card-acts input{width:110px;background:#04121a;border:1px solid rgba(63,217,255,.35);color:#cfeef7;border-radius:6px;padding:6px 8px;font-size:13px}';
+    (document.head||document.documentElement).appendChild(st);
+  }
+
+  window.__helmInvestOpen = function () {
+    ensureStyle();
+    var old = document.getElementById('helm-invest-overlay');
+    if (old) old.remove();
+    var root = document.createElement('div');
+    root.id = 'helm-invest-overlay';
+    root.innerHTML = '<div class="hi-head"><h2>金銀島 · 投資與應收</h2><span class="hi-status" data-hi-status></span><button type="button" class="hi-close" data-hi-close>✕ 關閉</button></div><div class="hi-tabs"><button type="button" data-hi-tab="overview" class="on">投資總覽</button><button type="button" data-hi-tab="subs">訂閱與現額</button></div><div data-hi-main></div>';
+    document.body.appendChild(root);
+    root.querySelector('[data-hi-close]').addEventListener('click', function(){ root.remove(); });
+    root.addEventListener('keydown', function(e){ if (e.key === 'Escape') root.remove(); });
+    Array.prototype.forEach.call(root.querySelectorAll('[data-hi-tab]'), function(btn){
+      btn.addEventListener('click', function(){
+        Array.prototype.forEach.call(root.querySelectorAll('[data-hi-tab]'), function(b){ b.classList.toggle('on', b===btn); });
+        if (btn.getAttribute('data-hi-tab') === 'subs') loadSubs(root); else load(root);
+      });
+    });
+    if (location.hash === '#subs') { root.querySelector('[data-hi-tab=subs]').click(); } else { load(root); }
+  };
+})();
