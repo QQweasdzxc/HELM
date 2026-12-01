@@ -71,6 +71,12 @@ dialog,[role=dialog]{border:1px solid #19e3ff88;box-shadow:0 0 36px #19e3ff40,0 
 button[aria-selected=true],[role=tab][aria-selected=true]{border-color:#ff8a1f !important;box-shadow:0 0 12px #ff8a1f77 !important;}
 dialog,[role=dialog]{border:1px solid #ff8a1f99 !important;box-shadow:0 0 36px #ff8a1f40,0 0 24px #19e3ff30,0 24px 64px #000c !important;}
 input:focus,textarea:focus,select:focus,button:focus-visible{border-color:#ff8a1f !important;box-shadow:0 0 10px #ff8a1faa !important;}
+
+/* stage45 nav: single-line rows, width follows the longest name; AI group hidden (nav only) */
+details.helm-projects[data-project-group=ai]{display:none !important;}
+.tf-nav{width:max-content !important;min-width:228px;max-width:min(360px,82vw);}
+.tf-nav .helm-project-link span,.tf-nav .helm-project-link{white-space:nowrap;}
+.tf-nav .helm-project-link span{overflow:hidden;text-overflow:ellipsis;min-width:0;}
 `;
   var s = document.createElement('style'); s.id = 'helm-tron-css'; s.textContent = css;
   (document.head || document.documentElement).appendChild(s);
