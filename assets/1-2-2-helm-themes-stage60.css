@@ -172,7 +172,7 @@ html[data-helm-theme="christmas"] {
   background: radial-gradient(ellipse at 50% 45%, transparent 58%, rgba(227,160,60,0.10) 82%, rgba(227,140,50,0.22) 100%);
 }
 .helm-xmas-snow { left: 0; top: 0; z-index: 46; }
-.helm-xmas-lights { left: 0; right: 0; top: 0; height: 24px; z-index: 47; }
+.helm-xmas-lights { left: 0; right: 0; top: 0; height: 24px; z-index: 2001; }
 .helm-xmas-lights::before {
   content: ""; position: absolute; left: 0; right: 0; top: 2px; height: 1px;
   background: linear-gradient(90deg, transparent, #6b5a2e 6%, #6b5a2e 94%, transparent);
