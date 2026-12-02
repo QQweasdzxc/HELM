@@ -1,14 +1,3 @@
-/* stage61: 語言偏好。使用者在「外觀」面板選過就用他的選擇(helm.lang = zh-TW 或 en),沒選過就跟瀏覽器語系。 */
-var HELM_NATIVE_LANG = (navigator.language || 'en');
-var HELM_LANG_PREF = null;
-try { HELM_LANG_PREF = localStorage.getItem('helm.lang'); } catch (_) {}
-if (HELM_LANG_PREF !== 'zh-TW' && HELM_LANG_PREF !== 'en') HELM_LANG_PREF = null;
-if (HELM_LANG_PREF) {
-  try {
-    Object.defineProperty(navigator, 'language', { get: function () { return HELM_LANG_PREF; }, configurable: true });
-    Object.defineProperty(navigator, 'languages', { get: function () { return HELM_LANG_PREF === 'zh-TW' ? ['zh-TW', 'zh'] : ['en']; }, configurable: true });
-  } catch (_) {}
-}
 /* HELM theme system (stage60). Loads before helm-tron-stage48a.
    - Applies the per-device theme (localStorage "helm.theme": tron | harbor | night | bridge; default tron).
    - Non-tron themes neutralize the TRON skin by pre-setting window.__helmTron (stage48a exits early).
@@ -201,30 +190,6 @@ if (HELM_LANG_PREF) {
           location.reload();
         });
         panel.appendChild(b);
-      });
-
-
-      var effZh = /^zh/i.test(HELM_LANG_PREF || HELM_NATIVE_LANG);
-      var lh = document.createElement('h2');
-      lh.textContent = '語言 Language';
-      panel.appendChild(lh);
-      [['zh-TW', '繁體中文', '固定使用繁體中文'], ['en', 'English', 'Always use English'], [null, '跟隨瀏覽器 Auto', '依這台裝置的瀏覽器語言決定']].forEach(function (o) {
-        var lb = document.createElement('button');
-        lb.type = 'button';
-        lb.className = 'helm-theme-option helm-lang-option';
-        lb.setAttribute('role', 'menuitemradio');
-        var on = (o[0] === HELM_LANG_PREF);
-        lb.setAttribute('aria-pressed', on ? 'true' : 'false');
-        var ln = document.createElement('b');
-        ln.textContent = o[1] + (on ? ' · 使用中' : (o[0] === null ? '' : ''));
-        var ld = document.createElement('span');
-        ld.textContent = o[2] + (o[0] === null ? '(目前:' + (/^zh/i.test(HELM_NATIVE_LANG) ? '繁體中文' : 'English') + ')' : '');
-        lb.appendChild(ln); lb.appendChild(ld);
-        lb.addEventListener('click', function () {
-          try { if (o[0]) localStorage.setItem('helm.lang', o[0]); else localStorage.removeItem('helm.lang'); } catch (e) {}
-          location.reload();
-        });
-        panel.appendChild(lb);
       });
 
       if (current() === 'christmas') {
