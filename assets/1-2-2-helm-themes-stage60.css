@@ -1,0 +1,162 @@
+/* HELM theme system + readability fixes (stage60).
+   Themes: tron (default, original skin from helm-tron-stage48a), harbor, night, bridge.
+   Selected theme rides on <html data-helm-theme="...">, stored per device in localStorage "helm.theme".
+   References: Impeccable craft floor (contrast 4.5:1 body, 3:1 large; hit areas), Apple HIG (44pt controls, min type sizes, WCAG AA). */
+
+/* ============ Global fixes (apply to all four themes) ============ */
+
+/* Keyboard focus must always stay visible (several bundle rules remove the outline) */
+:focus-visible {
+  outline: 2px solid var(--accent) !important;
+  outline-offset: 2px !important;
+  border-radius: 6px;
+}
+
+/* Minimum readable sizes: view tabs 10px -> 12px, column headings and card labels 11px -> 12px */
+.view-tab { font-size: 12px !important; min-height: 36px; }
+.column-heading h2 { font-size: 12px !important; line-height: 18px !important; }
+.task-card-description { font-size: 12px !important; line-height: 17px !important; }
+.task-card-created-at { font-size: 12px !important; line-height: 16px !important; }
+
+/* Card titles and headings read in proportional type; IDs/data keep the existing monospace rules */
+.task-card h3, .column-heading h2, .view-tab {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang TC", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif !important;
+}
+
+/* Pointer targets: grow the hit area toward 36-44px without enlarging the visible icon (Apple HIG 44pt default) */
+[aria-label="Create issue"], [aria-label="Filter issues"], [aria-label="Display settings"], [aria-label="Open other issues"] {
+  min-width: 36px !important; min-height: 36px !important;
+}
+[aria-label^="Create issue in "] { min-width: 36px !important; min-height: 36px !important; }
+[aria-label^="拖曳排序"], [aria-label^="拖曳調整"] { min-width: 36px !important; }
+.dialog-close, .dialog-expand { min-width: 36px; min-height: 36px; }
+
+/* Column heading colors route through each theme's status tokens (bundle hardcodes light-theme hexes) */
+.board-column.status-backlog { --column-status-color: var(--status-backlog); }
+.board-column.status-todo { --column-status-color: var(--status-todo); }
+.board-column.status-in_progress { --column-status-color: var(--status-progress); }
+.board-column.status-in_review { --column-status-color: var(--status-review); }
+.board-column.status-blocked { --column-status-color: var(--status-blocked); }
+.board-column.status-done { --column-status-color: var(--status-done); }
+.board-column.status-canceled { --column-status-color: var(--status-canceled); }
+
+/* TRON theme: lift tertiary text (column counts, meta text) past 4.5:1 on the near-black surface */
+html[data-helm-theme="tron"] {
+  --text-tertiary: #9dc9d4 !important;
+  --text-quaternary: #9dc9d4 !important;
+}
+
+/* ============ Theme: 晨霧港灣 Mist Harbor ============
+   Light, low-stimulation neutral with alternating column tints for wayfinding on a dense board. */
+html[data-helm-theme="harbor"] {
+  color-scheme: light;
+  --bg: #f2f4f1; --header-bg: #f2f4f1; --sidebar-bg: #e9ede7;
+  --surface: #ffffff; --surface-raised: #ffffff; --surface-muted: #eef1ec;
+  --surface-hover: #e6eae3; --surface-active: #dde3da;
+  --column-header: #eef1ec;
+  --text-primary: #22292f; --text-secondary: #46525a; --text-tertiary: #5f6c74; --text-quaternary: #5f6c74;
+  --border: #d6dcd2; --border-strong: #c2cabd;
+  --accent: #0e7490; --accent-hover: #155e75; --accent-soft: #0e74901c;
+  --danger: #c81e1e; --danger-soft: #c81e1e14; --warning: #a34c08; --success: #15803d;
+  --status-backlog: #546274; --status-todo: #7c3aed; --status-progress: #a34c08;
+  --status-review: #137238; --status-blocked: #c81e1e; --status-done: #4f46e5; --status-canceled: #546274;
+  --scrollbar-thumb: #22292f2e; --scrollbar-thumb-hover: #22292f66;
+  --card-shadow: 0 2px 8px #1d2a1f14, 0 1px 2px #1d2a1f0f;
+  --dialog-shadow: 0 24px 60px #1d2a1f33, 0 4px 16px #1d2a1f1a;
+}
+html[data-helm-theme="harbor"] .board-column:nth-of-type(odd) .column-list { background: #f7f9f5; }
+html[data-helm-theme="harbor"] .board-column:nth-of-type(even) .column-list { background: #ecf1ea; }
+html[data-helm-theme="harbor"] .task-card { box-shadow: var(--card-shadow); }
+
+/* ============ Theme: 夜航艙 Night Cockpit ============
+   Warm charcoal + amber on aviation night-lighting principles: no glow, no blue cast, preserves dark adaptation. */
+html[data-helm-theme="night"] {
+  color-scheme: dark;
+  --bg: #1a1611; --header-bg: #1a1611; --sidebar-bg: #161310;
+  --surface: #241e17; --surface-raised: #2b241b; --surface-muted: #2b241b;
+  --surface-hover: #352c21; --surface-active: #3f3527;
+  --column-header: #1f1a14;
+  --text-primary: #f0e6d4; --text-secondary: #c9b795; --text-tertiary: #a8946f; --text-quaternary: #a8946f;
+  --border: #4a3f2f; --border-strong: #6b5a40;
+  --accent: #e8a33d; --accent-hover: #f4bc63; --accent-soft: #e8a33d22;
+  --danger: #ef6355; --danger-soft: #ef63551f; --warning: #f2b45c; --success: #8fbf6f;
+  --status-backlog: #a8946f; --status-todo: #c4a1e8; --status-progress: #f2b45c;
+  --status-review: #8fbf6f; --status-blocked: #ef6355; --status-done: #9fafe0; --status-canceled: #a8946f;
+  --scrollbar-thumb: #e8a33d33; --scrollbar-thumb-hover: #e8a33d77;
+  --card-shadow: 0 2px 10px #00000059;
+  --dialog-shadow: 0 24px 64px #000000cc, 0 4px 16px #00000080;
+}
+html[data-helm-theme="night"] body,
+html[data-helm-theme="night"] #root { background: #1a1611; }
+
+/* ============ Theme: 艦橋白 Bridge White ============
+   Daylight bridge: maximum contrast for bright rooms and aging eyes, Okabe-Ito colorblind-safe status hues. */
+html[data-helm-theme="bridge"] {
+  color-scheme: light;
+  --bg: #ffffff; --header-bg: #ffffff; --sidebar-bg: #f3f5f7;
+  --surface: #ffffff; --surface-raised: #ffffff; --surface-muted: #eff3f5;
+  --surface-hover: #e7edf0; --surface-active: #dce5ea;
+  --column-header: #f3f5f7;
+  --text-primary: #101418; --text-secondary: #39424b; --text-tertiary: #57626c; --text-quaternary: #57626c;
+  --border: #c9d2d8; --border-strong: #aeb9c1;
+  --accent: #1d4ed8; --accent-hover: #1e40af; --accent-soft: #1d4ed814;
+  --danger: #c81e1e; --danger-soft: #c81e1e12; --warning: #9a6200; --success: #007a5a;
+  --status-backlog: #57626c; --status-todo: #5b3ec4; --status-progress: #9a6200;
+  --status-review: #007a5a; --status-blocked: #c81e1e; --status-done: #0072b2; --status-canceled: #57626c;
+  --scrollbar-thumb: #1014182e; --scrollbar-thumb-hover: #1014185c;
+  --card-shadow: 0 1px 3px #1014181f, 0 1px 1px #10141814;
+  --dialog-shadow: 0 24px 60px #10141833, 0 4px 16px #1014181f;
+}
+html[data-helm-theme="bridge"] .task-card { box-shadow: var(--card-shadow); }
+
+/* ============ Theme: 聖誕雪夜 Christmas (December seasonal) ============
+   Deep evergreen night with candlelight gold and cranberry, festive but still readable for daily board work. */
+html[data-helm-theme="christmas"] {
+  color-scheme: dark;
+  --bg: #101f17; --header-bg: #101f17; --sidebar-bg: #0d1a13;
+  --surface: #1a2b21; --surface-raised: #203327; --surface-muted: #203327;
+  --surface-hover: #284031; --surface-active: #314b3a;
+  --column-header: #16261d;
+  --text-primary: #f2ecdc; --text-secondary: #c8bfa5; --text-tertiary: #a89f83; --text-quaternary: #a89f83;
+  --border: #3a4f40; --border-strong: #546b58;
+  --accent: #e3b341; --accent-hover: #f0c96a; --accent-soft: #e3b34120;
+  --danger: #e06060; --danger-soft: #e060601f; --warning: #e3b341; --success: #7fc98a;
+  --status-backlog: #a89f83; --status-todo: #8fc1e8; --status-progress: #e3b341;
+  --status-review: #7fc98a; --status-blocked: #e06060; --status-done: #b9a7e0; --status-canceled: #a89f83;
+  --scrollbar-thumb: #e3b34133; --scrollbar-thumb-hover: #e3b34177;
+  --card-shadow: 0 2px 10px #00000059;
+  --dialog-shadow: 0 24px 64px #000000cc, 0 4px 16px #00000080;
+}
+html[data-helm-theme="christmas"] body,
+html[data-helm-theme="christmas"] #root { background: #101f17; }
+html[data-helm-theme="christmas"] .column-heading h2::after { content: " ❄"; font-size: 10px; }
+
+/* ============ Theme switcher (the control itself, themed by current vars) ============ */
+.helm-theme-fab {
+  position: fixed; left: 14px; bottom: 14px; z-index: 60;
+  display: inline-flex; align-items: center; gap: 7px;
+  min-height: 36px; padding: 0 14px;
+  background: var(--surface-raised); color: var(--text-primary);
+  border: 1px solid var(--border-strong); border-radius: 18px;
+  box-shadow: var(--card-shadow, 0 2px 8px #0003);
+  font-size: 13px; font-family: inherit; cursor: pointer;
+}
+.helm-theme-fab:hover { background: var(--surface-hover); }
+.helm-theme-panel {
+  position: fixed; left: 14px; bottom: 58px; z-index: 61;
+  width: min(320px, calc(100vw - 28px));
+  background: var(--surface-raised); color: var(--text-primary);
+  border: 1px solid var(--border-strong); border-radius: 12px;
+  box-shadow: var(--dialog-shadow, 0 12px 40px #0006);
+  padding: 10px; box-sizing: border-box;
+}
+.helm-theme-panel h2 { margin: 4px 8px 8px; font-size: 13px; font-weight: 600; color: var(--text-secondary); }
+.helm-theme-option {
+  display: block; width: 100%; text-align: left; box-sizing: border-box;
+  padding: 9px 10px; margin: 0 0 2px; border: 0; border-radius: 8px;
+  background: transparent; color: var(--text-primary); font-family: inherit; cursor: pointer;
+}
+.helm-theme-option:hover { background: var(--surface-hover); }
+.helm-theme-option b { display: block; font-size: 13px; font-weight: 600; }
+.helm-theme-option span { display: block; font-size: 12px; color: var(--text-secondary); margin-top: 2px; line-height: 1.45; }
+.helm-theme-option[aria-pressed="true"] { background: var(--accent-soft); box-shadow: inset 0 0 0 1px var(--accent); }
