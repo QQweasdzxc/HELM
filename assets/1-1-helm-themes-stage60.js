@@ -6,7 +6,69 @@
    - Adds the theme switcher (bottom-left). Visual only; no data changes. */
 (function () {
   var KEY = 'helm.theme';
-  var THEMES = ['tron', 'harbor', 'night', 'bridge', 'christmas'];
+  /* ---- Seasonal theme schedule ----
+     The four base themes are always listed. A seasonal theme is listed only inside its window ("期間限定").
+     Default window for every festival: the 14 days before the festival day, through the festival day itself.
+     Christmas is the exception: 12/1 to 12/26 inclusive.
+     Only "christmas" has a theme implemented; the others have theme:null and are hooks for later.
+     Test: add ?helmdate=YYYY-MM-DD to the URL to simulate another date (visual only). */
+  var BASE_THEMES = ['tron', 'harbor', 'night', 'bridge'];
+  var HOLIDAY_LEAD_DAYS = 14;
+  var lunarCache = {};
+  /* Gregorian date of a lunar month/day (non-leap month) in the given Gregorian year. Reusable for any year. */
+  function lunarToGregorian(year, lm, ld) {
+    var key = year + '-' + lm + '-' + ld;
+    if (lunarCache[key]) return lunarCache[key];
+    var out = null;
+    try {
+      var f = new Intl.DateTimeFormat('en-u-ca-chinese', { month: 'numeric', day: 'numeric' });
+      for (var t = Date.UTC(year, 0, 1); t < Date.UTC(year + 1, 0, 1); t += 86400000) {
+        var parts = f.formatToParts(new Date(t + 43200000)), m = '', d = '';
+        for (var i = 0; i < parts.length; i++) { if (parts[i].type === 'month') m = parts[i].value; if (parts[i].type === 'day') d = parts[i].value; }
+        if (m === String(lm) && d === String(ld)) { var dt = new Date(t); out = [dt.getUTCFullYear(), dt.getUTCMonth() + 1, dt.getUTCDate()]; break; }
+      }
+    } catch (e) {}
+    lunarCache[key] = out;
+    return out;
+  }
+  function nthWeekday(year, month, weekday, n) { /* month 1-12, weekday 0=Sun */
+    var first = new Date(Date.UTC(year, month - 1, 1)).getUTCDay();
+    return [year, month, 1 + ((weekday - first + 7) % 7) + 7 * (n - 1)];
+  }
+  var HOLIDAYS = [
+    { id: 'springfestival', name: '春節', theme: null, date: function (y) { return lunarToGregorian(y, 1, 1); } },
+    { id: 'valentine', name: '情人節', theme: null, date: function (y) { return [y, 2, 14]; } },
+    { id: 'mothersday', name: '母親節', theme: null, date: function (y) { return nthWeekday(y, 5, 0, 2); } },
+    { id: 'dragonboat', name: '端午', theme: null, date: function (y) { return lunarToGregorian(y, 5, 5); } },
+    { id: 'ghostfestival', name: '中元', theme: null, date: function (y) { return lunarToGregorian(y, 7, 15); } },
+    { id: 'fathersday', name: '父親節', theme: null, date: function (y) { return [y, 8, 8]; } },
+    { id: 'doubleten', name: '雙十', theme: null, date: function (y) { return [y, 10, 10]; } },
+    { id: 'halloween', name: '萬聖', theme: null, date: function (y) { return [y, 10, 31]; } },
+    { id: 'christmas', name: '聖誕', theme: 'christmas', date: function (y) { return [y, 12, 25]; },
+      window: function (y) { return [[y, 12, 1], [y, 12, 26]]; } }
+  ];
+  function utc(a) { return Date.UTC(a[0], a[1] - 1, a[2]); }
+  function today() {
+    var m = /[?&]helmdate=(\d{4})-(\d{1,2})-(\d{1,2})/.exec(location.search);
+    if (m) return [+m[1], +m[2], +m[3]];
+    var n = new Date(); return [n.getFullYear(), n.getMonth() + 1, n.getDate()]; /* device local date */
+  }
+  function activeSeasonalThemes() {
+    var t = today(), tu = utc(t), res = [];
+    HOLIDAYS.forEach(function (h) {
+      if (!h.theme) return;
+      for (var y = t[0] - 1; y <= t[0] + 1; y++) {
+        var w;
+        if (h.window) w = h.window(y);
+        else { var d = h.date(y); if (!d) continue; w = [[d[0], d[1], d[2] - HOLIDAY_LEAD_DAYS], d]; }
+        var s = new Date(utc(w[0])), sd = [s.getUTCFullYear(), s.getUTCMonth() + 1, s.getUTCDate()];
+        if (tu >= utc(sd) && tu <= utc(w[1])) { if (res.indexOf(h.theme) === -1) res.push(h.theme); }
+      }
+    });
+    return res;
+  }
+  var SEASONAL = activeSeasonalThemes();
+  var THEMES = BASE_THEMES.concat(SEASONAL);
   var theme = 'tron';
   try {
     var saved = localStorage.getItem(KEY);
@@ -227,7 +289,7 @@
         b.setAttribute('role', 'menuitemradio');
         b.setAttribute('aria-pressed', t === current() ? 'true' : 'false');
         var name = document.createElement('b');
-        name.textContent = LABELS[t][0] + (t === current() ? ' · 使用中' : '');
+        name.textContent = LABELS[t][0] + (BASE_THEMES.indexOf(t) === -1 ? ' · 期間限定' : '') + (t === current() ? ' · 使用中' : '');
         var desc = document.createElement('span');
         desc.textContent = LABELS[t][1];
         b.appendChild(name); b.appendChild(desc);
