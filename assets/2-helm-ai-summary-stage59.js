@@ -37,16 +37,28 @@
       '狀態統計: ' + JSON.stringify(byStatus) + '\n任務清單(最近更新在前):\n' + list + '\n\n' +
       '請用繁體中文寫一段 150 字以內的「專案摘要」,口吻輕鬆簡潔:先說整體狀態分布,再點出最值得注意的 2~3 件事(高優先、快到期或卡住的),最後給一句今天可以做的小建議。不要使用 markdown 標題,可以分段。';
   }
+  function sleep(ms){ return new Promise(function(res){ setTimeout(res, ms); }); }
   async function callGemini(key, prompt){
-    var r = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + MODEL + ':generateContent?key=' + encodeURIComponent(key), {
-      method:'POST', headers:{'Content-Type':'application/json'},
-      body: JSON.stringify({contents:[{parts:[{text:prompt}]}]})
-    });
-    var j = await r.json().catch(function(){ return null; });
+    var waits = [0, 2000, 5000], r = null, j = null, netErr = false;
+    for (var i = 0; i < waits.length; i++) {
+      if (waits[i]) await sleep(waits[i]);
+      netErr = false;
+      try {
+        r = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + MODEL + ':generateContent?key=' + encodeURIComponent(key), {
+          method:'POST', headers:{'Content-Type':'application/json'},
+          body: JSON.stringify({contents:[{parts:[{text:prompt}]}]})
+        });
+        j = await r.json().catch(function(){ return null; });
+      } catch (e) { netErr = true; r = null; j = null; }
+      if (!netErr && r.ok) break;
+      if (!netErr && r.status !== 429 && r.status < 500) break;
+    }
+    if (netErr) throw new Error('網路連線不穩,請檢查網路後再試一次。');
     if (!r.ok) {
-      var msg = (j && j.error && j.error.message) || ('HTTP ' + r.status);
-      if (r.status === 400 || r.status === 403) msg = 'API key 無效或沒有權限,請確認 key 是否正確。(' + msg + ')';
-      if (r.status === 429) msg = '免費額度暫時用完,請稍後再試。';
+      var msg = 'AI 服務暫時出了點問題(代碼 ' + r.status + '),請稍後再試。';
+      if (r.status === 400 || r.status === 403) msg = 'API key 無效或沒有權限,請確認 key 是否正確。';
+      else if (r.status === 429) msg = '免費額度暫時用完,請稍後再試。';
+      else if (r.status >= 500) msg = 'AI 目前使用人數較多(已自動重試 2 次仍未成功),請過幾分鐘再按「產生摘要」。';
       throw new Error(msg);
     }
     var txt = j && j.candidates && j.candidates[0] && j.candidates[0].content && j.candidates[0].content.parts && j.candidates[0].content.parts[0] && j.candidates[0].content.parts[0].text;
