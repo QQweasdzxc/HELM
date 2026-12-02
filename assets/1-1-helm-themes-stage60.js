@@ -137,6 +137,50 @@
     else buildXmas();
   }
 
+
+  /* ---- Christmas v3 symbols (christmas theme only): tree, santa hat, poinsettia, holly, sleigh. Decorative, pointer-events none. ---- */
+  var SVG = {
+    tree: '<svg viewBox="0 0 48 66" width="48" height="66"><rect x="21" y="53" width="7" height="9" rx="1.5" fill="#6b4a2b"/><path d="M24 12 L9 33 Q8 35 11 35 L38 35 Q41 35 39 33 Z" fill="#2c7a4f" stroke="#a8e0b8" stroke-width="1.1" stroke-linejoin="round"/><path d="M24 24 L7 46 Q6 48 9 48 L40 48 Q43 48 41 46 Z" fill="#26694a" stroke="#a8e0b8" stroke-width="1.1" stroke-linejoin="round"/><path d="M24 36 L5 58 Q4 60 7 60 L42 60 Q45 60 43 58 Z" fill="#205a40" stroke="#a8e0b8" stroke-width="1.1" stroke-linejoin="round"/><path d="M13 31 Q24 38 35 29 M10 44 Q24 52 38 42 M8 56 Q24 64 40 55" fill="none" stroke="#f0c96a" stroke-width="1" stroke-dasharray="1 3" stroke-linecap="round"/><path d="M24 2 l2.3 5 5.4.6-4 3.7 1.1 5.3L24 14l-4.8 2.6 1.1-5.3-4-3.7 5.4-.6z" fill="#f0c96a" stroke="#fff3c4" stroke-width=".6"/><circle class="hx-l hx-l1" cx="17" cy="30" r="2.1" fill="#f5dfa8"/><circle class="hx-l hx-l2" cx="31" cy="26" r="2.1" fill="#ff7b8e"/><circle class="hx-l hx-l3" cx="14" cy="46" r="2.1" fill="#f0c96a"/><circle class="hx-l hx-l1" cx="33" cy="44" r="2.1" fill="#f5dfa8"/><circle class="hx-l hx-l2" cx="24" cy="41" r="2.1" fill="#ff7b8e"/><circle class="hx-l hx-l3" cx="12" cy="57" r="2.1" fill="#f5dfa8"/><circle class="hx-l hx-l1" cx="36" cy="56" r="2.1" fill="#f0c96a"/><circle class="hx-l hx-l2" cx="24" cy="57" r="2.1" fill="#ff7b8e"/></svg>',
+    hat: '<svg viewBox="0 0 44 36" width="44" height="36"><path d="M5 27 Q8 4 28 5 Q35 6 40 20 L36 27 Z" fill="#d4465e" stroke="#7a1e30" stroke-width="1"/><path d="M12 14 Q20 9 30 12" fill="none" stroke="#ff9aaa" stroke-width="1.2" stroke-linecap="round" opacity=".7"/><rect x="2" y="24" width="38" height="8" rx="4" fill="#fbf6e8" stroke="#d9cfae" stroke-width="1"/><circle cx="40" cy="20" r="4.6" fill="#fbf6e8" stroke="#d9cfae" stroke-width="1"/></svg>',
+    flower: '<svg viewBox="0 0 40 40" width="40" height="40"><g transform="translate(20 20)"><path d="M0 0 C-7 -6 -6 -17 0 -18 C6 -17 7 -6 0 0Z" fill="#a82442" transform="rotate(25)"/><path d="M0 0 C-7 -6 -6 -17 0 -18 C6 -17 7 -6 0 0Z" fill="#a82442" transform="rotate(145)"/><path d="M0 0 C-7 -6 -6 -17 0 -18 C6 -17 7 -6 0 0Z" fill="#a82442" transform="rotate(265)"/><path d="M0 0 C-7 -6 -6 -17 0 -18 C6 -17 7 -6 0 0Z" fill="#d4465e" transform="rotate(-25)"/><path d="M0 0 C-7 -6 -6 -17 0 -18 C6 -17 7 -6 0 0Z" fill="#d4465e" transform="rotate(95)"/><path d="M0 0 C-7 -6 -6 -17 0 -18 C6 -17 7 -6 0 0Z" fill="#e8627a" transform="rotate(215)"/><circle r="3.2" fill="#f0c96a"/><circle cx="-1" cy="-1" r="1" fill="#fff3c4"/></g></svg>',
+    holly: '<svg viewBox="0 0 54 34" width="54" height="34"><path d="M27 20 Q18 6 6 10 Q9 14 7 18 Q11 19 11 24 Q18 24 27 20Z" fill="#2c7a4f" stroke="#a8e0b8" stroke-width="1"/><path d="M27 20 Q36 4 48 8 Q45 13 47 17 Q43 18 43 23 Q36 24 27 20Z" fill="#26694a" stroke="#a8e0b8" stroke-width="1"/><circle cx="24" cy="23" r="4.2" fill="#d4465e"/><circle cx="31" cy="24" r="4.2" fill="#e8627a"/><circle cx="27.5" cy="28" r="4.2" fill="#d4465e"/><circle cx="23" cy="21.8" r="1.1" fill="#fff"/></svg>',
+    sleigh: '<svg viewBox="0 0 150 54" width="150" height="54"><g fill="#f4e3b0" stroke="#f4e3b0" stroke-linejoin="round"><path d="M74 34 Q74 20 86 20 L112 20 Q122 20 124 14 Q126 28 118 36 L78 36Z"/><path d="M70 44 Q100 48 126 40" fill="none" stroke-width="2.4" stroke-linecap="round"/><path d="M82 44 L82 36 M112 42 L112 36" stroke-width="2"/><circle cx="92" cy="14" r="5"/><path d="M86 22 Q86 12 96 12 L98 22Z"/><circle cx="102" cy="15" r="7"/><path d="M96 10 L112 4 L108 12Z" fill="#d4465e" stroke="#d4465e"/><path d="M68 32 L40 30" fill="none" stroke-width="1.2"/><ellipse cx="34" cy="28" rx="13" ry="6"/><path d="M44 26 L50 14 L54 14 L50 26Z"/><circle cx="52" cy="11" r="4.5"/><path d="M52 7 L47 0 M52 7 L58 1 M48 3 L44 3 M57 3 L61 4" fill="none" stroke-width="1.2" stroke-linecap="round"/><path d="M24 33 L22 46 M32 34 L30 46 M40 33 L42 45 M44 32 L48 44" fill="none" stroke-width="2" stroke-linecap="round"/></g><circle cx="57" cy="12" r="1.6" fill="#d4465e"/></svg>'
+  };
+  var hatTargets = [];
+  function placeHats() {
+    var specs = [['.helm-nav-logo', 0.9, 0.34, -0.36, 14], ['.helm-topbar > span', 0, 0, 0, 0]];
+    for (var i = 0; i < hatTargets.length; i++) {
+      var t = hatTargets[i], el = document.querySelector(t.sel);
+      if (!el) { t.node.style.display = 'none'; continue; }
+      var r = el.getBoundingClientRect();
+      if (r.width < 4 || r.height < 4 || r.right < 0 || r.left > window.innerWidth) { t.node.style.display = 'none'; continue; }
+      t.node.style.display = 'block';
+      var w = t.sel === '.helm-nav-logo' ? r.width * 0.95 : 24;
+      var left = t.sel === '.helm-nav-logo' ? r.left - r.width * 0.12 : r.left - 4;
+      var top = t.sel === '.helm-nav-logo' ? r.top - w * 0.5 : r.top - 12;
+      t.node.style.width = w + 'px'; t.node.style.height = (w * 36 / 44) + 'px';
+      t.node.style.left = left + 'px'; t.node.style.top = top + 'px';
+    }
+  }
+  function buildSymbols() {
+    if (theme !== 'christmas' || document.getElementById('helm-xmas-tree')) return;
+    function mk(id, cls, svg) { var d = document.createElement('div'); d.id = id; d.className = 'helm-xmas-sym ' + cls; d.setAttribute('aria-hidden', 'true'); d.innerHTML = svg; document.body.appendChild(d); return d; }
+    mk('helm-xmas-tree', 'hx-tree', SVG.tree);
+    mk('helm-xmas-flower', 'hx-flower', SVG.flower);
+    mk('helm-xmas-holly', 'hx-holly', SVG.holly);
+    mk('helm-xmas-sleigh', 'hx-sleigh', SVG.sleigh);
+    ['.helm-nav-logo', '.helm-topbar > span'].forEach(function (sel) {
+      hatTargets.push({ sel: sel, node: mk('helm-xmas-hat-' + hatTargets.length, 'hx-hat', SVG.hat) });
+    });
+    placeHats();
+    window.addEventListener('resize', placeHats);
+    setInterval(placeHats, 900);
+  }
+  if (theme === 'christmas') {
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', buildSymbols);
+    else buildSymbols();
+  }
+
   /* ---- Theme switcher ---- */
   var LABELS = {
     tron:   ['TRON 霓虹', '現行經典外觀。近黑青底、霓虹青與橘光效，夜航駕駛艙氣氛。'],
@@ -200,7 +244,7 @@
         var fxn = document.createElement('b');
         fxn.textContent = '節慶動效：' + (fxOn() ? '開' : '關');
         var fxd = document.createElement('span');
-        fxd.textContent = '小燈泡呼吸、飄雪與燭光暈。關閉後畫面完全靜止，設定存在此裝置。';
+        fxd.textContent = '小燈泡呼吸、飄雪、聖誕樹燈與雪橇飛過。關閉後畫面完全靜止，設定存在此裝置。';
         fxb.appendChild(fxn); fxb.appendChild(fxd);
         fxb.addEventListener('click', function () {
           try { localStorage.setItem(FXKEY, fxOn() ? 'off' : 'on'); } catch (e) {}
