@@ -40,3 +40,34 @@
   }).observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['disabled'] });
   apply();
 })();
+
+/* stage61: 多裝置同步(方案 A 補強):分頁回到前景/取得焦點時,若離開超過 10 秒且畫面沒有在編輯,就重新讀取一次。
+   (原本已有:分頁可見且閒置 20 秒以上,每 45 秒自動重新讀取。) */
+(function () {
+  if (window.__helmFocusRefresh) return;
+  window.__helmFocusRefresh = 1;
+  var away = 0, lastRun = 0;
+  function safe() {
+    if (document.visibilityState !== 'visible') return false;
+    if (document.querySelector('[role=dialog],[aria-modal=true],[role=menu],.context-menu,.tf-read-notice,.cm-focused')) return false;
+    var a = document.activeElement;
+    if (a && (/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) || a.isContentEditable)) return false;
+    return true;
+  }
+  function back() {
+    if (!away || Date.now() - away < 10000 || Date.now() - lastRun < 15000) { away = 0; return; }
+    away = 0;
+    setTimeout(function () {
+      try {
+        if (!safe()) return;
+        var b = Array.prototype.slice.call(document.querySelectorAll('.helm-nav-footer button')).filter(function (x) { return x.textContent.indexOf('重新讀取') >= 0; })[0];
+        if (b) { lastRun = Date.now(); b.click(); }
+      } catch (_) {}
+    }, 400);
+  }
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState === 'hidden') away = Date.now(); else back();
+  });
+  window.addEventListener('blur', function () { if (!away) away = Date.now(); });
+  window.addEventListener('focus', back);
+})();
