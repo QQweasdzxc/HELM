@@ -1,3 +1,8 @@
+/* stage61: UI 固定繁體中文,不依瀏覽器語言(使用者指示:目前只需要繁中) */
+try {
+  Object.defineProperty(navigator, 'language', { get: function () { return 'zh-TW'; }, configurable: true });
+  Object.defineProperty(navigator, 'languages', { get: function () { return ['zh-TW', 'zh']; }, configurable: true });
+} catch (_) {}
 /* HELM theme system (stage60). Loads before helm-tron-stage48a.
    - Applies the per-device theme (localStorage "helm.theme": tron | harbor | night | bridge; default tron).
    - Non-tron themes neutralize the TRON skin by pre-setting window.__helmTron (stage48a exits early).
