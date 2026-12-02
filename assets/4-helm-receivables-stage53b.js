@@ -34,7 +34,7 @@
   var KINDS = ['應收','應付','代墊'];
   var STATUS_LABEL = {backlog:'Backlog', todo:'To do', in_progress:'In progress', in_review:'In review', blocked:'Blocked', done:'完成', cancelled:'已取消'};
   var overlay = null, bodyEl = null, msgEl = null;
-  var tasks = [], onlyWithAmount = false, filterText = '';
+  var tasks = [], onlyWithAmount = true, filterText = '';
 
   function setMsg(t, isErr){ if (msgEl){ msgEl.textContent = t || ''; msgEl.style.color = isErr ? '#ff8a3d' : '#5f8a96'; } }
 
@@ -102,7 +102,7 @@
       '<table style="width:100%;border-collapse:collapse;"><thead><tr style="color:#5f8a96;font-size:12px;text-align:left;">' +
         '<th style="padding:8px 10px;">任務卡</th><th style="padding:8px 6px;">金額</th><th style="padding:8px 6px;">類型</th><th style="padding:8px 6px;"></th>' +
       '</tr></thead><tbody>' +
-        (rows.length ? rows.map(rowHtml).join('') : '<tr><td colspan="4" style="padding:16px;color:#5f8a96;font-size:13px;">沒有符合的任務卡</td></tr>') +
+        (rows.length ? rows.map(rowHtml).join('') : '<tr><td colspan="4" style="padding:16px;color:#9fd8e3;font-size:13px;line-height:1.7;">' + (onlyWithAmount && !filterText.trim() ? '目前還沒有任何任務卡填過金額。要新增，請先取消勾選右上方「只看有金額」，在卡片後面輸入金額、選類型，再按「儲存」。' : '沒有符合的任務卡') + '</td></tr>') +
       '</tbody></table></div>' +
       '<div style="color:#5f8a96;font-size:12px;margin-top:10px;">金額連結在任務卡上（資料存在獨立的應收表，不影響卡片本身）。類型可選 應收 / 應付 / 代墊；清空金額會同時清除類型。</div>';
 
