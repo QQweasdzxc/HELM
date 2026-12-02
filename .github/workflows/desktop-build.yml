@@ -1,0 +1,71 @@
+name: Build unsigned HELM desktop packages
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build ${{ matrix.platform }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: macOS
+            os: macos-latest
+            bundle: dmg
+            package: "*.dmg"
+          - platform: Windows
+            os: windows-latest
+            bundle: msi
+            package: "*.msi"
+          - platform: Linux
+            os: ubuntu-24.04
+            bundle: deb
+            package: "*.deb"
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - name: Install Linux build dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes \
+            build-essential \
+            curl \
+            file \
+            libayatana-appindicator3-dev \
+            librsvg2-dev \
+            libssl-dev \
+            libwebkit2gtk-4.1-dev \
+            patchelf
+
+      - name: Install Tauri CLI
+        run: npm install --global @tauri-apps/cli@2.13.0
+
+      - name: Generate HELM app icons
+        working-directory: desktop
+        run: tauri icon icon-source.png
+
+      - name: Build unsigned package
+        working-directory: desktop
+        run: tauri build --bundles "${{ matrix.bundle }}"
+
+      - name: Upload package artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: helm-desktop-${{ matrix.platform }}
+          path: desktop/target/release/bundle/${{ matrix.bundle }}/${{ matrix.package }}
+          if-no-files-found: error
+          retention-days: 14
+
