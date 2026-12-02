@@ -51,8 +51,8 @@
   function btnByText(re, root) {
     var bs = (root || document).querySelectorAll('button');
     for (var i = 0; i < bs.length; i++) {
-      var t = (bs[i].textContent || '').replace(/\s+/g, '');
-      if (re.test(t) && bs[i].offsetParent !== null) return bs[i];
+      var t = ((bs[i].textContent || '') + (bs[i].getAttribute('aria-label') || '')).replace(/\s+/g, '');
+      if (re.test(t) && bs[i].getClientRects().length > 0) return bs[i];
     }
     return null;
   }
@@ -70,8 +70,9 @@
   }
   function hoursPageButton() { return btnByText(/新增工時/); }
   function newTaskButton() {
+    if (createDialog()) return null;
     var b = btnByText(/^新增任務$/);
-    return (b && !createDialog()) ? b : (b && !b.closest('[role=dialog],dialog') ? b : null);
+    return (b && !b.closest('[role=dialog],dialog')) ? b : null;
   }
 
   /* ---------- styles ---------- */
