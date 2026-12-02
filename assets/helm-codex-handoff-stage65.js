@@ -67,18 +67,21 @@
 
   function onHandoffClick() {
     var pkg = buildPackage();
-    function openCodex() { window.open(CODEX_URL, '_blank'); }
+    window.open(CODEX_URL, '_blank');
+    var settled = false;
+    function ok() {
+      if (settled) return; settled = true;
+      toast('已複製任務包，到 Codex 貼上後按確認即可');
+    }
+    function fail() {
+      if (settled) return; settled = true;
+      window.prompt('自動複製失敗，請手動複製以下任務包內容：', pkg);
+    }
     if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(pkg).then(function () {
-        toast('已複製任務包，到 Codex 貼上後按確認即可');
-        openCodex();
-      }, function () {
-        window.prompt('自動複製失敗，請手動複製以下任務包內容：', pkg);
-        openCodex();
-      });
+      navigator.clipboard.writeText(pkg).then(ok, fail);
+      setTimeout(function () { if (!settled && document.hasFocus()) fail(); }, 2000);
     } else {
-      window.prompt('請手動複製以下任務包內容：', pkg);
-      openCodex();
+      fail();
     }
   }
 
