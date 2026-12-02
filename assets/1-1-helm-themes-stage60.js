@@ -169,6 +169,8 @@
     mk('helm-xmas-flower', 'hx-flower', SVG.flower);
     mk('helm-xmas-holly', 'hx-holly', SVG.holly);
     mk('helm-xmas-sleigh', 'hx-sleigh', SVG.sleigh);
+    mk('helm-xmas-gnome', 'hx-gnome', '<svg viewBox="0 0 60 70" width="60" height="70"><g class="hx-g-body"><path d="M22 64 L22 50 Q30 46 38 50 L38 64Z" fill="#3d6aa8" stroke="#1d3a66"/><ellipse cx="30" cy="66" rx="12" ry="3" fill="#1a1a1a" opacity=".5"/><rect x="21" y="62" width="8" height="5" rx="2" fill="#5a3a22"/><rect x="31" y="62" width="8" height="5" rx="2" fill="#5a3a22"/><path d="M30 24 Q24 30 22 40 Q30 56 38 40 Q36 30 30 24Z" fill="#fbf6e8" stroke="#d9cfae"/><circle cx="30" cy="31" r="3.2" fill="#e8a88c"/><path d="M17 32 Q22 6 32 2 Q40 12 43 32 Z" fill="#d4465e" stroke="#7a1e30"/><path d="M15 32 Q30 38 45 32" fill="none" stroke="#fbf6e8" stroke-width="3" stroke-linecap="round"/></g><g class="hx-g-shovel"><path d="M38 44 L52 30" stroke="#8b5e34" stroke-width="2.4" stroke-linecap="round"/><path d="M50 26 L58 34 L53 38 L46 31Z" fill="#9fb4c8" stroke="#5a6f84"/><circle class="hx-g-flake" cx="55" cy="24" r="1.8" fill="#fff"/><circle class="hx-g-flake hx-g-f2" cx="49" cy="20" r="1.4" fill="#fff"/></g></svg>');
+
     ['.helm-nav-logo', '.helm-topbar > span'].forEach(function (sel) {
       hatTargets.push({ sel: sel, node: mk('helm-xmas-hat-' + hatTargets.length, 'hx-hat', SVG.hat) });
     });
