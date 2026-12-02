@@ -571,9 +571,10 @@
     if (old) old.remove();
     var root = document.createElement('div');
     root.id = 'helm-invest-overlay';
-    root.innerHTML = '<div class="hi-head"><h2>金銀島 · 投資與應收</h2><span class="hi-status" data-hi-status></span><button type="button" class="hi-close" data-hi-close>✕ 關閉</button></div><div class="hi-tabs"><button type="button" data-hi-tab="overview" class="on">投資總覽</button><button type="button" data-hi-tab="subs">訂閱與現額</button><button type="button" data-hi-tab="watch">關注</button></div><div data-hi-main></div>';
+    root.innerHTML = '<div class="hi-head"><button type="button" class="hi-close" data-hi-back>← 返回</button><h2>金銀島 · 投資與應收</h2><span class="hi-status" data-hi-status></span><button type="button" class="hi-close" data-hi-close>✕ 關閉</button></div><div class="hi-tabs"><button type="button" data-hi-tab="overview" class="on">投資總覽</button><button type="button" data-hi-tab="subs">訂閱與現額</button><button type="button" data-hi-tab="watch">關注</button></div><div data-hi-main></div>';
     document.body.appendChild(root);
     root.querySelector('[data-hi-close]').addEventListener('click', function(){ root.remove(); });
+    root.querySelector('[data-hi-back]').addEventListener('click', function(){ root.remove(); });
     root.addEventListener('keydown', function(e){ if (e.key === 'Escape') root.remove(); });
     Array.prototype.forEach.call(root.querySelectorAll('[data-hi-tab]'), function(btn){
       btn.addEventListener('click', function(){
