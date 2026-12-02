@@ -52,7 +52,7 @@
     fetch(SUPA + '/rest/v1/helm_ui_prefs', {
       method: 'POST',
       headers: { apikey: ANON, Authorization: 'Bearer ' + s.t, 'Content-Type': 'application/json', Prefer: 'resolution=merge-duplicates,return=minimal' },
-      body: JSON.stringify({ user_id: s.u, pref_key: 'nav-order', value: { fn: st2.fn || [], blocks: st2.blocks } })
+      body: JSON.stringify({ user_id: s.u, pref_key: 'nav-order', value: { fn: st2.fn || [], blocks: st2.blocks }, updated_at: new Date().toISOString() })
     }).catch(function () {});
   }
   function aside() { return document.querySelector('aside.tf-nav'); }
