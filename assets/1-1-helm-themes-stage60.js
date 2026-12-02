@@ -63,6 +63,80 @@
     }).observe(document.documentElement, { childList: true, subtree: true });
   } catch (e) {}
 
+
+  /* ---- Christmas v2 decoration (only when theme = christmas): warm string lights, slow snow, candle vignette.
+     All motion is switchable (panel button) and off by default under prefers-reduced-motion. Purely visual, pointer-events none. ---- */
+  var FXKEY = 'helm.xmas.fx';
+  function fxOn() {
+    try {
+      var v = localStorage.getItem(FXKEY);
+      if (v === 'on') return true;
+      if (v === 'off') return false;
+    } catch (e) {}
+    try { if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return false; } catch (e) {}
+    return true;
+  }
+  function applyFx() { html.setAttribute('data-helm-fx', fxOn() ? 'on' : 'off'); }
+  var snowRAF = 0;
+  function startSnow(cv) {
+    var ctx = cv.getContext('2d');
+    var w = 0, h = 0, flakes = [], dpr = Math.min(window.devicePixelRatio || 1, 2);
+    function size() {
+      w = window.innerWidth; h = window.innerHeight;
+      cv.width = Math.floor(w * dpr); cv.height = Math.floor(h * dpr);
+      cv.style.width = w + 'px'; cv.style.height = h + 'px';
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      var n = w < 700 ? 22 : 42;
+      while (flakes.length < n) flakes.push({ x: Math.random() * w, y: Math.random() * h, r: 0.8 + Math.random() * 1.9, v: 8 + Math.random() * 14, d: Math.random() * 6.28, s: 0.3 + Math.random() * 0.5 });
+      flakes.length = n;
+    }
+    size();
+    window.addEventListener('resize', size);
+    var last = 0;
+    function frame(t) {
+      snowRAF = requestAnimationFrame(frame);
+      if (html.getAttribute('data-helm-fx') !== 'on' || document.hidden) { last = 0; ctx.clearRect(0, 0, w, h); return; }
+      var dt = last ? Math.min((t - last) / 1000, 0.1) : 0.016; last = t;
+      ctx.clearRect(0, 0, w, h);
+      ctx.fillStyle = 'rgba(244,240,226,0.5)';
+      for (var i = 0; i < flakes.length; i++) {
+        var f = flakes[i];
+        f.y += f.v * dt; f.d += f.s * dt;
+        f.x += Math.sin(f.d) * 10 * dt;
+        if (f.y > h + 4) { f.y = -4; f.x = Math.random() * w; }
+        ctx.beginPath(); ctx.arc(f.x, f.y, f.r, 0, 6.2832); ctx.fill();
+      }
+    }
+    snowRAF = requestAnimationFrame(frame);
+  }
+  function buildXmas() {
+    if (theme !== 'christmas' || document.getElementById('helm-xmas-vignette')) return;
+    applyFx();
+    var vg = document.createElement('div');
+    vg.id = 'helm-xmas-vignette'; vg.className = 'helm-xmas-vignette'; vg.setAttribute('aria-hidden', 'true');
+    var lights = document.createElement('div');
+    lights.id = 'helm-xmas-lights'; lights.className = 'helm-xmas-lights'; lights.setAttribute('aria-hidden', 'true');
+    var cols = ['gold', 'red', 'warm', 'gold', 'red', 'warm'];
+    var count = window.innerWidth < 700 ? 14 : 34;
+    for (var i = 0; i < count; i++) {
+      var b = document.createElement('i');
+      b.className = 'helm-bulb helm-bulb-' + cols[i % cols.length];
+      b.style.left = (i + 0.5) * (100 / count) + '%';
+      b.style.animationDelay = (-(i * 0.9) % 6).toFixed(2) + 's';
+      b.style.setProperty('--sag', (Math.sin((i + 0.5) / count * Math.PI) * 6).toFixed(1) + 'px');
+      lights.appendChild(b);
+    }
+    var cv = document.createElement('canvas');
+    cv.id = 'helm-xmas-snow'; cv.className = 'helm-xmas-snow'; cv.setAttribute('aria-hidden', 'true');
+    document.body.appendChild(vg); document.body.appendChild(lights); document.body.appendChild(cv);
+    startSnow(cv);
+  }
+  if (theme === 'christmas') {
+    applyFx();
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', buildXmas);
+    else buildXmas();
+  }
+
   /* ---- Theme switcher ---- */
   var LABELS = {
     tron:   ['TRON 霓虹', '現行經典外觀。近黑青底、霓虹青與橘光效，夜航駕駛艙氣氛。'],
@@ -117,6 +191,25 @@
         });
         panel.appendChild(b);
       });
+
+      if (current() === 'christmas') {
+        var fxb = document.createElement('button');
+        fxb.type = 'button';
+        fxb.className = 'helm-theme-option helm-fx-toggle';
+        fxb.setAttribute('aria-pressed', fxOn() ? 'true' : 'false');
+        var fxn = document.createElement('b');
+        fxn.textContent = '節慶動效：' + (fxOn() ? '開' : '關');
+        var fxd = document.createElement('span');
+        fxd.textContent = '小燈泡呼吸、飄雪與燭光暈。關閉後畫面完全靜止，設定存在此裝置。';
+        fxb.appendChild(fxn); fxb.appendChild(fxd);
+        fxb.addEventListener('click', function () {
+          try { localStorage.setItem(FXKEY, fxOn() ? 'off' : 'on'); } catch (e) {}
+          applyFx();
+          fxn.textContent = '節慶動效：' + (fxOn() ? '開' : '關');
+          fxb.setAttribute('aria-pressed', fxOn() ? 'true' : 'false');
+        });
+        panel.appendChild(fxb);
+      }
       document.body.appendChild(panel);
       fab.setAttribute('aria-expanded', 'true');
       setTimeout(function () {
