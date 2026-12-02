@@ -160,3 +160,63 @@ html[data-helm-theme="christmas"] .column-heading h2::after { content: " ❄"; f
 .helm-theme-option b { display: block; font-size: 13px; font-weight: 600; }
 .helm-theme-option span { display: block; font-size: 12px; color: var(--text-secondary); margin-top: 2px; line-height: 1.45; }
 .helm-theme-option[aria-pressed="true"] { background: var(--accent-soft); box-shadow: inset 0 0 0 1px var(--accent); }
+
+
+/* ============ Christmas v2: lights, snow, candle vignette, cranberry accents, card glow ============ */
+html[data-helm-theme="christmas"] {
+  --cranberry: #b3263e; --cranberry-hi: #d4465e; --cranberry-soft: #b3263e30; --candle: #e3b341;
+}
+.helm-xmas-vignette, .helm-xmas-lights, .helm-xmas-snow { position: fixed; pointer-events: none; }
+.helm-xmas-vignette {
+  inset: 0; z-index: 44;
+  background: radial-gradient(ellipse at 50% 45%, transparent 58%, rgba(227,160,60,0.10) 82%, rgba(227,140,50,0.22) 100%);
+}
+.helm-xmas-snow { left: 0; top: 0; z-index: 46; }
+.helm-xmas-lights { left: 0; right: 0; top: 0; height: 24px; z-index: 47; }
+.helm-xmas-lights::before {
+  content: ""; position: absolute; left: 0; right: 0; top: 2px; height: 1px;
+  background: linear-gradient(90deg, transparent, #6b5a2e 6%, #6b5a2e 94%, transparent);
+}
+.helm-bulb {
+  position: absolute; top: calc(2px + var(--sag, 0px)); width: 8px; height: 12px; margin-left: -4px;
+  border-radius: 50% 50% 55% 55%; transform-origin: 50% 0;
+  animation: helm-bulb-breathe 6s ease-in-out infinite;
+}
+.helm-bulb::before { content: ""; position: absolute; left: 2px; top: -3px; width: 3px; height: 4px; background: #4a4026; border-radius: 1px; }
+.helm-bulb-gold { background: #f0c96a; box-shadow: 0 0 8px 2px rgba(240,201,106,0.55); }
+.helm-bulb-red { background: #d4465e; box-shadow: 0 0 8px 2px rgba(212,70,94,0.5); }
+.helm-bulb-warm { background: #f5dfa8; box-shadow: 0 0 8px 2px rgba(245,223,168,0.5); }
+@keyframes helm-bulb-breathe { 0%, 100% { opacity: 0.45; } 50% { opacity: 1; } }
+html[data-helm-fx="off"] .helm-xmas-snow { display: none; }
+html[data-helm-fx="off"] .helm-bulb { animation: none; opacity: 0.85; }
+@media (prefers-reduced-motion: reduce) { html[data-helm-theme="christmas"] .helm-bulb { animation: none; opacity: 0.85; } }
+
+/* Cranberry + candle gold accents (markers, new items, floating buttons); green stays the evergreen base */
+html[data-helm-theme="christmas"] .helm-theme-fab,
+html[data-helm-theme="christmas"] #helm-ai-summary-btn,
+html[data-helm-theme="christmas"] .helm-ai-fab {
+  background: var(--cranberry) !important; color: #fff6e0 !important; border-color: var(--candle) !important;
+  box-shadow: 0 0 12px rgba(212,70,94,0.45), 0 2px 8px #00000080;
+}
+html[data-helm-theme="christmas"] .helm-theme-fab:hover { background: var(--cranberry-hi) !important; }
+html[data-helm-theme="christmas"] [role="tab"][aria-selected="true"],
+html[data-helm-theme="christmas"] .view-tab.active,
+html[data-helm-theme="christmas"] .view-tab[aria-current="page"] {
+  background: var(--cranberry) !important; color: #fff6e0 !important; border-color: var(--candle) !important;
+}
+html[data-helm-theme="christmas"] .column-header { border-bottom: 1px solid #e3b34044; }
+html[data-helm-theme="christmas"] .helm-fx-toggle[aria-pressed="true"] b { color: var(--candle); }
+
+/* Card hover: soft candle glow, no movement */
+html[data-helm-theme="christmas"] .task-card { transition: box-shadow .35s ease, border-color .35s ease; }
+html[data-helm-theme="christmas"] .task-card:hover {
+  border-color: #e3b34088;
+  box-shadow: 0 0 0 1px #e3b34055, 0 0 18px 2px rgba(227,179,65,0.28), 0 2px 10px #00000059;
+}
+@media (prefers-reduced-motion: reduce) { html[data-helm-theme="christmas"] .task-card { transition: none; } }
+
+/* Mobile: smaller light strip, nothing overlaps tap targets (all layers ignore pointer events) */
+@media (max-width: 700px) {
+  .helm-xmas-lights { height: 18px; }
+  .helm-bulb { width: 6px; height: 8px; }
+}
