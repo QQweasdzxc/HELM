@@ -210,18 +210,18 @@
   };
   var hatTargets = [];
   function placeHats() {
-    var specs = [['.helm-nav-logo', 0.9, 0.34, -0.36, 14], ['.helm-topbar > span', 0, 0, 0, 0]];
+    /* the hat lives INSIDE its target element (absolute), so it scrolls and scales together with the logo */
     for (var i = 0; i < hatTargets.length; i++) {
       var t = hatTargets[i], el = document.querySelector(t.sel);
       if (!el) { t.node.style.display = 'none'; continue; }
-      var r = el.getBoundingClientRect();
-      if (r.width < 4 || r.height < 4 || r.right < 0 || r.left > window.innerWidth) { t.node.style.display = 'none'; continue; }
+      if (t.node.parentNode !== el) el.appendChild(t.node);
+      var isLogo = t.sel === '.helm-nav-logo', W = el.offsetWidth || 0;
+      if (W < 4) { t.node.style.display = 'none'; continue; }
+      var w = isLogo ? W * 0.95 : 24;
       t.node.style.display = 'block';
-      var w = t.sel === '.helm-nav-logo' ? r.width * 0.95 : 24;
-      var left = t.sel === '.helm-nav-logo' ? r.left - r.width * 0.12 : r.left - 4;
-      var top = t.sel === '.helm-nav-logo' ? r.top - w * 0.5 : r.top - 12;
       t.node.style.width = w + 'px'; t.node.style.height = (w * 36 / 44) + 'px';
-      t.node.style.left = left + 'px'; t.node.style.top = top + 'px';
+      t.node.style.left = (isLogo ? -W * 0.12 : -4) + 'px';
+      t.node.style.top = (isLogo ? -w * 0.5 : -12) + 'px';
     }
   }
   function buildSymbols() {
