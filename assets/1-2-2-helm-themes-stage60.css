@@ -264,3 +264,10 @@ html[data-helm-theme="christmas"] .task-card:nth-child(11n+7)::after { display: 
 html[data-helm-fx="off"] .hx-gnome { display: none; }
 @media (prefers-reduced-motion: reduce) { html[data-helm-theme="christmas"] .hx-gnome { display: none; } }
 @media (max-width: 700px) { .hx-gnome { right: 160px; width: 40px; height: 47px; } }
+
+/* ---- mobile tap targets (<=700px, all themes): small icon buttons grow to a comfortable touch size ---- */
+@media (max-width: 700px) {
+  .header-project-button { min-height: 36px; }
+  .header-create-button, .task-filter-trigger, .other-tasks-trigger, .detail-back-button { min-width: 36px; min-height: 36px; }
+  .icon-button, .add-task-button { min-width: 32px; min-height: 32px; }
+}
