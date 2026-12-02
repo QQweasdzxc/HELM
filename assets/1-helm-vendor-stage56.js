@@ -262,9 +262,10 @@
     if (old) old.remove();
     var root = document.createElement('div');
     root.id = 'helm-vendor-overlay';
-    root.innerHTML = '<div class="hv-head"><h2>廠商清單</h2><span class="hv-status" data-hv-status></span><button type="button" class="hv-close" data-hv-close>✕ 關閉</button></div><div data-hv-main></div>';
+    root.innerHTML = '<div class="hv-head"><button type="button" class="hv-close" data-hv-back>← 返回</button><h2>廠商清單</h2><span class="hv-status" data-hv-status></span><button type="button" class="hv-close" data-hv-close>✕ 關閉</button></div><div data-hv-main></div>';
     document.body.appendChild(root);
     root.querySelector('[data-hv-close]').addEventListener('click', function(){ root.remove(); });
+    root.querySelector('[data-hv-back]').addEventListener('click', function(){ root.remove(); });
     root.addEventListener('click', function(e){
       var b = e.target && e.target.closest ? e.target.closest('[data-hv-edit]') : null;
       if (!b) return;
