@@ -210,18 +210,19 @@
   };
   var hatTargets = [];
   function placeHats() {
-    /* the hat lives INSIDE its target element (absolute), so it scrolls and scales together with the logo */
+    /* the hat lives INSIDE the logo's container (absolute), so it scrolls and scales together with the logo.
+       The logo itself is an <img>, which cannot hold children, so the hat goes in its parent. */
     for (var i = 0; i < hatTargets.length; i++) {
       var t = hatTargets[i], el = document.querySelector(t.sel);
       if (!el) { t.node.style.display = 'none'; continue; }
-      if (t.node.parentNode !== el) el.appendChild(t.node);
-      var isLogo = t.sel === '.helm-nav-logo', W = el.offsetWidth || 0;
-      if (W < 4) { t.node.style.display = 'none'; continue; }
+      var isLogo = t.sel === '.helm-nav-logo', host = isLogo ? el.parentElement : el, W = el.offsetWidth || 0;
+      if (!host || W < 4) { t.node.style.display = 'none'; continue; }
+      if (t.node.parentNode !== host) host.appendChild(t.node);
       var w = isLogo ? W * 0.95 : 24;
       t.node.style.display = 'block';
       t.node.style.width = w + 'px'; t.node.style.height = (w * 36 / 44) + 'px';
-      t.node.style.left = (isLogo ? -W * 0.12 : -4) + 'px';
-      t.node.style.top = (isLogo ? -w * 0.5 : -12) + 'px';
+      t.node.style.left = (isLogo ? el.offsetLeft - W * 0.12 : -4) + 'px';
+      t.node.style.top = (isLogo ? el.offsetTop - w * 0.5 : -12) + 'px';
     }
   }
   function buildSymbols() {
