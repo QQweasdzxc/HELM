@@ -152,13 +152,16 @@
   }, true);
   function end(e) {
     if (!drag || (e && e.pointerId !== drag.id)) return;
+    var moved = drag.moved;
     drag.el.classList.remove('helm-nav-dragging');
     if (drag.pending) { save(drag.pending); cloudPush(drag.pending); }
-    drag = null; suppressUntil = Date.now() + 400; sched();
+    drag = null; suppressUntil = Date.now() + (moved ? 900 : 400); sched();
   }
   document.addEventListener('pointerup', end, true);
   document.addEventListener('pointercancel', end, true);
   document.addEventListener('click', function (e) {
-    if (Date.now() < suppressUntil && hit(e)) { e.preventDefault(); e.stopPropagation(); }
+    if (Date.now() >= suppressUntil) return;
+    var a = aside();
+    if ((a && a.contains(e.target)) || hit(e)) { e.preventDefault(); e.stopPropagation(); }
   }, true);
 })();
