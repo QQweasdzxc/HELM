@@ -46,6 +46,14 @@
         }
       } catch(e){}
     }
+    /* 2026-12-03 修正:舊 session 失效或不存在時,改用主看板 session(zhuge_ai_os_google_auth_session_v1)的現有 token;唯讀取用,不刷新不寫回,避免誤報登入過期 */
+    try {
+      var g = JSON.parse(localStorage.getItem('zhuge_ai_os_google_auth_session_v1') || 'null');
+      if (g && g.access_token) {
+        var gp = null; try { gp = JSON.parse(atob(g.access_token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))); } catch (e2) {}
+        if (gp && gp.exp && gp.exp * 1e3 > Date.now() + 60000) return g.access_token;
+      }
+    } catch (e3) {}
     return (s && s.access_token) || '';
   }
   async function bridgePost(body){
