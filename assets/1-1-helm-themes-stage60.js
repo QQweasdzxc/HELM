@@ -69,11 +69,28 @@
   }
   var SEASONAL = activeSeasonalThemes();
   var THEMES = BASE_THEMES.concat(SEASONAL);
-  var theme = 'tron';
-  try {
-    var saved = localStorage.getItem(KEY);
-    if (saved && THEMES.indexOf(saved) !== -1) theme = saved;
-  } catch (e) {}
+  /* Festival auto-switch (stage67): inside a festival window every device gets the festival
+     theme by default. A manual pick in the panel during the same period is recorded per device
+     (localStorage "helm.theme.festival") and respected until the period ends. The underlying
+     "helm.theme" is left untouched, so after the period everyone falls back to their own saved
+     theme (or tron). Per device only; no DB. */
+  var MKEY = 'helm.theme.festival';
+  var FPID = SEASONAL.indexOf('christmas') !== -1 ? 'christmas-' + today()[0] : null;
+  function resolveTheme() {
+    if (FPID) {
+      try {
+        var m = JSON.parse(localStorage.getItem(MKEY) || 'null');
+        if (m && m.period === FPID && THEMES.indexOf(m.theme) !== -1) return m.theme;
+      } catch (e) {}
+      return 'christmas';
+    }
+    try {
+      var saved = localStorage.getItem(KEY);
+      if (saved && THEMES.indexOf(saved) !== -1) return saved;
+    } catch (e) {}
+    return 'tron';
+  }
+  var theme = resolveTheme();
 
   var html = document.documentElement;
   html.setAttribute('data-helm-theme', theme);
@@ -255,10 +272,7 @@
     christmas: ['聖誕雪夜', '十二月季節限定。深常青綠底、燭金色強調與蔓越莓紅，節慶感但維持看板可讀性。']
   };
 
-  function current() {
-    try { var s = localStorage.getItem(KEY); if (s && THEMES.indexOf(s) !== -1) return s; } catch (e) {}
-    return 'tron';
-  }
+  function current() { return resolveTheme(); }
 
   function build() {
     if (document.getElementById('helm-theme-fab')) return;
@@ -283,6 +297,13 @@
       var h = document.createElement('h2');
       h.textContent = '外觀主題（儲存在此裝置）';
       panel.appendChild(h);
+      if (FPID) {
+        var note = document.createElement('p');
+        note.className = 'helm-theme-festival-note';
+        note.style.cssText = 'margin:0 0 8px;font-size:12px;opacity:.75;line-height:1.6;';
+        note.textContent = '聖誕期間（12/1–12/26）預設全站聖誕雪夜；手動選擇其他主題會保留到 12/26，之後回到你原本的主題。';
+        panel.appendChild(note);
+      }
       THEMES.forEach(function (t) {
         var b = document.createElement('button');
         b.type = 'button';
@@ -295,7 +316,10 @@
         desc.textContent = LABELS[t][1];
         b.appendChild(name); b.appendChild(desc);
         b.addEventListener('click', function () {
-          try { localStorage.setItem(KEY, t); } catch (e) {}
+          try {
+            localStorage.setItem(KEY, t);
+            if (FPID) localStorage.setItem(MKEY, JSON.stringify({ period: FPID, theme: t }));
+          } catch (e) {}
           location.reload();
         });
         panel.appendChild(b);
