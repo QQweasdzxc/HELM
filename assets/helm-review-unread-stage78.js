@@ -8,6 +8,27 @@
    純前端:每 60 秒與分頁聚焦時,用既有唯讀 RPC 比對;不寫任何資料。 */
 (function () {
   if (window.__helmReviewUnread78) return; window.__helmReviewUnread78 = 1;
+
+  /* 看板預設欄遷移：舊五欄預設（待執行/進行中/遇到阻礙/已完成/已取消）→ 新七欄預設
+     （加 待規劃 在最前、待驗收 在完成前）。只套用在從未自訂過看板欄位的裝置：
+     存的設定必須與舊預設一字不差才換；自己拖過/藏過欄位的裝置完全不動。 */
+  (function migrateDefaultCols() {
+    var PREFIX = 'trqn.helm.personal-board-view.v1.';
+    var OLD_MAIN = 'backlog,in_progress,blocked,done,cancelled';
+    var OLD_HIDDEN = 'todo,in_review,canceled';
+    var NEW_MAIN = ['todo', 'backlog', 'in_progress', 'blocked', 'in_review', 'done', 'cancelled'];
+    try {
+      for (var i = 0; i < localStorage.length; i++) {
+        var k = localStorage.key(i);
+        if (!k || k.indexOf(PREFIX) !== 0) continue;
+        var v = null; try { v = JSON.parse(localStorage.getItem(k)); } catch (e) { continue; }
+        if (!v || !Array.isArray(v.mainStatuses) || !Array.isArray(v.hiddenStatuses)) continue;
+        if (v.mainStatuses.join(',') !== OLD_MAIN || v.hiddenStatuses.join(',') !== OLD_HIDDEN) continue;
+        v.mainStatuses = NEW_MAIN.slice(); v.hiddenStatuses = ['canceled'];
+        localStorage.setItem(k, JSON.stringify(v));
+      }
+    } catch (e) {}
+  })();
   var SUPA = 'https://lenpbbhwxyyfwgvjcozf.supabase.co';
   var ANON = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImxlbnBiYmh3eHl5Zndndmpjb3pmIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODAyOTM1ODksImV4cCI6MjA5NTg2OTU4OX0.TAFfLoMC8Tqr4r7nlAtsOke3YcjBIBmr5fN1a6iwSFQ';
   var SEEN_KEY = 'helm_review_seen_v1';
