@@ -9,10 +9,14 @@
   var SUPA = 'https://lenpbbhwxyyfwgvjcozf.supabase.co';
   var ANON = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImxlbnBiYmh3eHl5Zndndmpjb3pmIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODAyOTM1ODksImV4cCI6MjA5NTg2OTU4OX0.TAFfLoMC8Tqr4r7nlAtsOke3YcjBIBmr5fN1a6iwSFQ';
   var css = '.tf-nav>button.helm-fn,.tf-nav>p.helm-fn-eyebrow{position:relative;}'
-    + '.tf-nav>button.helm-fn::after{content:"\\283F";position:absolute;right:12px;top:50%;transform:translateY(-50%);opacity:.45;font-size:18px;line-height:1;}'
-    + '.tf-nav>p.helm-fn-eyebrow::after{content:"\\21C5  \\62D6\\66F3\\6574\\500B\\5340\\584A";position:absolute;right:10px;top:50%;transform:translateY(-50%);opacity:.55;font-size:12px;letter-spacing:0;text-transform:none;}'
-    + 'details.helm-projects[data-project-group=human]>summary{position:relative;padding-right:86px;}'
-    + 'details.helm-projects[data-project-group=human]>summary::after{content:"\\21C5  \\62D6\\66F3\\6574\\500B\\5340\\584A";position:absolute;right:10px;top:50%;transform:translateY(-50%);opacity:.55;font-size:12px;letter-spacing:0;}'
+    + '.tf-nav>button.helm-fn::after{content:"\\283F";position:absolute;right:12px;top:50%;transform:translateY(-50%);opacity:0;font-size:18px;line-height:1;transition:opacity .15s;}'
+    + '.tf-nav>button.helm-fn:hover::after,.tf-nav>button.helm-fn.helm-nav-dragging::after{opacity:.5;}'
+    + '.tf-nav>p.helm-fn-eyebrow::after{content:"\\283F";position:absolute;right:10px;top:50%;transform:translateY(-50%);opacity:0;font-size:17px;line-height:1;transition:opacity .15s;}'
+    + '.tf-nav>p.helm-fn-eyebrow:hover::after,.tf-nav>p.helm-fn-eyebrow.helm-nav-dragging::after{opacity:.55;}'
+    + 'details.helm-projects[data-project-group=human]>summary{position:relative;padding-right:34px;}'
+    + 'details.helm-projects[data-project-group=human]>summary::after{content:"\\283F";position:absolute;right:10px;top:50%;transform:translateY(-50%);opacity:0;font-size:17px;line-height:1;transition:opacity .15s;}'
+    + 'details.helm-projects[data-project-group=human]>summary:hover::after,details.helm-projects[data-project-group=human]>summary.helm-nav-dragging::after{opacity:.55;}'
+    + '@media (hover:none){.tf-nav>button.helm-fn::after,.tf-nav>p.helm-fn-eyebrow::after,details.helm-projects[data-project-group=human]>summary::after{opacity:.4;}}'
     + '.tf-nav>.helm-nav-dragging,details.helm-projects>summary.helm-nav-dragging{opacity:.65;outline:2px dashed currentColor;outline-offset:-2px;}'
     + '.tf-nav>button.helm-fn{padding-right:40px;}'
     + 'details.helm-projects[data-project-group=ai]{display:none !important;}'
