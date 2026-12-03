@@ -10,12 +10,13 @@
   var SYS_ZH = { backlog: '待立項', todo: '等待認領', in_progress: '處理中', in_review: '等你確認', blocked: '遇到阻礙', done: '完成', cancelled: '已取消', canceled: '已取消', archived: '已封存' };
 
   var css = ''
-    /* 版面修正:外觀按鈕移到右上 */
-    + '.helm-theme-fab{left:auto !important;right:150px !important;top:6px !important;bottom:auto !important;z-index:2100 !important;}'
+    /* 版面修正:外觀按鈕收進頂列、放在品牌字左邊(12/03 使用者指示:不要懸浮特大顆) */
+    + '.helm-theme-fab{position:static !important;display:inline-flex !important;align-items:center !important;justify-content:center !important;height:26px !important;min-height:0 !important;padding:0 10px !important;font-size:12px !important;line-height:1 !important;border-radius:7px !important;background:rgba(127,163,178,.12) !important;border:1px solid rgba(127,163,178,.35) !important;color:inherit !important;box-shadow:none !important;margin:0 10px 0 auto !important;cursor:pointer !important;}'
     + '.helm-theme-panel{left:auto !important;right:14px !important;top:48px !important;bottom:auto !important;z-index:2100 !important;}'
     /* 聖誕樹移到右下,作為 AI 摘要按鈕的底座(按鈕 z-index 9000 在上,樹在下層) */
-    + '.hx-tree{left:auto !important;right:39px !important;bottom:50px !important;width:56px !important;height:76px !important;z-index:8999 !important;}'
-    + '@media (max-width:700px){.hx-tree{right:45px !important;bottom:52px !important;width:44px !important;height:60px !important;}}'
+    /* 聖誕樹放大(12/03 使用者:比例很重要),置中於縮小的 AI 摘要鈕(右18/下18,約86x24) */
+    + '.hx-tree{left:auto !important;right:6px !important;bottom:36px !important;width:110px !important;height:150px !important;z-index:8999 !important;}'
+    + '@media (max-width:700px){.hx-tree{right:22px !important;bottom:36px !important;width:78px !important;height:106px !important;}}'
     /* 暫停處理:沒有 AI 接手時整列隱藏 */
     + '.task-processing-row.is-paused{display:none !important;}'
     /* 欄位標題:六點拖曳把手 + ⋯ 選單 */
@@ -38,6 +39,24 @@
     + 'section.board-column.helm-col-drop-before{box-shadow:inset 3px 0 0 var(--accent,#5ee7ff);}'
     + 'section.board-column.helm-col-drop-after{box-shadow:inset -3px 0 0 var(--accent,#5ee7ff);}';
   var st = document.createElement('style'); st.textContent = css; (document.head || document.documentElement).appendChild(st);
+
+  /* 12/03: 把「外觀」按鈕從 body 移進頂列,放在品牌字左邊 */
+  function helmMoveThemeFab() {
+    var fab = document.querySelector('.helm-theme-fab');
+    var bar = document.querySelector('.helm-topbar');
+    if (!fab || !bar) return false;
+    if (fab.parentElement === bar) return true;
+    var brand = null;
+    for (var i = 0; i < bar.children.length; i++) {
+      if (bar.children[i].tagName === 'SPAN') { brand = bar.children[i]; break; }
+    }
+    if (brand) bar.insertBefore(fab, brand); else bar.appendChild(fab);
+    return true;
+  }
+  if (!helmMoveThemeFab()) {
+    var fabTries = 0;
+    var fabTimer = setInterval(function () { if (helmMoveThemeFab() || ++fabTries > 24) clearInterval(fabTimer); }, 500);
+  }
 
   function sess() {
     try {
