@@ -35,6 +35,8 @@
     + '.helm-col-menu button:disabled{opacity:.45;cursor:default;}'
     + '.helm-col-menu .helm-col-sep{height:1px;background:var(--border-strong,rgba(127,163,178,.3));margin:4px 6px;}'
     + '.helm-col-menu .helm-col-note{padding:6px 10px;font-size:12px;opacity:.65;}'
+    /* 自訂欄小標記(12/03 本人定案:低調小符號,預設欄不加) */
+    + '.helm-col-mark-custom{font-size:10px;line-height:1;opacity:.45;margin-left:4px;user-select:none;vertical-align:1px;}'
     + 'section.board-column.helm-col-drag-src{opacity:.55;}'
     + 'section.board-column.helm-col-drop-before{box-shadow:inset 3px 0 0 var(--accent,#5ee7ff);}'
     + 'section.board-column.helm-col-drop-after{box-shadow:inset -3px 0 0 var(--accent,#5ee7ff);}';
@@ -266,6 +268,12 @@
         sec.classList.remove('helm-col-drag-src'); grip.classList.remove('helm-col-dragging');
       });
       if (heading) heading.insertBefore(grip, heading.firstChild); else head.insertBefore(grip, head.firstChild);
+      if (!SYS[key]) {
+        var h2el = head.querySelector('h2[id^="column-"]');
+        var mark = document.createElement('span');
+        mark.className = 'helm-col-mark-custom'; mark.textContent = '\u2726'; mark.title = '自訂欄位';
+        if (heading) heading.insertBefore(mark, h2el ? h2el.nextSibling : null);
+      }
       var actions = head.querySelector('.column-actions');
       var btn = document.createElement('button');
       btn.type = 'button'; btn.className = 'helm-col-menu-btn'; btn.textContent = '⋯'; btn.title = '欄位設定';
