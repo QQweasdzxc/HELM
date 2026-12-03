@@ -69,12 +69,23 @@
       '狀態統計: ' + JSON.stringify(byStatus) + '\n任務清單(最近更新在前):\n' + list + '\n\n' +
       '請用繁體中文寫一段 150 字以內的「專案總結」,口吻輕鬆簡潔:先說整體進展,再點出風險(卡住、快到期或高優先的 2~3 件事),最後給一句下一步重點建議。不要使用 markdown 標題,可以分段。';
   }
+  function sleep(ms) { return new Promise(function (res) { setTimeout(res, ms); }); }
   async function callGemini(key, prompt) {
-    var r = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + MODEL + ':generateContent?key=' + encodeURIComponent(key), {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] })
-    });
-    if (!r.ok) throw new Error('HTTP ' + r.status);
+    // 與 stage59 同款重試:429/5xx/網路錯等 2s、5s 再試,共 3 次。
+    var waits = [0, 2000, 5000], r = null, netErr = false;
+    for (var i = 0; i < waits.length; i++) {
+      if (waits[i]) await sleep(waits[i]);
+      netErr = false;
+      try {
+        r = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + MODEL + ':generateContent?key=' + encodeURIComponent(key), {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] })
+        });
+      } catch (e) { netErr = true; r = null; }
+      if (!netErr && r.ok) break;
+      if (!netErr && r.status !== 429 && r.status < 500) break;
+    }
+    if (netErr || !r.ok) throw new Error(netErr ? 'network' : 'HTTP ' + r.status);
     var j = await r.json();
     var txt = j && j.candidates && j.candidates[0] && j.candidates[0].content && j.candidates[0].content.parts && j.candidates[0].content.parts[0] && j.candidates[0].content.parts[0].text;
     if (!txt) throw new Error('empty');
