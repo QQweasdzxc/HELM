@@ -144,7 +144,7 @@
     var b = document.createElement('button');
     b.id = 'helm-ai-summary-btn';
     b.textContent = '✨ AI 摘要';
-    b.style.cssText = 'position:fixed;right:18px;bottom:18px;z-index:9000;background:#0a3547;color:#5ee7ff;border:1px solid #1a5a72;border-radius:7px;padding:4px 10px;cursor:pointer;font-size:12px;box-shadow:none;';
+    b.style.cssText = 'position:fixed;right:18px;bottom:18px;z-index:9000;background:#0a3547;color:#5ee7ff;border:1px solid #1a5a72;border-radius:7px;padding:2px 8px;cursor:pointer;font-size:11px;box-shadow:none;';
     b.onclick = open;
     document.body.appendChild(b);
   }
