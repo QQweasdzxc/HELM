@@ -139,6 +139,7 @@
   }
 
   setInterval(function () { tick('interval'); }, INTERVAL);
+  setTimeout(function () { tick('init'); }, 4000); /* 啟動先建基線，免得錯過載入後第一個變動 */
   document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') tick('visible'); });
   window.addEventListener('focus', function () { tick('focus'); });
   window.__helmSyncStatus = function () { /* 驗證用 */
