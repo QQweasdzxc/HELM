@@ -10,8 +10,8 @@
 
   var css = ''
     /* 版面修正:外觀按鈕移到右上 */
-    + '.helm-theme-fab{left:auto !important;right:14px !important;top:14px !important;bottom:auto !important;}'
-    + '.helm-theme-panel{left:auto !important;right:14px !important;top:58px !important;bottom:auto !important;}'
+    + '.helm-theme-fab{left:auto !important;right:150px !important;top:6px !important;bottom:auto !important;z-index:2100 !important;}'
+    + '.helm-theme-panel{left:auto !important;right:14px !important;top:48px !important;bottom:auto !important;z-index:2100 !important;}'
     /* 聖誕樹移到右下,作為 AI 摘要按鈕的底座(按鈕 z-index 9000 在上,樹在下層) */
     + '.hx-tree{left:auto !important;right:30px !important;bottom:6px !important;width:72px !important;height:99px !important;z-index:8999 !important;}'
     /* 暫停處理:沒有 AI 接手時整列隱藏 */
