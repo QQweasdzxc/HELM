@@ -1,0 +1,287 @@
+/* HELM stage71: 看板欄位管理(改名/新增/隱藏/刪除/拖曳排序,寫入後端 RPC) + 暫停處理列只
+   在 AI 真的接手時顯示 + 取消→已取消(僅狀態脈絡) + 版面修正(外觀按鈕移到右上、聖誕樹移到
+   右下與 AI 摘要按鈕合體)。欄位操作只在單一專案看板啟用;全部任務(聚合)看板不動。
+   後端:public.ownboard_owner_status_op_20261203_v1(stage70,已測試)。 */
+(function () {
+  if (window.__helmBoardCols71) return; window.__helmBoardCols71 = 1;
+  var SUPA = 'https://lenpbbhwxyyfwgvjcozf.supabase.co';
+  var ANON = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImxlbnBiYmh3eHl5Zndndmpjb3pmIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODAyOTM1ODksImV4cCI6MjA5NTg2OTU4OX0.TAFfLoMC8Tqr4r7nlAtsOke3YcjBIBmr5fN1a6iwSFQ';
+  var SYS = { backlog: 1, todo: 1, in_progress: 1, in_review: 1, blocked: 1, done: 1, cancelled: 1, canceled: 1, archived: 1 };
+
+  var css = ''
+    /* 版面修正:外觀按鈕移到右上 */
+    + '.helm-theme-fab{left:auto !important;right:14px !important;top:14px !important;bottom:auto !important;}'
+    + '.helm-theme-panel{left:auto !important;right:14px !important;top:58px !important;bottom:auto !important;}'
+    /* 聖誕樹移到右下,作為 AI 摘要按鈕的底座(按鈕 z-index 9000 在上,樹在下層) */
+    + '.hx-tree{left:auto !important;right:30px !important;bottom:6px !important;width:72px !important;height:99px !important;z-index:8999 !important;}'
+    /* 暫停處理:沒有 AI 接手時整列隱藏 */
+    + '.task-processing-row.is-paused{display:none !important;}'
+    /* 欄位標題:六點拖曳把手 + ⋯ 選單 */
+    + '.column-header .column-heading{gap:4px;}'
+    + '.helm-col-grip{cursor:grab;opacity:0;font-size:15px;line-height:1;padding:2px 2px;color:inherit;user-select:none;touch-action:none;transition:opacity .15s;}'
+    + '.column-header:hover .helm-col-grip,.helm-col-grip.helm-col-dragging{opacity:.55;}'
+    + '@media (hover:none){.helm-col-grip{opacity:.45;}}'
+    + '.helm-col-menu-btn{opacity:0;background:none;border:none;color:inherit;font-size:16px;line-height:1;padding:2px 4px;cursor:pointer;border-radius:6px;transition:opacity .15s;}'
+    + '.column-header:hover .helm-col-menu-btn,.helm-col-menu-btn.is-open{opacity:.6;}'
+    + '.helm-col-menu-btn:hover{background:rgba(127,163,178,.18);}'
+    + '@media (hover:none){.helm-col-menu-btn{opacity:.5;}}'
+    + '.column-header{position:relative;}'
+    + '.helm-col-menu{position:absolute;top:100%;right:0;z-index:9500;min-width:180px;background:var(--surface-raised,#12232c);color:var(--text-primary,#d9eef4);border:1px solid var(--border-strong,rgba(127,163,178,.4));border-radius:10px;box-shadow:0 10px 30px rgba(0,0,0,.45);padding:4px;font-size:13px;}'
+    + '.helm-col-menu button{display:block;width:100%;text-align:left;background:none;border:none;color:inherit;padding:8px 10px;border-radius:7px;cursor:pointer;font-size:13px;}'
+    + '.helm-col-menu button:hover{background:rgba(127,163,178,.16);}'
+    + '.helm-col-menu button:disabled{opacity:.45;cursor:default;}'
+    + '.helm-col-menu .helm-col-sep{height:1px;background:var(--border-strong,rgba(127,163,178,.3));margin:4px 6px;}'
+    + '.helm-col-menu .helm-col-note{padding:6px 10px;font-size:12px;opacity:.65;}'
+    + 'section.board-column.helm-col-drag-src{opacity:.55;}'
+    + 'section.board-column.helm-col-drop-before{box-shadow:inset 3px 0 0 var(--accent,#5ee7ff);}'
+    + 'section.board-column.helm-col-drop-after{box-shadow:inset -3px 0 0 var(--accent,#5ee7ff);}';
+  var st = document.createElement('style'); st.textContent = css; (document.head || document.documentElement).appendChild(st);
+
+  function sess() {
+    try {
+      var s = JSON.parse(localStorage.getItem('zhuge_ai_os_google_auth_session_v1') || 'null');
+      if (!s || !s.access_token) return null;
+      var p = JSON.parse(atob(s.access_token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
+      if (!p.sub || !p.exp || p.exp * 1e3 <= Date.now()) return null;
+      return { t: s.access_token };
+    } catch (e) { return null; }
+  }
+  function rpc(fn, body) {
+    var s = sess(); if (!s || !window.fetch) return Promise.reject({ error: 'no_session' });
+    return fetch(SUPA + '/rest/v1/rpc/' + fn, {
+      method: 'POST',
+      headers: { apikey: ANON, Authorization: 'Bearer ' + s.t, 'Content-Type': 'application/json' },
+      body: JSON.stringify(body || {})
+    }).then(function (r) {
+      return r.text().then(function (txt) {
+        var j = null; try { j = txt ? JSON.parse(txt) : null; } catch (e) {}
+        if (!r.ok) throw (j && j.message) ? { error: 'http', message: j.message } : { error: 'http', status: r.status };
+        return j;
+      });
+    });
+  }
+  function statusOp(op, args) {
+    var b = { p_op: op }; for (var k in args) b[k] = args[k];
+    return rpc('ownboard_owner_status_op_20261203_v1', b).then(function (j) {
+      if (j && j.ok === false) { var e = { error: j.error, issue_count: j.issue_count }; throw e; }
+      return j;
+    });
+  }
+
+  function currentProjectId() {
+    var sel = document.querySelector('.helm-project-link[aria-current="page"]');
+    var row = sel && sel.closest('[data-project-row]');
+    return row ? row.getAttribute('data-project-row') : null;
+  }
+  var cfgCache = { t: 0, data: null };
+  function projectPrefs(pid) {
+    var now = Date.now();
+    var p = cfgCache.t > now - 30000 ? Promise.resolve(cfgCache.data)
+      : rpc('ownboard_owner_display_config_20261126_v1', {}).then(function (d) { cfgCache = { t: Date.now(), data: d }; return d; }).catch(function () { return null; });
+    return p.then(function (d) {
+      var prefs = (d && d.preferences) || [];
+      for (var i = 0; i < prefs.length; i++) if (prefs[i].scope_id === pid) return prefs[i];
+      return null;
+    });
+  }
+
+  function colKey(sec) {
+    var h = sec.querySelector('h2[id^="column-"]');
+    if (h) return h.id.slice('column-'.length);
+    var m = (sec.className || '').match(/(?:^|\s)status-([a-z0-9_]+)/i);
+    return m ? m[1] : null;
+  }
+  function colCount(sec) {
+    var h = sec.querySelector('h2[id^="column-"]');
+    var m = h && (h.textContent || '').match(/(\d+)\s*$/);
+    return m ? parseInt(m[1], 10) : 0;
+  }
+  function mainSections() {
+    return [].slice.call(document.querySelectorAll('section.board-column')).filter(function (s) { return !!colKey(s); });
+  }
+
+  var openMenu = null;
+  function closeMenu() { if (openMenu) { openMenu.remove(); openMenu = null; } document.querySelectorAll('.helm-col-menu-btn.is-open').forEach(function (b) { b.classList.remove('is-open'); }); }
+  document.addEventListener('click', function (e) { if (openMenu && !e.target.closest('.helm-col-menu') && !e.target.closest('.helm-col-menu-btn')) closeMenu(); }, true);
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeMenu(); });
+
+  function done(msg) { if (msg) { try { alert(msg); } catch (e) {} } location.reload(); }
+  function fail(e) {
+    var m = '操作失敗,請稍後再試。';
+    if (e && e.error === 'in_use') m = '此欄還有 ' + (e.issue_count || '?') + ' 張卡片,請先移到其他欄位再刪除。';
+    else if (e && e.error === 'system_status') m = '預設欄位不能刪除,可以改用「隱藏此欄位」。';
+    else if (e && e.error === 'name_or_key_taken') m = '已有同名欄位,請換一個名稱。';
+    else if (e && e.error === 'no_session') m = '登入狀態失效,請重新整理後再試。';
+    try { alert(m); } catch (x) {}
+  }
+
+  function mkItem(menu, label, fn, disabled) {
+    var b = document.createElement('button'); b.type = 'button'; b.textContent = label; if (disabled) b.disabled = true;
+    b.addEventListener('click', function (ev) { ev.stopPropagation(); closeMenu(); fn(); });
+    menu.appendChild(b); return b;
+  }
+
+  function openColMenu(sec, btn) {
+    closeMenu();
+    var key = colKey(sec), pid = currentProjectId();
+    if (!key || !pid) return;
+    btn.classList.add('is-open');
+    var menu = document.createElement('div'); menu.className = 'helm-col-menu';
+    var isSys = !!SYS[key];
+    var h2 = sec.querySelector('h2[id^="column-"]');
+    var curName = h2 ? (h2.textContent || '').replace(/\d+\s*$/, '').trim() : key;
+
+    mkItem(menu, '重新命名「' + curName + '」…', function () {
+      var nn = prompt('欄位新名稱:', curName);
+      if (nn == null) return; nn = nn.trim(); if (!nn || nn === curName) return;
+      statusOp('label', { p_status_key: key, p_name: nn, p_project_id: pid })
+        .then(function () { done(); })
+        .catch(function (e) {
+          if (e && e.error === 'unknown_op') {
+            if (isSys) { alert('內建欄位的改名功能尚未開放,待後端小更新後即可使用;目前可先改名自訂欄位。'); return; }
+            statusOp('rename', { p_status_key: key, p_name: nn }).then(function () { done(); }).catch(fail);
+            return;
+          }
+          fail(e);
+        });
+    });
+    mkItem(menu, '新增欄位…', function () {
+      var nn = prompt('新欄位名稱:'); if (nn == null) return; nn = nn.trim(); if (!nn) return;
+      statusOp('create', { p_name: nn })
+        .then(function (j) {
+          var nk = j && j.key;
+          if (!nk) { done(); return; }
+          statusOp('label', { p_status_key: nk, p_name: nn, p_project_id: pid })
+            .then(function () { done(); })
+            .catch(function () { done(); });
+        })
+        .catch(fail);
+    });
+    var n = colCount(sec);
+    mkItem(menu, '隱藏此欄位', function () {
+      if (n > 0) { alert('此欄還有 ' + n + ' 張卡片;把卡片移到其他欄位後才能隱藏。'); return; }
+      statusOp('hide', { p_status_key: key, p_project_id: pid }).then(function () { done(); }).catch(fail);
+    });
+    if (!isSys) {
+      mkItem(menu, '刪除此欄位', function () {
+        if (!confirm('確定刪除欄位「' + curName + '」?欄位內必須沒有卡片。')) return;
+        statusOp('delete', { p_status_key: key }).then(function () { done(); }).catch(fail);
+      });
+    }
+    var sep = document.createElement('div'); sep.className = 'helm-col-sep'; menu.appendChild(sep);
+    var holder = document.createElement('div'); menu.appendChild(holder);
+    var note = document.createElement('div'); note.className = 'helm-col-note'; note.textContent = '讀取已隱藏欄位…'; holder.appendChild(note);
+    projectPrefs(pid).then(function (p) {
+      holder.removeChild(note);
+      var hid = (p && p.hidden_statuses) || [];
+      var labels = (p && p.status_labels) || {};
+      if (!hid.length) { var d = document.createElement('div'); d.className = 'helm-col-note'; d.textContent = '沒有已隱藏的欄位'; holder.appendChild(d); return; }
+      hid.forEach(function (hk) {
+        mkItem(holder, '顯示「' + (labels[hk] || hk) + '」', function () {
+          statusOp('unhide', { p_status_key: hk, p_project_id: pid }).then(function () { done(); }).catch(fail);
+        });
+      });
+    });
+
+    var head = sec.querySelector('.column-header') || sec;
+    head.appendChild(menu); openMenu = menu;
+  }
+
+  /* 拖曳排序 */
+  var dragKey = null, dragSec = null;
+  function clearDrop() {
+    document.querySelectorAll('.helm-col-drop-before,.helm-col-drop-after').forEach(function (s) { s.classList.remove('helm-col-drop-before', 'helm-col-drop-after'); });
+  }
+  function onDragOver(e) {
+    if (!dragKey) return;
+    var sec = e.target.closest && e.target.closest('section.board-column');
+    if (!sec || sec === dragSec || !colKey(sec)) return;
+    e.preventDefault(); e.dataTransfer.dropEffect = 'move';
+    clearDrop();
+    var r = sec.getBoundingClientRect();
+    sec.classList.add(e.clientX < r.left + r.width / 2 ? 'helm-col-drop-before' : 'helm-col-drop-after');
+  }
+  function onDrop(e) {
+    if (!dragKey) return;
+    var sec = e.target.closest && e.target.closest('section.board-column');
+    if (!sec || sec === dragSec) { clearDrop(); return; }
+    e.preventDefault();
+    var before = sec.classList.contains('helm-col-drop-before');
+    clearDrop();
+    var secs = mainSections();
+    var keys = secs.map(colKey).filter(function (k) { return k && k !== dragKey; });
+    var ti = keys.indexOf(colKey(sec));
+    if (ti < 0) return;
+    keys.splice(before ? ti : ti + 1, 0, dragKey);
+    var pid = currentProjectId();
+    if (!pid) return;
+    statusOp('reorder', { p_project_id: pid, p_order: keys }).then(function () { done(); }).catch(fail);
+  }
+  function bindBoardDnD() {
+    var board = document.querySelector('.board');
+    if (!board || board.__helmColDnD) return; board.__helmColDnD = 1;
+    board.addEventListener('dragover', onDragOver);
+    board.addEventListener('drop', onDrop);
+  }
+
+  function decorate() {
+    var pid = currentProjectId();
+    mainSections().forEach(function (sec) {
+      var head = sec.querySelector('.column-header');
+      if (!head || head.__helmColDecorated) return; head.__helmColDecorated = 1;
+      if (!pid) return; /* 聚合看板不提供欄位操作 */
+      var key = colKey(sec); if (!key) return;
+      var heading = head.querySelector('.column-heading');
+      var grip = document.createElement('span');
+      grip.className = 'helm-col-grip'; grip.textContent = '⠿'; grip.title = '拖曳調整欄位順序';
+      grip.draggable = true;
+      grip.addEventListener('dragstart', function (e) {
+        dragKey = key; dragSec = sec;
+        try { e.dataTransfer.setData('text/plain', key); e.dataTransfer.effectAllowed = 'move'; } catch (x) {}
+        sec.classList.add('helm-col-drag-src'); grip.classList.add('helm-col-dragging');
+      });
+      grip.addEventListener('dragend', function () {
+        dragKey = null; dragSec = null; clearDrop();
+        sec.classList.remove('helm-col-drag-src'); grip.classList.remove('helm-col-dragging');
+      });
+      if (heading) heading.insertBefore(grip, heading.firstChild); else head.insertBefore(grip, head.firstChild);
+      var actions = head.querySelector('.column-actions');
+      var btn = document.createElement('button');
+      btn.type = 'button'; btn.className = 'helm-col-menu-btn'; btn.textContent = '⋯'; btn.title = '欄位設定';
+      btn.addEventListener('click', function (e) { e.stopPropagation(); openColMenu(sec, btn); });
+      if (actions) actions.appendChild(btn); else head.appendChild(btn);
+    });
+    bindBoardDnD();
+  }
+
+  /* 暫停處理:AI 真的接手時,標籤寫清楚是誰接手 */
+  function fixProcessingRows() {
+    document.querySelectorAll('.task-processing-row.is-running .task-processing-label').forEach(function (el) {
+      var t = (el.textContent || '').trim();
+      if (t.indexOf('接手') >= 0) return;
+      var m = t.match(/^已處理\s*(.+?)\s*\.\.\.$/);
+      el.textContent = m ? ('Codex 接手處理 ' + m[1] + '・可忽略此卡') : 'Codex 接手處理中・可忽略此卡';
+    });
+  }
+  /* 取消→已取消,只限狀態脈絡(不碰對話框的取消按鈕) */
+  function fixCanceledLabel() {
+    document.querySelectorAll('[class*="status"], [class*="canceled"], [class*="tone-"]').forEach(function (el) {
+      if (el.children.length) return;
+      if ((el.textContent || '').trim() === '取消') el.textContent = '已取消';
+    });
+    document.querySelectorAll('option').forEach(function (o) {
+      if ((o.textContent || '').trim() === '取消' && o.closest('select') && /status/i.test(o.closest('select').className || '')) o.textContent = '已取消';
+    });
+  }
+
+  var scheduled = false;
+  function sweep() {
+    if (scheduled) return; scheduled = true;
+    setTimeout(function () {
+      scheduled = false;
+      try { decorate(); fixProcessingRows(); fixCanceledLabel(); } catch (e) {}
+    }, 150);
+  }
+  new MutationObserver(sweep).observe(document.documentElement, { childList: true, subtree: true });
+  sweep();
+})();
