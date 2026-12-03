@@ -7,21 +7,35 @@
   var MODEL = 'gemini-3.1-flash-lite';
   var KEY_LS = 'helm.gemini_key';
   function esc(v){ return String(v==null?'':v).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
-  function getSession(){ try { return JSON.parse(localStorage.getItem('zhuge_ai_os_session_v1')||'null'); } catch(e){ return null; } }
+  /* stage67b fix: the app stores the session under zhuge_ai_os_google_auth_session_v1.
+     The old key (zhuge_ai_os_session_v1) is kept as fallback. An expired token is never
+     returned: refresh first; if refresh fails, report as logged-out instead of sending a
+     dead token (that dead token was the HTTP 401). */
+  function getSession(){
+    try { var g = JSON.parse(localStorage.getItem('zhuge_ai_os_google_auth_session_v1')||'null'); if (g && g.access_token) return { s: g, key: 'zhuge_ai_os_google_auth_session_v1' }; } catch(e){}
+    try { var o = JSON.parse(localStorage.getItem('zhuge_ai_os_session_v1')||'null'); if (o && o.access_token) return { s: o, key: 'zhuge_ai_os_session_v1' }; } catch(e){}
+    return null;
+  }
+  function tokenExpMs(s){
+    if (s.expires_at) { var v = Number(s.expires_at); return v < 1e12 ? v * 1000 : v; }
+    try { var p = JSON.parse(atob(s.access_token.split('.')[1].replace(/-/g,'+').replace(/_/g,'/'))); return p.exp * 1000; } catch(e){ return 0; }
+  }
   async function accessToken(){
-    var s = getSession();
-    if (s && s.access_token && s.expires_at && Date.now() < s.expires_at - 60000) return s.access_token;
-    if (s && s.refresh_token) {
+    var rec = getSession();
+    if (!rec) return '';
+    var s = rec.s, exp = tokenExpMs(s);
+    if (s.access_token && exp - 60000 > Date.now()) return s.access_token;
+    if (s.refresh_token) {
       try {
         var r = await fetch(SB + '/auth/v1/token?grant_type=refresh_token', {method:'POST', headers:{'Content-Type':'application/json', apikey:ANON}, body:JSON.stringify({refresh_token:s.refresh_token})});
-        if (r.ok) { var j = await r.json(); s.access_token=j.access_token; s.refresh_token=j.refresh_token||s.refresh_token; s.expires_at=Date.now()+(j.expires_in||3600)*1000; try{localStorage.setItem('zhuge_ai_os_session_v1', JSON.stringify(s));}catch(e){} return s.access_token; }
+        if (r.ok) { var j = await r.json(); s.access_token=j.access_token; s.refresh_token=j.refresh_token||s.refresh_token; s.expires_at=Date.now()+(j.expires_in||3600)*1000; try{localStorage.setItem(rec.key, JSON.stringify(s));}catch(e){} return s.access_token; }
       } catch(e){}
     }
-    return (s && s.access_token) || '';
+    return '';
   }
   async function fetchTasks(){
     var tok = await accessToken();
-    if (!tok) throw new Error('尚未登入,請先登入 HELM。');
+    if (!tok) throw new Error('登入狀態已過期,請重新整理頁面登入後再試。');
     var r = await fetch(SB + '/rest/v1/board_tasks?select=title,status,priority,due_date,updated_at&archived_at=is.null&order=updated_at.desc&limit=250', {headers:{apikey:ANON, Authorization:'Bearer '+tok}});
     if (!r.ok) throw new Error('讀取任務失敗 (HTTP ' + r.status + ')');
     return r.json();
