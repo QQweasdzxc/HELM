@@ -17,6 +17,9 @@
     /* 聖誕樹放大(12/03 使用者:比例很重要),置中於縮小的 AI 摘要鈕(右18/下18,約86x24) */
     + '.hx-tree{left:auto !important;right:6px !important;bottom:36px !important;width:110px !important;height:150px !important;z-index:8999 !important;}'
     + '@media (max-width:700px){.hx-tree{right:22px !important;bottom:200px !important;width:78px !important;height:106px !important;}.hx-sleigh{bottom:110px !important;}}'
+    /* 分頁列統一(12/03 使用者:全站同一條列一個樣):分頁不擠壓、右側圖示列不切邊;分頁多時橫向捲動 */
+    + '.view-tabs .view-tab{flex:0 0 auto !important;}'
+    + '.board-toolbar .toolbar-tools{flex:0 0 auto !important;}'
     /* 暫停處理:沒有 AI 接手時整列隱藏 */
     + '.task-processing-row.is-paused{display:none !important;}'
     /* 欄位標題:六點拖曳把手 + ⋯ 選單 */
