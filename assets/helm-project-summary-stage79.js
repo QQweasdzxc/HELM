@@ -34,10 +34,11 @@
     return '';
   }
   async function fetchProjectTasks(projectId, tok) {
-    var q = SB + '/rest/v1/board_tasks?select=title,status,priority,due_date,updated_at&archived_at=is.null&project_id=eq.' + encodeURIComponent(projectId) + '&order=updated_at.desc&limit=250';
-    var r = await fetch(q, { headers: { apikey: ANON, Authorization: 'Bearer ' + tok } });
+    // board_tasks 沒有 project_id 欄;改用唯讀 RPC(回全工作空間 issues,含 project_id)再本機過濾。
+    var r = await fetch(SB + '/rest/v1/rpc/ownboard_owner_issue_read_20261126_v1', { method: 'POST', headers: { apikey: ANON, Authorization: 'Bearer ' + tok, 'Content-Type': 'application/json' }, body: '{"p_issue_id":null}' });
     if (!r.ok) throw new Error('HTTP ' + r.status);
-    return r.json();
+    var j = await r.json();
+    return (j.issues || []).filter(function (t) { return t.project_id === projectId; });
   }
   function zhStatus(k) { return STATUS_ZH[k] || k || '未知'; }
   function localSentence(tasks) {
