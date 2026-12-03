@@ -7,7 +7,7 @@
   var SUPA = 'https://lenpbbhwxyyfwgvjcozf.supabase.co';
   var ANON = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImxlbnBiYmh3eHl5Zndndmpjb3pmIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODAyOTM1ODksImV4cCI6MjA5NTg2OTU4OX0.TAFfLoMC8Tqr4r7nlAtsOke3YcjBIBmr5fN1a6iwSFQ';
   var SYS = { backlog: 1, todo: 1, in_progress: 1, in_review: 1, blocked: 1, done: 1, cancelled: 1, canceled: 1, archived: 1 };
-  var SYS_ZH = { backlog: '待立項', todo: '等待認領', in_progress: '處理中', in_review: '等你確認', blocked: '遇到阻礙', done: '完成', cancelled: '已取消', canceled: '已取消', archived: '已封存' };
+  var SYS_ZH = { backlog: '待執行', todo: '等待認領', in_progress: '進行中', in_review: '等你確認', blocked: '遇到阻礙', done: '已完成', cancelled: '已取消', canceled: '已取消', archived: '已封存' };
 
   var css = ''
     /* 版面修正:外觀按鈕收進頂列、放在品牌字左邊(12/03 使用者指示:不要懸浮特大顆) */
