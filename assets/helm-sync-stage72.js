@@ -1,12 +1,61 @@
-/* HELM stage72: 多裝置即時同步 方案 A(使用者 12/02 21:54 核准「直接做」)。
-   分頁回到前景/視窗聚焦,以及分頁可見時每 45 秒,代點 App 自帶的「↻ 重新讀取」按鈕
-   (與使用者手動完全相同的路徑,不碰內部函式)。正在打字、開著對話框/選單、拖曳中略過;
-   分頁隱藏時暫停。最長延遲約 45 秒。回滾=index.html 移除本 script 行。 */
+/* HELM stage72 v2: 靜默背景同步（2026-12-03 本人反映：同步太頻繁、會刷屏）。
+   作法：背景定期用 RPC 拉一次任務清單只算指紋（revision 雜湊），沒變 → 完全不做任何事；
+   有變 → 才代點 App 自帶「↻ 重新讀取」（與手動同路徑），期間隱藏「正在更新正式資料…」
+   提示條並保留捲動位置。打字中 / 對話框或選單開著 / 拖曳中 → 延後；分頁隱藏 → 暫停。
+   間隔調整：改下面 INTERVAL_MIN（分鐘）即可；或在主控台執行
+   localStorage.setItem('helm_sync_interval_min','5') 後重新整理，免改程式。
+   另：搶先設 window.__helmPoll 防止主 bundle 內藏的舊 45 秒迴圈重複啟動。
+   回滾 = index.html 把本檔 ?v=2 改回 ?v=1（舊檔內容在 git 歷史）。 */
 (function () {
-  if (window.__helmSync72) return; window.__helmSync72 = 1;
-  var INTERVAL = 45000, MINGAP = 12000, last = 0;
+  if (window.__helmSync72) return; window.__helmSync72 = 2;
+  window.__helmPoll = 1; /* 封掉 bundle 內藏 45 秒舊迴圈（其啟動前檢查此旗標） */
+
+  var INTERVAL_MIN = 3; /* ← 輪詢間隔（分鐘），只改這一行 */
+  try {
+    var ov = parseFloat(localStorage.getItem('helm_sync_interval_min'));
+    if (ov >= 1 && ov <= 60) INTERVAL_MIN = ov;
+  } catch (e) {}
+  var INTERVAL = INTERVAL_MIN * 60000;
+  var MINGAP = 30000; /* 兩次檢查的最小間隔（毫秒） */
+
+  var SUPA = 'https://lenpbbhwxyyfwgvjcozf.supabase.co';
+  var ANON = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImxlbnBiYmh3eHl5Zndndmpjb3pmIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODAyOTM1ODksImV4cCI6MjA5NTg2OTU4OX0.TAFfLoMC8Tqr4r7nlAtsOke3YcjBIBmr5fN1a6iwSFQ';
+
+  /* 隱藏「正在更新」提示條（僅在靜默同步觸發的重新整理期間加上這個 class） */
+  var st = document.createElement('style');
+  st.textContent = '.helm-silent-sync .tf-read-notice{display:none!important}';
+  document.head.appendChild(st);
+
+  function sess() {
+    try {
+      var s = JSON.parse(localStorage.getItem('zhuge_ai_os_google_auth_session_v1') || 'null');
+      if (!s || !s.access_token) return null;
+      var p = JSON.parse(atob(s.access_token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
+      if (!p.sub || !p.exp || p.exp * 1e3 <= Date.now()) return null;
+      return s.access_token;
+    } catch (e) { return null; }
+  }
+  function readIssues() {
+    var t = sess(); if (!t || !window.fetch) return Promise.resolve(null);
+    return fetch(SUPA + '/rest/v1/rpc/ownboard_owner_issue_read_20261126_v1', {
+      method: 'POST',
+      headers: { apikey: ANON, Authorization: 'Bearer ' + t, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ p_issue_id: null })
+    }).then(function (r) { return r.ok ? r.json() : null; })
+      .catch(function () { return null; });
+  }
+  function fingerprint(j) {
+    var list = (j && j.issues) || [];
+    var parts = [];
+    for (var i = 0; i < list.length; i++) {
+      parts.push(list[i].id + ':' + (list[i].revision == null ? '?' : list[i].revision));
+    }
+    parts.sort();
+    return parts.length + '|' + parts.join(',');
+  }
+
   function btn() {
-    var bs = document.querySelectorAll('button');
+    var bs = document.querySelectorAll('.helm-nav-footer button, button');
     for (var i = 0; i < bs.length; i++) {
       if ((bs[i].textContent || '').replace(/\s+/g, '') === '↻重新讀取') return bs[i];
     }
@@ -15,20 +64,84 @@
   function busy() {
     var a = document.activeElement;
     if (a && (a.tagName === 'TEXTAREA' || a.tagName === 'INPUT' || a.isContentEditable)) return true;
-    if (document.querySelector('[role="dialog"], dialog[open], .project-dialog, .helm-col-menu')) return true;
+    if (document.querySelector('[role="dialog"], dialog[open], .project-dialog, .helm-col-menu, [role="menu"], .context-menu')) return true;
     if (document.querySelector('.helm-nav-dragging, .helm-col-drag-src, .is-dragging')) return true;
+    if (document.querySelector('.tf-read-notice')) return true; /* App 正在提示操作狀態，別插隊 */
     return false;
   }
-  function tick() {
-    var now = Date.now();
-    if (document.visibilityState !== 'visible') return 'hidden';
-    if (now - last < MINGAP) return 'gap';
-    if (busy()) return 'busy';
-    var b = btn(); if (!b) return 'nobtn';
-    last = now; b.click(); return 'clicked';
+  function saveScroll() {
+    var out = [];
+    var all = document.querySelectorAll('*');
+    for (var i = 0; i < all.length; i++) {
+      var el = all[i];
+      if ((el.scrollTop > 0 || el.scrollLeft > 0) && el.scrollHeight > el.clientHeight) {
+        out.push({ el: el, top: el.scrollTop, left: el.scrollLeft });
+      }
+    }
+    out.push({ el: document.scrollingElement || document.documentElement, top: window.scrollY, left: window.scrollX, win: true });
+    return out;
   }
-  setInterval(tick, INTERVAL);
-  document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') tick(); });
-  window.addEventListener('focus', tick);
-  window.__helmSync72Tick = tick; /* 驗證用 */
+  function restoreScroll(saved) {
+    for (var i = 0; i < saved.length; i++) {
+      var s = saved[i];
+      if (s.win) { window.scrollTo(s.left, s.top); continue; }
+      if (s.el.isConnected) { s.el.scrollTop = s.top; s.el.scrollLeft = s.left; }
+    }
+  }
+
+  var last = 0, sig = null, sigInit = false, refreshing = false;
+  var stat = { checks: 0, changes: 0, refreshes: 0, skips: 0, lastAt: null, lastResult: 'init' };
+
+  function quietRefresh() {
+    if (refreshing) return 'inflight';
+    refreshing = true;
+    var saved = saveScroll();
+    document.documentElement.classList.add('helm-silent-sync');
+    var b = btn();
+    if (!b) {
+      document.documentElement.classList.remove('helm-silent-sync');
+      refreshing = false;
+      return 'nobtn';
+    }
+    b.click();
+    var n = 0;
+    var iv = setInterval(function () {
+      restoreScroll(saved);
+      if (++n >= 12) {
+        clearInterval(iv);
+        document.documentElement.classList.remove('helm-silent-sync');
+        refreshing = false;
+      }
+    }, 500);
+    return 'refreshed';
+  }
+
+  function tick(reason) {
+    var now = Date.now();
+    if (document.visibilityState !== 'visible') return (stat.lastResult = 'hidden');
+    if (now - last < MINGAP) return (stat.lastResult = 'gap');
+    last = now;
+    var p = readIssues();
+    if (!p) return (stat.lastResult = 'nosession');
+    stat.checks++;
+    return p.then(function (j) {
+      if (!j) return (stat.lastResult = 'readfail');
+      var s = fingerprint(j);
+      if (!sigInit) { sig = s; sigInit = true; return (stat.lastResult = 'baseline'); }
+      if (s === sig) { stat.skips++; return (stat.lastResult = 'same'); }
+      if (busy()) { stat.lastResult = 'changed-busy'; return 'busy'; } /* sig 不更新，下次 tick 重試 */
+      sig = s;
+      stat.changes++;
+      stat.refreshes++;
+      stat.lastAt = new Date().toISOString();
+      return (stat.lastResult = quietRefresh());
+    });
+  }
+
+  setInterval(function () { tick('interval'); }, INTERVAL);
+  document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') tick('visible'); });
+  window.addEventListener('focus', function () { tick('focus'); });
+  window.__helmSyncStatus = function () { /* 驗證用 */
+    return { intervalMin: INTERVAL_MIN, checks: stat.checks, skips: stat.skips, changes: stat.changes, refreshes: stat.refreshes, lastResult: stat.lastResult, lastAt: stat.lastAt };
+  };
 })();
