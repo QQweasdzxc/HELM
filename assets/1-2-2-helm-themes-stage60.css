@@ -224,7 +224,7 @@ html[data-helm-theme="christmas"] .task-card:hover {
 
 /* ---- Christmas v3 symbols (christmas theme only) ---- */
 .helm-xmas-sym { position: fixed; pointer-events: none; }
-.hx-tree { left: 80px; bottom: 8px; width: 48px; height: 66px; z-index: 2003; filter: drop-shadow(0 0 6px rgba(240,201,106,.35)); }
+.hx-tree { right: 39px; bottom: 50px; width: 56px; height: 76px; z-index: 2003; filter: drop-shadow(0 0 6px rgba(240,201,106,.35)); }
 .hx-tree svg, .hx-flower svg, .hx-holly svg, .hx-sleigh svg, .hx-hat svg { display: block; width: 100%; height: 100%; }
 .hx-l { animation: hx-twinkle 3.4s ease-in-out infinite; }
 .hx-l2 { animation-delay: -1.1s; } .hx-l3 { animation-delay: -2.2s; }
@@ -235,12 +235,12 @@ html[data-helm-theme="christmas"] .task-card:hover {
 .hx-hat-brand { transform: rotate(-16deg); transform-origin: 50% 100%; }
 .hx-flower { left: 48px; top: 4px; width: 36px; height: 36px; z-index: 2002; filter: drop-shadow(0 1px 3px rgba(0,0,0,.5)); }
 .hx-holly { right: 340px; top: 4px; width: 54px; height: 34px; z-index: 2002; filter: drop-shadow(0 1px 3px rgba(0,0,0,.5)); }
-.hx-sleigh { top: 3px; left: 0; width: 110px; height: 40px; z-index: 2002; opacity: 0; animation: hx-fly 60s linear infinite; animation-delay: -50s; }
-@keyframes hx-fly { 0% { transform: translateX(-140px); opacity: 0; } 2% { opacity: .85; } 36% { opacity: .85; } 38% { transform: translateX(calc(100vw + 40px)); opacity: 0; } 100% { transform: translateX(calc(100vw + 40px)); opacity: 0; } }
+.hx-sleigh { left: 56px; bottom: 48px; width: 150px; height: 54px; z-index: 2001; opacity: .9; animation: hx-drift 14s ease-in-out infinite; }
+@keyframes hx-drift { 0%, 100% { transform: translate(0, 0); } 50% { transform: translate(24px, -12px) rotate(-2deg); } }
 html[data-helm-fx="off"] .hx-sleigh { display: none; }
 html[data-helm-fx="off"] .hx-l { animation: none; opacity: .9; }
 @media (prefers-reduced-motion: reduce) { html[data-helm-theme="christmas"] .hx-sleigh { display: none; } html[data-helm-theme="christmas"] .hx-l { animation: none; opacity: .9; } }
-@media (max-width: 700px) { .hx-holly { display: none; } .hx-tree { left: 70px; width: 38px; height: 52px; } .hx-flower { left: 44px; width: 30px; height: 30px; } }
+@media (max-width: 700px) { .hx-holly { display: none; } .hx-tree { right: 45px; bottom: 52px; width: 44px; height: 60px; } .hx-flower { left: 44px; width: 30px; height: 30px; } .hx-sleigh { left: 10px; bottom: 8px; width: 96px; height: 34px; } }
 /* gift-box create button */
 html[data-helm-theme="christmas"] .header-create-button { position: relative; background: transparent !important; border-color: transparent !important; box-shadow: none !important; }
 html[data-helm-theme="christmas"] .header-create-button svg { opacity: 0; }
