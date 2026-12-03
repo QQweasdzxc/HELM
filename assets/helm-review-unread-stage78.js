@@ -1,0 +1,133 @@
+/* HELM stage78: 待驗收(in_review)未讀提醒。
+   AI 或任何人把卡送進「待驗收」後,主人還沒點開看過的卡:
+   - 待驗收欄標題出現紅色未讀數
+   - 該卡右上角出現紅點
+   - 瀏覽器分頁標題出現 (n) 前綴
+   點開卡片詳情即標為已讀(記在 localStorage,以卡片 revision 判新舊)。
+   卡被移出待驗收後自動清除紀錄,下次再進待驗收會重新提醒。
+   純前端:每 60 秒與分頁聚焦時,用既有唯讀 RPC 比對;不寫任何資料。 */
+(function () {
+  if (window.__helmReviewUnread78) return; window.__helmReviewUnread78 = 1;
+  var SUPA = 'https://lenpbbhwxyyfwgvjcozf.supabase.co';
+  var ANON = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImxlbnBiYmh3eHl5Zndndmpjb3pmIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODAyOTM1ODksImV4cCI6MjA5NTg2OTU4OX0.TAFfLoMC8Tqr4r7nlAtsOke3YcjBIBmr5fN1a6iwSFQ';
+  var SEEN_KEY = 'helm_review_seen_v1';
+  var POLL_MS = 60000;
+
+  var css = ''
+    + '.helm-review-badge{display:inline-block;min-width:18px;height:18px;line-height:18px;text-align:center;'
+    + 'font-size:11px;font-weight:700;border-radius:9px;background:#e5484d;color:#fff;padding:0 5px;margin-left:6px;vertical-align:2px;}'
+    + '.helm-review-dot{position:absolute;top:6px;right:6px;width:9px;height:9px;border-radius:50%;background:#e5484d;'
+    + 'box-shadow:0 0 0 2px rgba(229,72,77,.25);z-index:5;pointer-events:none;}';
+  var st = document.createElement('style'); st.textContent = css; (document.head || document.documentElement).appendChild(st);
+
+  function sess() {
+    try {
+      var s = JSON.parse(localStorage.getItem('zhuge_ai_os_google_auth_session_v1') || 'null');
+      if (!s || !s.access_token) return null;
+      var p = JSON.parse(atob(s.access_token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
+      if (!p.sub || !p.exp || p.exp * 1e3 <= Date.now()) return null;
+      return s.access_token;
+    } catch (e) { return null; }
+  }
+  function loadSeen() {
+    try { return JSON.parse(localStorage.getItem(SEEN_KEY) || '{}') || {}; } catch (e) { return {}; }
+  }
+  function saveSeen(m) {
+    try { localStorage.setItem(SEEN_KEY, JSON.stringify(m)); } catch (e) {}
+  }
+
+  var reviewCards = []; /* [{id, number, title, revision}] */
+  var unseenByNumber = {}; /* number -> true */
+
+  function poll() {
+    var tok = sess(); if (!tok) { reviewCards = []; unseenByNumber = {}; paint(); return; }
+    fetch(SUPA + '/rest/v1/rpc/ownboard_owner_issue_read_20261126_v1', {
+      method: 'POST',
+      headers: { apikey: ANON, Authorization: 'Bearer ' + tok, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ p_issue_id: null })
+    }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
+      var issues = (j && j.issues) || [];
+      reviewCards = issues.filter(function (i) { return i && i.status === 'in_review'; })
+        .map(function (i) { return { id: i.id, number: i.number, title: i.title || '', revision: i.revision || 0 }; });
+      var seen = loadSeen();
+      var inReview = {}; reviewCards.forEach(function (c) { inReview[c.id] = 1; });
+      var changed = false;
+      Object.keys(seen).forEach(function (id) { if (!inReview[id]) { delete seen[id]; changed = true; } });
+      if (changed) saveSeen(seen);
+      unseenByNumber = {};
+      reviewCards.forEach(function (c) { if ((seen[c.id] || 0) < c.revision) unseenByNumber[c.number] = 1; });
+      paint();
+    }).catch(function () {});
+  }
+
+  function cardNumber(el) {
+    var m = (el.textContent || '').match(/ID:\s*TQ-(\d+)/) || (el.textContent || '').match(/TQ-(\d+)/);
+    return m ? parseInt(m[1], 10) : null;
+  }
+
+  function paint() {
+    var unseenCount = Object.keys(unseenByNumber).length;
+    /* 欄標題紅色未讀數 */
+    document.querySelectorAll('h2[id="column-in_review"]').forEach(function (h) {
+      var old = h.parentElement && h.parentElement.querySelector('.helm-review-badge');
+      if (old) old.remove();
+      if (unseenCount > 0) {
+        var b = document.createElement('span');
+        b.className = 'helm-review-badge'; b.textContent = String(unseenCount);
+        b.title = '有 ' + unseenCount + ' 張卡等你點收';
+        h.insertAdjacentElement('afterend', b);
+      }
+    });
+    /* 卡片紅點 */
+    document.querySelectorAll('.helm-review-dot').forEach(function (d) { d.remove(); });
+    if (unseenCount > 0) {
+      document.querySelectorAll('.task-card').forEach(function (card) {
+        var n = cardNumber(card);
+        if (n != null && unseenByNumber[n]) {
+          var cs = getComputedStyle(card);
+          if (cs.position === 'static') card.style.position = 'relative';
+          var d = document.createElement('span'); d.className = 'helm-review-dot';
+          d.title = '等你點收';
+          card.appendChild(d);
+        }
+      });
+    }
+    /* 分頁標題 (n) 前綴 */
+    if (!window.__helmReviewOrigTitle) window.__helmReviewOrigTitle = document.title.replace(/^\(\d+\)\s*/, '');
+    document.title = (unseenCount > 0 ? '(' + unseenCount + ') ' : '') + window.__helmReviewOrigTitle;
+  }
+
+  /* 點開卡片詳情 → 標已讀 */
+  function markOpenCardSeen() {
+    var n = null;
+    var panels = document.querySelectorAll('[class*="detail"], [role="dialog"], aside, [class*="panel"]');
+    for (var i = 0; i < panels.length; i++) {
+      var m = (panels[i].textContent || '').match(/TQ-(\d+)/);
+      if (m) { n = parseInt(m[1], 10); break; }
+    }
+    if (n == null || !unseenByNumber[n]) return;
+    var c = null;
+    for (var j = 0; j < reviewCards.length; j++) if (reviewCards[j].number === n) { c = reviewCards[j]; break; }
+    if (!c) return;
+    var seen = loadSeen();
+    if ((seen[c.id] || 0) >= c.revision) return;
+    seen[c.id] = c.revision; saveSeen(seen);
+    delete unseenByNumber[n];
+    paint();
+  }
+
+  var scheduled = false;
+  function sweep() {
+    if (scheduled) return; scheduled = true;
+    setTimeout(function () {
+      scheduled = false;
+      try { paint(); markOpenCardSeen(); } catch (e) {}
+    }, 300);
+  }
+  new MutationObserver(sweep).observe(document.documentElement, { childList: true, subtree: true });
+
+  poll();
+  setInterval(function () { if (!document.hidden) poll(); }, POLL_MS);
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) poll(); });
+  window.addEventListener('focus', poll);
+})();
