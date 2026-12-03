@@ -16,7 +16,7 @@
     /* 聖誕樹移到右下,作為 AI 摘要按鈕的底座(按鈕 z-index 9000 在上,樹在下層) */
     /* 聖誕樹放大(12/03 使用者:比例很重要),置中於縮小的 AI 摘要鈕(右18/下18,約86x24) */
     + '.hx-tree{left:auto !important;right:6px !important;bottom:36px !important;width:110px !important;height:150px !important;z-index:8999 !important;}'
-    + '@media (max-width:700px){.hx-tree{right:22px !important;bottom:36px !important;width:78px !important;height:106px !important;}}'
+    + '@media (max-width:700px){.hx-tree{right:22px !important;bottom:200px !important;width:78px !important;height:106px !important;}.hx-sleigh{bottom:110px !important;}}'
     /* 暫停處理:沒有 AI 接手時整列隱藏 */
     + '.task-processing-row.is-paused{display:none !important;}'
     /* 欄位標題:六點拖曳把手 + ⋯ 選單 */
