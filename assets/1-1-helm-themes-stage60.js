@@ -317,8 +317,8 @@
         b.appendChild(name); b.appendChild(desc);
         b.addEventListener('click', function () {
           try {
-            localStorage.setItem(KEY, t);
-            if (FPID) localStorage.setItem(MKEY, JSON.stringify({ period: FPID, theme: t }));
+            if (FPID) { localStorage.setItem(MKEY, JSON.stringify({ period: FPID, theme: t })); }
+            else { localStorage.setItem(KEY, t); }
           } catch (e) {}
           location.reload();
         });
