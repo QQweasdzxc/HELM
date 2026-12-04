@@ -198,12 +198,13 @@
   /* ---------- rendering ---------- */
   var root = null, navBtn = null;
   function setMsg(key, text, ok) { S.msg[key] = text ? { t: text, ok: !!ok } : null; }
-  function persist(key) {
+  function persist(key) { return ''; }
+  function persist_unused(key) {
     if (key === 'roles') return S.roles && S.roles.length ? '職務對應已儲存（讀自資料庫）' : '';
     if (key === 'ident') { var o = (S.profile && S.profile.ecp_responsible_person) || '', d = (S.profile && S.profile.ecp_department) || ''; return o && d ? '已儲存（讀自資料庫）' : ''; }
     return '';
   }
-  function msgEl(key) { var m = S.msg[key]; if (!m && persist(key)) m = { t: persist(key), ok: true }; if (m && m.ok && m.t.indexOf('✓') !== 0 && m.t !== '儲存中…') m = { t: '✓ ' + m.t, ok: true }; return h('p', { cls: 'hs-msg' + (m ? (m.ok ? ' hs-ok' : ' hs-err') : ''), text: m ? m.t : '' }); }
+  function msgEl(key) { var m = S.msg[key]; return h('p', { cls: 'hs-msg' + (m && !m.ok ? ' hs-err' : ''), text: m && !m.ok ? m.t : '' }); }
 
   function taskChoices() {
     var cur = thisMonth(), seen = {}, out = [];
@@ -218,10 +219,8 @@
   }
 
   function rolesCard() {
-    var card = h('section', { cls: 'hs-card' }, h('h2', { text: '職務' }),
-      h('p', { cls: 'hs-desc', text: '每人填寫自己的職務，一人可有多個；每個職務各自對應 ECP 任務，職務與任務不必一對一。' }));
+    var card = h('section', { cls: 'hs-card' }, h('h2', { text: '職務' }));
     var choices = taskChoices();
-    if (!S.roles.length) card.appendChild(h('p', { cls: 'hs-desc', text: '還沒有職務。在下方輸入職務名稱後按「新增」。' }));
     S.roles.forEach(function (r) {
       var sel = h('select', { 'aria-label': '對應 ECP 任務' }, h('option', { value: '', text: '未對應 ECP 任務' }));
       choices.forEach(function (c) { sel.appendChild(h('option', { value: c.key, text: c.label })); });
@@ -229,7 +228,7 @@
       sel.value = r.task || '';
       sel.addEventListener('change', function () { saveRoles(S.roles.map(function (x) { return x.id === r.id ? { id: x.id, name: x.name, task: sel.value } : x; }), '職務對應已儲存'); });
       card.appendChild(h('div', { cls: 'hs-role2' },
-        h('div', { cls: 'hs-l1' }, h('b', { text: r.name }), h('span', { text: '對應 ECP 任務' }),
+        h('div', { cls: 'hs-l1' }, h('b', { text: r.name }), h('span', { text: '' }),
           h('button', { cls: 'hs-btn hs-del', text: '移除', on: { click: function () { saveRoles(S.roles.filter(function (x) { return x.id !== r.id; }), '已移除職務'); } } })),
         sel));
     });
@@ -250,8 +249,7 @@
   }
 
   function ecpCard() {
-    var card = h('section', { cls: 'hs-card' }, h('h2', { text: 'ECP 設定' }),
-      h('p', { cls: 'hs-desc', text: 'ECP 匯出的負責人、負責部門與任務清單。任務為通則，不綁定個人。' }));
+    var card = h('section', { cls: 'hs-card' }, h('h2', { text: 'ECP 設定' }));
     var owner = (S.profile && S.profile.ecp_responsible_person) || (S.exp && S.exp.ecp_owner) || '';
     var dept = (S.profile && S.profile.ecp_department) || (S.exp && S.exp.ecp_department) || '';
     var fo = h('input', { type: 'text', value: owner, maxLength: 60 }), fd = h('input', { type: 'text', value: dept, maxLength: 60 });
@@ -266,9 +264,8 @@
       var on = m ? autoOn(m.suffix) : false;
       var sw = h('input', { type: 'checkbox', checked: on, disabled: !m, title: m ? '' : '名稱以 YYYYMM 開頭的任務才能每月自動產生' });
       sw.addEventListener('change', function () { saveAuto(m.suffix, sw.checked); });
-      var row = h('div', { cls: 'hs-row' + (m && on ? ' hs-cur' : '') },
-        h('div', { cls: 'hs-grow' }, (m ? h('b', {}, h('span', { cls: 'hs-ym', text: m.ym }), document.createTextNode(t.name.slice(6))) : h('b', { text: t.name })),
-          h('small', { text: m ? (on ? '每月自動產生：系統自動換新月份（' + m.ym + ' → ' + nextYm(m.ym) + '）' : '臨時任務：手動新增 / 移除') : '臨時任務：手動新增 / 移除' })),
+      var row = h('div', { cls: 'hs-row' },
+        h('div', { cls: 'hs-grow' }, h('b', { text: t.name })),
         h('div', { cls: 'hs-ctl' }, h('label', { cls: 'hs-sw' }, '每月自動產生', sw),
           (S.confirmId === t.id ? h('span', { cls: 'hs-cf' }, (m && on ? '確定移除？移除後不再每月自動產生，歷史工時不動' : '確定移除？歷史工時不動'),
               h('button', { cls: 'hs-btn hs-del', text: '確定移除', on: { click: function () { S.confirmId = null; removeTask(t); } } }),
@@ -276,13 +273,11 @@
             : h('button', { cls: 'hs-btn hs-del', text: '移除', on: { click: function () { S.confirmId = t.id; render(); } } }))));
       card.appendChild(row);
     });
-    if (!shown) card.appendChild(h('p', { cls: 'hs-desc', text: '目前沒有啟用中的 ECP 任務。' }));
     var inp = h('input', { type: 'text', placeholder: '新增 ECP 任務，例如：採購案件處理', maxLength: 80 });
     var add = function () { var v = inp.value.trim(); if (v) addTask(v); };
     inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') add(); });
     card.appendChild(h('div', { cls: 'hs-add' }, inp, h('button', { cls: 'hs-btn hs-go hw-primary', text: '＋ 新增 ECP 任務', on: { click: add } })));
-    var tm = S.msg.tasks; if (!tm && S.tasks.some(function (t) { var mm = monthly(t.name); return t.is_active && mm && mm.ym === cur && autoOn(mm.suffix); })) tm = { t: '已開啟每月自動產生', ok: true }; if (tm && tm.ok && tm.t.indexOf('✓') !== 0) tm = { t: '✓ ' + tm.t, ok: true };
-    card.appendChild(h('p', { cls: 'hs-desc' }, tm ? h('span', { cls: 'hs-msg ' + (tm.ok ? 'hs-ok' : 'hs-err'), text: tm.t + '　｜　' }) : null, '開：系統每月自動換新月份；關：臨時任務，手動新增 / 移除。舊月份自動從清單移除，歷史紀錄仍保留在日曆與工時紀錄。'));
+    var tm = S.msg.tasks; if (tm && !tm.ok) card.appendChild(h('p', { cls: 'hs-msg hs-err', text: tm.t }));
     return card;
   }
   function nextYm(ym) { var y = +ym.slice(0, 4), m = +ym.slice(4); m++; if (m > 12) { m = 1; y++; } return '' + y + (m < 10 ? '0' : '') + m; }
@@ -335,10 +330,7 @@
   }
 
   function kbCard() {
-    return h('section', { cls: 'hs-card' }, h('h2', { text: '知識庫' }),
-      h('p', { cls: 'hs-desc', text: '文件放在你的 Google Drive，系統讀取後列出這個職務的工作；跨文件合併重複的工作，成為航行日誌的工作建議卡。' }),
-      h('div', { cls: 'hs-steps' }, h('span', { text: '1 文件放在 Google Drive（原檔不動）' }), h('span', { text: '2 系統讀取列出工作' }), h('span', { text: '3 跨文件合併去重' }), h('span', { text: '4 成為工作建議卡' })),
-      h('div', { cls: 'hs-note', text: '知識庫這一塊尚未接上資料，會在下一階段完成（先確認 Google Drive 授權）。目前不顯示任何示範資料。' }));
+    return h('section', { cls: 'hs-card' }, h('h2', { text: '知識庫' }));
   }
 
   function render() {
@@ -346,7 +338,7 @@
     var main = root.querySelector('main'); if (!main) return;
     var keepScroll = root.scrollTop;
     while (main.children.length > 1) main.removeChild(main.lastChild);
-    if (!S.loaded) { main.appendChild(h('p', { cls: 'hs-desc', text: '正在讀取設定…' })); return; }
+    if (!S.loaded) return;
     if (S.err) main.appendChild(h('p', { cls: 'hs-msg hs-err', text: S.err }));
     var left = h('div', { cls: 'hs-col' }), right = h('div', { cls: 'hs-col' });
     if (!S.err || S.profile || S.tasks.length) { left.appendChild(rolesCard()); left.appendChild(ecpCard()); }
@@ -361,7 +353,7 @@
     if (!board || !board.parentElement) return null;
     if (!root || !root.isConnected) {
       root = h('section', { id: 'helm-settings', cls: 'tf-board' },
-        h('main', { cls: 'hw-page' }, h('header', { cls: 'hw-heading' }, h('div', null, h('p', { text: 'HELM · SETTINGS' }), h('h1', { text: '設定' })))));
+        h('main', { cls: 'hw-page' }, h('header', { cls: 'hw-heading' }, h('div', null, h('h1', { text: '設定' })))));
       board.parentElement.insertBefore(root, board.nextSibling);
       if (document.documentElement.classList.contains('helm-settings-open')) render();
     }
@@ -408,7 +400,7 @@
         navBtn = cal.cloneNode(true);
         navBtn.className = cal.className.replace(/\bhelm-fn\b/g, '').trim() + ' helm-nav-settings';
         navBtn.removeAttribute('aria-current'); navBtn.removeAttribute('style');
-        navBtn.textContent = '⚙　航行設定';
+        navBtn.textContent = '航行設定';
         navBtn.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); openSettings(); });
         subWrap = h('div', { cls: 'helm-sub-wrap' + (expanded ? ' hs-exp' : '') }, navBtn);
       }
