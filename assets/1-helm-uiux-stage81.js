@@ -300,6 +300,7 @@
   /* ---- 9 搜尋筆數列＋清除鈕；空狀態只留一則 ---- */
   var sbState = { inp: null, bar: null, q: '', t: 0 };
   function sbRefresh() {
+    if (window.__helmFb82) return;
     var inp = sbState.inp, bar = sbState.bar, q = sbState.q;
     if (!inp || !q) return;
     if (!inp.isConnected) { if (bar) bar.remove(); sbState.inp = null; sbState.bar = null; sbState.q = ''; return; }
@@ -307,6 +308,7 @@
     var s = bar.querySelector('span'); if (s) s.innerHTML = '<b>' + n + '</b> 筆符合「' + q.replace(/[<>&]/g, '') + '」';
   }
   function searchBar() {
+    if (window.__helmFb82) return;
     var inp = document.querySelector('input[placeholder*="Search issues" i]') || $$('input[type=search],[role=searchbox]').filter(function (i) { return !/搜尋專案/.test(i.placeholder || ''); })[0];
     if (!inp || inp.__sb81) return; inp.__sb81 = 1;
     function update() {
@@ -446,4 +448,140 @@
   var mo = new MutationObserver(function () { clearTimeout(t); t = setTimeout(tick81, 300); });
   function start() { mo.observe(document.body, { childList: true, subtree: true }); tick81(); }
   if (document.body) start(); else document.addEventListener('DOMContentLoaded', start);
+})();
+
+/* ================= stage82：第 3 批（常駐篩選條／手機單欄切換／裝飾開關） ================= */
+(function () {
+  if (window.__helmUiux82) return; window.__helmUiux82 = 1; window.__helmFb82 = 1;
+  var css82 = ''
+    + 'body.helm-nodeco82 [class*=helm-xmas]{display:none!important}'
+    + '.helm-deco82{background:none;border:none;cursor:pointer;font-size:16px;padding:4px 6px;opacity:.9}'
+    + '.helm-filterbar82{display:flex;align-items:center;gap:10px;margin:4px 8px 8px;padding:5px 10px;'
+    + 'background:rgba(127,180,255,.08);border:1px solid rgba(127,180,255,.25);border-radius:8px;font-size:13px}'
+    + '.helm-filterbar82-clear{background:none;border:1px solid rgba(255,255,255,.25);border-radius:6px;'
+    + 'color:inherit;cursor:pointer;font-size:12px;padding:2px 8px}'
+    + '@media (min-width:769px){.helm-mobtabs82{display:none}}'
+    + '@media (max-width:768px){'
+    + '.helm-mobtabs82{display:flex;gap:6px;overflow-x:auto;padding:4px 8px;-webkit-overflow-scrolling:touch}'
+    + '.helm-mobtab82{flex:0 0 auto;border:1px solid rgba(255,255,255,.25);border-radius:14px;background:none;'
+    + 'color:inherit;font-size:12px;padding:3px 10px;cursor:pointer;white-space:nowrap}'
+    + '.helm-mobtab82.on{background:rgba(127,180,255,.2);border-color:rgba(127,180,255,.6)}'
+    + '.board .board-column{display:none!important}'
+    + '.board .board-column.helm-mobcol82{display:flex!important;width:100%!important;min-width:0!important}'
+    + '}';
+  var st82 = document.createElement('style'); st82.id = 'helm-uiux82-css'; st82.textContent = css82;
+  (document.head || document.documentElement).appendChild(st82);
+  function $$(s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); }
+
+  /* ---- 6 裝飾一鍵關閉（手機預設關） ---- */
+  var DECO_KEY = 'helm-deco82';
+  function decoApply() {
+    var v = null; try { v = localStorage.getItem(DECO_KEY); } catch (e) {}
+    var off = v === 'off' || (v === null && matchMedia('(max-width:768px)').matches);
+    document.body.classList.toggle('helm-nodeco82', off);
+    var btn = document.querySelector('.helm-deco82');
+    if (btn) { btn.textContent = off ? '\u{1F6AB}' : '\u{1F384}'; var t = off ? '開啟節慶裝飾' : '關閉節慶裝飾'; btn.title = t; btn.setAttribute('aria-label', t); }
+  }
+  function decoBtn() {
+    if (document.querySelector('.helm-deco82')) { decoApply(); return; }
+    var theme = document.querySelector('button[aria-label="切換外觀主題"]');
+    if (!theme || !theme.parentElement) return;
+    var b = document.createElement('button');
+    b.className = 'helm-deco82'; b.type = 'button';
+    b.addEventListener('click', function () {
+      var off = !document.body.classList.contains('helm-nodeco82');
+      try { localStorage.setItem(DECO_KEY, off ? 'off' : 'on'); } catch (e) {}
+      decoApply();
+    });
+    theme.parentElement.insertBefore(b, theme.nextSibling);
+    decoApply();
+  }
+
+  /* ---- 1 常駐篩選條（條件＋筆數＋清除） ---- */
+  var fbBar = null;
+  function filterBar82() {
+    var toolbar = document.querySelector('.board-toolbar');
+    if (!toolbar) { if (fbBar) { fbBar.remove(); fbBar = null; } return; }
+    var conds = [];
+    var menu = document.querySelector('.task-filter-menu');
+    if (menu) {
+      $$('.task-filter-category', menu).forEach(function (cat) {
+        var vals = [], el = cat.nextElementSibling;
+        while (el && /filter-value-item/.test(el.className)) {
+          if (/is-se/.test(el.className)) vals.push((el.textContent || '').replace(/\d+$/, '').trim());
+          el = el.nextElementSibling;
+        }
+        if (vals.length) {
+          var name = (cat.textContent || '').trim();
+          vals.forEach(function (v) { name = name.split(v).join(''); });
+          name = name.replace(/\d+$/, '').trim();
+          conds.push(name + '＝' + vals.join('、'));
+        }
+      });
+    }
+    var si = document.querySelector('input[placeholder*="Search issues" i]');
+    var q = si && (si.value || '').trim();
+    if (!conds.length && !q) { if (fbBar) { fbBar.remove(); fbBar = null; } return; }
+    if (!fbBar || !fbBar.isConnected) {
+      fbBar = document.createElement('div'); fbBar.className = 'helm-filterbar82';
+      toolbar.insertAdjacentElement('afterend', fbBar);
+    }
+    var n = $$('.board-column .task-card').filter(function (c) { return !!c.offsetParent; }).length;
+    var parts = [];
+    if (q) parts.push('搜尋「' + q.replace(/[<>&]/g, '') + '」');
+    parts = parts.concat(conds);
+    fbBar.innerHTML = '';
+    var span = document.createElement('span');
+    span.textContent = '篩選中：' + parts.join(' ＋ ') + ' ・ ' + n + ' 筆';
+    fbBar.appendChild(span);
+    var clr = document.createElement('button');
+    clr.type = 'button'; clr.className = 'helm-filterbar82-clear'; clr.textContent = '✕ 清除';
+    clr.addEventListener('click', function () {
+      if (si && si.value) {
+        var setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set;
+        setter.call(si, ''); si.dispatchEvent(new Event('input', { bubbles: true })); si.dispatchEvent(new Event('change', { bubbles: true }));
+      }
+      var ca = document.querySelector('.task-filter-clear-all');
+      if (ca) ca.click();
+    });
+    fbBar.appendChild(clr);
+  }
+
+  /* ---- 2 手機單欄＋欄位切換 ---- */
+  var mobTabs = null;
+  function mobileCols82() {
+    var board = document.querySelector('.board');
+    if (!board) return;
+    if (!matchMedia('(max-width:768px)').matches) {
+      if (mobTabs) { mobTabs.remove(); mobTabs = null; }
+      $$('.board-column').forEach(function (c) { c.classList.remove('helm-mobcol82'); });
+      return;
+    }
+    var cols = $$('.board-column');
+    if (!cols.length) return;
+    if (!cols.some(function (c) { return c.classList.contains('helm-mobcol82'); })) cols[0].classList.add('helm-mobcol82');
+    if (!mobTabs || !mobTabs.isConnected) {
+      mobTabs = document.createElement('div'); mobTabs.className = 'helm-mobtabs82';
+      board.insertAdjacentElement('beforebegin', mobTabs);
+    }
+    mobTabs.innerHTML = '';
+    cols.forEach(function (c) {
+      var h = c.querySelector('h2'); var name = h ? (h.textContent || '').trim() : '?';
+      var b = document.createElement('button');
+      b.type = 'button'; b.textContent = name;
+      b.className = 'helm-mobtab82' + (c.classList.contains('helm-mobcol82') ? ' on' : '');
+      b.addEventListener('click', function () {
+        cols.forEach(function (x) { x.classList.remove('helm-mobcol82'); });
+        c.classList.add('helm-mobcol82'); mobileCols82();
+      });
+      mobTabs.appendChild(b);
+    });
+  }
+
+  var t82 = 0;
+  function tick82() { decoBtn(); filterBar82(); mobileCols82(); }
+  var mo82 = new MutationObserver(function () { clearTimeout(t82); t82 = setTimeout(tick82, 300); });
+  function start82() { mo82.observe(document.body, { childList: true, subtree: true }); tick82(); }
+  if (document.body) start82(); else document.addEventListener('DOMContentLoaded', start82);
+  matchMedia('(max-width:768px)').addEventListener('change', function () { decoApply(); tick82(); });
 })();
