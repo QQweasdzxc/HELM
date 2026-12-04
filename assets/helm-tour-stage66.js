@@ -96,7 +96,7 @@
     { title: '歡迎來到 HELM 舵台', center: true,
       body: '這是你的工作指揮台：任務看板、工時日曆、ERP 庫存都在這裡。\n接下來用 7 個小步驟帶你實際操作一遍，大約 2 分鐘。' },
     { title: '左邊是功能導航', target: function () { return document.querySelector('aside.tf-nav'); },
-      body: '所有功能都在左邊這一列：全部任務、工時與日曆、ERP 庫存設備、廠商清單等。\n看到 ⠿ 符號的項目可以直接拖曳，排出你順手的順序。' },
+      body: '所有功能都在左邊這一列：全部任務、航行日誌、ERP 庫存設備、廠商清單等。\n看到 ⠿ 符號的項目可以直接拖曳，排出你順手的順序。' },
     { title: '建立你的第一張任務卡', target: newTaskButton, waitFor: function () { return createDialog(); },
       body: '請點一下「新增任務」按鈕。\n（教學會在你點了之後自動繼續）' },
     { title: '填標題，建立任務', target: createDialog, waitGone: function () { return createDialog(); },
@@ -104,9 +104,9 @@
     { title: '卡片詳情與「交給 Codex」', target: function () { return codexButton() || detailDialog(); },
       waitFor: function () { return detailDialog(); }, manualAfterWait: true,
       body: '點開任何一張卡片（例如剛建立那張），就能看到完整內容：描述、留言、子任務、屬性。\n右上區塊的「⇢ 交給 Codex」會把這張卡整理成任務包，貼給 Codex 就能請 AI 開工，PR 連結還會自動寫回卡片。' },
-    { title: '工時與日曆', target: function () { return hoursPageButton() || btnByText(/工時與日曆/, document.querySelector('aside.tf-nav') || document); },
+    { title: '航行日誌', target: function () { return hoursPageButton() || btnByText(/航行日誌/, document.querySelector('aside.tf-nav') || document); },
       waitFor: function () { return hoursPageButton(); }, manualAfterWait: true,
-      body: '請從左邊導航點「▦　工時與日曆」。\n這裡用「＋ 新增工時」記每天的工作時間，也能看月曆、請假、下載 ECP 月報。' },
+      body: '請從左邊導航點「▦　航行日誌」。\n這裡用「＋ 新增工時」記每天的工作時間，也能看月曆、請假、下載 ECP 月報。' },
     { title: '教學完成，隨時可重看', center: true,
       body: '右上角「✨ AI 摘要」旁邊有一個「? 教學」按鈕，任何時候想重看都可以點它。\n開始使用吧！' }
   ];
