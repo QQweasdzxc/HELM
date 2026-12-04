@@ -330,7 +330,8 @@
     render();
     S.loaded = false; render();
     loadAll().then(function () { return generate(); }).then(render);
-    try { var a = document.querySelector('.tf-sb-root'); if (a) a.classList.remove('nav-open'); } catch (e) { }
+    /* on phones the nav is a drawer: close it the way the app does (tap its backdrop) */
+    var bd = document.querySelector('button.helm-backdrop'); if (bd && bd.getBoundingClientRect().width > 0) bd.click();
   }
   function closeSettings() {
     if (!document.documentElement.classList.contains('helm-settings-open')) return;
