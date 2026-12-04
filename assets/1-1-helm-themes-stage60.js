@@ -75,9 +75,9 @@
      "helm.theme" is left untouched, so after the period everyone falls back to their own saved
      theme (or tron). Per device only; no DB. */
   var MKEY = 'helm.theme.festival';
-  /* stage85: 聖誕期間不再自動預設聖誕;預設改為「原生小杜」,聖誕仍可在選單手動選。 */
+  /* stage85: 聖誕期間不再自動預設聖誕;預設改為「原生」,聖誕仍可在選單手動選。 */
   var FPID = null;
-  var NKEY = 'helm.theme.v2'; /* 每台裝置各自存(localStorage);沒存過 = 原生小杜 */
+  var NKEY = 'helm.theme.v2'; /* 每台裝置各自存(localStorage);沒存過 = 原生 */
   function resolveTheme() {
     try {
       var saved = localStorage.getItem(NKEY);
@@ -269,7 +269,7 @@
 
   /* ---- Theme switcher ---- */
   var LABELS = {
-    native: ['原生小杜', '原版 dashi-taskboard 的介面、尺寸與比例,不疊 HELM 外觀層(淺色介面)。'],
+    native: ['原生', '原版介面、尺寸與比例,不疊 HELM 外觀層(淺色介面)。'],
     tron:   ['TRON 霓虹', '現行經典外觀。近黑青底、霓虹青與橘光效，夜航駕駛艙氣氛。'],
     harbor: ['晨霧港灣', '淺灰綠中性底、低刺激，欄位交替微色調幫助眼睛在密集看板上定位。適合白天長時間使用。'],
     night:  ['夜航艙', '暖炭底加琥珀光，依航空夜航照明原理去藍光、去光暈，保護夜間暗適應。適合低光環境。'],
