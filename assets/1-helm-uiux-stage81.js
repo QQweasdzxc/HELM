@@ -214,6 +214,7 @@
     + '.helm-ava81{display:inline-flex;align-items:center;justify-content:center;font-weight:600;color:#0a1c26;border-radius:50%;}'
     /* 12 建議卡收摺 */
     + '.helm-folded81{display:none !important;}'
+    + '.column-empty.helm-nomatch81::after{content:none !important;}'
     + '.helm-more81{margin:6px 0;background:none;border:1px dashed rgba(127,163,178,.5);color:#9fb6c3;border-radius:8px;padding:5px 12px;font-size:12.5px;cursor:pointer;}'
     + '.helm-toast81{position:fixed;left:50%;bottom:64px;transform:translateX(-50%);z-index:100000;background:#0a3547;color:#e8fbff;border:1px solid #1a5a72;border-radius:10px;padding:8px 16px;font-size:13px;box-shadow:0 6px 24px rgba(0,0,0,.4);max-width:90vw;}';
   var st = document.createElement('style'); st.id = 'helm-uiux81-css'; st.textContent = css; (document.head || document.documentElement).appendChild(st);
@@ -297,33 +298,45 @@
   }
 
   /* ---- 9 搜尋筆數列＋清除鈕；空狀態只留一則 ---- */
+  var sbState = { inp: null, bar: null, q: '', t: 0 };
+  function sbRefresh() {
+    var inp = sbState.inp, bar = sbState.bar, q = sbState.q;
+    if (!inp || !q) return;
+    if (!inp.isConnected) { if (bar) bar.remove(); sbState.inp = null; sbState.bar = null; sbState.q = ''; return; }
+    var n = $$('.task-card').filter(function (c) { return c.offsetParent; }).length;
+    var s = bar.querySelector('span'); if (s) s.innerHTML = '<b>' + n + '</b> 筆符合「' + q.replace(/[<>&]/g, '') + '」';
+  }
   function searchBar() {
     var inp = document.querySelector('input[placeholder*="Search issues" i]') || $$('input[type=search],[role=searchbox]').filter(function (i) { return !/搜尋專案/.test(i.placeholder || ''); })[0];
     if (!inp || inp.__sb81) return; inp.__sb81 = 1;
-    var bar = null;
     function update() {
-      var q = (inp.value || '').trim();
-      if (!q) { if (bar) { bar.remove(); bar = null; } return; }
-      var n = $$('.task-card').filter(function (c) { return c.offsetParent; }).length;
-      if (!bar) {
-        bar = document.createElement('div'); bar.className = 'helm-searchbar81';
+      var q = (inp.value || '').trim(); sbState.q = q;
+      if (!q) { if (sbState.bar) { sbState.bar.remove(); sbState.bar = null; } return; }
+      if (!sbState.bar) {
+        var bar = document.createElement('div'); bar.className = 'helm-searchbar81';
+        var s = document.createElement('span');
+        var x = document.createElement('button'); x.type = 'button'; x.textContent = '✕ 清除';
+        x.addEventListener('click', function () {
+          inp.value = ''; inp.dispatchEvent(new Event('input', { bubbles: true })); inp.dispatchEvent(new Event('change', { bubbles: true })); inp.focus();
+        });
+        bar.appendChild(s); bar.appendChild(x);
         var tb = inp.closest('.board-toolbar');
         if (tb && tb.parentNode) tb.parentNode.insertBefore(bar, tb.nextSibling);
         else { var host = inp.closest('div') || inp.parentElement; host.parentNode.insertBefore(bar, host.nextSibling); }
+        sbState.bar = bar;
       }
-      bar.innerHTML = '';
-      var s = document.createElement('span'); s.innerHTML = '<b>' + n + '</b> 筆符合「' + q.replace(/[<>&]/g, '') + '」';
-      var x = document.createElement('button'); x.type = 'button'; x.textContent = '✕ 清除';
-      x.addEventListener('click', function () {
-        inp.value = ''; inp.dispatchEvent(new Event('input', { bubbles: true })); inp.dispatchEvent(new Event('change', { bubbles: true })); inp.focus();
-      });
-      bar.appendChild(s); bar.appendChild(x);
+      sbRefresh();
+      clearTimeout(sbState.t); sbState.t = setTimeout(sbRefresh, 500); setTimeout(sbRefresh, 1300);
     }
     inp.addEventListener('input', update);
+    sbState.inp = inp;
+    if ((inp.value || '').trim()) update();
   }
   function emptyDedup() {
     $$('.column-empty').forEach(function (e) {
-      if (!/No issues match|沒有符合|找不到符合/.test(e.textContent)) return;
+      var noMatch = /No issues match|沒有符合|找不到符合/.test(e.textContent);
+      e.classList.toggle('helm-nomatch81', noMatch);
+      if (!noMatch) return;
       Array.prototype.slice.call(e.childNodes).forEach(function (cn) {
         if (cn.nodeType === 3 && /按上方|新增任務/.test(cn.nodeValue || '')) cn.nodeValue = '';
       });
@@ -425,7 +438,7 @@
   }
 
   var t = 0;
-  function tick81() { fixText(); skelPass(); mergeSubtask(); sortBtn(); searchBar(); emptyDedup(); sidebarGuard(); pausedBadges(); avatars(); foldSuggestions(); dateZh(); }
+  function tick81() { fixText(); skelPass(); mergeSubtask(); sortBtn(); searchBar(); emptyDedup(); sidebarGuard(); pausedBadges(); avatars(); foldSuggestions(); dateZh(); if (sbState.bar) sbRefresh(); }
   var mo = new MutationObserver(function () { clearTimeout(t); t = setTimeout(tick81, 300); });
   function start() { mo.observe(document.body, { childList: true, subtree: true }); tick81(); }
   if (document.body) start(); else document.addEventListener('DOMContentLoaded', start);
