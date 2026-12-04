@@ -73,9 +73,19 @@
     + '#helm-settings .hs-btn{height:36px !important;min-height:0 !important;box-sizing:border-box !important;padding:0 16px !important;font-size:13px !important;line-height:1 !important;border-radius:9px !important;display:inline-flex;align-items:center;justify-content:center;width:auto !important;margin:0 !important;white-space:nowrap;}'
     + '#helm-settings .hs-btn.hs-del{height:30px !important;padding:0 12px !important;background:#e5736b1a !important;font-size:12px !important;}'
     + '#helm-settings .hs-btn.hs-go{box-shadow:none !important;}'
-    + '#helm-settings .hs-sw input{width:38px !important;height:22px !important;min-height:0 !important;min-width:0 !important;padding:0 !important;border:0 !important;border-radius:11px !important;flex:0 0 38px;display:inline-block;box-sizing:border-box !important;}'
-    + '#helm-settings .hs-sw input::after{top:3px;left:3px;width:16px;height:16px;}'
-    + '#helm-settings .hs-sw input:checked::after{left:19px;}'
+    + '#helm-settings .hs-sw{gap:9px !important;font-size:13px !important;}'
+    + '#helm-settings .hs-sw input{appearance:none !important;-webkit-appearance:none !important;width:52px !important;height:28px !important;min-width:52px !important;min-height:0 !important;padding:0 !important;margin:0 !important;border:2px solid #8a93a0 !important;border-radius:14px !important;background:#59616d !important;flex:0 0 52px;display:inline-block;box-sizing:border-box !important;position:relative;cursor:pointer;transition:background .15s,border-color .15s;}'
+    + '#helm-settings .hs-sw input::after{content:"";position:absolute;top:2px;left:2px;width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.5);transition:left .15s;}'
+    + '#helm-settings .hs-sw input:checked{background:#2fae6b !important;border-color:#5fd197 !important;}'
+    + '#helm-settings .hs-sw input:checked::after{left:26px;}'
+    + '#helm-settings .hs-sw input:focus-visible{outline:2px solid #f5bd62;outline-offset:2px;}'
+    + '#helm-settings .hs-sw input[disabled]{opacity:.5;cursor:not-allowed;}'
+    + '#helm-settings .hs-st{font-size:13px;font-weight:700;min-width:1.2em;color:#aab1bb;}'
+    + '#helm-settings .hs-st::before{content:"關";}'
+    + '#helm-settings .hs-sw input:checked + .hs-st{color:#5fd197;}'
+    + '#helm-settings .hs-sw input:checked + .hs-st::before{content:"開";}'
+    + '#helm-settings .hs-row .hs-ctl{display:flex;align-items:center;gap:12px;flex:0 0 auto;}'
+    + '#helm-settings .hs-cf{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:12.5px;color:#f0a39d;}'
     + '#helm-settings .hs-msg{font-size:12px;margin:0;min-height:0;}'
     + '#helm-settings .hs-add{gap:10px;margin-top:6px;}'
     + '#helm-settings .hs-fields label{font-size:12.5px;gap:5px;opacity:.9;}'
@@ -261,8 +271,11 @@
       var row = h('div', { cls: 'hs-row' + (m && on ? ' hs-cur' : '') },
         h('div', { cls: 'hs-grow' }, (m ? h('b', {}, h('span', { cls: 'hs-ym', text: m.ym }), document.createTextNode(t.name.slice(6))) : h('b', { text: t.name })),
           h('small', { text: m ? (on ? '每月自動產生：系統自動換新月份（' + m.ym + ' → ' + nextYm(m.ym) + '）' : '臨時任務：手動新增 / 移除') : '臨時任務：手動新增 / 移除' })),
-        h('label', { cls: 'hs-sw' }, '每月自動產生', sw));
-      if (!(m && on)) row.appendChild(h('button', { cls: 'hs-btn hs-del', text: '移除', on: { click: function () { removeTask(t); } } }));
+        h('div', { cls: 'hs-ctl' }, h('label', { cls: 'hs-sw' }, '每月自動產生', sw, h('span', { cls: 'hs-st' })),
+          (S.confirmId === t.id ? h('span', { cls: 'hs-cf' }, (m && on ? '確定移除？移除後不再每月自動產生，歷史工時不動' : '確定移除？歷史工時不動'),
+              h('button', { cls: 'hs-btn hs-del', text: '確定移除', on: { click: function () { S.confirmId = null; removeTask(t); } } }),
+              h('button', { cls: 'hs-btn', text: '取消', on: { click: function () { S.confirmId = null; render(); } } }))
+            : h('button', { cls: 'hs-btn hs-del', text: '移除', on: { click: function () { S.confirmId = t.id; render(); } } }))));
       card.appendChild(row);
     });
     if (!shown) card.appendChild(h('p', { cls: 'hs-desc', text: '目前沒有啟用中的 ECP 任務。' }));
@@ -319,7 +332,7 @@
     setMsg('tasks', '儲存中…', true); render();
     api('user_ecp_tasks?user_uuid=eq.' + u + '&id=eq.' + t.id, { method: 'PATCH', prefer: 'return=representation', body: { is_active: false, updated_at: new Date().toISOString() } })
       .then(function (a) { if (!a || a.length !== 1 || a[0].is_active !== false) throw new Error('讀回不符'); return loadAll(); })
-      .then(function () { setMsg('tasks', '已移除任務「' + t.name + '」；歷史工時紀錄不動', true); render(); })
+      .then(function () { setMsg('tasks', '已移除任務「' + t.name + '」（停用，不再出現在清單）；歷史工時紀錄不動', true); render(); })
       .catch(function (e) { setMsg('tasks', '移除失敗：' + String(e.message || e), false); return loadAll().then(render); });
   }
 
