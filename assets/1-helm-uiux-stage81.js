@@ -346,19 +346,23 @@
     });
   }
 
-  /* ---- 11 拖入「遇到阻入「遇到阻礙」給提示 ---- */
-  var dragCard = null;
-  document.addEventListener('dragstart', function (e) {
-    dragCard = e.target && e.target.closest ? e.target.closest('.task-card') : null;
-  }, true);
-  document.addEventListener('dragend', function () {
-    var card = dragCard; dragCard = null; if (!card) return;
-    setTimeout(function () {
-      var col = card.closest && card.closest('.board-column'); if (!col) return;
-      var h = col.querySelector('h2'); var name = h ? h.textContent : '';
-      if (/阻礙|Blocked/i.test(name)) toast81('已移到「遇到阻礙」。方便的話打開卡片補一句原因，之後更好接手。', 4200);
-    }, 450);
-  }, true);
+  /* ---- 11 拖入「遇到阻礙」給提示（以欄位卡片集合差異偵測，避免重繪後參照失效） ---- */
+  var blockedSeen = null;
+  function blockedToast() {
+    var cur = {};
+    $$('.board-column').forEach(function (col) {
+      var h = col.querySelector('h2');
+      if (!h || !/阻礙|Blocked/i.test(h.textContent || '')) return;
+      $$('.task-card', col).forEach(function (c) {
+        var m = (c.textContent || '').match(/TQ-\d+/);
+        if (m) cur[m[0]] = 1;
+      });
+    });
+    if (blockedSeen === null) { blockedSeen = cur; return; }
+    var added = Object.keys(cur).filter(function (k) { return !blockedSeen[k]; });
+    blockedSeen = cur;
+    if (added.length) toast81('已移到「遇到阻礙」。方便的話打開卡片補一句原因，之後更好接手。', 4200);
+  }
 
   /* ---- 6 返回後還原側欄 ---- */
   var detailWasOpen = false;
@@ -366,7 +370,7 @@
     var open = !!(document.querySelector('dialog[open]') || document.querySelector('.detail-open-thread-action'));
     if (detailWasOpen && !open) {
       var nav = document.querySelector('aside.tf-nav,nav,[role=complementary],aside');
-      if (nav && nav.offsetWidth > 0 && nav.offsetWidth < 100) {
+      if (nav && nav.offsetWidth < 100) {
         var tog = $$('button').filter(function (b) { return /展開|收起選單|選單/.test(b.getAttribute('aria-label') || b.textContent || ''); })[0];
         if (tog) tog.click();
       }
@@ -438,7 +442,7 @@
   }
 
   var t = 0;
-  function tick81() { fixText(); skelPass(); mergeSubtask(); sortBtn(); searchBar(); emptyDedup(); sidebarGuard(); pausedBadges(); avatars(); foldSuggestions(); dateZh(); if (sbState.bar) sbRefresh(); }
+  function tick81() { fixText(); skelPass(); mergeSubtask(); sortBtn(); searchBar(); emptyDedup(); sidebarGuard(); blockedToast(); pausedBadges(); avatars(); foldSuggestions(); dateZh(); if (sbState.bar) sbRefresh(); }
   var mo = new MutationObserver(function () { clearTimeout(t); t = setTimeout(tick81, 300); });
   function start() { mo.observe(document.body, { childList: true, subtree: true }); tick81(); }
   if (document.body) start(); else document.addEventListener('DOMContentLoaded', start);
