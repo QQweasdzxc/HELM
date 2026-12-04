@@ -278,3 +278,7 @@ html[data-helm-fx="off"] .hx-gnome { display: none; }
   .header-create-button, .task-filter-trigger, .other-tasks-trigger, .detail-back-button { min-width: 36px; min-height: 36px; }
   .icon-button, .add-task-button { min-width: 32px; min-height: 32px; }
 }
+
+/* ---- night + christmas: re-theme the app's own .tf-nav/.tf-calendar light-teal rules (only data-theme=dark overrode them) ---- */
+html[data-helm-theme="night"] .tf-nav, html[data-helm-theme="night"] .tf-calendar { --bg:#1a1611; --header-bg:#1a1611; --sidebar-bg:#161310; --surface:#241e17; --surface-raised:#2b241b; --surface-muted:#2b241b; --surface-hover:#352c21; --surface-active:#3f3527; --column-header:#1f1a14; --text-primary:#f0e6d4; --text-secondary:#c9b795; --accent:#e8a33d; --accent-hover:#f4bc63; --accent-soft:#e8a33d22; --border:#4a3f2f; --border-strong:#6b5a40; }
+html[data-helm-theme="christmas"] .tf-nav, html[data-helm-theme="christmas"] .tf-calendar { --bg:#101f17; --header-bg:#101f17; --sidebar-bg:#0d1a13; --surface:#1a2b21; --surface-raised:#203327; --surface-muted:#203327; --surface-hover:#284031; --surface-active:#314b3a; --column-header:#16261d; --text-primary:#f2ecdc; --text-secondary:#c8bfa5; --accent:#e3b341; --accent-hover:#f0c96a; --accent-soft:#e3b34120; --border:#3a4f40; --border-strong:#546b58; }
