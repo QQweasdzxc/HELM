@@ -57,6 +57,35 @@
     e.stopImmediatePropagation(); e.preventDefault();
     closeFilter();
   }, true);
+  /* ①b Esc 一律不收側欄（報告#1 後半「Esc 不觸發側欄收合」）：
+     無彈層時直接吞掉 Esc；有彈層/詳情頁時放行（讓選單關閉、詳情返回），
+     之後若側欄被 App 的 window Esc 監聽收掉，60ms 內自動點回展開。 */
+  var navOpen83 = function () { var a = document.querySelector('aside.tf-nav'); return !!(a && a.offsetWidth > 0); };
+  var layerOpen83 = function () {
+    var sel = 'dialog[open], [role="menu"], [role="dialog"], [role="listbox"], .composer-popover, .header-project-menu, .task-filter-menu, .task-context-menu, [data-project-context-menu], .label-popover, .project-automation-menu';
+    var els = document.querySelectorAll(sel);
+    for (var i = 0; i < els.length; i++) { if (els[i].offsetParent || els[i].tagName === 'DIALOG') return true; }
+    return false;
+  };
+  var detailOpen83 = function () {
+    return /[?&]issue=/.test(location.search) || !!document.querySelector('[aria-label="返回任務看板"], [aria-label="Back to issue board"]');
+  };
+  var needRestore83 = false;
+  window.addEventListener('keydown', function (e) {
+    if (e.key !== 'Escape' && e.keyCode !== 27) return;
+    if (!navOpen83()) return;
+    if (layerOpen83() || detailOpen83()) { needRestore83 = true; return; }
+    e.stopImmediatePropagation(); e.preventDefault();
+  }, true);
+  window.addEventListener('keydown', function (e) {
+    if (e.key !== 'Escape' && e.keyCode !== 27) return;
+    if (!needRestore83) return;
+    needRestore83 = false;
+    setTimeout(function () {
+      if (!navOpen83()) { var t = document.querySelector('.tf-nav-toggle'); if (t) t.click(); }
+    }, 60);
+  });
+
   ['pointerdown', 'mousedown', 'touchstart'].forEach(function (ev) {
     window.addEventListener(ev, function (e) {
       if (!menuEl()) { swallow = false; return; }
