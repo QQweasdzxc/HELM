@@ -481,7 +481,20 @@
   }
 
   var t = 0;
-  function tick81() { fixText(); skelPass(); mergeSubtask(); sortBtn(); searchBar(); emptyDedup(); sidebarGuard(); blockedToast(); pausedBadges(); avatars(); foldSuggestions(); dateZh(); if (sbState.bar) sbRefresh(); }
+  var ACT_FIELD = { status: '狀態', priority: '優先順序', project: '專案', assignee: '負責人', title: '標題', labels: '標籤', label: '標籤', description: '描述', parent: '上層任務' };
+  /* 活動句框中文化：句子被拆成「 changed X from 」「值」「 to 」「值」多個文字節點，逐節點處理 */
+  function actFrame() {
+    document.querySelectorAll('article.activity-entry p').forEach(function (p) {
+      p.childNodes.forEach(function (n) {
+        if (n.nodeType !== 3) return;
+        var v = n.nodeValue, o = v;
+        v = v.replace(/^(\s*)changed\s+(\S+)\s+from\s*$/i, function (m, a, f) { return a + '變更了 ' + (ACT_FIELD[f] || f) + '：從 '; });
+        v = v.replace(/^(\s*)to(\s*)$/, '$1改為$2');
+        if (v !== o) n.nodeValue = v;
+      });
+    });
+  }
+  function tick81() { fixText(); actFrame(); skelPass(); mergeSubtask(); sortBtn(); searchBar(); emptyDedup(); sidebarGuard(); blockedToast(); pausedBadges(); avatars(); foldSuggestions(); dateZh(); if (sbState.bar) sbRefresh(); }
   var mo = new MutationObserver(function () { clearTimeout(t); t = setTimeout(tick81, 300); });
   function start() { mo.observe(document.body, { childList: true, subtree: true }); tick81(); }
   if (document.body) start(); else document.addEventListener('DOMContentLoaded', start);
