@@ -140,6 +140,10 @@
   css += '@media (max-width:600px){#helm-settings .hs-row{flex-wrap:wrap !important;}#helm-settings .hs-row .hs-grow b{white-space:normal;}}';
     css += '#helm-settings .hs-fields .hs-fld{flex:0 0 auto !important;}';
   css += '#helm-settings .hs-pk-it:focus-visible{outline:none !important;}';
+    css += '#helm-settings .hs-desc,#helm-settings .hs-role2 .hs-l1 span{color:rgba(235,235,245,.6) !important;opacity:1 !important;}';
+  css += '#helm-settings .hs-role2 .hs-l1 span{font-size:12px !important;}';
+  css += '#helm-settings .hs-steps span{border:0 !important;background:rgba(118,118,128,.24);color:rgba(235,235,245,.75);opacity:1 !important;}';
+  css += '#helm-settings .hs-note{border:.5px dashed rgba(235,235,245,.3) !important;border-radius:12px !important;color:rgba(235,235,245,.6);}';
   /*EXTRA*/
   var st = document.createElement('style'); st.textContent = css; (document.head || document.documentElement).appendChild(st);
 
@@ -331,12 +335,13 @@
   }
 
   function rolesCard() {
-    var card = h('section', { cls: 'hs-card' }, h('h2', { text: '職務' }));
+    var card = h('section', { cls: 'hs-card' }, h('h2', { text: '職務' }),
+      h('p', { cls: 'hs-desc', text: '每人填寫自己的職務，一人可有多個；每個職務各自對應 ECP 任務，職務與任務不必一對一。' }));
     var choices = taskChoices();
     S.roles.forEach(function (r) {
       var sel = picker(r, choices, function (key) { saveRoles(S.roles.map(function (x) { return x.id === r.id ? { id: x.id, name: x.name, task: key } : x; }), '職務對應已儲存'); });
       card.appendChild(h('div', { cls: 'hs-role2' },
-        h('div', { cls: 'hs-l1' }, h('b', { text: r.name }), h('span', { text: '' }),
+        h('div', { cls: 'hs-l1' }, h('b', { text: r.name }), h('span', { text: '對應 ECP 任務' }),
           h('button', { cls: 'hs-btn hs-del', text: '移除', on: { click: function () { iosAlert('移除職務「' + r.name + '」？', '移除', function () { saveRoles(S.roles.filter(function (x) { return x.id !== r.id; }), '已移除職務'); }); } } })),
         sel));
     });
@@ -357,7 +362,8 @@
   }
 
   function ecpCard() {
-    var card = h('section', { cls: 'hs-card' }, h('h2', { text: 'ECP 設定' }));
+    var card = h('section', { cls: 'hs-card' }, h('h2', { text: 'ECP 設定' }),
+      h('p', { cls: 'hs-desc', text: 'ECP 匯出的負責人、負責部門與任務清單。任務為通則，不綁定個人。' }));
     var owner = (S.profile && S.profile.ecp_responsible_person) || (S.exp && S.exp.ecp_owner) || '';
     var dept = (S.profile && S.profile.ecp_department) || (S.exp && S.exp.ecp_department) || '';
     var fo = h('input', { type: 'text', value: owner, maxLength: 60 }), fd = h('input', { type: 'text', value: dept, maxLength: 60 });
@@ -435,7 +441,10 @@
   }
 
   function kbCard() {
-    return h('section', { cls: 'hs-card' }, h('h2', { text: '知識庫' }));
+    return h('section', { cls: 'hs-card' }, h('h2', { text: '知識庫' }),
+      h('p', { cls: 'hs-desc', text: '文件放在你的 Google Drive，系統讀取後列出這個職務的工作；跨文件合併重複的工作，成為航行日誌的工作建議卡。' }),
+      h('div', { cls: 'hs-steps' }, h('span', { text: '1 文件放在 Google Drive（原檔不動）' }), h('span', { text: '2 系統讀取列出工作' }), h('span', { text: '3 跨文件合併去重' }), h('span', { text: '4 成為工作建議卡' })),
+      h('div', { cls: 'hs-note', text: '知識庫這一塊尚未接上資料，會在下一階段完成（先確認 Google Drive 授權）。目前不顯示任何示範資料。' }));
   }
 
   function render() {
