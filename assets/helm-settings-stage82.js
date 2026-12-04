@@ -82,10 +82,6 @@
     + '#helm-settings .hs-sw input:checked:active::after{left:2px;transform:translateX(16px);}'
     + '#helm-settings .hs-sw input:focus-visible{outline:2px solid #f5bd62;outline-offset:3px;}'
     + '#helm-settings .hs-sw input[disabled]{opacity:.5;cursor:not-allowed;}'
-    + '#helm-settings .hs-st{font-size:13px;font-weight:700;min-width:1.2em;color:#c7ccd3;}'
-    + '#helm-settings .hs-st::before{content:"關";}'
-    + '#helm-settings .hs-sw input:checked + .hs-st{color:#4cd472;}'
-    + '#helm-settings .hs-sw input:checked + .hs-st::before{content:"開";}'
     + '#helm-settings .hs-row .hs-ctl{display:flex;align-items:center;gap:10px 12px;flex:1 1 auto;flex-wrap:wrap;}'
     + '#helm-settings .hs-cf{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:12.5px;color:#f0a39d;flex:1 1 100%;order:3;}'
     + '#helm-settings .hs-msg{font-size:12px;margin:0;min-height:0;}'
@@ -273,7 +269,7 @@
       var row = h('div', { cls: 'hs-row' + (m && on ? ' hs-cur' : '') },
         h('div', { cls: 'hs-grow' }, (m ? h('b', {}, h('span', { cls: 'hs-ym', text: m.ym }), document.createTextNode(t.name.slice(6))) : h('b', { text: t.name })),
           h('small', { text: m ? (on ? '每月自動產生：系統自動換新月份（' + m.ym + ' → ' + nextYm(m.ym) + '）' : '臨時任務：手動新增 / 移除') : '臨時任務：手動新增 / 移除' })),
-        h('div', { cls: 'hs-ctl' }, h('label', { cls: 'hs-sw' }, '每月自動產生', sw, h('span', { cls: 'hs-st' })),
+        h('div', { cls: 'hs-ctl' }, h('label', { cls: 'hs-sw' }, '每月自動產生', sw),
           (S.confirmId === t.id ? h('span', { cls: 'hs-cf' }, (m && on ? '確定移除？移除後不再每月自動產生，歷史工時不動' : '確定移除？歷史工時不動'),
               h('button', { cls: 'hs-btn hs-del', text: '確定移除', on: { click: function () { S.confirmId = null; removeTask(t); } } }),
               h('button', { cls: 'hs-btn', text: '取消', on: { click: function () { S.confirmId = null; render(); } } }))
