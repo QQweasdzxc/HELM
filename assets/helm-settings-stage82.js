@@ -1,6 +1,6 @@
 /* HELM settings page (stage82).
    - Renames the nav item and page title 「工時與日曆」 to 「航行日誌」 (display only).
-   - Adds a 「設定」 nav item (footer block, under 艦長大小事) that opens a page in the content area.
+   - Adds a 「航行設定」 sub item under 「航行日誌」 (opens when 航行日誌 is clicked) that opens the settings page in the content area.
    - 職務: saved in public.helm_ui_prefs (pref_key "settings-roles"), owner row only.
    - ECP 設定: 負責人/負責部門 -> user_work_profiles + user_export_settings; 任務 -> user_ecp_tasks;
      「每月自動產生」 switches -> helm_ui_prefs (pref_key "settings-ecp-auto").
@@ -52,7 +52,10 @@
     + '#helm-settings .hs-steps{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 10px;font-size:11px;}'
     + '#helm-settings .hs-steps span{border:1px solid color-mix(in srgb,currentColor 22%,transparent);border-radius:14px;padding:3px 9px;opacity:.85;}'
     + '#helm-settings .hs-note{border:1px dashed color-mix(in srgb,currentColor 35%,transparent);border-radius:7px;padding:12px;font-size:12px;line-height:1.6;}'
-    + '.helm-nav-settings.hs-on{background:var(--surface-active,rgba(255,255,255,.1));}';
+    + '.tf-nav .helm-sub-wrap{display:none;}'
+    + '.tf-nav .helm-sub-wrap.hs-exp{display:block;}'
+    + '.tf-nav .helm-sub-wrap button.helm-nav-settings{width:100%;text-align:left;padding-left:34px;font-size:.95em;}'
+    + 'html.helm-settings-open .tf-nav button[aria-current="page"]:not(.helm-nav-settings){background:transparent;color:var(--text-secondary,inherit);font-weight:inherit;}';
   var st = document.createElement('style'); st.textContent = css; (document.head || document.documentElement).appendChild(st);
 
   /* ---------- helpers ---------- */
@@ -324,9 +327,8 @@
   function openSettings() {
     if (!ensureRoot()) return;
     document.documentElement.classList.add('helm-settings-open');
-    if (navBtn) navBtn.classList.add('hs-on');
-    var navAside = document.querySelector('aside.tf-nav');
-    if (navAside) [].forEach.call(navAside.querySelectorAll('[aria-current="page"]'), function (b) { b.setAttribute('data-hs-was', '1'); });
+    if (navBtn) navBtn.setAttribute('aria-current', 'page');
+    setExpanded(true);
     render();
     S.loaded = false; render();
     loadAll().then(function () { return generate(); }).then(render);
@@ -336,13 +338,15 @@
   function closeSettings() {
     if (!document.documentElement.classList.contains('helm-settings-open')) return;
     document.documentElement.classList.remove('helm-settings-open');
-    if (navBtn) navBtn.classList.remove('hs-on');
+    if (navBtn) navBtn.removeAttribute('aria-current');
   }
   document.addEventListener('click', function (e) {
     var t = e.target && e.target.closest ? e.target.closest('aside.tf-nav button, aside.tf-nav a, .helm-topbar button.tf-nav-toggle') : null;
     if (!t || t === navBtn || (navBtn && navBtn.contains(t))) return;
     if (t.classList.contains('tf-nav-toggle')) return;
     closeSettings();
+    var cal = calBtn();
+    if (cal && (t === cal || cal.contains(t))) setExpanded(!expanded); else if (t.tagName === 'BUTTON' && t.closest('aside.tf-nav')) setExpanded(false);
   }, true);
 
   function rename() {
@@ -354,21 +358,31 @@
     }
     var hs = document.querySelectorAll('.hw-heading h1');
     [].forEach.call(hs, function (x) { if (x.textContent === OLD) x.textContent = NEW; });
-    /* settings nav item, placed under 艦長大小事 */
-    if (a && (!navBtn || !navBtn.isConnected)) {
-      var cap = [].filter.call(a.querySelectorAll('.helm-nav-footer button'), function (b) { return /艦長大小事/.test(b.textContent); })[0];
-      if (cap) {
-        navBtn = cap.cloneNode(true); navBtn.classList.add('helm-nav-settings');
-        navBtn.removeAttribute('aria-current'); navBtn.removeAttribute('data-hs-was');
-        navBtn.textContent = '⚙　設定';
+    /* 「航行設定」 sub item, directly under 「航行日誌」, collapsed until 航行日誌 is clicked */
+    var cal = calBtn();
+    if (a && cal) {
+      if (!subWrap || !subWrap.isConnected || !navBtn) {
+        navBtn = cal.cloneNode(true);
+        navBtn.className = cal.className.replace(/\bhelm-fn\b/g, '').trim() + ' helm-nav-settings';
+        navBtn.removeAttribute('aria-current'); navBtn.removeAttribute('style');
+        navBtn.textContent = '⚙　航行設定';
         navBtn.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); openSettings(); });
-        cap.parentNode.insertBefore(navBtn, cap.nextSibling);
+        subWrap = h('div', { cls: 'helm-sub-wrap' + (expanded ? ' hs-exp' : '') }, navBtn);
       }
+      if (cal.nextSibling !== subWrap) cal.parentNode.insertBefore(subWrap, cal.nextSibling);
+      /* same flex order as 航行日誌 (ties keep DOM order, so it stays right below it, also after drag reorder) */
+      if (subWrap.style.order !== cal.style.order) subWrap.style.order = cal.style.order;
     }
   }
+  var subWrap = null, expanded = false;
+  function calBtn() {
+    var a = document.querySelector('aside.tf-nav'); if (!a) return null;
+    return [].filter.call(a.children, function (b) { return b.tagName === 'BUTTON' && b.textContent.indexOf(NEW) >= 0 && !b.classList.contains('helm-nav-settings'); })[0] || null;
+  }
+  function setExpanded(v) { expanded = !!v; if (subWrap) subWrap.classList.toggle('hs-exp', expanded); }
   var pend = 0;
   function sched() { if (pend) return; pend = requestAnimationFrame(function () { pend = 0; rename(); }); }
-  new MutationObserver(sched).observe(document.documentElement, { childList: true, subtree: true, characterData: true });
+  new MutationObserver(sched).observe(document.documentElement, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['style'] });
   sched();
 
   /* monthly generation also runs once when the app opens (bounded wait for login, max 20 tries) */
