@@ -18,23 +18,30 @@
     + '#helm-settings{display:none;flex-direction:column;overflow:auto;}'
     + 'html.helm-settings-open #helm-settings{display:flex;flex:1 1 auto;min-width:0;}'
     + '#helm-settings .hs-head{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;}'
-    + '#helm-settings .hs-cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;align-items:start;margin-top:12px;}'
-    + '#helm-settings .hs-col{display:flex;flex-direction:column;gap:14px;min-width:0;}'
+    + '#helm-settings .hs-cols{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:12px;align-items:start;margin-top:12px;}'
+    + '#helm-settings .hs-col{display:flex;flex-direction:column;gap:12px;min-width:0;}'
     + '@media (max-width:900px){#helm-settings .hs-cols{grid-template-columns:minmax(0,1fr);}}'
-    + '#helm-settings .hs-card{border:1px solid color-mix(in srgb,currentColor 28%,transparent);border-radius:8px;padding:14px;min-width:0;}'
-    + '#helm-settings h2{margin:0 0 4px;font-size:16px;font-weight:700;}'
-    + '#helm-settings .hs-desc{margin:0 0 10px;font-size:12px;opacity:.75;line-height:1.5;}'
-    + '#helm-settings .hs-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap;border:1px solid color-mix(in srgb,currentColor 22%,transparent);border-radius:7px;padding:9px 10px;margin-bottom:8px;}'
+    + '#helm-settings .hs-card{border:1px solid color-mix(in srgb,currentColor 28%,transparent);border-radius:8px;padding:11px 12px;min-width:0;}'
+    + '#helm-settings h2{margin:0 0 3px;font-size:15px;font-weight:700;}'
+    + '#helm-settings .hs-desc{margin:0 0 7px;font-size:11.5px;opacity:.75;line-height:1.45;}'
+    + '#helm-settings .hs-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap;border:1px solid color-mix(in srgb,currentColor 22%,transparent);border-radius:7px;padding:7px 9px;margin-bottom:6px;}'
     + '#helm-settings .hs-row .hs-grow{flex:1 1 180px;min-width:0;}'
     + '#helm-settings .hs-row b{font-size:13px;}'
     + '#helm-settings .hs-row small{display:block;font-size:11px;opacity:.7;margin-top:2px;}'
     + '#helm-settings .hs-cur{border-color:#f5bd62;}'
-    + '#helm-settings .hs-add{display:flex;gap:8px;margin-top:6px;}'
-    + '#helm-settings .hs-add input{flex:1 1 auto;min-width:0;}'
-    + '#helm-settings input[type=text],#helm-settings select{font:inherit;font-size:13px;padding:8px 9px;border-radius:6px;border:1px solid color-mix(in srgb,currentColor 28%,transparent);background:transparent;color:inherit;min-width:0;}'
+    + '#helm-settings .hs-add{display:flex;gap:8px;margin-top:4px;align-items:center;flex-wrap:wrap;}'
+    + '#helm-settings .hs-role2{display:block;margin-bottom:6px;border:1px solid color-mix(in srgb,currentColor 22%,transparent);border-radius:7px;padding:7px 9px;}'
+    + '#helm-settings .hs-role2 .hs-l1{display:flex;align-items:center;gap:8px;margin-bottom:6px;}'
+    + '#helm-settings .hs-role2 .hs-l1 b{flex:0 0 auto;font-size:13px;}'
+    + '#helm-settings .hs-role2 .hs-l1 span{flex:1 1 auto;font-size:11px;opacity:.7;}'
+    + '#helm-settings .hs-role2 select{width:100%;}'
+    + '#helm-settings .hs-add .hs-msg{margin:0;font-size:11px;flex:1 1 auto;}'
+    + '#helm-settings .hs-fields{gap:8px;margin-bottom:6px;}'
+    + '#helm-settings .hs-add input[type=text]{flex:1 1 120px;min-width:0;}'
+    + '#helm-settings input[type=text],#helm-settings select{font:inherit;font-size:13px;padding:6px 8px;border-radius:6px;border:1px solid color-mix(in srgb,currentColor 28%,transparent);background:transparent;color:inherit;min-width:0;}'
     + '#helm-settings select option{color:#111;background:#fff;}'
     + '#helm-settings button{font:inherit;font-size:12px;cursor:pointer;}'
-    + '#helm-settings .hs-btn{padding:7px 12px;border-radius:7px;border:1px solid color-mix(in srgb,currentColor 28%,transparent);background:transparent;color:inherit;}'
+    + '#helm-settings .hs-btn{padding:6px 11px;border-radius:7px;border:1px solid color-mix(in srgb,currentColor 28%,transparent);background:transparent;color:inherit;}'
     + '#helm-settings .hs-btn.hs-go{background:#f5bd62;border-color:#f5bd62;color:#1a1611;font-weight:700;}'
     + '#helm-settings .hs-btn.hs-del{color:#e5736b;border-color:#e5736b66;}'
     + '#helm-settings .hs-btn[disabled]{opacity:.45;cursor:default;}'
@@ -172,7 +179,7 @@
       var m = monthly(t.name);
       if (m && m.ym !== cur) return;
       var key = m ? m.suffix : t.name;
-      if (seen[key]) return; seen[key] = 1; out.push({ key: key, label: key });
+      if (seen[key]) return; seen[key] = 1; out.push({ key: key, label: m ? cur + m.suffix : t.name });
     });
     return out;
   }
@@ -188,8 +195,10 @@
       if (r.task && !choices.some(function (c) { return c.key === r.task; })) sel.appendChild(h('option', { value: r.task, text: r.task + '（目前不在清單）' }));
       sel.value = r.task || '';
       sel.addEventListener('change', function () { saveRoles(S.roles.map(function (x) { return x.id === r.id ? { id: x.id, name: x.name, task: sel.value } : x; }), '職務對應已儲存'); });
-      card.appendChild(h('div', { cls: 'hs-row' }, h('b', { cls: 'hs-grow', text: r.name }), h('span', { text: '對應 ECP 任務' }), sel,
-        h('button', { cls: 'hs-btn hs-del', text: '移除', on: { click: function () { saveRoles(S.roles.filter(function (x) { return x.id !== r.id; }), '已移除職務'); } } })));
+      card.appendChild(h('div', { cls: 'hs-role2' },
+        h('div', { cls: 'hs-l1' }, h('b', { text: r.name }), h('span', { text: '對應 ECP 任務' }),
+          h('button', { cls: 'hs-btn hs-del', text: '移除', on: { click: function () { saveRoles(S.roles.filter(function (x) { return x.id !== r.id; }), '已移除職務'); } } })),
+        sel));
     });
     var inp = h('input', { type: 'text', placeholder: '新增職務，例如：倉管', maxLength: 40 });
     var add = function () {
@@ -198,8 +207,7 @@
       saveRoles(S.roles.concat([{ id: 'r' + Date.now().toString(36), name: v, task: '' }]), '已新增職務');
     };
     inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') add(); });
-    card.appendChild(h('div', { cls: 'hs-add' }, inp, h('button', { cls: 'hs-btn hs-go hw-primary', text: '＋ 新增', on: { click: add } })));
-    card.appendChild(msgEl('roles'));
+    card.appendChild(h('div', { cls: 'hs-add' }, inp, h('button', { cls: 'hs-btn hs-go hw-primary', text: '＋ 新增', on: { click: add } }), msgEl('roles')));
     return card;
   }
   function saveRoles(next, okText) {
@@ -215,8 +223,7 @@
     var dept = (S.profile && S.profile.ecp_department) || (S.exp && S.exp.ecp_department) || '';
     var fo = h('input', { type: 'text', value: owner, maxLength: 60 }), fd = h('input', { type: 'text', value: dept, maxLength: 60 });
     card.appendChild(h('div', { cls: 'hs-fields' }, h('label', { text: 'ECP 負責人' }, fo), h('label', { text: 'ECP 負責部門' }, fd)));
-    card.appendChild(h('div', { cls: 'hs-add' }, h('button', { cls: 'hs-btn hs-go hw-primary', text: '儲存負責人與部門', on: { click: function () { saveIdentity(fo.value.trim(), fd.value.trim()); } } })));
-    card.appendChild(msgEl('ident'));
+    card.appendChild(h('div', { cls: 'hs-add' }, h('button', { cls: 'hs-btn hs-go hw-primary', text: '儲存負責人與部門', on: { click: function () { saveIdentity(fo.value.trim(), fd.value.trim()); } } }), msgEl('ident')));
     card.appendChild(h('p', { cls: 'hs-desc', text: 'ECP 任務' }));
     var cur = thisMonth(), shown = 0;
     S.tasks.filter(function (t) { return t.is_active; }).forEach(function (t) {
@@ -238,8 +245,8 @@
     var add = function () { var v = inp.value.trim(); if (v) addTask(v); };
     inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') add(); });
     card.appendChild(h('div', { cls: 'hs-add' }, inp, h('button', { cls: 'hs-btn hs-go hw-primary', text: '＋ 新增 ECP 任務', on: { click: add } })));
-    card.appendChild(msgEl('tasks'));
-    card.appendChild(h('p', { cls: 'hs-desc', text: '開：系統每月自動換新月份；關：臨時任務，手動新增 / 移除。舊月份自動從清單移除，歷史紀錄仍保留在日曆與工時紀錄。' }));
+    var tm = S.msg.tasks;
+    card.appendChild(h('p', { cls: 'hs-desc' }, tm ? h('span', { cls: 'hs-msg ' + (tm.ok ? 'hs-ok' : 'hs-err'), text: tm.t + '　' }) : null, '開：系統每月自動換新月份；關：臨時任務，手動新增 / 移除。舊月份自動從清單移除，歷史紀錄仍保留在日曆與工時紀錄。'));
     return card;
   }
   function nextYm(ym) { var y = +ym.slice(0, 4), m = +ym.slice(4); m++; if (m > 12) { m = 1; y++; } return '' + y + (m < 10 ? '0' : '') + m; }
