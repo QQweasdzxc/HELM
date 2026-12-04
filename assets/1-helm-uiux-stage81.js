@@ -533,8 +533,12 @@
     if (btn) { btn.textContent = off ? '\u{1F6AB}' : '\u{1F384}'; var t = off ? '開啟節慶裝飾' : '關閉節慶裝飾'; btn.title = t; btn.setAttribute('aria-label', t); }
   }
   function decoBtn() {
-    if (document.querySelector('.helm-deco82')) { decoApply(); return; }
     var theme = document.querySelector('button[aria-label="切換外觀主題"]');
+    var ex = document.querySelector('.helm-deco82');
+    if (ex) {
+      if (theme && theme.parentElement && ex.parentElement !== theme.parentElement) theme.parentElement.insertBefore(ex, theme.nextSibling);
+      decoApply(); return;
+    }
     if (!theme || !theme.parentElement) return;
     var b = document.createElement('button');
     b.className = 'helm-deco82'; b.type = 'button';
