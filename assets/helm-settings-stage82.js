@@ -118,6 +118,16 @@
   css += '#helm-settings .hs-btn[disabled]{opacity:.4 !important;}';
     css += '#helm-settings .hs-btn.hs-del{background:transparent !important;color:#ff453a !important;height:34px !important;padding:0 10px !important;font-size:15px !important;font-weight:500;}';
   css += '#helm-settings .hs-btn.hs-del:active{opacity:.4;}';
+    css += '.hs-al-ov{position:fixed;inset:0;z-index:2147483000;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.4);animation:hsalo .18s ease-out;}';
+  css += '@keyframes hsalo{from{opacity:0;}to{opacity:1;}}';
+  css += '@keyframes hsal{from{opacity:0;transform:scale(1.1);}to{opacity:1;transform:none;}}';
+  css += '.hs-al{width:270px;max-width:calc(100vw - 48px);border-radius:14px;overflow:hidden;background:rgba(44,44,46,.94);backdrop-filter:blur(30px);-webkit-backdrop-filter:blur(30px);color:#fff;text-align:center;animation:hsal .2s cubic-bezier(.2,.8,.2,1);font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Noto Sans TC",sans-serif;}';
+  css += '.hs-al-t{padding:20px 16px 18px;font-size:17px;font-weight:600;line-height:1.35;word-break:break-word;}';
+  css += '.hs-al-r{display:flex;border-top:.5px solid rgba(255,255,255,.2);}';
+  css += '.hs-al-b{flex:1 1 50%;height:44px;border:0;background:transparent;color:#0a84ff;font:inherit;font-size:17px;cursor:pointer;}';
+  css += '.hs-al-b+.hs-al-b{border-left:.5px solid rgba(255,255,255,.2);}';
+  css += '.hs-al-b.hs-al-d{color:#ff453a;font-weight:600;}';
+  css += '.hs-al-b:active,.hs-al-b:focus-visible{background:rgba(255,255,255,.12);outline:none;}';
   /*EXTRA*/
   var st = document.createElement('style'); st.textContent = css; (document.head || document.documentElement).appendChild(st);
 
@@ -295,6 +305,19 @@
     w.appendChild(inp); w.appendChild(x); return w;
   }
 
+  function iosAlert(title, okText, onOk) {
+    var prev = document.activeElement;
+    var ov = h('div', { cls: 'hs-al-ov' }), box = h('div', { cls: 'hs-al' }), ttl = h('div', { cls: 'hs-al-t', text: title });
+    box.setAttribute('role', 'alertdialog'); box.setAttribute('aria-modal', 'true'); box.setAttribute('aria-label', title);
+    function close() { document.removeEventListener('keydown', key, true); ov.remove(); if (prev && prev.focus && prev.isConnected) prev.focus(); }
+    function key(e) { if (e.key === 'Escape') { e.preventDefault(); close(); } else if (e.key === 'Tab') { e.preventDefault(); (document.activeElement === no ? ok : no).focus(); } }
+    var no = h('button', { cls: 'hs-al-b', type: 'button', text: '取消' }), ok = h('button', { cls: 'hs-al-b hs-al-d', type: 'button', text: okText });
+    no.addEventListener('click', close); ok.addEventListener('click', function () { close(); onOk(); });
+    ov.addEventListener('mousedown', function (e) { if (e.target === ov) close(); });
+    box.appendChild(ttl); box.appendChild(h('div', { cls: 'hs-al-r' }, no, ok)); ov.appendChild(box);
+    document.body.appendChild(ov); document.addEventListener('keydown', key, true); no.focus();
+  }
+
   function rolesCard() {
     var card = h('section', { cls: 'hs-card' }, h('h2', { text: '職務' }));
     var choices = taskChoices();
@@ -302,7 +325,7 @@
       var sel = picker(r, choices, function (key) { saveRoles(S.roles.map(function (x) { return x.id === r.id ? { id: x.id, name: x.name, task: key } : x; }), '職務對應已儲存'); });
       card.appendChild(h('div', { cls: 'hs-role2' },
         h('div', { cls: 'hs-l1' }, h('b', { text: r.name }), h('span', { text: '' }),
-          h('button', { cls: 'hs-btn hs-del', text: '移除', on: { click: function () { saveRoles(S.roles.filter(function (x) { return x.id !== r.id; }), '已移除職務'); } } })),
+          h('button', { cls: 'hs-btn hs-del', text: '移除', on: { click: function () { iosAlert('移除職務「' + r.name + '」？', '移除', function () { saveRoles(S.roles.filter(function (x) { return x.id !== r.id; }), '已移除職務'); }); } } })),
         sel));
     });
     var inp = h('input', { type: 'text', placeholder: '新增職務，例如：倉管', maxLength: 40 });
@@ -340,10 +363,7 @@
       var row = h('div', { cls: 'hs-row' },
         h('div', { cls: 'hs-grow' }, h('b', { text: t.name })),
         h('div', { cls: 'hs-ctl' }, h('label', { cls: 'hs-sw' }, '每月自動產生', sw),
-          (S.confirmId === t.id ? h('span', { cls: 'hs-cf' }, (m && on ? '確定移除？移除後不再每月自動產生，歷史工時不動' : '確定移除？歷史工時不動'),
-              h('button', { cls: 'hs-btn hs-del', text: '確定移除', on: { click: function () { S.confirmId = null; removeTask(t); } } }),
-              h('button', { cls: 'hs-btn', text: '取消', on: { click: function () { S.confirmId = null; render(); } } }))
-            : h('button', { cls: 'hs-btn hs-del', text: '移除', on: { click: function () { S.confirmId = t.id; render(); } } }))));
+          h('button', { cls: 'hs-btn hs-del', text: '移除', on: { click: function () { iosAlert('移除「' + t.name + '」？', '移除', function () { removeTask(t); }); } } })));
       card.appendChild(row);
     });
     var inp = h('input', { type: 'text', placeholder: '新增 ECP 任務，例如：採購案件處理', maxLength: 80 });
