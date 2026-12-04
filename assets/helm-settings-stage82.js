@@ -91,6 +91,20 @@
     + '.tf-nav .helm-sub-wrap.hs-exp{display:block;}'
     + '.tf-nav .helm-sub-wrap button.helm-nav-settings{width:100%;text-align:left;padding-left:34px;font-size:.95em;}'
     + 'html.helm-settings-open .tf-nav button[aria-current="page"]:not(.helm-nav-settings){background:transparent;color:var(--text-secondary,inherit);font-weight:inherit;}';
+    css += '#helm-settings .hs-pick{position:relative;width:100%;}';
+  css += '#helm-settings .hs-pk-btn{display:flex !important;align-items:center;justify-content:space-between;gap:10px;width:100% !important;height:38px !important;box-sizing:border-box !important;padding:0 12px !important;margin:0 !important;border:0 !important;border-radius:10px !important;background:rgba(118,118,128,.24) !important;color:inherit !important;font-size:14px !important;text-align:left;cursor:pointer;transition:opacity .15s;}';
+  css += '#helm-settings .hs-pk-btn:active{opacity:.6;}';
+  css += '#helm-settings .hs-pk-btn:focus-visible{outline:2px solid #0a84ff;outline-offset:2px;}';
+  css += '#helm-settings .hs-pk-t{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}';
+  css += '#helm-settings .hs-pk-c{flex:0 0 auto;width:7px;height:7px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:translateY(-2px) rotate(45deg);opacity:.55;}';
+  css += '#helm-settings .hs-pk-btn[aria-expanded="true"] .hs-pk-c{transform:translateY(2px) rotate(-135deg);}';
+  css += '#helm-settings .hs-pk-menu{position:absolute;left:0;right:0;top:calc(100% + 6px);z-index:60;padding:6px;border-radius:14px;background:rgba(44,44,46,.96);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);box-shadow:0 12px 40px rgba(0,0,0,.45),0 0 0 .5px rgba(255,255,255,.12);animation:hspk .16s cubic-bezier(.2,.8,.2,1);transform-origin:top center;}';
+  css += '@keyframes hspk{from{opacity:0;transform:scale(.97) translateY(-4px);}to{opacity:1;transform:none;}}';
+  css += '#helm-settings .hs-pk-it{display:flex !important;align-items:center;gap:8px;width:100% !important;min-height:40px;box-sizing:border-box !important;padding:0 10px !important;margin:0 !important;border:0 !important;border-radius:9px !important;background:transparent !important;color:#fff !important;font-size:14px !important;text-align:left;cursor:pointer;}';
+  css += '#helm-settings .hs-pk-it:hover,#helm-settings .hs-pk-it:focus-visible{background:rgba(255,255,255,.12) !important;outline:none;}';
+  css += '#helm-settings .hs-pk-it+.hs-pk-it{box-shadow:0 -.5px 0 rgba(255,255,255,.12);}';
+  css += '#helm-settings .hs-pk-ck{flex:0 0 18px;color:#0a84ff;font-weight:700;}';
+  /*EXTRA*/
   var st = document.createElement('style'); st.textContent = css; (document.head || document.documentElement).appendChild(st);
 
   /* ---------- helpers ---------- */
@@ -218,15 +232,50 @@
     return out;
   }
 
+  function picker(r, choices, onPick) {
+    var opts = [{ key: '', label: '未對應 ECP 任務' }].concat(choices);
+    if (r.task && !choices.some(function (c) { return c.key === r.task; })) opts.push({ key: r.task, label: r.task + '（目前不在清單）' });
+    var cur = opts.filter(function (o) { return o.key === (r.task || ''); })[0] || opts[0];
+    var wrap = h('div', { cls: 'hs-pick' }), menu = null;
+    var btn = h('button', { cls: 'hs-pk-btn', type: 'button' }, h('span', { cls: 'hs-pk-t', text: cur.label }), h('span', { cls: 'hs-pk-c' }));
+    btn.setAttribute('aria-haspopup', 'listbox'); btn.setAttribute('aria-expanded', 'false'); btn.setAttribute('aria-label', cur.label);
+    function items() { return menu ? [].slice.call(menu.querySelectorAll('.hs-pk-it')) : []; }
+    function close() {
+      if (menu) { menu.remove(); menu = null; }
+      btn.setAttribute('aria-expanded', 'false');
+      document.removeEventListener('mousedown', outside, true); document.removeEventListener('keydown', key, true);
+    }
+    function outside(e) { if (!wrap.contains(e.target)) close(); }
+    function key(e) {
+      if (e.key === 'Escape') { e.preventDefault(); close(); btn.focus(); return; }
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        e.preventDefault(); var it = items(), i = it.indexOf(document.activeElement);
+        i = e.key === 'ArrowDown' ? (i + 1) % it.length : (i <= 0 ? it.length - 1 : i - 1); it[i].focus();
+      }
+    }
+    function open() {
+      menu = h('div', { cls: 'hs-pk-menu' }); menu.setAttribute('role', 'listbox');
+      opts.forEach(function (o) {
+        var sel = o.key === cur.key;
+        var it = h('button', { cls: 'hs-pk-it', type: 'button' }, h('span', { cls: 'hs-pk-ck', text: sel ? '✓' : '' }), h('span', { text: o.label }));
+        it.setAttribute('role', 'option'); it.setAttribute('aria-selected', sel ? 'true' : 'false');
+        it.addEventListener('click', function () { close(); if (o.key !== cur.key) onPick(o.key); });
+        menu.appendChild(it);
+      });
+      wrap.appendChild(menu); btn.setAttribute('aria-expanded', 'true');
+      document.addEventListener('mousedown', outside, true); document.addEventListener('keydown', key, true);
+      var s0 = items().filter(function (x) { return x.getAttribute('aria-selected') === 'true'; })[0] || items()[0]; if (s0) s0.focus();
+    }
+    btn.addEventListener('click', function () { if (menu) close(); else open(); });
+    wrap.appendChild(btn);
+    return wrap;
+  }
+
   function rolesCard() {
     var card = h('section', { cls: 'hs-card' }, h('h2', { text: '職務' }));
     var choices = taskChoices();
     S.roles.forEach(function (r) {
-      var sel = h('select', { 'aria-label': '對應 ECP 任務' }, h('option', { value: '', text: '未對應 ECP 任務' }));
-      choices.forEach(function (c) { sel.appendChild(h('option', { value: c.key, text: c.label })); });
-      if (r.task && !choices.some(function (c) { return c.key === r.task; })) sel.appendChild(h('option', { value: r.task, text: r.task + '（目前不在清單）' }));
-      sel.value = r.task || '';
-      sel.addEventListener('change', function () { saveRoles(S.roles.map(function (x) { return x.id === r.id ? { id: x.id, name: x.name, task: sel.value } : x; }), '職務對應已儲存'); });
+      var sel = picker(r, choices, function (key) { saveRoles(S.roles.map(function (x) { return x.id === r.id ? { id: x.id, name: x.name, task: key } : x; }), '職務對應已儲存'); });
       card.appendChild(h('div', { cls: 'hs-role2' },
         h('div', { cls: 'hs-l1' }, h('b', { text: r.name }), h('span', { text: '' }),
           h('button', { cls: 'hs-btn hs-del', text: '移除', on: { click: function () { saveRoles(S.roles.filter(function (x) { return x.id !== r.id; }), '已移除職務'); } } })),
