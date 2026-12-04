@@ -104,6 +104,13 @@
   css += '#helm-settings .hs-pk-it:hover,#helm-settings .hs-pk-it:focus-visible{background:rgba(255,255,255,.12) !important;outline:none;}';
   css += '#helm-settings .hs-pk-it+.hs-pk-it{box-shadow:0 -.5px 0 rgba(255,255,255,.12);}';
   css += '#helm-settings .hs-pk-ck{flex:0 0 18px;color:#0a84ff;font-weight:700;}';
+    css += '#helm-settings .hs-fld{position:relative;display:block;flex:1 1 120px;min-width:0;}';
+  css += '#helm-settings .hs-fields .hs-fld{width:100%;}';
+  css += '#helm-settings .hs-fld input[type=text]{width:100% !important;height:38px !important;box-sizing:border-box !important;padding:0 34px 0 12px !important;border:0 !important;border-radius:10px !important;background:rgba(118,118,128,.24) !important;color:inherit !important;font-size:14px !important;outline:none !important;box-shadow:none !important;transition:background-color .15s;caret-color:#0a84ff;}';
+  css += '#helm-settings .hs-fld input[type=text]:focus{background:rgba(118,118,128,.36) !important;}';
+  css += '#helm-settings .hs-fld input[type=text]::placeholder{color:rgba(235,235,245,.38);}';
+  css += '#helm-settings .hs-clr{display:none !important;position:absolute;right:8px;top:50%;transform:translateY(-50%);width:18px !important;height:18px !important;min-width:0 !important;padding:0 !important;margin:0 !important;border:0 !important;border-radius:50% !important;background:rgba(235,235,245,.4) !important;color:#1c1c1e !important;font-size:14px !important;line-height:18px !important;text-align:center;cursor:pointer;}';
+  css += '#helm-settings .hs-fld.hs-has:focus-within .hs-clr{display:block !important;}';
   /*EXTRA*/
   var st = document.createElement('style'); st.textContent = css; (document.head || document.documentElement).appendChild(st);
 
@@ -271,6 +278,16 @@
     return wrap;
   }
 
+  function fld(inp) {
+    var w = h('span', { cls: 'hs-fld' }), x = h('button', { cls: 'hs-clr', type: 'button', text: '×' });
+    x.setAttribute('aria-label', '清除'); x.tabIndex = -1;
+    function sync() { w.classList.toggle('hs-has', !!inp.value); }
+    inp.addEventListener('input', sync); sync();
+    x.addEventListener('mousedown', function (e) { e.preventDefault(); });
+    x.addEventListener('click', function () { inp.value = ''; sync(); inp.focus(); });
+    w.appendChild(inp); w.appendChild(x); return w;
+  }
+
   function rolesCard() {
     var card = h('section', { cls: 'hs-card' }, h('h2', { text: '職務' }));
     var choices = taskChoices();
@@ -288,7 +305,7 @@
       saveRoles(S.roles.concat([{ id: 'r' + Date.now().toString(36), name: v, task: '' }]), '已新增職務');
     };
     inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') add(); });
-    card.appendChild(h('div', { cls: 'hs-add' }, inp, h('button', { cls: 'hs-btn hs-go hw-primary', text: '＋ 新增', on: { click: add } }), msgEl('roles')));
+    card.appendChild(h('div', { cls: 'hs-add' }, fld(inp), h('button', { cls: 'hs-btn hs-go hw-primary', text: '＋ 新增', on: { click: add } }), msgEl('roles')));
     return card;
   }
   function saveRoles(next, okText) {
@@ -302,7 +319,7 @@
     var owner = (S.profile && S.profile.ecp_responsible_person) || (S.exp && S.exp.ecp_owner) || '';
     var dept = (S.profile && S.profile.ecp_department) || (S.exp && S.exp.ecp_department) || '';
     var fo = h('input', { type: 'text', value: owner, maxLength: 60 }), fd = h('input', { type: 'text', value: dept, maxLength: 60 });
-    card.appendChild(h('div', { cls: 'hs-fields' }, h('label', { text: 'ECP 負責人' }, fo), h('label', { text: 'ECP 負責部門' }, fd)));
+    card.appendChild(h('div', { cls: 'hs-fields' }, h('label', { text: 'ECP 負責人' }, fld(fo)), h('label', { text: 'ECP 負責部門' }, fld(fd))));
     card.appendChild(h('div', { cls: 'hs-add' }, h('button', { cls: 'hs-btn hs-go hw-primary', text: '儲存負責人與部門', on: { click: function () { saveIdentity(fo.value.trim(), fd.value.trim()); } } }), msgEl('ident')));
     card.appendChild(h('p', { cls: 'hs-desc', text: 'ECP 任務' }));
     var cur = thisMonth(), shown = 0;
@@ -325,7 +342,7 @@
     var inp = h('input', { type: 'text', placeholder: '新增 ECP 任務，例如：採購案件處理', maxLength: 80 });
     var add = function () { var v = inp.value.trim(); if (v) addTask(v); };
     inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') add(); });
-    card.appendChild(h('div', { cls: 'hs-add' }, inp, h('button', { cls: 'hs-btn hs-go hw-primary', text: '＋ 新增 ECP 任務', on: { click: add } })));
+    card.appendChild(h('div', { cls: 'hs-add' }, fld(inp), h('button', { cls: 'hs-btn hs-go hw-primary', text: '＋ 新增 ECP 任務', on: { click: add } })));
     var tm = S.msg.tasks; if (tm && !tm.ok) card.appendChild(h('p', { cls: 'hs-msg hs-err', text: tm.t }));
     return card;
   }
