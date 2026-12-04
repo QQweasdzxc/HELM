@@ -461,23 +461,26 @@
 
   /* ---- 12 工作建議卡只顯示前 5 張 ---- */
   function foldSuggestions() {
-    if ($('.helm-more81')) return;
-    var heads = $$('h2,h3,div,span').filter(function (e) { return e.children.length < 4 && /工作建議|建議卡/.test(e.textContent) && e.textContent.length < 16; });
-    if (!heads.length) return;
-    var sec = heads[0].closest('section,div'); if (!sec) return;
-    var cards = $$('.task-card,[class*=suggest],[class*=card]', sec).filter(function (c) { return c.offsetParent; });
-    if (cards.length <= 5) return;
-    cards.slice(5).forEach(function (c) { c.classList.add('helm-folded81'); });
-    var btn = document.createElement('button'); btn.type = 'button'; btn.className = 'helm-more81';
-    btn.textContent = '顯示全部 ' + cards.length + ' 張建議';
-    btn.addEventListener('click', function () {
-      var folded = $$('.helm-folded81', sec);
-      var opening = folded.length > 0;
-      folded.forEach(function (c) { c.classList.remove('helm-folded81'); });
-      if (!opening) cards.slice(5).forEach(function (c) { c.classList.add('helm-folded81'); });
-      btn.textContent = opening ? '只顯示前 5 張' : '顯示全部 ' + cards.length + ' 張建議';
+    var sec = $('.hw-desktop-suggestions');
+    var old = $('.helm-more81');
+    if (!sec) { if (old) old.remove(); return; }
+    var arts = $$('article.hw-suggestion', sec);
+    if (arts.length <= 5) { if (old) old.remove(); return; }
+    var q = $('.hw-aside input[type=search], .hw-aside input[type=text], .hw-aside input:not([type])');
+    var searching = !!(q && (q.value || '').trim());
+    var show = !!sec.__open81 || searching;
+    arts.forEach(function (c, i) {
+      var want = i >= 5 && !show;
+      if (c.classList.contains('helm-folded81') !== want) c.classList.toggle('helm-folded81', want);
     });
-    sec.appendChild(btn);
+    var btn = old;
+    if (!btn) {
+      btn = document.createElement('button'); btn.type = 'button'; btn.className = 'helm-more81';
+      btn.addEventListener('click', function () { sec.__open81 = !sec.__open81; foldSuggestions(); });
+    }
+    if (btn.parentElement !== sec) sec.appendChild(btn);
+    btn.style.display = searching ? 'none' : '';
+    btn.textContent = sec.__open81 ? '只顯示前 5 張' : '顯示全部 ' + arts.length + ' 張建議';
   }
 
   var t = 0;
