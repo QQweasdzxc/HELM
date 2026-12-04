@@ -332,3 +332,20 @@
   var st = document.createElement('style'); st.id = 'helm-board-size83'; st.textContent = css;
   (document.head || document.documentElement).appendChild(st);
 })();
+
+/* stage84: 分頁列與工具列尺寸照抄原版實測值(配色/頂列/專案選單/排序鈕功能不動)。 */
+(function () {
+  if (window.__helmBoardSize84) return; window.__helmBoardSize84 = 1;
+  var css = ''
+    + "html body .board-toolbar{flex-wrap:nowrap !important;gap:10px !important;flex:0 0 44px !important;height:44px !important;min-height:0 !important;overflow-x:auto !important;overflow-y:hidden !important;scrollbar-width:none !important;padding-top:0 !important;padding-bottom:0 !important}\n"
+    + "html body .board-toolbar .view-tabs{flex:0 1 auto !important;display:flex !important;grid-template-columns:none !important;gap:2px !important;padding:1px !important;border-radius:7px !important;background:transparent !important;overflow:visible !important}\n"
+    + "html body .board-toolbar .view-tabs .view-tab{flex:0 1 auto !important;min-width:auto !important;min-height:0 !important;height:28px !important;font-size:10px !important;line-height:15px !important;padding:6px 20px !important;overflow:visible !important;text-overflow:clip !important;text-align:start !important}\n"
+    + "html body .board-toolbar .view-tabs .view-tab:nth-child(-n+2){padding:6px 0 !important}\n"
+    + "html body .board-toolbar .toolbar-tools{flex:0 1 auto !important;justify-content:normal !important;gap:5px !important}\n"
+    + "html body .board-toolbar .toolbar-tools .task-filter-trigger,html body .board-toolbar .toolbar-tools .other-tasks-trigger{width:28px !important;height:28px !important;min-width:28px !important;min-height:0 !important}\n"
+    + "html body .board-toolbar::-webkit-scrollbar{display:none !important}\n"
+    + "html body .board-toolbar>*{flex-shrink:0 !important}\n"
+    + "html body .board-toolbar .toolbar-tools .helm-sortbtn81{flex:0 0 auto !important;white-space:nowrap !important}\n";
+  var st = document.createElement('style'); st.id = 'helm-board-size84'; st.textContent = css;
+  (document.head || document.documentElement).appendChild(st);
+})();
