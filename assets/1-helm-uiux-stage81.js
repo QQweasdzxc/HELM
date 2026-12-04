@@ -505,19 +505,22 @@
     var conds = [];
     var menu = document.querySelector('.task-filter-menu');
     if (menu) {
-      $$('.task-filter-category', menu).forEach(function (cat) {
-        var vals = [], el = cat.nextElementSibling;
-        while (el && /filter-value-item/.test(el.className)) {
-          if (/is-se/.test(el.className)) vals.push((el.textContent || '').replace(/\d+$/, '').trim());
-          el = el.nextElementSibling;
-        }
-        if (vals.length) {
-          var name = (cat.textContent || '').trim();
-          vals.forEach(function (v) { name = name.split(v).join(''); });
-          name = name.replace(/\d+$/, '').trim();
-          conds.push(name + '＝' + vals.join('、'));
+      var cur = null;
+      $$('.task-filter-category, .filter-value-item', menu).forEach(function (el) {
+        if (/task-filter-category/.test(el.className)) {
+          cur = { name: (el.textContent || '').trim(), vals: [] };
+          conds.push(cur);
+        } else if (cur && /is-se/.test(el.className)) {
+          cur.vals.push((el.textContent || '').replace(/\d+$/, '').trim());
         }
       });
+      for (var ci = conds.length - 1; ci >= 0; ci--) {
+        var c = conds[ci];
+        if (!c.vals.length) { conds.splice(ci, 1); continue; }
+        var name = c.name;
+        c.vals.forEach(function (v) { name = name.split(v).join(''); });
+        c.text = name.replace(/\d+$/, '').trim() + '＝' + c.vals.join('、');
+      }
     }
     var si = document.querySelector('input[placeholder*="Search issues" i]');
     var q = si && (si.value || '').trim();
@@ -529,7 +532,7 @@
     var n = $$('.board-column .task-card').filter(function (c) { return !!c.offsetParent; }).length;
     var parts = [];
     if (q) parts.push('搜尋「' + q.replace(/[<>&]/g, '') + '」');
-    parts = parts.concat(conds);
+    parts = parts.concat(conds.map(function (c) { return c.text; }));
     fbBar.innerHTML = '';
     var span = document.createElement('span');
     span.textContent = '篩選中：' + parts.join(' ＋ ') + ' ・ ' + n + ' 筆';
