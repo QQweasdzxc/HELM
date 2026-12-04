@@ -116,6 +116,8 @@
   css += '#helm-settings .hs-btn:focus-visible{outline:2px solid #0a84ff;outline-offset:2px;}';
   css += '#helm-settings .hs-btn.hs-go{background:#f5bd62 !important;color:#1a1611 !important;}';
   css += '#helm-settings .hs-btn[disabled]{opacity:.4 !important;}';
+    css += '#helm-settings .hs-btn.hs-del{background:transparent !important;color:#ff453a !important;height:34px !important;padding:0 10px !important;font-size:15px !important;font-weight:500;}';
+  css += '#helm-settings .hs-btn.hs-del:active{opacity:.4;}';
   /*EXTRA*/
   var st = document.createElement('style'); st.textContent = css; (document.head || document.documentElement).appendChild(st);
 
