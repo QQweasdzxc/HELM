@@ -12,6 +12,35 @@
   cs.textContent = 'html .helm-topbar .helm-deco82, html .helm-topbar > span{display:none !important}'
     + 'html .board .board-column:has(> .column-list > .column-empty){display:none !important}';
   document.documentElement.appendChild(cs);
+  /* 全頁面一致:「全部專案」頁補一顆與單一專案頁相同的灰色停用「自動化」鈕(不可點、無功能;單一專案頁已有原生鈕時不加)。 */
+  (function(){
+    var ICON = "data:image/svg+xml,%3csvg%20preserveAspectRatio='none'%20overflow='visible'%20style='display:%20block;'%20width='16'%20height='16'%20viewBox='0%200%2016%2016'%20fill='none'%20xmlns='http://www.w3.org/2000/svg'%3e%3cg%20id='Iconly/Curved/Outline/Play'%3e%3cpath%20id='Stroke%20341'%20fill-rule='evenodd'%20clip-rule='evenodd'%20d='M12.5%207.99272C12.5%206.77602%205.8476%202.88368%205.09297%203.58354C4.33978%204.28341%204.26577%2011.6361%205.09297%2012.4019C5.92161%2013.1704%2012.5%209.20941%2012.5%207.99272Z'%20stroke='%235D5D5F'%20stroke-width='1.5'%20stroke-linecap='round'%20stroke-linejoin='round'/%3e%3c/g%3e%3c/svg%3e", tk = 0;
+    function ensure(){
+      tk = 0;
+      var a = document.querySelector('.workspace-header .header-actions');
+      if (!a) return;
+      var real = a.querySelector('.project-automation-trigger:not([data-helm-stub])');
+      var stub = a.querySelector('.project-automation-trigger[data-helm-stub]');
+      if (real) { if (stub) stub.remove(); return; }
+      if (stub) return;
+      var c = a.querySelector('.header-create-button');
+      var t = document.querySelector('.view-tab');
+      var zh = t ? /[\u4e00-\u9fff]/.test(t.textContent) : /^zh/i.test(navigator.language || '');
+      var label = zh ? '自動化' : 'Automation';
+      var b = document.createElement('button');
+      b.type = 'button'; b.disabled = true; b.setAttribute('data-helm-stub', '1');
+      b.className = 'project-automation-trigger no-drag is-paused helm-paused81';
+      b.setAttribute('aria-label', label); b.title = label;
+      var im = document.createElement('img');
+      im.className = 'taskboard-icon taskboard-icon-monochrome'; im.alt = ''; im.setAttribute('aria-hidden', 'true'); im.draggable = false; im.src = ICON;
+      var sp = document.createElement('span'); sp.textContent = label;
+      b.appendChild(im); b.appendChild(sp);
+      a.insertBefore(b, c || null);
+    }
+    function sched(){ if (!tk) tk = requestAnimationFrame(ensure); }
+    new MutationObserver(sched).observe(document.documentElement, {childList: true, subtree: true});
+    sched();
+  })();
   if (theme !== 'native') return;
   document.documentElement.setAttribute('data-helm-skin', 'native');
   var IDS = { 'helm-uiux80-css': 1, 'helm-uiux81-css': 1, 'helm-uiux82-css': 1, 'helm-board-size83': 1, 'helm-board-size84': 1 };
