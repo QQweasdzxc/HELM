@@ -59,6 +59,26 @@
     + '#helm-settings .hs-steps{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 10px;font-size:11px;}'
     + '#helm-settings .hs-steps span{border:1px solid color-mix(in srgb,currentColor 22%,transparent);border-radius:14px;padding:3px 9px;opacity:.85;}'
     + '#helm-settings .hs-note{border:1px dashed color-mix(in srgb,currentColor 35%,transparent);border-radius:7px;padding:12px;font-size:12px;line-height:1.6;}'
+    + '#helm-settings .hs-card{background:color-mix(in srgb,currentColor 5%,transparent);border-radius:14px;border-color:color-mix(in srgb,currentColor 16%,transparent);padding:16px 18px;box-shadow:0 1px 0 rgba(255,255,255,.03) inset;}'
+    + '#helm-settings .hs-col{gap:14px;}'
+    + '#helm-settings .hs-cols{gap:14px;}'
+    + '#helm-settings h2{font-size:17px;margin:0 0 5px;letter-spacing:.2px;}'
+    + '#helm-settings .hs-desc{font-size:12.5px;line-height:1.55;margin:0 0 10px;opacity:.7;}'
+    + '#helm-settings .hs-row,#helm-settings .hs-role2{background:color-mix(in srgb,#000 22%,transparent);border-radius:10px;border-color:color-mix(in srgb,currentColor 16%,transparent);padding:10px 12px;margin-bottom:8px;}'
+    + '#helm-settings .hs-row.hs-cur{border-color:#f5bd62;box-shadow:0 0 0 1px #f5bd6233 inset;}'
+    + '#helm-settings .hs-ym{color:#f5bd62;}'
+    + '#helm-settings input[type=text],#helm-settings select{height:38px !important;min-height:0 !important;box-sizing:border-box !important;padding:0 12px !important;font-size:14px !important;line-height:1.2 !important;border-radius:9px !important;background:color-mix(in srgb,#000 30%,transparent) !important;border:1px solid color-mix(in srgb,currentColor 18%,transparent) !important;margin:0 !important;width:auto;}'
+    + '#helm-settings .hs-role2 select{width:100% !important;}'
+    + '#helm-settings .hs-fields input[type=text]{width:100% !important;}'
+    + '#helm-settings .hs-btn{height:36px !important;min-height:0 !important;box-sizing:border-box !important;padding:0 16px !important;font-size:13px !important;line-height:1 !important;border-radius:9px !important;display:inline-flex;align-items:center;justify-content:center;width:auto !important;margin:0 !important;white-space:nowrap;}'
+    + '#helm-settings .hs-btn.hs-del{height:30px !important;padding:0 12px !important;background:#e5736b1a !important;font-size:12px !important;}'
+    + '#helm-settings .hs-btn.hs-go{box-shadow:none !important;}'
+    + '#helm-settings .hs-sw input{width:38px !important;height:22px !important;min-height:0 !important;min-width:0 !important;padding:0 !important;border:0 !important;border-radius:11px !important;flex:0 0 38px;display:inline-block;box-sizing:border-box !important;}'
+    + '#helm-settings .hs-sw input::after{top:3px;left:3px;width:16px;height:16px;}'
+    + '#helm-settings .hs-sw input:checked::after{left:19px;}'
+    + '#helm-settings .hs-msg{font-size:12px;margin:0;min-height:0;}'
+    + '#helm-settings .hs-add{gap:10px;margin-top:6px;}'
+    + '#helm-settings .hs-fields label{font-size:12.5px;gap:5px;opacity:.9;}'
     + '.tf-nav .helm-sub-wrap{display:none;}'
     + '.tf-nav .helm-sub-wrap.hs-exp{display:block;}'
     + '.tf-nav .helm-sub-wrap button.helm-nav-settings{width:100%;text-align:left;padding-left:34px;font-size:.95em;}'
@@ -170,7 +190,12 @@
   /* ---------- rendering ---------- */
   var root = null, navBtn = null;
   function setMsg(key, text, ok) { S.msg[key] = text ? { t: text, ok: !!ok } : null; }
-  function msgEl(key) { var m = S.msg[key]; return h('p', { cls: 'hs-msg' + (m ? (m.ok ? ' hs-ok' : ' hs-err') : ''), text: m ? m.t : '' }); }
+  function persist(key) {
+    if (key === 'roles') return S.roles && S.roles.length ? '職務對應已儲存（讀自資料庫）' : '';
+    if (key === 'ident') { var o = (S.profile && S.profile.ecp_responsible_person) || '', d = (S.profile && S.profile.ecp_department) || ''; return o && d ? '已儲存（讀自資料庫）' : ''; }
+    return '';
+  }
+  function msgEl(key) { var m = S.msg[key]; if (!m && persist(key)) m = { t: persist(key), ok: true }; if (m && m.ok && m.t.indexOf('✓') !== 0 && m.t !== '儲存中…') m = { t: '✓ ' + m.t, ok: true }; return h('p', { cls: 'hs-msg' + (m ? (m.ok ? ' hs-ok' : ' hs-err') : ''), text: m ? m.t : '' }); }
 
   function taskChoices() {
     var cur = thisMonth(), seen = {}, out = [];
@@ -234,7 +259,7 @@
       var sw = h('input', { type: 'checkbox', checked: on, disabled: !m, title: m ? '' : '名稱以 YYYYMM 開頭的任務才能每月自動產生' });
       sw.addEventListener('change', function () { saveAuto(m.suffix, sw.checked); });
       var row = h('div', { cls: 'hs-row' + (m && on ? ' hs-cur' : '') },
-        h('div', { cls: 'hs-grow' }, h('b', { text: t.name }),
+        h('div', { cls: 'hs-grow' }, (m ? h('b', {}, h('span', { cls: 'hs-ym', text: m.ym }), document.createTextNode(t.name.slice(6))) : h('b', { text: t.name })),
           h('small', { text: m ? (on ? '每月自動產生：系統自動換新月份（' + m.ym + ' → ' + nextYm(m.ym) + '）' : '臨時任務：手動新增 / 移除') : '臨時任務：手動新增 / 移除' })),
         h('label', { cls: 'hs-sw' }, '每月自動產生', sw));
       if (!(m && on)) row.appendChild(h('button', { cls: 'hs-btn hs-del', text: '移除', on: { click: function () { removeTask(t); } } }));
@@ -245,8 +270,8 @@
     var add = function () { var v = inp.value.trim(); if (v) addTask(v); };
     inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') add(); });
     card.appendChild(h('div', { cls: 'hs-add' }, inp, h('button', { cls: 'hs-btn hs-go hw-primary', text: '＋ 新增 ECP 任務', on: { click: add } })));
-    var tm = S.msg.tasks;
-    card.appendChild(h('p', { cls: 'hs-desc' }, tm ? h('span', { cls: 'hs-msg ' + (tm.ok ? 'hs-ok' : 'hs-err'), text: tm.t + '　' }) : null, '開：系統每月自動換新月份；關：臨時任務，手動新增 / 移除。舊月份自動從清單移除，歷史紀錄仍保留在日曆與工時紀錄。'));
+    var tm = S.msg.tasks; if (!tm && S.tasks.some(function (t) { var mm = monthly(t.name); return t.is_active && mm && mm.ym === cur && autoOn(mm.suffix); })) tm = { t: '已開啟每月自動產生', ok: true }; if (tm && tm.ok && tm.t.indexOf('✓') !== 0) tm = { t: '✓ ' + tm.t, ok: true };
+    card.appendChild(h('p', { cls: 'hs-desc' }, tm ? h('span', { cls: 'hs-msg ' + (tm.ok ? 'hs-ok' : 'hs-err'), text: tm.t + '　｜　' }) : null, '開：系統每月自動換新月份；關：臨時任務，手動新增 / 移除。舊月份自動從清單移除，歷史紀錄仍保留在日曆與工時紀錄。'));
     return card;
   }
   function nextYm(ym) { var y = +ym.slice(0, 4), m = +ym.slice(4); m++; if (m > 12) { m = 1; y++; } return '' + y + (m < 10 ? '0' : '') + m; }
