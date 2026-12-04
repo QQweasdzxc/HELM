@@ -111,6 +111,11 @@
   css += '#helm-settings .hs-fld input[type=text]::placeholder{color:rgba(235,235,245,.38);}';
   css += '#helm-settings .hs-clr{display:none !important;position:absolute;right:8px;top:50%;transform:translateY(-50%);width:18px !important;height:18px !important;min-width:0 !important;padding:0 !important;margin:0 !important;border:0 !important;border-radius:50% !important;background:rgba(235,235,245,.4) !important;color:#1c1c1e !important;font-size:14px !important;line-height:18px !important;text-align:center;cursor:pointer;}';
   css += '#helm-settings .hs-fld.hs-has:focus-within .hs-clr{display:block !important;}';
+    css += '#helm-settings .hs-btn{border:0 !important;border-radius:12px !important;height:38px !important;padding:0 18px !important;font-size:15px !important;font-weight:600;transition:opacity .15s,transform .15s;}';
+  css += '#helm-settings .hs-btn:active{opacity:.6;transform:scale(.97);}';
+  css += '#helm-settings .hs-btn:focus-visible{outline:2px solid #0a84ff;outline-offset:2px;}';
+  css += '#helm-settings .hs-btn.hs-go{background:#f5bd62 !important;color:#1a1611 !important;}';
+  css += '#helm-settings .hs-btn[disabled]{opacity:.4 !important;}';
   /*EXTRA*/
   var st = document.createElement('style'); st.textContent = css; (document.head || document.documentElement).appendChild(st);
 
