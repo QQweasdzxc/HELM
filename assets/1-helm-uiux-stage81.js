@@ -104,6 +104,8 @@
   /* ② 手機:看板欄位切換列 */
   var colTimer = 0;
   function buildColbar() {
+    /* 已由三-2 mobtabs82 取代：停用舊欄位列，避免手機雙列 */
+    $$('.helm-colbar').forEach(function (n) { n.remove(); }); return;
     var board = $('.board'); if (!board) { $$('.helm-colbar').forEach(function (n) { n.remove(); }); return; }
     var cols = $$('.board-column', board);
     var sig = cols.map(function (c) { var h = $('h2', c); return (h ? h.textContent : '') + (c.querySelectorAll('.task-card').length); }).join('|');
