@@ -138,6 +138,8 @@
   css += '#helm-settings .hs-row .hs-grow b{display:block;white-space:nowrap;}';
   css += '#helm-settings .hs-row .hs-ctl{flex:0 0 auto !important;flex-wrap:nowrap !important;white-space:nowrap;}';
   css += '@media (max-width:600px){#helm-settings .hs-row{flex-wrap:wrap !important;}#helm-settings .hs-row .hs-grow b{white-space:normal;}}';
+    css += '#helm-settings .hs-fields .hs-fld{flex:0 0 auto !important;}';
+  css += '#helm-settings .hs-pk-it:focus-visible{outline:none !important;}';
   /*EXTRA*/
   var st = document.createElement('style'); st.textContent = css; (document.head || document.documentElement).appendChild(st);
 
