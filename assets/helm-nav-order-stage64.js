@@ -60,7 +60,7 @@
     }).catch(function () {});
   }
   function aside() { return document.querySelector('aside.tf-nav'); }
-  function label(b) { return (b.textContent || '').replace(/^[^一-龥A-Za-z0-9]+/, '').replace(/\s+/g, ' ').trim(); }
+  function label(b) { return (b.textContent || '').replace(/^[^一-龥A-Za-z0-9]+/, '').replace(/\s+/g, ' ').trim().replace('航行日誌', '工時與日曆'); }
   function parts(a) {
     var kids = [].slice.call(a.children), si = -1, i;
     for (i = 0; i < kids.length; i++) if (kids[i].classList.contains('helm-project-search')) { si = i; break; }
