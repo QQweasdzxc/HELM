@@ -1,0 +1,37 @@
+/* 知識庫工時建議卡手動排序：拖曳把手與拖曳狀態。只作用在 .hw-kb-card[data-kb-id]，內建卡不受影響 */
+.hw-suggestion.hw-kb-card[data-kb-id] label{padding-right:60px}
+.hw-suggestion.hw-kb-card>button.hw-kb-drag:not(.x){position:absolute;top:4px;right:32px;width:28px;height:28px;min-width:0;min-height:0;margin:0;padding:0;font-size:0;line-height:1;display:inline-flex;align-items:center;justify-content:center;border:0;border-radius:6px;background:transparent;color:inherit;opacity:.45;cursor:grab;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.hw-suggestion.hw-kb-card>button.hw-kb-drag:not(.x):hover:not(:disabled),.hw-suggestion.hw-kb-card>button.hw-kb-drag:not(.x):focus-visible{opacity:1;background:color-mix(in srgb,currentColor 10%,transparent)}
+.hw-suggestion.hw-kb-card>button.hw-kb-drag:not(.x):disabled{cursor:not-allowed;opacity:.25}
+@media (pointer:coarse){
+.hw-suggestion.hw-kb-card[data-kb-id] label{padding-right:78px}
+.hw-suggestion.hw-kb-card>button.hw-kb-drag:not(.x){width:40px;height:40px;top:0;right:30px;opacity:.6}
+.hw-suggestion.hw-kb-card .hw-kb-iconbtn{width:30px;height:30px}
+}
+.hw-suggestion.hw-kb-card.hw-kb-dragging{opacity:.35;outline:1px dashed currentColor}
+.hw-kb-drag-active,.hw-kb-drag-active *{cursor:grabbing!important;-webkit-user-select:none;user-select:none}
+.hw-suggestion.hw-kb-card.hw-kb-drop-before{box-shadow:0 -3px 0 0 #f5bd62}
+.hw-suggestion.hw-kb-card.hw-kb-drop-after{box-shadow:0 3px 0 0 #f5bd62}
+.hw-kb-ghost{position:fixed;z-index:2147483000;pointer-events:none;transform:translate(-12px,-50%);max-width:220px;padding:8px 12px;border-radius:8px;background:#222;color:#fff;font-size:13px;line-height:1.4;box-shadow:0 6px 18px rgba(0,0,0,.35);overflow:hidden;white-space:nowrap;text-overflow:ellipsis;opacity:.92}
+
+/* ---- 精簡格狀排列：手機一排 3 張；電腦一排至少 3 張 ---- */
+@media (width<=1099px){
+.hw-mobile-suggestions:has(.hw-kb-card){display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;align-items:stretch}
+.hw-mobile-suggestions:has(.hw-kb-card)>.hw-actions{grid-column:1/-1}
+.hw-mobile-suggestions .hw-suggestion.hw-kb-card{margin:0;min-width:0;padding:28px 6px 6px;gap:4px}
+.hw-mobile-suggestions .hw-suggestion.hw-kb-card[data-kb-id] label,.hw-mobile-suggestions .hw-suggestion.hw-kb-card label{padding-right:0}
+.hw-mobile-suggestions .hw-suggestion.hw-kb-card b{font-size:11.5px;line-height:1.4}
+.hw-mobile-suggestions .hw-suggestion.hw-kb-card small{font-size:10.5px}
+.hw-mobile-suggestions .hw-suggestion.hw-kb-card>button:not(.hw-kb-iconbtn):not(.hw-kb-drag){min-height:36px}
+.hw-mobile-suggestions .hw-suggestion.hw-kb-card>button.hw-kb-drag:not(.x){top:0;left:2px;right:auto;width:44px;height:30px}
+.hw-mobile-suggestions .hw-suggestion.hw-kb-card .hw-kb-iconbtn{top:0;right:2px;width:34px;height:30px}
+/* 3 張版放不下「說明」：原樣式用 display:block!important 蓋過，這裡同樣用 !important 且權重更高才能收起來 */
+.hw-mobile-suggestions .hw-suggestion.hw-kb-card .hw-suggestion-description{display:none!important}
+}
+@media (width>=1100px){.hw-desktop-suggestions:has(.hw-kb-card){grid-template-columns:repeat(auto-fill,minmax(min(120px,30%),1fr))}}
+
+/* ---- 聖誕樹：手機（<700px）也顯示。stage80/81 用 .helm-xmas-sym:not(.hx-hat){display:none!important} 隱藏，這裡權重更高才蓋得過；
+   使用者在設定關閉裝飾（body.helm-nodeco82）時仍然隱藏。樹不吃點擊（pointer-events:none），縮小並貼右下、放在「AI 摘要」鈕上方，不蓋任何操作按鈕。 ---- */
+@media (max-width:700px){
+html body:not(.helm-nodeco82) .helm-xmas-sym.hx-tree{display:block!important;right:10px;bottom:46px;width:38px;height:52px;opacity:.92;z-index:2003}
+}
