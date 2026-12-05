@@ -33,5 +33,5 @@
 /* ---- 聖誕樹：手機（<700px）也顯示。stage80/81 用 .helm-xmas-sym:not(.hx-hat){display:none!important} 隱藏，這裡權重更高才蓋得過，位置尺寸也要 !important 才蓋過 stage81 的手機樹位置；
    使用者在設定關閉裝飾（body.helm-nodeco82）時仍然隱藏。樹不吃點擊（pointer-events:none），縮小後放在右下「AI 摘要」鈕左邊（手機版面本來就留給浮鈕的底部空白），不蓋任何操作按鈕。 ---- */
 @media (max-width:700px){
-html body:not(.helm-nodeco82) .helm-xmas-sym.hx-tree{display:block!important;right:88px!important;bottom:6px!important;left:auto!important;top:auto!important;width:34px!important;height:46px!important;opacity:.92;z-index:2003}
+html body:not(.helm-nodeco82) .helm-xmas-sym.hx-tree{display:block!important;right:22px!important;bottom:28px!important;left:auto!important;top:auto!important;width:44px!important;height:60px!important;opacity:.95;z-index:8999}
 }
