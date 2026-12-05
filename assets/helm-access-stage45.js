@@ -232,7 +232,7 @@
       el('div', { class: 'hc-body' }, [tabs, body])]);
     document.body.appendChild(win); placeWin();
     document.addEventListener('keydown', escClose); document.addEventListener('click', navClick, true); window.addEventListener('resize', placeWin); posTimer = setInterval(placeWin, 400);
-    var sections = [['members', '艦員名單'], ['display', '顯示'], ['jira', 'Jira'], ['auto', '自動認領'], ['cal', '日曆']];
+    var sections = [['members', '艦員名單'], ['display', '顯示'], ['jira', 'Jira'], ['auto', '自動認領']];
     sections.forEach(function (s) {
       tabs.appendChild(el('button', { 'data-tab': s[0], class: 'hc-tab', role: 'tab', text: s[1], onclick: function () { show(s[0]); } }));
     });
@@ -241,15 +241,6 @@
       body.textContent = '';
       if (k === 'members') return renderMembers(body);
       var map = { display: ['顯示設定', '調整任務清單的顯示方式。', '顯示設定'], jira: ['Jira', '連線或修改 Jira。', 'Jira'], auto: ['自動認領', '自動認領待辦的設定。', '自動認領'] };
-      if (k === 'cal') {
-        body.appendChild(el('h2', { class: 'hc-h', text: '日曆' }));
-        body.appendChild(el('p', { class: 'hc-sub', text: '日曆同步目前暫停。以下三個修復按鈕從左邊選單搬到這裡，功能完全沒有改動，只有艦長看得到。' }));
-        var cnote = el('p', { class: 'hc-msg hc-err' });
-        [['修復 Google 日曆同步登入', '重新連結 Google 日曆登入。'], ['管理者已批准的故障復原', '原本左邊選單的故障復原按鈕，功能不變。'], ['驗證目前工作台登入', '檢查目前工作台的登入狀態。']].forEach(function (p) {
-          body.appendChild(el('p', { class: 'hc-sub', text: p[1] }));
-          body.appendChild(el('button', { class: 'hc-btn', text: p[0], onclick: function () { if (!clickExisting(p[0])) cnote.textContent = '請先回到任務頁面，再從這裡開啟。'; } }));
-        });
-        body.appendChild(cnote); return; }
       var m = map[k];
       body.appendChild(el('h2', { class: 'hc-h', text: m[0] }));
       body.appendChild(el('p', { class: 'hc-sub', text: m[1] }));

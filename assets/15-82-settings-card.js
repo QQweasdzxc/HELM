@@ -440,6 +440,44 @@
       .catch(function (e) { setMsg('tasks', '移除失敗：' + String(e.message || e), false); return loadAll().then(render); });
   }
 
+
+  /* ---------- Google 日曆連結（航行日誌雙向同步） ---------- */
+  var GCAL_FN = SUPA + '/functions/v1/worklog-google-sync';
+  var GCAL_CB = 'https://qqweasdzxc.github.io/HELM/google-calendar-connect.html';
+  function fmtWhen(x) {
+    try { return new Date(x).toLocaleString('zh-TW', { timeZone: 'Asia/Taipei', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }); }
+    catch (e) { return x; }
+  }
+  function loadGcal() {
+    var s = sess();
+    if (!s) { S.gcal = { loaded: true, err: '登入已過期' }; return Promise.resolve(); }
+    return fetch(GCAL_FN, { method: 'POST', headers: { apikey: ANON, Authorization: 'Bearer ' + s.t, 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'status' }), credentials: 'omit', cache: 'no-store', referrerPolicy: 'no-referrer' })
+      .then(function (r) { return r.json().catch(function () { return null; }).then(function (j) { if (!r.ok) throw new Error((j && j.code) || ('HTTP ' + r.status)); return j; }); })
+      .then(function (j) { S.gcal = { loaded: true, status: (j && j.status) || 'disconnected', calendarName: (j && j.calendarName) || '', lastSyncedAt: (j && j.lastSyncedAt) || '', error: (j && j.error) || '' }; })
+      .catch(function (e) { S.gcal = { loaded: true, err: String(e.message || e) }; });
+  }
+  function gcalConnect() {
+    var url = SUPA + '/auth/v1/authorize?provider=google'
+      + '&redirect_to=' + encodeURIComponent(GCAL_CB)
+      + '&scopes=' + encodeURIComponent('https://www.googleapis.com/auth/calendar')
+      + '&access_type=offline&prompt=consent';
+    window.location.assign(url);
+  }
+  function gcalCard() {
+    var g = S.gcal || {};
+    var card = h('section', { cls: 'hs-card' }, h('h2', { text: 'Google 日曆連結' }),
+      h('p', { cls: 'hs-desc', text: '連結後，航行日誌的工時會即時雙向同步到 Google 日曆：卡片上的日期會排成有時段的事件，事前 10 分鐘提醒；同步在背景安靜進行，不另外發通知。' }));
+    if (!g.loaded) card.appendChild(h('p', { cls: 'hs-desc', text: '讀取連結狀態中…' }));
+    else if (g.err) card.appendChild(h('p', { cls: 'hs-msg hs-err', text: '狀態讀取失敗：' + g.err }));
+    else if (g.status === 'connected') {
+      card.appendChild(h('p', { cls: 'hs-desc', text: '已連結' + (g.calendarName ? '：' + g.calendarName : '') + (g.lastSyncedAt ? '，最近同步 ' + fmtWhen(g.lastSyncedAt) : '') }));
+      if (g.error) card.appendChild(h('p', { cls: 'hs-msg hs-err', text: g.error }));
+    } else card.appendChild(h('p', { cls: 'hs-desc', text: '尚未連結。' }));
+    card.appendChild(h('div', { cls: 'hs-add' },
+      h('button', { cls: 'hs-btn hs-go hw-primary', text: g.status === 'connected' ? '重新連結 Google 日曆' : '連結 Google 日曆', on: { click: gcalConnect } })));
+    return card;
+  }
+
   function kbCard() {
     return h('section', { cls: 'hs-card' }, h('h2', { text: '知識庫' }),
       h('p', { cls: 'hs-desc', text: '文件放在你的 Google Drive，系統讀取後列出這個職務的工作；跨文件合併重複的工作，成為航行日誌的工時建議卡。' }),
@@ -456,6 +494,7 @@
     if (S.err) main.appendChild(h('p', { cls: 'hs-msg hs-err', text: S.err }));
     var left = h('div', { cls: 'hs-col' }), right = h('div', { cls: 'hs-col' });
     if (!S.err || S.profile || S.tasks.length) { left.appendChild(rolesCard()); left.appendChild(ecpCard()); }
+    right.appendChild(gcalCard());
     right.appendChild(kbCard());
     main.appendChild(h('div', { cls: 'hs-cols' }, left, right));
     root.scrollTop = keepScroll;
@@ -480,7 +519,9 @@
     setExpanded(true);
     render();
     S.loaded = false; render();
-    loadAll().then(function () { return generate(); }).then(render);
+    var pMain = loadAll().then(function () { return generate(); });
+    var pGcal = loadGcal();
+    Promise.all([pMain, pGcal]).then(render);
     /* on phones the nav is a drawer: close it the way the app does (tap its backdrop) */
     var bd = document.querySelector('button.helm-backdrop'); if (bd && bd.getBoundingClientRect().width > 0) bd.click();
   }
