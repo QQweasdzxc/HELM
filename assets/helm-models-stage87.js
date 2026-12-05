@@ -55,8 +55,11 @@
     }
   }
   function apply(d) {
+    var h2 = d.querySelector('header h2');
+    var isNew = !!h2 && txt(h2) === '新增工時';
     d.querySelectorAll('label').forEach(function (l) {
-      l.classList.toggle('helm-rt-87', txt(l).indexOf('記錄類型') === 0);
+      var t = txt(l);
+      l.classList.toggle('helm-rt-87', t.indexOf('記錄類型') === 0 || (isNew && t.indexOf('關聯原任務') === 0));
     });
   }
   function run() {
