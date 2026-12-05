@@ -9,7 +9,7 @@
   window.__saved=[];
   window.fetch=function(u,o){
     var url=String(u&&u.url||u),m=((o&&o.method)||'GET').toUpperCase();
-    if(m==='GET'&&url.indexOf('/rest/v1/work_entries?user_uuid=eq.')>=0&&url.indexOf('id=eq.')<0&&window.__saved.length){
+    if(m==='GET'&&url.indexOf('/rest/v1/work_entries?')>=0&&url.indexOf('user_uuid=eq.')>=0&&!/(\?|&)id=eq\./.test(url)&&window.__saved.length){
       return of.apply(this,arguments).then(function(r){return r.clone().json().then(function(j){
         if(!Array.isArray(j))return r;return new Response(JSON.stringify(j.concat(window.__saved)),{status:200,headers:{'content-type':'application/json'}});});});
     }
