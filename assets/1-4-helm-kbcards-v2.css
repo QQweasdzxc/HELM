@@ -1,0 +1,35 @@
+/* 知識庫工作建議卡：只作用在 .hw-suggestion.hw-kb-card，顏色全用 currentColor 以同時適用淺色與深色外觀 */
+.hw-suggestion.hw-kb-card{position:relative;flex-direction:column;align-items:stretch;gap:6px;min-height:0;padding:10px 10px 8px;border-radius:8px;border:1px solid color-mix(in srgb,currentColor 16%,transparent);box-shadow:none}
+.hw-suggestion.hw-kb-card label{padding-right:22px;flex:none}
+.hw-suggestion.hw-kb-card b{font-size:12.5px;line-height:1.55;font-weight:600}
+.hw-suggestion.hw-kb-card small{font-size:11px;opacity:.6}
+.hw-suggestion.hw-kb-card .hw-suggestion-description summary{opacity:.6;font-size:11px}
+.hw-suggestion.hw-kb-card>button:not(.hw-kb-iconbtn){width:100%;min-height:44px;margin-top:2px;border-radius:8px;border:1px solid color-mix(in srgb,currentColor 22%,transparent);background:transparent;color:inherit;font-size:18px;font-weight:400;line-height:1;cursor:pointer}
+.hw-suggestion.hw-kb-card>button:not(.hw-kb-iconbtn):hover:not(:disabled){background:color-mix(in srgb,currentColor 8%,transparent)}
+.hw-suggestion.hw-kb-card .hw-kb-iconbtn{position:absolute;top:6px;right:6px;width:24px;height:24px;min-width:0;min-height:0;padding:0;display:inline-flex;align-items:center;justify-content:center;border:0;border-radius:6px;background:transparent;color:inherit;opacity:.5;cursor:pointer}
+.hw-suggestion.hw-kb-card .hw-kb-iconbtn:hover:not(:disabled){opacity:1;background:color-mix(in srgb,currentColor 10%,transparent)}
+.hw-suggestion.hw-kb-card .hw-kb-secondary{display:flex;justify-content:center;gap:14px}
+.hw-suggestion.hw-kb-card .hw-kb-secondary button{min-width:0;min-height:24px;padding:2px 4px;border:0;background:transparent;color:inherit;font-size:11px;opacity:.5;cursor:pointer;text-decoration:none}
+.hw-suggestion.hw-kb-card .hw-kb-secondary button:hover:not(:disabled){opacity:.9;text-decoration:underline}
+.hw-suggestion.hw-kb-card .hw-kb-edit{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:2px}
+.hw-suggestion.hw-kb-card .hw-kb-edit input{grid-column:1/-1;width:100%;min-width:0;box-sizing:border-box;min-height:32px;padding:4px 8px;border-radius:6px;font-size:12px}
+.hw-suggestion.hw-kb-card .hw-kb-edit button{min-width:0;min-height:32px;padding:4px;border-radius:6px;font-size:12px;cursor:pointer}
+@media (width>=1100px){.hw-desktop-suggestions:has(.hw-kb-card){grid-template-columns:repeat(auto-fill,minmax(128px,1fr))}}
+.hw-suggestion.hw-kb-card .hw-kb-secondary button{white-space:nowrap;flex:none}
+.hw-suggestion.hw-kb-card .hw-kb-secondary{flex-wrap:nowrap}
+.hw-desktop-suggestions:has(.hw-kb-card)>.helm-more81{grid-column:1/-1}
+.hw-suggestion.hw-kb-card .hw-suggestion-description{align-self:flex-start}
+
+/* ---- 2026-12-05 視覺收斂（對齊 12/4 參考圖）：只動顯示層 ---- */
+/* 卡名最多兩行，超出省略，卡片高度更整齊（卡片實際名稱資料不變） */
+.hw-suggestion.hw-kb-card b{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+/* 採用/忽略預設不顯示，互動時才出現；忽略功能保留可用 */
+.hw-suggestion.hw-kb-card .hw-kb-secondary{display:none}
+/* 桌面：滑過卡片時顯示（僅有滑鼠的裝置） */
+@media (hover:hover){
+.hw-suggestion.hw-kb-card:hover .hw-kb-secondary{display:flex}
+}
+/* 鍵盤/觸控聚焦卡片內控制項時顯示 */
+.hw-suggestion.hw-kb-card:focus-within .hw-kb-secondary{display:flex}
+/* 手機：鉛筆編輯展開（.hw-kb-edit 出現）時顯示 */
+.hw-suggestion.hw-kb-card:has(.hw-kb-edit) .hw-kb-secondary{display:flex}
