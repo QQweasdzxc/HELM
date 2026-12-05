@@ -1,0 +1,19 @@
+/* 知識庫工作建議卡：只作用在 .hw-suggestion.hw-kb-card，顏色全用 currentColor 以同時適用淺色與深色外觀 */
+.hw-suggestion.hw-kb-card{position:relative;gap:6px;min-height:0;padding:10px 10px 8px;border-radius:8px;border:1px solid color-mix(in srgb,currentColor 16%,transparent);box-shadow:none}
+.hw-suggestion.hw-kb-card label{padding-right:22px;flex:none}
+.hw-suggestion.hw-kb-card b{font-size:12.5px;line-height:1.55;font-weight:600}
+.hw-suggestion.hw-kb-card small{font-size:11px;opacity:.6}
+.hw-suggestion.hw-kb-card .hw-suggestion-description summary{opacity:.6;font-size:11px}
+.hw-suggestion.hw-kb-card>button:not(.hw-kb-iconbtn){width:100%;min-height:44px;margin-top:2px;border-radius:8px;border:1px solid color-mix(in srgb,currentColor 22%,transparent);background:transparent;color:inherit;font-size:18px;font-weight:400;line-height:1;cursor:pointer}
+.hw-suggestion.hw-kb-card>button:not(.hw-kb-iconbtn):hover:not(:disabled){background:color-mix(in srgb,currentColor 8%,transparent)}
+.hw-suggestion.hw-kb-card .hw-kb-iconbtn{position:absolute;top:6px;right:6px;width:24px;height:24px;min-width:0;min-height:0;padding:0;display:inline-flex;align-items:center;justify-content:center;border:0;border-radius:6px;background:transparent;color:inherit;opacity:.5;cursor:pointer}
+.hw-suggestion.hw-kb-card .hw-kb-iconbtn:hover:not(:disabled){opacity:1;background:color-mix(in srgb,currentColor 10%,transparent)}
+.hw-suggestion.hw-kb-card .hw-kb-secondary{display:flex;justify-content:center;gap:14px}
+.hw-suggestion.hw-kb-card .hw-kb-secondary button{min-width:0;min-height:24px;padding:2px 4px;border:0;background:transparent;color:inherit;font-size:11px;opacity:.5;cursor:pointer;text-decoration:none}
+.hw-suggestion.hw-kb-card .hw-kb-secondary button:hover:not(:disabled){opacity:.9;text-decoration:underline}
+.hw-suggestion.hw-kb-card .hw-kb-edit{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:2px}
+.hw-suggestion.hw-kb-card .hw-kb-edit input{grid-column:1/-1;width:100%;min-width:0;box-sizing:border-box;min-height:32px;padding:4px 8px;border-radius:6px;font-size:12px}
+.hw-suggestion.hw-kb-card .hw-kb-edit button{min-width:0;min-height:32px;padding:4px;border-radius:6px;font-size:12px;cursor:pointer}
+@media (width>=1100px){.hw-desktop-suggestions:has(.hw-kb-card){grid-template-columns:repeat(auto-fill,minmax(112px,1fr))}}
+.hw-suggestion.hw-kb-card .hw-kb-secondary button{white-space:nowrap;flex:none}
+.hw-suggestion.hw-kb-card .hw-kb-secondary{flex-wrap:nowrap}
