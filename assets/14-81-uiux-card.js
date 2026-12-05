@@ -406,7 +406,7 @@
   /* ---- 6 返回後還原側欄 ---- */
   var detailWasOpen = false;
   function sidebarGuard() {
-    var open = !!(document.querySelector('dialog[open]') || document.querySelector('.detail-open-thread-action'));
+    var open = !!(document.querySelector('dialog[open]:not(.hw-dialog):not(.hw-date-picker)') || document.querySelector('.detail-open-thread-action'));
     if (detailWasOpen && !open) {
       var nav = document.querySelector('aside.tf-nav,nav,[role=complementary],aside');
       if (nav && nav.offsetWidth < 100) {
