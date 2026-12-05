@@ -35,3 +35,6 @@
 @media (max-width:700px){
 html body:not(.helm-nodeco82) .helm-xmas-sym.hx-tree{display:block!important;right:10px!important;bottom:28px!important;left:auto!important;top:auto!important;width:78px!important;height:106px!important;opacity:.95;z-index:8999}
 }
+
+/* 一句話草稿功能已移除（本人無此需求）：整個區塊不顯示 */
+.hw-draft-disclosure{display:none!important}
