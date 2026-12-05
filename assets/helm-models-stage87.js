@@ -15,7 +15,7 @@
     'dialog.helm-models-87>p{order:0;font-size:13px;opacity:.75;line-height:1.5}' +
     'dialog.helm-models-87>label{order:1}' +
     'dialog.helm-models-87>label select{width:100%;min-height:44px;margin-top:6px;box-sizing:border-box}' +
-    'dialog.helm-models-87>button:not(.helm-close-top-87):not(.helm-new-87){order:2;width:100%;min-height:44px}' +
+    'dialog.helm-models-87>button:not(.helm-close-top-87):not(.helm-new-87):not(.helm-close-bottom-87){order:2;width:100%;min-height:44px}' +
     'dialog.helm-models-87>article{order:5;display:grid;grid-template-columns:1fr auto;gap:6px 10px;align-items:center;padding:12px 14px;border:1px solid rgba(255,255,255,.14);border-radius:14px;background:rgba(255,255,255,.04)}' +
     'dialog.helm-models-87>article>label{grid-column:1;display:flex;align-items:center;gap:10px;font-weight:700;font-size:16px;min-width:0}' +
     'dialog.helm-models-87>article>label input{width:22px;height:22px;flex:none;margin:0}' +
