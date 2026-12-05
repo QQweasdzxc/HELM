@@ -1,0 +1,31 @@
+/* 知識庫工作建議卡手動排序：拖曳把手與拖曳狀態。只作用在 .hw-kb-card[data-kb-id]，內建卡不受影響 */
+.hw-suggestion.hw-kb-card[data-kb-id] label{padding-right:60px}
+.hw-suggestion.hw-kb-card>button.hw-kb-drag:not(.x){position:absolute;top:4px;right:32px;width:28px;height:28px;min-width:0;min-height:0;margin:0;padding:0;font-size:0;line-height:1;display:inline-flex;align-items:center;justify-content:center;border:0;border-radius:6px;background:transparent;color:inherit;opacity:.45;cursor:grab;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.hw-suggestion.hw-kb-card>button.hw-kb-drag:not(.x):hover:not(:disabled),.hw-suggestion.hw-kb-card>button.hw-kb-drag:not(.x):focus-visible{opacity:1;background:color-mix(in srgb,currentColor 10%,transparent)}
+.hw-suggestion.hw-kb-card>button.hw-kb-drag:not(.x):disabled{cursor:not-allowed;opacity:.25}
+@media (pointer:coarse){
+.hw-suggestion.hw-kb-card[data-kb-id] label{padding-right:78px}
+.hw-suggestion.hw-kb-card>button.hw-kb-drag:not(.x){width:40px;height:40px;top:0;right:30px;opacity:.6}
+.hw-suggestion.hw-kb-card .hw-kb-iconbtn{width:30px;height:30px}
+}
+.hw-suggestion.hw-kb-card.hw-kb-dragging{opacity:.35;outline:1px dashed currentColor}
+.hw-kb-drag-active,.hw-kb-drag-active *{cursor:grabbing!important;-webkit-user-select:none;user-select:none}
+.hw-suggestion.hw-kb-card.hw-kb-drop-before{box-shadow:0 -3px 0 0 #f5bd62}
+.hw-suggestion.hw-kb-card.hw-kb-drop-after{box-shadow:0 3px 0 0 #f5bd62}
+.hw-kb-ghost{position:fixed;z-index:2147483000;pointer-events:none;transform:translate(-12px,-50%);max-width:220px;padding:8px 12px;border-radius:8px;background:#222;color:#fff;font-size:13px;line-height:1.4;box-shadow:0 6px 18px rgba(0,0,0,.35);overflow:hidden;white-space:nowrap;text-overflow:ellipsis;opacity:.92}
+
+/* ---- 精簡格狀排列：手機一排 2 張（預設）或 3 張（html[data-kbcols="3"]）；電腦一排至少 3 張 ---- */
+.hw-mobile-suggestions:has(.hw-kb-card){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;align-items:stretch}
+html[data-kbcols="3"] .hw-mobile-suggestions:has(.hw-kb-card){grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.hw-mobile-suggestions:has(.hw-kb-card)>.hw-actions{grid-column:1/-1}
+.hw-mobile-suggestions .hw-suggestion.hw-kb-card{margin:0;min-width:0;padding:30px 8px 8px;gap:4px}
+.hw-mobile-suggestions .hw-suggestion.hw-kb-card[data-kb-id] label,.hw-mobile-suggestions .hw-suggestion.hw-kb-card label{padding-right:0}
+.hw-mobile-suggestions .hw-suggestion.hw-kb-card b{font-size:12px;line-height:1.4}
+.hw-mobile-suggestions .hw-suggestion.hw-kb-card>button:not(.hw-kb-iconbtn):not(.hw-kb-drag){min-height:36px}
+.hw-mobile-suggestions .hw-suggestion.hw-kb-card>button.hw-kb-drag:not(.x){top:0;left:2px;right:auto;width:44px;height:30px}
+.hw-mobile-suggestions .hw-suggestion.hw-kb-card .hw-kb-iconbtn{top:0;right:2px;width:34px;height:30px}
+html[data-kbcols="3"] .hw-mobile-suggestions .hw-suggestion.hw-kb-card{padding:28px 6px 6px}
+html[data-kbcols="3"] .hw-mobile-suggestions .hw-suggestion.hw-kb-card b{font-size:11.5px}
+html[data-kbcols="3"] .hw-mobile-suggestions .hw-suggestion.hw-kb-card .hw-suggestion-description{display:none}
+html[data-kbcols="3"] .hw-mobile-suggestions .hw-suggestion.hw-kb-card small{font-size:10.5px}
+@media (width>=1100px){.hw-desktop-suggestions:has(.hw-kb-card){grid-template-columns:repeat(auto-fill,minmax(min(120px,30%),1fr))}}
