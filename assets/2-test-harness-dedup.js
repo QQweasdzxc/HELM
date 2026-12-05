@@ -15,7 +15,7 @@
       }
       if(m==='GET'&&url.indexOf('offset=0')<0){return of.apply(this,arguments);}
       if(m==='PATCH'){window.__calls.push({m:m,url:url.split('?')[1],body:o.body});
-        var b=JSON.parse(o.body),id=(url.match(/id=eq\.([0-9a-f-]+)/)||[])[1];
+        var b=JSON.parse(o.body),id=(url.match(/[?&]id=eq\.([0-9a-f-]+)/)||[])[1];
         return Promise.resolve(new Response(JSON.stringify([{id:id,title:b.title,default_duration:b.default_duration}]),{status:200,headers:{'content-type':'application/json'}}));}
     }
     if(url.indexOf('/rpc/helm_worklog_create_model_v1')>=0){window.__calls.push({m:m,url:'rpc/create_model',body:o.body});
