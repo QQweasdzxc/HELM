@@ -21,6 +21,24 @@
     '#helm-settings .hs-add+.hs-desc{margin-top:16px;}' +
     '.hw-mobile-suggestions .hw-suggestion.hw-kb-card{display:flex;flex-direction:column;}' +
     '.hw-mobile-suggestions .hw-suggestion.hw-kb-card>button:not(.hw-kb-iconbtn):not(.hw-kb-drag){margin-top:auto;}' +
+    '#helm-settings{padding-bottom:calc(88px + env(safe-area-inset-bottom)) !important;}' +
+    '.hw-page{padding-bottom:calc(88px + env(safe-area-inset-bottom)) !important;}' +
+    '#helm-settings .hs-desc{font-size:14px !important;line-height:1.55 !important;}' +
+    '#helm-settings .hs-row small,#helm-settings .hs-role2 .hs-l1 span,#helm-settings .hs-add .hs-msg,#helm-settings .hs-msg,#helm-settings .hs-fields label,#helm-settings .hs-note,#helm-settings .hs-cf,#helm-settings .hs-sw{font-size:13px !important;}' +
+    '#helm-settings .hs-steps{font-size:13px !important;}' +
+    '@media (max-width:760px){' +
+    '.hw-mobile-suggestions:has(.hw-kb-card){grid-template-columns:repeat(2,minmax(0,1fr)) !important;gap:8px !important;}' +
+    '.hw-mobile-suggestions .hw-suggestion.hw-kb-card{padding:30px 8px 8px !important;}' +
+    '.hw-mobile-suggestions .hw-suggestion.hw-kb-card b{font-size:14px !important;line-height:1.4 !important;}' +
+    '.hw-mobile-suggestions .hw-suggestion.hw-kb-card small{font-size:12px !important;}' +
+    '#helm-settings input[type=text],#helm-settings select,.hw-page input,.hw-page select,.hw-page textarea{font-size:16px !important;}' +
+    '.view-tabs{-webkit-mask-image:linear-gradient(to right,#000 88%,transparent);mask-image:linear-gradient(to right,#000 88%,transparent);}' +
+    '.view-tabs>*{flex:0 0 auto;}' +
+    '}' +
+    '@media (pointer:coarse){' +
+    '.toolbar-tools button{position:relative;}' +
+    '.toolbar-tools button::after{content:"";position:absolute;inset:-5px -2px;}' +
+    '}' +
     '@media (prefers-reduced-motion:reduce){' +
     '#helm-settings *,.hs-al,.hs-al-ov{animation-duration:.01ms !important;transition-duration:.01ms !important;}' +
     '}';
