@@ -1,5 +1,5 @@
 /* 知識庫工作建議卡：只作用在 .hw-suggestion.hw-kb-card，顏色全用 currentColor 以同時適用淺色與深色外觀 */
-.hw-suggestion.hw-kb-card{position:relative;gap:6px;min-height:0;padding:10px 10px 8px;border-radius:8px;border:1px solid color-mix(in srgb,currentColor 16%,transparent);box-shadow:none}
+.hw-suggestion.hw-kb-card{position:relative;flex-direction:column;align-items:stretch;gap:6px;min-height:0;padding:10px 10px 8px;border-radius:8px;border:1px solid color-mix(in srgb,currentColor 16%,transparent);box-shadow:none}
 .hw-suggestion.hw-kb-card label{padding-right:22px;flex:none}
 .hw-suggestion.hw-kb-card b{font-size:12.5px;line-height:1.55;font-weight:600}
 .hw-suggestion.hw-kb-card small{font-size:11px;opacity:.6}
@@ -18,3 +18,4 @@
 .hw-suggestion.hw-kb-card .hw-kb-secondary button{white-space:nowrap;flex:none}
 .hw-suggestion.hw-kb-card .hw-kb-secondary{flex-wrap:nowrap}
 .hw-desktop-suggestions:has(.hw-kb-card)>.helm-more81{grid-column:1/-1}
+.hw-suggestion.hw-kb-card .hw-suggestion-description{align-self:flex-start}
