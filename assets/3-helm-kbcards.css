@@ -14,6 +14,7 @@
 .hw-suggestion.hw-kb-card .hw-kb-edit{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:2px}
 .hw-suggestion.hw-kb-card .hw-kb-edit input{grid-column:1/-1;width:100%;min-width:0;box-sizing:border-box;min-height:32px;padding:4px 8px;border-radius:6px;font-size:12px}
 .hw-suggestion.hw-kb-card .hw-kb-edit button{min-width:0;min-height:32px;padding:4px;border-radius:6px;font-size:12px;cursor:pointer}
-@media (width>=1100px){.hw-desktop-suggestions:has(.hw-kb-card){grid-template-columns:repeat(auto-fill,minmax(112px,1fr))}}
+@media (width>=1100px){.hw-desktop-suggestions:has(.hw-kb-card){grid-template-columns:repeat(auto-fill,minmax(128px,1fr))}}
 .hw-suggestion.hw-kb-card .hw-kb-secondary button{white-space:nowrap;flex:none}
 .hw-suggestion.hw-kb-card .hw-kb-secondary{flex-wrap:nowrap}
+.hw-desktop-suggestions:has(.hw-kb-card)>.helm-more81{grid-column:1/-1}
