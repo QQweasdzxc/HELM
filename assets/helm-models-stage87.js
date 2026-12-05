@@ -26,7 +26,7 @@
     'dialog.helm-models-87>details>article{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 0;border-top:1px solid rgba(255,255,255,.1)}' +
     'dialog.helm-models-87>details>article>b{font-weight:600;font-size:15px;opacity:.85;min-width:0}' +
     'dialog.helm-models-87>details>article>button{min-height:40px;padding:0 12px;white-space:nowrap}' +
-    'dialog.helm-models-87>.helm-close-bottom-87{order:99;width:100%;min-height:48px;margin-top:6px!important}';
+    'dialog.helm-models-87>.helm-close-bottom-87{order:99;width:100%;min-height:48px;margin-top:6px!important;border:1px solid rgba(255,255,255,.2);border-radius:12px;background:rgba(255,255,255,.06);font-weight:700}';
   document.head.appendChild(s);
 
   function txt(e) { return (e.textContent || '').trim(); }
@@ -36,6 +36,7 @@
     d.classList.add('helm-models-87');
     var closeBtn = null;
     [].forEach.call(d.querySelectorAll(':scope>button'), function (b) {
+      if (b.classList.contains('helm-close-bottom-87')) return;
       var t = txt(b);
       if (t === '關閉模型管理') { b.classList.add('helm-close-top-87'); closeBtn = b; }
       else if (t === '新增我的工作模型') b.classList.add('helm-new-87');
