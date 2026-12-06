@@ -7,17 +7,9 @@
   var ANON = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImxlbnBiYmh3eHl5Zndndmpjb3pmIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODAyOTM1ODksImV4cCI6MjA5NTg2OTU4OX0.TAFfLoMC8Tqr4r7nlAtsOke3YcjBIBmr5fN1a6iwSFQ';
   function esc(v){ return String(v==null?'':v).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
   function fmt(n){ if (n==null || n==='' || isNaN(Number(n))) return '—'; return Number(n).toLocaleString('zh-TW', {maximumFractionDigits:2}); }
-  function getSession(){ try { return JSON.parse(localStorage.getItem('zhuge_ai_os_session_v1')||'null'); } catch(e){ return null; } }
-  async function accessToken(){
-    /* 2026-12-06 root fix: only the main app refreshes and stores the login; no private session or private refresh here. */
+  async function accessToken() {
+    /* The main app owns, refreshes and stores the login. This file keeps no private session and never refreshes. */
     try { if (typeof window.__helmAccessToken === 'function') { var t = await window.__helmAccessToken(); if (t) return t; } } catch (e) {}
-    try {
-      var g = JSON.parse(localStorage.getItem('zhuge_ai_os_google_auth_session_v1') || 'null');
-      if (g && g.access_token) {
-        var gp = null; try { gp = JSON.parse(atob(g.access_token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))); } catch (e2) {}
-        if (gp && gp.exp && gp.exp * 1e3 > Date.now() + 60000) return g.access_token;
-      }
-    } catch (e3) {}
     return '';
   }
   async function rpc(name, payload){

@@ -11,26 +11,9 @@
   var MODEL = 'gemini-3.1-flash-lite';
   var KEY_LS = 'helm.gemini_key';
   var STATUS_ZH = { todo: '待規劃', backlog: '待執行', in_progress: '進行中', blocked: '遇到阻礙', in_review: '待驗收', done: '已完成', canceled: '已取消', cancelled: '已取消' };
-  function getSession() {
-    try { var g = JSON.parse(localStorage.getItem('zhuge_ai_os_google_auth_session_v1') || 'null'); if (g && g.access_token) return { s: g, key: 'zhuge_ai_os_google_auth_session_v1' }; } catch (e) {}
-    try { var o = JSON.parse(localStorage.getItem('zhuge_ai_os_session_v1') || 'null'); if (o && o.access_token) return { s: o, key: 'zhuge_ai_os_session_v1' }; } catch (e) {}
-    return null;
-  }
-  function tokenExpMs(s) {
-    if (s.expires_at) { var v = Number(s.expires_at); return v < 1e12 ? v * 1000 : v; }
-    try { var p = JSON.parse(atob(s.access_token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))); return p.exp * 1000; } catch (e) { return 0; }
-  }
   async function accessToken() {
-    var rec = getSession();
-    if (!rec) return '';
-    var s = rec.s, exp = tokenExpMs(s);
-    if (s.access_token && exp - 60000 > Date.now()) return s.access_token;
-    if (s.refresh_token) {
-      try {
-        var r = await fetch(SB + '/auth/v1/token?grant_type=refresh_token', { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: ANON }, body: JSON.stringify({ refresh_token: s.refresh_token }) });
-        if (r.ok) { var j = await r.json(); s.access_token = j.access_token; s.refresh_token = j.refresh_token || s.refresh_token; s.expires_at = Date.now() + (j.expires_in || 3600) * 1000; try { localStorage.setItem(rec.key, JSON.stringify(s)); } catch (e) {} return s.access_token; }
-      } catch (e) {}
-    }
+    /* The main app owns, refreshes and stores the login. This file keeps no private session and never refreshes. */
+    try { if (typeof window.__helmAccessToken === 'function') { var t = await window.__helmAccessToken(); if (t) return t; } } catch (e) {}
     return '';
   }
   async function fetchProjectTasks(projectId, tok) {
