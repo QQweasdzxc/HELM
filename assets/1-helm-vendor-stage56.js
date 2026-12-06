@@ -32,21 +32,8 @@
   function esc(v){ return String(v==null?'':v).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
   function getSession(){ try { return JSON.parse(localStorage.getItem('zhuge_ai_os_session_v1')||'null'); } catch(e){ return null; } }
   async function accessToken(){
-    var s = getSession();
-    if (s && s.access_token && s.expires_at && Date.now() < s.expires_at - 60000) return s.access_token;
-    if (s && s.refresh_token) {
-      try {
-        var r = await fetch(SB + '/auth/v1/token?grant_type=refresh_token', {method:'POST', headers:{'Content-Type':'application/json', apikey:ANON}, body:JSON.stringify({refresh_token:s.refresh_token})});
-        if (r.ok) {
-          var j = await r.json();
-          s.access_token = j.access_token; s.refresh_token = j.refresh_token || s.refresh_token;
-          s.expires_at = Date.now() + (j.expires_in||3600)*1000;
-          try { localStorage.setItem('zhuge_ai_os_session_v1', JSON.stringify(s)); } catch(e){}
-          return s.access_token;
-        }
-      } catch(e){}
-    }
-    /* 2026-12-03 修正:舊 session 失效或不存在時,改用主看板 session(zhuge_ai_os_google_auth_session_v1)的現有 token;唯讀取用,不刷新不寫回,避免誤報登入過期 */
+    /* 2026-12-06 root fix: only the main app refreshes and stores the login; no private session or private refresh here. */
+    try { if (typeof window.__helmAccessToken === 'function') { var t = await window.__helmAccessToken(); if (t) return t; } } catch (e) {}
     try {
       var g = JSON.parse(localStorage.getItem('zhuge_ai_os_google_auth_session_v1') || 'null');
       if (g && g.access_token) {
@@ -54,7 +41,7 @@
         if (gp && gp.exp && gp.exp * 1e3 > Date.now() + 60000) return g.access_token;
       }
     } catch (e3) {}
-    return (s && s.access_token) || '';
+    return '';
   }
   async function bridgePost(body){
     var tok = await accessToken();
