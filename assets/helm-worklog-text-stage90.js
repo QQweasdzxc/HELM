@@ -7,7 +7,7 @@
   var st = document.createElement('style');
   st.textContent = 'label[data-hig90-hide]{display:none !important;}';
   (document.head || document.documentElement).appendChild(st);
-  var MAP = [['正式工時', '工時']];
+  var MAP = [['正式工時', '工時'], ['原格式ECP月報', '原格式ECP匯入檔'], ['下載 ECP 月報', '下載 ECP 匯入檔']];
   var queued = false;
   function run() {
     queued = false;
