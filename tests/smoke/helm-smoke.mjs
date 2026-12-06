@@ -23,7 +23,7 @@ const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PAT
 const cors = { 'access-control-allow-origin': '*' };
 const results = [];
 
-async function open(width) {
+async function open(width, opts = {}) {
   const page = await browser.newPage({ viewport: { width, height: 900 } });
   page.setDefaultTimeout(8000);
   const errors = [];
@@ -32,12 +32,30 @@ async function open(width) {
     const payload = btoa(JSON.stringify({ sub: 'mock-user', session_id: 'mock-session', exp: 2147483647 }));
     localStorage.setItem('zhuge_ai_os_google_auth_session_v1', JSON.stringify({ refresh_token: 'r', access_token: `mock.${payload}.mock` }));
   });
+  if (opts.expiredMainWithLegacy) {
+    await page.addInitScript(() => {
+      const b64 = (o) => btoa(JSON.stringify(o));
+      localStorage.setItem('zhuge_ai_os_google_auth_session_v1', JSON.stringify({ refresh_token: 'MAIN', access_token: `mock.${b64({ sub: 'mock-user', session_id: 'mock-session', exp: 1000 })}.mock` }));
+      localStorage.setItem('zhuge_ai_os_session_v1', JSON.stringify({ refresh_token: 'LEGACY', access_token: 'legacy.token', expires_at: 1000 }));
+    });
+  }
   await page.route('**/*', (route) => {
     const url = new URL(route.request().url());
     if (url.origin === origin) return route.continue();
     if (!url.hostname.endsWith('.supabase.co')) return route.abort();
     const p = url.pathname;
     let json = [];
+    if (p.includes('/auth/v1/token')) {
+      const body = route.request().postDataJSON();
+      opts.log?.push({ kind: 'refresh', token: body.refresh_token });
+      if (body.refresh_token !== 'MAIN') return route.fulfill({ status: 400, json: { error_code: 'refresh_token_already_used' }, headers: cors });
+      const payload = Buffer.from(JSON.stringify({ sub: 'mock-user', session_id: 'mock-session', exp: 2147483647 })).toString('base64');
+      return route.fulfill({ json: { access_token: `mock.${payload}.fresh`, refresh_token: 'MAIN2', expires_in: 3600, token_type: 'bearer', user: { id: 'mock-user' } }, headers: cors });
+    }
+    if (p.includes('gas-vendor-bridge')) {
+      opts.log?.push({ kind: 'vendor', auth: route.request().headers().authorization });
+      return route.fulfill({ json: { rows: [] }, headers: cors });
+    }
     if (p.includes('/auth/v1/user')) json = { id: 'mock-user', email: 'tester@example.com', user_metadata: {} };
     else if (p.includes('helm_owner_media_read')) json = { prefix: 'TF', issues: [{ id: 'i1', number: 1, title: '測試任務', status: 'todo', priority: 'medium', labels: [], revision: 1, project_id: 'p1', created_at: '2026-12-01T00:00:00Z' }] };
     else if (p.includes('display_config')) json = { workspace_id: 'ws', projects: [{ id: 'p1', title: '測試專案' }], statuses: [{ key: 'todo', name: '待辦', category: 'todo' }, { key: 'done', name: '完成', category: 'done' }] };
@@ -97,6 +115,19 @@ for (const width of [1440, 390]) {
     } finally { await page.close(); }
   });
 }
+await test('廠商清單用主登入刷新，不用舊 session', async () => {
+  const log = [];
+  const { page } = await open(1440, { expiredMainWithLegacy: true, log });
+  try {
+    await openNav(page, /廠商清單/);
+    await page.waitForTimeout(1500);
+    const vendor = log.find((x) => x.kind === 'vendor');
+    assert.ok(vendor, 'vendor request made');
+    assert.match(vendor.auth, /\.fresh$/);
+    assert.equal(log.filter((x) => x.kind === 'refresh' && x.token === 'LEGACY').length, 0);
+    assert.doesNotMatch(await page.locator('body').innerText(), /登入授權已過期/);
+  } finally { await page.close(); }
+});
 await browser.close();
 server.close();
 console.log(results.every(([, r]) => r === 'PASS') ? 'ALL PASS' : 'FAILURES');
