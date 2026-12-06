@@ -106,7 +106,7 @@
       body: '點開任何一張卡片（例如剛建立那張），就能看到完整內容：描述、留言、子任務、屬性。\n右上區塊的「⇢ 交給 Codex」會把這張卡整理成任務包，貼給 Codex 就能請 AI 開工，PR 連結還會自動寫回卡片。' },
     { title: '航行日誌', target: function () { return hoursPageButton() || btnByText(/航行日誌/, document.querySelector('aside.tf-nav') || document); },
       waitFor: function () { return hoursPageButton(); }, manualAfterWait: true,
-      body: '請從左邊導航點「▦　航行日誌」。\n這裡用「＋ 新增工時」記每天的工作時間，也能看月曆、請假、下載 ECP 月報。' },
+      body: '請從左邊導航點「▦　航行日誌」。\n這裡用「＋ 新增工時」記每天的工作時間，也能看月曆、請假。要下載 ECP 匯入檔，請到「航行設定」下載。' },
     { title: '教學完成，隨時可重看', center: true,
       body: '右上角「✨ AI 摘要」旁邊有一個「? 教學」按鈕，任何時候想重看都可以點它。\n開始使用吧！' }
   ];
