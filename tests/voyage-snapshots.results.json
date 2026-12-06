@@ -1,0 +1,478 @@
+{
+  "base": "86e63c9607210369bf55c46bee928aa87d7aead9",
+  "chromium": "156.0.8078.79",
+  "results": [
+    {
+      "width": 390,
+      "pointer": "fine",
+      "theme": "native",
+      "differences": [
+        "下載結果與提醒",
+        "日誌下載提示"
+      ],
+      "observers": [
+        6,
+        1
+      ],
+      "snapshotHashes": {
+        "航行日誌": {
+          "before": "0e9b283a33a32e18418ce7b47dcaad04a3df0a5081d99eedb9aedf258129b0d9",
+          "after": "0e9b283a33a32e18418ce7b47dcaad04a3df0a5081d99eedb9aedf258129b0d9"
+        },
+        "切換月份": {
+          "before": "7f3116f18f042167f406e34a6eab361cfd530e1f84571e78e3d1e840bb5e199e",
+          "after": "7f3116f18f042167f406e34a6eab361cfd530e1f84571e78e3d1e840bb5e199e"
+        },
+        "新增工時": {
+          "before": "1709b441e347bce607b5628f59ac80e4107ec784cbb281a7af5dab91fd4e4a3e",
+          "after": "1709b441e347bce607b5628f59ac80e4107ec784cbb281a7af5dab91fd4e4a3e"
+        },
+        "編輯工時": {
+          "before": "220daeec2a1ea69bb5c6562b572dac1aeef02459e48a4b4467e0ee132e4577da",
+          "after": "220daeec2a1ea69bb5c6562b572dac1aeef02459e48a4b4467e0ee132e4577da"
+        },
+        "記錄請假": {
+          "before": "ce55a264c0776372811f2d6652aff0888306b8bc016e0aa756808c1fe31fb103",
+          "after": "ce55a264c0776372811f2d6652aff0888306b8bc016e0aa756808c1fe31fb103"
+        },
+        "批次工時": {
+          "before": "bd4e97b5e2602d5b905d9801984b88261f53087c30babca533e6ba7b22ebbde0",
+          "after": "bd4e97b5e2602d5b905d9801984b88261f53087c30babca533e6ba7b22ebbde0"
+        },
+        "航行設定": {
+          "before": "7fcb8d007f087ef81cef2b97cac072ad9ae6720094d11149330e56f944a90ded",
+          "after": "7fcb8d007f087ef81cef2b97cac072ad9ae6720094d11149330e56f944a90ded"
+        },
+        "下載結果與提醒": {
+          "before": "e4b959c7fcbb7be3b1eb0d38512025b821288be444294ea9e590c9034aa4a940",
+          "after": "12028e6171e00917970d0dd973ceb53db633d53256004148909e76343728af84"
+        },
+        "日誌下載提示": {
+          "before": "f6448fdf909433f5ca3dc6acb95009bc2ae2cb743413713cf1b0d9fbf2e09790",
+          "after": "1ef0fbc64300b35658f6b5df66287a209aebb8eaa0e20211735c219e7e9748b2"
+        },
+        "設定儲存讀回": {
+          "before": "748ff680523ae0010b7319f76afad707f7f278b5f4e053fe27124ee83d801a56",
+          "after": "748ff680523ae0010b7319f76afad707f7f278b5f4e053fe27124ee83d801a56"
+        }
+      },
+      "download": {
+        "filename": "ECP-2026-12.csv",
+        "sha256": "581d77a3d2b960259d5edde3d81b2f9ab3acabb0a0219fe22db0ed4ed0e6b51f"
+      }
+    },
+    {
+      "width": 390,
+      "pointer": "fine",
+      "theme": "tron",
+      "differences": [
+        "下載結果與提醒",
+        "日誌下載提示"
+      ],
+      "observers": [
+        6,
+        1
+      ],
+      "snapshotHashes": {
+        "航行日誌": {
+          "before": "0e9b283a33a32e18418ce7b47dcaad04a3df0a5081d99eedb9aedf258129b0d9",
+          "after": "0e9b283a33a32e18418ce7b47dcaad04a3df0a5081d99eedb9aedf258129b0d9"
+        },
+        "切換月份": {
+          "before": "7f3116f18f042167f406e34a6eab361cfd530e1f84571e78e3d1e840bb5e199e",
+          "after": "7f3116f18f042167f406e34a6eab361cfd530e1f84571e78e3d1e840bb5e199e"
+        },
+        "新增工時": {
+          "before": "1709b441e347bce607b5628f59ac80e4107ec784cbb281a7af5dab91fd4e4a3e",
+          "after": "1709b441e347bce607b5628f59ac80e4107ec784cbb281a7af5dab91fd4e4a3e"
+        },
+        "編輯工時": {
+          "before": "220daeec2a1ea69bb5c6562b572dac1aeef02459e48a4b4467e0ee132e4577da",
+          "after": "220daeec2a1ea69bb5c6562b572dac1aeef02459e48a4b4467e0ee132e4577da"
+        },
+        "記錄請假": {
+          "before": "ce55a264c0776372811f2d6652aff0888306b8bc016e0aa756808c1fe31fb103",
+          "after": "ce55a264c0776372811f2d6652aff0888306b8bc016e0aa756808c1fe31fb103"
+        },
+        "批次工時": {
+          "before": "bd4e97b5e2602d5b905d9801984b88261f53087c30babca533e6ba7b22ebbde0",
+          "after": "bd4e97b5e2602d5b905d9801984b88261f53087c30babca533e6ba7b22ebbde0"
+        },
+        "航行設定": {
+          "before": "7fcb8d007f087ef81cef2b97cac072ad9ae6720094d11149330e56f944a90ded",
+          "after": "7fcb8d007f087ef81cef2b97cac072ad9ae6720094d11149330e56f944a90ded"
+        },
+        "下載結果與提醒": {
+          "before": "e4b959c7fcbb7be3b1eb0d38512025b821288be444294ea9e590c9034aa4a940",
+          "after": "12028e6171e00917970d0dd973ceb53db633d53256004148909e76343728af84"
+        },
+        "日誌下載提示": {
+          "before": "f6448fdf909433f5ca3dc6acb95009bc2ae2cb743413713cf1b0d9fbf2e09790",
+          "after": "1ef0fbc64300b35658f6b5df66287a209aebb8eaa0e20211735c219e7e9748b2"
+        },
+        "設定儲存讀回": {
+          "before": "748ff680523ae0010b7319f76afad707f7f278b5f4e053fe27124ee83d801a56",
+          "after": "748ff680523ae0010b7319f76afad707f7f278b5f4e053fe27124ee83d801a56"
+        }
+      },
+      "download": {
+        "filename": "ECP-2026-12.csv",
+        "sha256": "581d77a3d2b960259d5edde3d81b2f9ab3acabb0a0219fe22db0ed4ed0e6b51f"
+      }
+    },
+    {
+      "width": 390,
+      "pointer": "coarse",
+      "theme": "native",
+      "differences": [
+        "下載結果與提醒",
+        "日誌下載提示"
+      ],
+      "observers": [
+        6,
+        1
+      ],
+      "snapshotHashes": {
+        "航行日誌": {
+          "before": "0e9b283a33a32e18418ce7b47dcaad04a3df0a5081d99eedb9aedf258129b0d9",
+          "after": "0e9b283a33a32e18418ce7b47dcaad04a3df0a5081d99eedb9aedf258129b0d9"
+        },
+        "切換月份": {
+          "before": "7f3116f18f042167f406e34a6eab361cfd530e1f84571e78e3d1e840bb5e199e",
+          "after": "7f3116f18f042167f406e34a6eab361cfd530e1f84571e78e3d1e840bb5e199e"
+        },
+        "新增工時": {
+          "before": "1709b441e347bce607b5628f59ac80e4107ec784cbb281a7af5dab91fd4e4a3e",
+          "after": "1709b441e347bce607b5628f59ac80e4107ec784cbb281a7af5dab91fd4e4a3e"
+        },
+        "編輯工時": {
+          "before": "220daeec2a1ea69bb5c6562b572dac1aeef02459e48a4b4467e0ee132e4577da",
+          "after": "220daeec2a1ea69bb5c6562b572dac1aeef02459e48a4b4467e0ee132e4577da"
+        },
+        "記錄請假": {
+          "before": "ce55a264c0776372811f2d6652aff0888306b8bc016e0aa756808c1fe31fb103",
+          "after": "ce55a264c0776372811f2d6652aff0888306b8bc016e0aa756808c1fe31fb103"
+        },
+        "批次工時": {
+          "before": "bd4e97b5e2602d5b905d9801984b88261f53087c30babca533e6ba7b22ebbde0",
+          "after": "bd4e97b5e2602d5b905d9801984b88261f53087c30babca533e6ba7b22ebbde0"
+        },
+        "航行設定": {
+          "before": "c9886f86898a59cbeb7403156bda4f9beb92806b5081beb69851dfb56345512f",
+          "after": "c9886f86898a59cbeb7403156bda4f9beb92806b5081beb69851dfb56345512f"
+        },
+        "下載結果與提醒": {
+          "before": "0397c15e08915164ea3518eca48e79797195334d5802db34d14c5ad6b79ac2ca",
+          "after": "6422a10b275863722b9e6782f50a82b4153873d2dff3cda9319267cbdc9d4140"
+        },
+        "日誌下載提示": {
+          "before": "f6448fdf909433f5ca3dc6acb95009bc2ae2cb743413713cf1b0d9fbf2e09790",
+          "after": "1ef0fbc64300b35658f6b5df66287a209aebb8eaa0e20211735c219e7e9748b2"
+        },
+        "設定儲存讀回": {
+          "before": "bd7bf53f6027580f04ed13d9c2a653685e6f117f40024aca94ea98badd75381f",
+          "after": "bd7bf53f6027580f04ed13d9c2a653685e6f117f40024aca94ea98badd75381f"
+        }
+      },
+      "download": {
+        "filename": "ECP-2026-12.csv",
+        "sha256": "581d77a3d2b960259d5edde3d81b2f9ab3acabb0a0219fe22db0ed4ed0e6b51f"
+      }
+    },
+    {
+      "width": 390,
+      "pointer": "coarse",
+      "theme": "tron",
+      "differences": [
+        "下載結果與提醒",
+        "日誌下載提示"
+      ],
+      "observers": [
+        6,
+        1
+      ],
+      "snapshotHashes": {
+        "航行日誌": {
+          "before": "0e9b283a33a32e18418ce7b47dcaad04a3df0a5081d99eedb9aedf258129b0d9",
+          "after": "0e9b283a33a32e18418ce7b47dcaad04a3df0a5081d99eedb9aedf258129b0d9"
+        },
+        "切換月份": {
+          "before": "7f3116f18f042167f406e34a6eab361cfd530e1f84571e78e3d1e840bb5e199e",
+          "after": "7f3116f18f042167f406e34a6eab361cfd530e1f84571e78e3d1e840bb5e199e"
+        },
+        "新增工時": {
+          "before": "1709b441e347bce607b5628f59ac80e4107ec784cbb281a7af5dab91fd4e4a3e",
+          "after": "1709b441e347bce607b5628f59ac80e4107ec784cbb281a7af5dab91fd4e4a3e"
+        },
+        "編輯工時": {
+          "before": "220daeec2a1ea69bb5c6562b572dac1aeef02459e48a4b4467e0ee132e4577da",
+          "after": "220daeec2a1ea69bb5c6562b572dac1aeef02459e48a4b4467e0ee132e4577da"
+        },
+        "記錄請假": {
+          "before": "ce55a264c0776372811f2d6652aff0888306b8bc016e0aa756808c1fe31fb103",
+          "after": "ce55a264c0776372811f2d6652aff0888306b8bc016e0aa756808c1fe31fb103"
+        },
+        "批次工時": {
+          "before": "bd4e97b5e2602d5b905d9801984b88261f53087c30babca533e6ba7b22ebbde0",
+          "after": "bd4e97b5e2602d5b905d9801984b88261f53087c30babca533e6ba7b22ebbde0"
+        },
+        "航行設定": {
+          "before": "c9886f86898a59cbeb7403156bda4f9beb92806b5081beb69851dfb56345512f",
+          "after": "c9886f86898a59cbeb7403156bda4f9beb92806b5081beb69851dfb56345512f"
+        },
+        "下載結果與提醒": {
+          "before": "0397c15e08915164ea3518eca48e79797195334d5802db34d14c5ad6b79ac2ca",
+          "after": "6422a10b275863722b9e6782f50a82b4153873d2dff3cda9319267cbdc9d4140"
+        },
+        "日誌下載提示": {
+          "before": "f6448fdf909433f5ca3dc6acb95009bc2ae2cb743413713cf1b0d9fbf2e09790",
+          "after": "1ef0fbc64300b35658f6b5df66287a209aebb8eaa0e20211735c219e7e9748b2"
+        },
+        "設定儲存讀回": {
+          "before": "bd7bf53f6027580f04ed13d9c2a653685e6f117f40024aca94ea98badd75381f",
+          "after": "bd7bf53f6027580f04ed13d9c2a653685e6f117f40024aca94ea98badd75381f"
+        }
+      },
+      "download": {
+        "filename": "ECP-2026-12.csv",
+        "sha256": "581d77a3d2b960259d5edde3d81b2f9ab3acabb0a0219fe22db0ed4ed0e6b51f"
+      }
+    },
+    {
+      "width": 1440,
+      "pointer": "fine",
+      "theme": "native",
+      "differences": [
+        "下載結果與提醒",
+        "日誌下載提示"
+      ],
+      "observers": [
+        6,
+        1
+      ],
+      "snapshotHashes": {
+        "航行日誌": {
+          "before": "c19066549948146e9b5a9ab2aa48763e18540677940485aa2995d83f464d2d72",
+          "after": "c19066549948146e9b5a9ab2aa48763e18540677940485aa2995d83f464d2d72"
+        },
+        "切換月份": {
+          "before": "5fea9f77946f5cea1a469d50a957f0ecec1635776c45ce81b5be84d58cd32fad",
+          "after": "5fea9f77946f5cea1a469d50a957f0ecec1635776c45ce81b5be84d58cd32fad"
+        },
+        "新增工時": {
+          "before": "ab1a621f55c7ce2220318edcc7ed80baa9d7e660d6e6811d70344f07794e7704",
+          "after": "ab1a621f55c7ce2220318edcc7ed80baa9d7e660d6e6811d70344f07794e7704"
+        },
+        "編輯工時": {
+          "before": "ce73830eaff4908889ca2f0dbb4ff3e1fe81269bf3bdd0be08c3fb9956359d35",
+          "after": "ce73830eaff4908889ca2f0dbb4ff3e1fe81269bf3bdd0be08c3fb9956359d35"
+        },
+        "記錄請假": {
+          "before": "e8368ce4bf2432bee387dec15e0fe61c83a4521c432053181c36716e21fb0bf4",
+          "after": "e8368ce4bf2432bee387dec15e0fe61c83a4521c432053181c36716e21fb0bf4"
+        },
+        "批次工時": {
+          "before": "fe89e6caa4104e004464cc1b67c99e32e9ff01b8c92701068c63bb17e989d1ea",
+          "after": "fe89e6caa4104e004464cc1b67c99e32e9ff01b8c92701068c63bb17e989d1ea"
+        },
+        "航行設定": {
+          "before": "b77f0dad3ea83f80f4b2d79e51969deceefe0f74fa0a0611dc709d06f63f03c4",
+          "after": "b77f0dad3ea83f80f4b2d79e51969deceefe0f74fa0a0611dc709d06f63f03c4"
+        },
+        "下載結果與提醒": {
+          "before": "a6aab6e6f8276450281554dddb70e28d5254ddbdcac20cd65d98516381f00c26",
+          "after": "35c48684d9c66f93b6c3c27162e615748ac75a83c0907f3449633d210c27245d"
+        },
+        "日誌下載提示": {
+          "before": "f6448fdf909433f5ca3dc6acb95009bc2ae2cb743413713cf1b0d9fbf2e09790",
+          "after": "1ef0fbc64300b35658f6b5df66287a209aebb8eaa0e20211735c219e7e9748b2"
+        },
+        "設定儲存讀回": {
+          "before": "4be749475598fc1bcfdc94ffc6a111ae11c761754a1effbea3e8e9c19a57c580",
+          "after": "4be749475598fc1bcfdc94ffc6a111ae11c761754a1effbea3e8e9c19a57c580"
+        }
+      },
+      "download": {
+        "filename": "ECP-2026-12.csv",
+        "sha256": "581d77a3d2b960259d5edde3d81b2f9ab3acabb0a0219fe22db0ed4ed0e6b51f"
+      }
+    },
+    {
+      "width": 1440,
+      "pointer": "fine",
+      "theme": "tron",
+      "differences": [
+        "下載結果與提醒",
+        "日誌下載提示"
+      ],
+      "observers": [
+        6,
+        1
+      ],
+      "snapshotHashes": {
+        "航行日誌": {
+          "before": "c19066549948146e9b5a9ab2aa48763e18540677940485aa2995d83f464d2d72",
+          "after": "c19066549948146e9b5a9ab2aa48763e18540677940485aa2995d83f464d2d72"
+        },
+        "切換月份": {
+          "before": "5fea9f77946f5cea1a469d50a957f0ecec1635776c45ce81b5be84d58cd32fad",
+          "after": "5fea9f77946f5cea1a469d50a957f0ecec1635776c45ce81b5be84d58cd32fad"
+        },
+        "新增工時": {
+          "before": "ab1a621f55c7ce2220318edcc7ed80baa9d7e660d6e6811d70344f07794e7704",
+          "after": "ab1a621f55c7ce2220318edcc7ed80baa9d7e660d6e6811d70344f07794e7704"
+        },
+        "編輯工時": {
+          "before": "ce73830eaff4908889ca2f0dbb4ff3e1fe81269bf3bdd0be08c3fb9956359d35",
+          "after": "ce73830eaff4908889ca2f0dbb4ff3e1fe81269bf3bdd0be08c3fb9956359d35"
+        },
+        "記錄請假": {
+          "before": "e8368ce4bf2432bee387dec15e0fe61c83a4521c432053181c36716e21fb0bf4",
+          "after": "e8368ce4bf2432bee387dec15e0fe61c83a4521c432053181c36716e21fb0bf4"
+        },
+        "批次工時": {
+          "before": "fe89e6caa4104e004464cc1b67c99e32e9ff01b8c92701068c63bb17e989d1ea",
+          "after": "fe89e6caa4104e004464cc1b67c99e32e9ff01b8c92701068c63bb17e989d1ea"
+        },
+        "航行設定": {
+          "before": "b77f0dad3ea83f80f4b2d79e51969deceefe0f74fa0a0611dc709d06f63f03c4",
+          "after": "b77f0dad3ea83f80f4b2d79e51969deceefe0f74fa0a0611dc709d06f63f03c4"
+        },
+        "下載結果與提醒": {
+          "before": "a6aab6e6f8276450281554dddb70e28d5254ddbdcac20cd65d98516381f00c26",
+          "after": "35c48684d9c66f93b6c3c27162e615748ac75a83c0907f3449633d210c27245d"
+        },
+        "日誌下載提示": {
+          "before": "f6448fdf909433f5ca3dc6acb95009bc2ae2cb743413713cf1b0d9fbf2e09790",
+          "after": "1ef0fbc64300b35658f6b5df66287a209aebb8eaa0e20211735c219e7e9748b2"
+        },
+        "設定儲存讀回": {
+          "before": "4be749475598fc1bcfdc94ffc6a111ae11c761754a1effbea3e8e9c19a57c580",
+          "after": "4be749475598fc1bcfdc94ffc6a111ae11c761754a1effbea3e8e9c19a57c580"
+        }
+      },
+      "download": {
+        "filename": "ECP-2026-12.csv",
+        "sha256": "581d77a3d2b960259d5edde3d81b2f9ab3acabb0a0219fe22db0ed4ed0e6b51f"
+      }
+    },
+    {
+      "width": 1440,
+      "pointer": "coarse",
+      "theme": "native",
+      "differences": [
+        "下載結果與提醒",
+        "日誌下載提示"
+      ],
+      "observers": [
+        6,
+        1
+      ],
+      "snapshotHashes": {
+        "航行日誌": {
+          "before": "c19066549948146e9b5a9ab2aa48763e18540677940485aa2995d83f464d2d72",
+          "after": "c19066549948146e9b5a9ab2aa48763e18540677940485aa2995d83f464d2d72"
+        },
+        "切換月份": {
+          "before": "5fea9f77946f5cea1a469d50a957f0ecec1635776c45ce81b5be84d58cd32fad",
+          "after": "5fea9f77946f5cea1a469d50a957f0ecec1635776c45ce81b5be84d58cd32fad"
+        },
+        "新增工時": {
+          "before": "ab1a621f55c7ce2220318edcc7ed80baa9d7e660d6e6811d70344f07794e7704",
+          "after": "ab1a621f55c7ce2220318edcc7ed80baa9d7e660d6e6811d70344f07794e7704"
+        },
+        "編輯工時": {
+          "before": "ce73830eaff4908889ca2f0dbb4ff3e1fe81269bf3bdd0be08c3fb9956359d35",
+          "after": "ce73830eaff4908889ca2f0dbb4ff3e1fe81269bf3bdd0be08c3fb9956359d35"
+        },
+        "記錄請假": {
+          "before": "e8368ce4bf2432bee387dec15e0fe61c83a4521c432053181c36716e21fb0bf4",
+          "after": "e8368ce4bf2432bee387dec15e0fe61c83a4521c432053181c36716e21fb0bf4"
+        },
+        "批次工時": {
+          "before": "fe89e6caa4104e004464cc1b67c99e32e9ff01b8c92701068c63bb17e989d1ea",
+          "after": "fe89e6caa4104e004464cc1b67c99e32e9ff01b8c92701068c63bb17e989d1ea"
+        },
+        "航行設定": {
+          "before": "a14c52ce505313e46ef92592828976dd79dd7ff53b793fac62738ff314b88183",
+          "after": "a14c52ce505313e46ef92592828976dd79dd7ff53b793fac62738ff314b88183"
+        },
+        "下載結果與提醒": {
+          "before": "1fa79fd89cd69683d4fbda27038a61fea7419dd3b6c667d1ea7cb9c61165a36a",
+          "after": "2ece4ca3cc980d9eec0fc1b2c63079a32ba33c0021e8d3fb2f671b03ebb50422"
+        },
+        "日誌下載提示": {
+          "before": "f6448fdf909433f5ca3dc6acb95009bc2ae2cb743413713cf1b0d9fbf2e09790",
+          "after": "1ef0fbc64300b35658f6b5df66287a209aebb8eaa0e20211735c219e7e9748b2"
+        },
+        "設定儲存讀回": {
+          "before": "c783225bcc8fb74c480fb15955d0fcf1e64ac510d5a038e9abffcac907b48511",
+          "after": "c783225bcc8fb74c480fb15955d0fcf1e64ac510d5a038e9abffcac907b48511"
+        }
+      },
+      "download": {
+        "filename": "ECP-2026-12.csv",
+        "sha256": "581d77a3d2b960259d5edde3d81b2f9ab3acabb0a0219fe22db0ed4ed0e6b51f"
+      }
+    },
+    {
+      "width": 1440,
+      "pointer": "coarse",
+      "theme": "tron",
+      "differences": [
+        "下載結果與提醒",
+        "日誌下載提示"
+      ],
+      "observers": [
+        6,
+        1
+      ],
+      "snapshotHashes": {
+        "航行日誌": {
+          "before": "c19066549948146e9b5a9ab2aa48763e18540677940485aa2995d83f464d2d72",
+          "after": "c19066549948146e9b5a9ab2aa48763e18540677940485aa2995d83f464d2d72"
+        },
+        "切換月份": {
+          "before": "5fea9f77946f5cea1a469d50a957f0ecec1635776c45ce81b5be84d58cd32fad",
+          "after": "5fea9f77946f5cea1a469d50a957f0ecec1635776c45ce81b5be84d58cd32fad"
+        },
+        "新增工時": {
+          "before": "ab1a621f55c7ce2220318edcc7ed80baa9d7e660d6e6811d70344f07794e7704",
+          "after": "ab1a621f55c7ce2220318edcc7ed80baa9d7e660d6e6811d70344f07794e7704"
+        },
+        "編輯工時": {
+          "before": "ce73830eaff4908889ca2f0dbb4ff3e1fe81269bf3bdd0be08c3fb9956359d35",
+          "after": "ce73830eaff4908889ca2f0dbb4ff3e1fe81269bf3bdd0be08c3fb9956359d35"
+        },
+        "記錄請假": {
+          "before": "e8368ce4bf2432bee387dec15e0fe61c83a4521c432053181c36716e21fb0bf4",
+          "after": "e8368ce4bf2432bee387dec15e0fe61c83a4521c432053181c36716e21fb0bf4"
+        },
+        "批次工時": {
+          "before": "fe89e6caa4104e004464cc1b67c99e32e9ff01b8c92701068c63bb17e989d1ea",
+          "after": "fe89e6caa4104e004464cc1b67c99e32e9ff01b8c92701068c63bb17e989d1ea"
+        },
+        "航行設定": {
+          "before": "a14c52ce505313e46ef92592828976dd79dd7ff53b793fac62738ff314b88183",
+          "after": "a14c52ce505313e46ef92592828976dd79dd7ff53b793fac62738ff314b88183"
+        },
+        "下載結果與提醒": {
+          "before": "1fa79fd89cd69683d4fbda27038a61fea7419dd3b6c667d1ea7cb9c61165a36a",
+          "after": "2ece4ca3cc980d9eec0fc1b2c63079a32ba33c0021e8d3fb2f671b03ebb50422"
+        },
+        "日誌下載提示": {
+          "before": "f6448fdf909433f5ca3dc6acb95009bc2ae2cb743413713cf1b0d9fbf2e09790",
+          "after": "1ef0fbc64300b35658f6b5df66287a209aebb8eaa0e20211735c219e7e9748b2"
+        },
+        "設定儲存讀回": {
+          "before": "c783225bcc8fb74c480fb15955d0fcf1e64ac510d5a038e9abffcac907b48511",
+          "after": "c783225bcc8fb74c480fb15955d0fcf1e64ac510d5a038e9abffcac907b48511"
+        }
+      },
+      "download": {
+        "filename": "ECP-2026-12.csv",
+        "sha256": "581d77a3d2b960259d5edde3d81b2f9ab3acabb0a0219fe22db0ed4ed0e6b51f"
+      }
+    }
+  ]
+}
