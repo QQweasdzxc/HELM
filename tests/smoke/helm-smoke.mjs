@@ -255,7 +255,7 @@ await test('ECP 提醒：請假不算未關聯，出差仍提醒', async () => {
     assert.doesNotMatch(text, /請假|12\/07/);
   } finally { await page.close(); }
 });
-await test('AI 摘要浮鈕：未登入不顯示、登入後顯示', async () => {
+await test('AI 摘要浮鈕：未登入隱藏、登入後顯示圖示與文字、點擊開啟摘要', async () => {
   const loggedOut = await open(1440, { loggedOut: true });
   try {
     await loggedOut.page.locator('text=使用 Google 登入').first().waitFor({ timeout: 15000 });
@@ -264,8 +264,12 @@ await test('AI 摘要浮鈕：未登入不顯示、登入後顯示', async () =>
   } finally { await loggedOut.page.close(); }
   const { page } = await open(1440);
   try {
-    await page.locator('#helm-ai-summary-btn').waitFor({ timeout: 15000 });
-    assert.match(await page.locator('#helm-ai-summary-btn').innerText(), /AI 摘要/);
+    const fab = page.locator('#helm-ai-summary-btn');
+    await fab.waitFor({ timeout: 15000 });
+    assert.equal(await fab.locator('svg > circle').count(), 1);
+    assert.equal(await fab.innerText(), 'AI 摘要');
+    await fab.click();
+    await page.getByText('專案 AI 摘要', { exact: true }).waitFor({ state: 'visible' });
   } finally { await page.close(); }
 });
 await test('看板金額標章：共用讀取、手機版單行、開啟應收且不開啟任務', async () => {
