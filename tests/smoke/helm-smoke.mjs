@@ -29,7 +29,7 @@ async function open(width, opts = {}) {
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
   await page.addInitScript(() => {
-    const payload = btoa(JSON.stringify({ sub: 'mock-user', session_id: 'mock-session', exp: 2147483647 }));
+    const payload = btoa(JSON.stringify({ sub: 'ac5afcc7-f045-41a9-8827-eaf085a04c0d', session_id: 'mock-session', exp: 2147483647 }));
     localStorage.setItem('zhuge_ai_os_google_auth_session_v1', JSON.stringify({ refresh_token: 'r', access_token: `mock.${payload}.mock` }));
   });
   if (opts.spyLegacy) {
@@ -47,7 +47,7 @@ async function open(width, opts = {}) {
   if (opts.expiredMainWithLegacy) {
     await page.addInitScript(() => {
       const b64 = (o) => btoa(JSON.stringify(o));
-      localStorage.setItem('zhuge_ai_os_google_auth_session_v1', JSON.stringify({ refresh_token: 'MAIN', access_token: `mock.${b64({ sub: 'mock-user', session_id: 'mock-session', exp: 1000 })}.mock` }));
+      localStorage.setItem('zhuge_ai_os_google_auth_session_v1', JSON.stringify({ refresh_token: 'MAIN', access_token: `mock.${b64({ sub: 'ac5afcc7-f045-41a9-8827-eaf085a04c0d', session_id: 'mock-session', exp: 1000 })}.mock` }));
       localStorage.setItem('zhuge_ai_os_session_v1', JSON.stringify({ refresh_token: 'LEGACY', access_token: 'legacy.token', expires_at: 1000 }));
     });
   }
@@ -61,15 +61,19 @@ async function open(width, opts = {}) {
       const body = route.request().postDataJSON();
       opts.log?.push({ kind: 'refresh', token: body.refresh_token });
       if (body.refresh_token !== 'MAIN') return route.fulfill({ status: 400, json: { error_code: 'refresh_token_already_used' }, headers: cors });
-      const payload = Buffer.from(JSON.stringify({ sub: 'mock-user', session_id: 'mock-session', exp: 2147483647 })).toString('base64');
-      return route.fulfill({ json: { access_token: `mock.${payload}.fresh`, refresh_token: 'MAIN2', expires_in: 3600, token_type: 'bearer', user: { id: 'mock-user' } }, headers: cors });
+      const payload = Buffer.from(JSON.stringify({ sub: 'ac5afcc7-f045-41a9-8827-eaf085a04c0d', session_id: 'mock-session', exp: 2147483647 })).toString('base64');
+      return route.fulfill({ json: { access_token: `mock.${payload}.fresh`, refresh_token: 'MAIN2', expires_in: 3600, token_type: 'bearer', user: { id: 'ac5afcc7-f045-41a9-8827-eaf085a04c0d' } }, headers: cors });
     }
     if (p.includes('gas-vendor-bridge')) {
       opts.log?.push({ kind: 'vendor', auth: route.request().headers().authorization });
       return route.fulfill({ json: { rows: [] }, headers: cors });
     }
-    if (p.includes('/auth/v1/user')) json = { id: 'mock-user', email: 'tester@example.com', user_metadata: {} };
+    if (p.includes('/auth/v1/user')) json = { id: 'ac5afcc7-f045-41a9-8827-eaf085a04c0d', email: 'tester@example.com', user_metadata: {} };
     else if (p.includes('helm_owner_media_read')) json = { prefix: 'TF', issues: [{ id: 'i1', number: 1, title: '測試任務', status: 'todo', priority: 'medium', labels: [], revision: 1, project_id: 'p1', created_at: '2026-12-01T00:00:00Z' }] };
+    else if (p.includes('work_entries')) json = [
+      { work_date: '2026-12-07', title: '請假', ecp_task_name_snapshot: '', event_type: 'LEAVE', user_uuid: 'ac5afcc7-f045-41a9-8827-eaf085a04c0d', started_at: '2026-12-07T09:00:00Z' },
+      { work_date: '2026-12-02', title: '出差-台中 與智勝討論文字雲', ecp_task_name_snapshot: '', event_type: 'WORK', user_uuid: 'ac5afcc7-f045-41a9-8827-eaf085a04c0d', started_at: '2026-12-02T09:00:00Z' },
+    ];
     else if (p.includes('display_config')) json = { workspace_id: 'ws', projects: [{ id: 'p1', title: '測試專案' }], statuses: [{ key: 'todo', name: '待辦', category: 'todo' }, { key: 'done', name: '完成', category: 'done' }] };
     return route.fulfill({ json, headers: cors });
   });
@@ -161,6 +165,23 @@ await test('執行時不讀寫舊 session 鍵（首頁、廠商清單、捷徑�
     await page.waitForTimeout(800);
     const touched = await page.evaluate(() => window.__legacyTouched);
     assert.deepEqual(touched, []);
+  } finally { await page.close(); }
+});
+await test('ECP 提醒：請假不算未關聯，出差仍提醒', async () => {
+  const { page } = await open(1440);
+  try {
+    await goVoyage(page);
+    await page.locator('.hw-page .hw-monthline button').filter({ hasText: '下載 ECP' }).first().waitFor({ state: 'attached', timeout: 20000 });
+    await openNav(page, '航行設定');
+    const card = page.locator('#hig91-ecp');
+    await card.waitFor();
+    await card.locator('button', { hasText: '下載 ECP 匯入檔' }).click();
+    const warn = card.locator('.hig91-warn');
+    await warn.waitFor({ state: 'visible', timeout: 20000 });
+    const text = await warn.innerText();
+    assert.match(text, /1 筆工時/);
+    assert.match(text, /12\/02 出差-台中/);
+    assert.doesNotMatch(text, /請假|12\/07/);
   } finally { await page.close(); }
 });
 await browser.close();
