@@ -1,5 +1,5 @@
 /* HELM stage90: 航行日誌工時編輯框兩項顯示調整（本人 12/6 08:02 指示）。
-   1. 「儲存正式工時」改「儲存工時」，儲存後提示「已儲存正式工時。」同步拿掉「正式」。
+   1. 畫面上所有「正式工時」顯示成「工時」（按鈕、儲存後提示、批次提示、批次重疊錯誤訊息，本人 12/6 08:12 確認全面拿掉）。
    2. 一般工時編輯框的「關聯原任務」下拉只從畫面隱藏（display:none）。欄位與狀態仍在，
       已關聯的值、任務卡片自動帶入的關聯、比對與 ECP 月報都照舊。 */
 (function () {
@@ -7,7 +7,7 @@
   var st = document.createElement('style');
   st.textContent = 'label[data-hig90-hide]{display:none !important;}';
   (document.head || document.documentElement).appendChild(st);
-  var MAP = [['儲存正式工時', '儲存工時'], ['已儲存正式工時', '已儲存工時']];
+  var MAP = [['正式工時', '工時']];
   var queued = false;
   function run() {
     queued = false;
