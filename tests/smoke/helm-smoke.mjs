@@ -335,6 +335,63 @@ for (const [scenario, options] of [
     } finally { await page.close(); }
   });
 }
+await test('看板金額標章：應收分頁讀取後同步金額', async () => {
+  const taskAmounts = [{ id: 'i1', number: 1, title: '測試任務', amount: 5000, amount_kind: '代墊' }];
+  const { page, errors } = await open(1440, { taskAmounts });
+  try {
+    const badge = page.locator('.board [data-task-id="i1"] .helm-issue-amount-badge');
+    await badge.filter({ hasText: '代墊 5,000' }).waitFor();
+    taskAmounts[0].amount = 6100;
+    await badge.click();
+    const overlay = page.locator('#helm-invest-overlay');
+    await overlay.locator('[data-hi-tcamt] input[data-f=amount][value="6100"]').waitFor();
+    await overlay.locator('[data-hi-close]').click();
+    await badge.filter({ hasText: '代墊 6,100' }).waitFor();
+    assert.deepEqual(errors, []);
+  } finally { await page.close(); }
+});
+await test('看板金額標章：重新讀取期間保留標章，完成後更新', async () => {
+  const taskAmounts = [{ id: 'i1', amount: 5000, amount_kind: '代墊' }];
+  const log = [];
+  const { page, errors } = await open(1440, { taskAmounts, log });
+  const responseGate = Promise.withResolvers();
+  try {
+    const badge = page.locator('.board [data-task-id="i1"] .helm-issue-amount-badge');
+    await badge.filter({ hasText: '代墊 5,000' }).waitFor();
+    taskAmounts[0].amount = 6200;
+    const rpc = '**/rpc/helm_issue_amounts_v1';
+    await page.route(rpc, async (route) => {
+      await responseGate.promise;
+      await route.fallback();
+    });
+    const refresh = page.waitForRequest(rpc);
+    await openNav(page, /重新讀取/);
+    await refresh;
+    await badge.filter({ hasText: '代墊 5,000' }).waitFor();
+    responseGate.resolve();
+    await badge.filter({ hasText: '代墊 6,200' }).waitFor();
+    assert.equal(log.filter((entry) => entry.kind === 'taskAmounts').length, 2);
+    assert.deepEqual(errors, []);
+  } finally {
+    responseGate.resolve();
+    await page.close();
+  }
+});
+await test('看板金額標章：讀取失敗後重新掛載會重試', async () => {
+  const options = { failTaskAmounts: true, waitForBoardAmounts: true, log: [] };
+  const { page, errors } = await open(1440, options);
+  try {
+    const badge = page.locator('.board [data-task-id="i1"] .helm-issue-amount-badge');
+    assert.equal(await badge.count(), 0);
+    await page.locator('.view-tabs').getByRole('button', { name: /列表檢視|^List$/ }).click();
+    await page.locator('.board').waitFor({ state: 'detached' });
+    options.failTaskAmounts = false;
+    await page.locator('.view-tabs').getByRole('button', { name: /任務看板|Issue board/ }).click();
+    await badge.filter({ hasText: '代墊 5,000' }).waitFor();
+    assert.equal(options.log.filter((entry) => entry.kind === 'taskAmounts').length, 2);
+    assert.deepEqual(errors, []);
+  } finally { await page.close(); }
+});
 await test('金銀島總覽：三色塊著陸並可進入對應區塊', async () => {
   const { page, errors } = await open(1440);
   try {
