@@ -77,6 +77,14 @@ async function open(width, opts = {}) {
       { work_date: '2026-12-02', title: '出差-台中 與智勝討論文字雲', ecp_task_name_snapshot: '', event_type: 'WORK', user_uuid: 'ac5afcc7-f045-41a9-8827-eaf085a04c0d', started_at: '2026-12-02T09:00:00Z' },
     ];
     else if (p.includes('display_config')) json = { workspace_id: 'ws', projects: [{ id: 'p1', title: '測試專案' }], statuses: [{ key: 'todo', name: '待辦', category: 'todo' }, { key: 'done', name: '完成', category: 'done' }] };
+    else if (p.includes('investment_current_positions_view')) json = [{ symbol: '2330', name: '台積電', market: 'TWSE', asset_type: 'stock', quantity: 100, avg_cost: 500, invested_cost: 50000, realized_pnl: 1200, currency: 'TWD', position_status: 'current' }];
+    else if (p.includes('investment_receivables')) json = [{ amount: 12000, currency: 'TWD', counterparty: '測試對象', reason: '代墊測試', occurred_on: '2026-12-01', status: 'pending', task_ref: null, note: '' }];
+    else if (p.includes('investment_subscriptions') && opts.failSubscriptions) return route.fulfill({ status: 500, json: {}, headers: cors });
+    else if (p.includes('investment_subscriptions')) json = [{ id: 's1', name: '測試訂閱', category: '', amount: 390, currency: 'TWD', cycle: 'monthly', next_renewal_on: '2026-12-20', active: true, pay_method: 'cash', gift_card_id: null, owner: '我', note: '' }];
+    else if (p.includes('investment_gift_card')) json = [];
+    else if (p.includes('stock-quotes')) json = { rows: [] };
+    else if (p.includes('helm_issue_amounts_v1')) json = [{ id: 'i1', number: 1, title: '測試任務', status: 'todo', project_title: '測試專案', amount: 5000, amount_kind: '代墊' }];
+    else if (p.includes('transactions')) json = [];
     return route.fulfill({ json, headers: cors });
   });
   await page.goto(origin);
@@ -239,6 +247,86 @@ await test('AI 摘要浮鈕：未登入不顯示、登入後顯示', async () =>
     await page.locator('#helm-ai-summary-btn').waitFor({ timeout: 15000 });
     assert.match(await page.locator('#helm-ai-summary-btn').innerText(), /AI 摘要/);
   } finally { await page.close(); }
+});
+await test('金銀島總覽：三色塊著陸並可進入對應區塊', async () => {
+  const { page, errors } = await open(1440);
+  try {
+    await openNav(page, /金銀島/);
+    await page.locator('#helm-invest-overlay .hi-block').nth(2).waitFor();
+    const blocks = page.locator('#helm-invest-overlay .hi-block');
+    assert.equal(await blocks.count(), 3);
+    assert.match(await blocks.nth(0).innerText(), /投資/);
+    assert.match(await blocks.nth(1).innerText(), /應收款/);
+    assert.match(await blocks.nth(2).innerText(), /訂閱服務/);
+    await blocks.nth(1).click();
+    await page.locator('#helm-invest-overlay [data-hi-tab="overview"].on').waitFor();
+    await page.locator('#helm-invest-overlay #hi-recv').waitFor();
+    assert.match(await page.locator('#helm-invest-overlay #hi-recv').innerText(), /應收款/);
+    await page.locator('#helm-invest-overlay [data-hi-tab="dash"]').click();
+    await page.locator('#helm-invest-overlay .hi-b-subs').waitFor();
+    await page.locator('#helm-invest-overlay .hi-b-subs').click();
+    await page.locator('#helm-invest-overlay [data-hi-tab="subs"].on').waitFor();
+    await page.getByText('測試訂閱').waitFor();
+    assert.match(await page.locator('#helm-invest-overlay [data-hi-main]').innerText(), /測試訂閱/);
+    assert.deepEqual(errors, []);
+  } finally { await page.close(); }
+});
+await test('金銀島總覽：訂閱服務讀取失敗時顯示暫時無法取得', async () => {
+  const { page, errors } = await open(1440, { failSubscriptions: true });
+  try {
+    await openNav(page, /金銀島/);
+    const block = page.locator('#helm-invest-overlay .hi-b-subs');
+    assert.match(await block.innerText(), /暫時無法取得/);
+    assert.doesNotMatch(await block.innerText(), /個訂閱中|天內到期/);
+    assert.match(await page.locator('[data-hi-status]').innerText(), /訂閱服務.*HTTP 500/);
+    assert.match(await page.locator('.hi-b-invest').innerText(), /1 檔在手/);
+    assert.deepEqual(errors, []);
+  } finally { await page.close(); }
+});
+await test('蓋版停靠：桌面保留頂欄與左側導航，手機維持全螢幕', async () => {
+  {
+    const { page, errors } = await open(1440);
+    try {
+      await openNav(page, /廠商清單/);
+      await page.locator('#helm-vendor-overlay').waitFor();
+      const r = await page.evaluate(() => {
+        const o = document.getElementById('helm-vendor-overlay').getBoundingClientRect();
+        const nav = document.querySelector('aside.tf-nav').getBoundingClientRect();
+        const tb = document.querySelector('.helm-topbar').getBoundingClientRect();
+        return { oLeft: o.left, oTop: o.top, navRight: nav.right, navVisible: nav.width > 0, tbBottom: tb.bottom };
+      });
+      assert.ok(r.navVisible, 'sidebar visible');
+      assert.ok(Math.abs(r.oLeft - r.navRight) <= 2, 'overlay left ' + r.oLeft + ' vs nav right ' + r.navRight);
+      assert.ok(Math.abs(r.oTop - r.tbBottom) <= 2, 'overlay top ' + r.oTop + ' vs topbar bottom ' + r.tbBottom);
+      await openNav(page, /金銀島/);
+      await page.locator('#helm-vendor-overlay').waitFor({ state: 'hidden' });
+      await page.locator('#helm-invest-overlay').waitFor();
+      const l = await page.evaluate(() => document.getElementById('helm-invest-overlay').getBoundingClientRect().left);
+      assert.ok(l > 0, 'invest overlay docked, left ' + l);
+      await goVoyage(page);
+      await page.locator('#helm-invest-overlay').waitFor({ state: 'hidden' });
+      const receivables = page.getByText('＄　應收連結');
+      for (let i = 0; i < 2; i++) {
+        await page.evaluate(() => window.__helmReceivablesOpen());
+        await receivables.waitFor();
+        await openNav(page, /廠商清單/);
+        await receivables.waitFor({ state: 'hidden' });
+        await page.locator('#helm-vendor-overlay [data-hv-close]').click();
+      }
+      assert.deepEqual(errors, []);
+    } finally { await page.close(); }
+  }
+  {
+    const { page, errors } = await open(390);
+    try {
+      await openNav(page, /金銀島/);
+      await page.locator('#helm-invest-overlay').waitFor();
+      const r = await page.evaluate(() => { const o = document.getElementById('helm-invest-overlay').getBoundingClientRect(); return { left: o.left, width: o.width }; });
+      assert.equal(r.left, 0);
+      assert.equal(r.width, 390);
+      assert.deepEqual(errors, []);
+    } finally { await page.close(); }
+  }
 });
 await browser.close();
 server.close();

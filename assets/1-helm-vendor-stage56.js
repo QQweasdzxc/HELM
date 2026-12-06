@@ -252,16 +252,48 @@
     (document.head||document.documentElement).appendChild(st);
   }
 
+  /* stage93: dock the overlay next to the top bar and left navigation on desktop (>=901px). Mobile keeps full-screen. */
+  function dockOverlay(root){
+    var apply = function(){
+      var top = 0, left = 0;
+      if (window.innerWidth >= 901) {
+        var tb = document.querySelector('.helm-topbar');
+        var nav = document.querySelector('aside.tf-nav');
+        var nr = nav ? nav.getBoundingClientRect() : null;
+        var navOn = !!(nav && nr && nr.width > 0 && nr.left >= 0 && nr.right > 0 && getComputedStyle(nav).display !== 'none');
+        if (navOn) left = Math.round(nr.right);
+        top = tb ? Math.round(tb.getBoundingClientRect().bottom) : 48;
+      }
+      root.style.top = top + 'px'; root.style.left = left + 'px'; root.style.right = '0'; root.style.bottom = '0';
+    };
+    apply();
+    window.addEventListener('resize', apply);
+    var ro = null, navEl = document.querySelector('aside.tf-nav');
+    if (window.ResizeObserver && navEl) { ro = new ResizeObserver(apply); ro.observe(navEl); }
+    return function(){ window.removeEventListener('resize', apply); if (ro) ro.disconnect(); };
+  }
+
+  var closeVendor = null;
   window.__helmVendorOpen = function () {
     ensureStyle();
-    var old = document.getElementById('helm-vendor-overlay');
-    if (old) old.remove();
+    if (closeVendor) closeVendor();
     var root = document.createElement('div');
     root.id = 'helm-vendor-overlay';
     root.innerHTML = '<div class="hv-head"><button type="button" class="hv-close" data-hv-back>← 返回</button><h2>廠商清單</h2><span class="hv-status" data-hv-status></span><button type="button" class="hv-close" data-hv-close>✕ 關閉</button></div><div data-hv-main></div>';
     document.body.appendChild(root);
-    root.querySelector('[data-hv-close]').addEventListener('click', function(){ root.remove(); });
-    root.querySelector('[data-hv-back]').addEventListener('click', function(){ root.remove(); });
+    var undock = dockOverlay(root);
+    var closeOnNav = function(e){
+      if (window.innerWidth >= 901 && e.target.closest && e.target.closest('aside.tf-nav')) closeAll();
+    };
+    var closeAll = closeVendor = function(){
+      document.removeEventListener('click', closeOnNav, true);
+      undock();
+      root.remove();
+      closeVendor = null;
+    };
+    document.addEventListener('click', closeOnNav, true);
+    root.querySelector('[data-hv-close]').addEventListener('click', closeAll);
+    root.querySelector('[data-hv-back]').addEventListener('click', closeAll);
     root.addEventListener('click', function(e){
       var b = e.target && e.target.closest ? e.target.closest('[data-hv-edit]') : null;
       if (!b) return;
@@ -270,7 +302,7 @@
       rows.forEach(function(x){ if (Number(x.rowNumber) === rn) row = x; });
       if (row) openForm(root, 'edit', row);
     });
-    root.addEventListener('keydown', function(e){ if (e.key === 'Escape') root.remove(); });
+    root.addEventListener('keydown', function(e){ if (e.key === 'Escape') closeAll(); });
     load(root);
   };
 })();

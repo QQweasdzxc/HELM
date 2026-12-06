@@ -125,8 +125,45 @@
     });
   }
 
+  /* stage93: dock the overlay next to the top bar and left navigation on desktop (>=901px). Mobile keeps full-screen. */
+  function dockOverlay(root){
+    var apply = function(){
+      var top = 0, left = 0;
+      if (window.innerWidth >= 901) {
+        var tb = document.querySelector('.helm-topbar');
+        var nav = document.querySelector('aside.tf-nav');
+        var nr = nav ? nav.getBoundingClientRect() : null;
+        var navOn = !!(nav && nr && nr.width > 0 && nr.left >= 0 && nr.right > 0 && getComputedStyle(nav).display !== 'none');
+        if (navOn) left = Math.round(nr.right);
+        top = tb ? Math.round(tb.getBoundingClientRect().bottom) : 48;
+      }
+      root.style.top = top + 'px'; root.style.left = left + 'px'; root.style.right = '0'; root.style.bottom = '0';
+    };
+    apply();
+    window.addEventListener('resize', apply);
+    var ro = null, navEl = document.querySelector('aside.tf-nav');
+    if (window.ResizeObserver && navEl) { ro = new ResizeObserver(apply); ro.observe(navEl); }
+    return function(){ window.removeEventListener('resize', apply); if (ro) ro.disconnect(); };
+  }
+
+  var undockRecv = null;
+  function closeOnNav(e){
+    if (window.innerWidth >= 901 && e.target.closest && e.target.closest('aside.tf-nav')) closeRecv();
+  }
+  function closeRecv(){
+    document.removeEventListener('click', closeOnNav, true);
+    if (undockRecv) { undockRecv(); undockRecv = null; }
+    overlay.style.display = 'none';
+  }
+
   window.__helmReceivablesOpen = function () {
-    if (overlay) { overlay.style.display = 'flex'; loadTasks().catch(function(err){ setMsg(err.message, true); }); return; }
+    if (!undockRecv) document.addEventListener('click', closeOnNav, true);
+    if (overlay) {
+      overlay.style.display = 'flex';
+      if (!undockRecv) undockRecv = dockOverlay(overlay);
+      loadTasks().catch(function(err){ setMsg(err.message, true); });
+      return;
+    }
     overlay = document.createElement('div');
     overlay.style.cssText = 'position:fixed;inset:0;background:rgba(2,8,12,.72);z-index:9999;display:flex;align-items:center;justify-content:center;padding:20px;';
     var panel = document.createElement('div');
@@ -135,15 +172,16 @@
     head.style.cssText = 'display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;';
     head.innerHTML = '<span style="color:#18e0ff;font-size:16px;font-weight:600;letter-spacing:.08em;">＄　應收連結</span>' +
       '<button type="button" aria-label="關閉" style="background:none;border:none;color:#9fd8e3;font-size:18px;cursor:pointer;">✕</button>';
-    head.querySelector('button').addEventListener('click', function () { overlay.style.display = 'none'; });
+    head.querySelector('button').addEventListener('click', closeRecv);
     msgEl = document.createElement('div');
     msgEl.style.cssText = 'font-size:12px;min-height:16px;margin-bottom:8px;color:#5f8a96;';
     bodyEl = document.createElement('div');
     panel.appendChild(head); panel.appendChild(msgEl); panel.appendChild(bodyEl);
     overlay.appendChild(panel);
-    overlay.addEventListener('click', function (e) { if (e.target === overlay) overlay.style.display = 'none'; });
-    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && overlay) overlay.style.display = 'none'; });
+    overlay.addEventListener('click', function (e) { if (e.target === overlay) closeRecv(); });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && overlay) closeRecv(); });
     document.body.appendChild(overlay);
+    undockRecv = dockOverlay(overlay);
     loadTasks().catch(function(err){ setMsg(err.message, true); });
   };
 })();
