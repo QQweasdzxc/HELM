@@ -167,3 +167,17 @@ to{opacity:1;transform:none;}
 label[data-hig90-hide]{display:none !important;}
 .hw-page .hw-month-tools,.hw-page .hw-monthline,.hw-page .hw-sync,.hw-page .hw-sync + p{display:none !important;}
 #hig91-ecp .hs-msg{min-height:0;}
+
+/* Apple HIG round 2 (Dec 6): readable sizes and hit areas on the voyage log. Display only. */
+.hw-page .hw-heading p{font-size:12px;}
+.hw-page .hw-monthgrid button small{font-size:12px;}
+.hw-page .hw-monthgrid .hw-holiday,.hw-page .hw-monthgrid .hw-holiday b{font-size:11px;}
+.hw-page .hw-suggestion small,.hw-page .hw-suggestion summary{font-size:12px;}
+.hw-page input[type="checkbox"]{width:20px;height:20px;accent-color:#f5bd62;cursor:pointer;}
+.hw-page label:has(>input[type="checkbox"]){min-width:28px;min-height:28px;display:inline-flex;align-items:center;}
+.hw-suggestion.hw-kb-card .hw-kb-iconbtn{width:32px;height:32px;top:4px;right:4px;}
+.hw-suggestion.hw-kb-card .hw-kb-iconbtn::after{content:"";position:absolute;inset:-6px;}
+.hw-page button:focus-visible,.hw-page input:focus-visible,.hw-page summary:focus-visible{outline:2px solid #0a84ff;outline-offset:2px;}
+@media (prefers-reduced-motion:reduce){.hw-page *{animation-duration:.01ms !important;transition-duration:.01ms !important;}
+}
+

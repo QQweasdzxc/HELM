@@ -399,7 +399,7 @@
     if (!board || !board.parentElement) return null;
     if (!root || !root.isConnected) {
       root = h('section', { id: 'helm-settings', cls: 'tf-board' },
-        h('main', { cls: 'hw-page' }, h('header', { cls: 'hw-heading' }, h('div', null, h('h1', { text: '設定' })))));
+        h('main', { cls: 'hw-page' }, h('header', { cls: 'hw-heading' }, h('div', null, h('h1', { text: '航行設定' })))));
       board.parentElement.insertBefore(root, board.nextSibling);
       if (document.documentElement.classList.contains('helm-settings-open')) render();
     }
