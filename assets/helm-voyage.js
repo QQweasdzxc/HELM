@@ -578,12 +578,12 @@
     var ny = mo === 12 ? y + 1 : y, nm = mo === 12 ? 1 : mo + 1;
     var to = ny + '-' + (nm < 10 ? '0' : '') + nm + '-01';
     var url = SUPA + '/rest/v1/work_entries?user_uuid=eq.' + s.u + '&work_date=gte.' + from + '&work_date=lt.' + to +
-      '&status=neq.deleted&deleted_at=is.null&select=work_date,title,ecp_task_name_snapshot,started_at&order=work_date.asc,started_at.asc,id.asc';
+      '&status=neq.deleted&deleted_at=is.null&select=work_date,title,ecp_task_name_snapshot,event_type,started_at&order=work_date.asc,started_at.asc,id.asc';
     return fetch(url, { headers: { apikey: ANON, Authorization: 'Bearer ' + s.t }, credentials: 'omit', cache: 'no-store', referrerPolicy: 'no-referrer' })
       .then(function (r) { if (!r.ok) throw new Error('x'); return r.json(); })
       .then(function (rows) {
         if (!Array.isArray(rows)) return null;
-        return rows.filter(function (e) { return !String(e.ecp_task_name_snapshot || '').trim(); })
+        return rows.filter(function (e) { return String(e.event_type || '').toUpperCase() !== 'LEAVE' && !String(e.ecp_task_name_snapshot || '').trim(); })
           .map(function (e) { return e.work_date.slice(5).replace('-', '/') + ' ' + (e.title || '（無名稱）'); });
       })
       .catch(function () { return null; });
