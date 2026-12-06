@@ -66,6 +66,10 @@ async function open(width, opts = {}) {
       const payload = Buffer.from(JSON.stringify({ sub: 'ac5afcc7-f045-41a9-8827-eaf085a04c0d', session_id: 'mock-session', exp: 2147483647 })).toString('base64');
       return route.fulfill({ json: { access_token: `mock.${payload}.fresh`, refresh_token: 'MAIN2', expires_in: 3600, token_type: 'bearer', user: { id: 'ac5afcc7-f045-41a9-8827-eaf085a04c0d' } }, headers: cors });
     }
+    if (p.includes('helm_issue_set_amount_v1')) {
+      opts.log?.push({ kind: 'tcset', body: route.request().postDataJSON() });
+      return route.fulfill({ json: {}, headers: cors });
+    }
     if (p.includes('gas-vendor-bridge')) {
       opts.log?.push({ kind: 'vendor', auth: route.request().headers().authorization });
       return route.fulfill({ json: { rows: [{ rowNumber: 2, 公司名稱: '測試公司', 分類: '測試分類' }] }, headers: cors });
@@ -83,6 +87,7 @@ async function open(width, opts = {}) {
     else if (p.includes('investment_subscriptions')) json = [{ id: 's1', name: '測試訂閱', category: '', amount: 390, currency: 'TWD', cycle: 'monthly', next_renewal_on: '2026-12-20', active: true, pay_method: 'cash', gift_card_id: null, owner: '我', note: '' }];
     else if (p.includes('investment_gift_card')) json = [];
     else if (p.includes('stock-quotes')) json = { rows: [] };
+    else if (p.includes('helm_issue_amounts_v1') && opts.failTaskAmounts) return route.fulfill({ status: 500, json: {}, headers: cors });
     else if (p.includes('helm_issue_amounts_v1')) json = [{ id: 'i1', number: 1, title: '測試任務', status: 'todo', project_title: '測試專案', amount: 5000, amount_kind: '代墊' }];
     else if (p.includes('transactions')) json = [];
     return route.fulfill({ json, headers: cors });
@@ -114,7 +119,7 @@ for (const width of [1440, 390]) {
     try {
       assert.equal(await page.title(), 'TRQN HELM｜舵台');
       const text = await page.locator('body').innerText();
-      for (const label of ['全部任務', '航行日誌', '廠商清單', '金銀島', '應收']) assert.ok(text.includes(label) || width < 600, label);
+      for (const label of ['全部任務', '航行日誌', '廠商清單', '金銀島']) assert.ok(text.includes(label) || width < 600, label);
       assert.doesNotMatch(text, /登入授權已過期|登入紀錄無法驗證/);
       assert.deepEqual(errors, []);
     } finally { await page.close(); }
@@ -305,14 +310,6 @@ await test('蓋版停靠：桌面保留頂欄與左側導航，手機維持全�
       assert.ok(l > 0, 'invest overlay docked, left ' + l);
       await goVoyage(page);
       await page.locator('#helm-invest-overlay').waitFor({ state: 'hidden' });
-      const receivables = page.getByText('＄　應收連結');
-      for (let i = 0; i < 2; i++) {
-        await page.evaluate(() => window.__helmReceivablesOpen());
-        await receivables.waitFor();
-        await openNav(page, /廠商清單/);
-        await receivables.waitFor({ state: 'hidden' });
-        await page.locator('#helm-vendor-overlay [data-hv-close]').click();
-      }
       assert.deepEqual(errors, []);
     } finally { await page.close(); }
   }
@@ -327,6 +324,53 @@ await test('蓋版停靠：桌面保留頂欄與左側導航，手機維持全�
       assert.deepEqual(errors, []);
     } finally { await page.close(); }
   }
+});
+await test('應收併入金銀島：左欄無獨立入口，任務卡金額在金銀島內可編輯', async () => {
+  const log = [];
+  const { page, errors } = await open(1440, { log });
+  try {
+    const navText = await page.locator('aside.tf-nav').innerText();
+    assert.doesNotMatch(navText, /應收/);
+    await openNav(page, /金銀島/);
+    const recv = page.locator('#helm-invest-overlay .hi-b-recv');
+    await recv.waitFor();
+    assert.match(await recv.innerText(), /任務卡應收合計/);
+    await recv.click();
+    await page.locator('#helm-invest-overlay [data-hi-tcamt] table').waitFor();
+    const main = await page.locator('#helm-invest-overlay [data-hi-main]').innerText();
+    assert.match(main, /既有應收登記/);
+    assert.match(main, /任務卡金額/);
+    const tc = page.locator('#helm-invest-overlay [data-hi-tcamt]');
+    assert.match(await tc.innerText(), /測試任務/);
+    const amount = tc.locator('input[data-f=amount]').first();
+    const kind = tc.locator('select[data-f=kind]').first();
+    const save = tc.locator('button[data-f=save]').first();
+    await amount.fill('6000');
+    await kind.selectOption('');
+    await save.click();
+    await tc.getByText('金額和類型要一起填，或一起清空。').waitFor();
+    assert.equal(await amount.inputValue(), '6000');
+    assert.equal(await kind.inputValue(), '');
+    assert.equal(log.some((x) => x.kind === 'tcset'), false);
+    await kind.selectOption('代墊');
+    await save.click();
+    await tc.getByText('6,000', { exact: true }).waitFor();
+    const call = log.find((x) => x.kind === 'tcset');
+    assert.ok(call, 'set-amount rpc called');
+    assert.equal(call.body.p_amount, 6000);
+    assert.equal(call.body.p_amount_kind, '代墊');
+    assert.deepEqual(errors, []);
+  } finally { await page.close(); }
+});
+await test('金銀島總覽：任務卡應收合計讀取失敗時顯示暫時無法取得', async () => {
+  const { page, errors } = await open(1440, { failTaskAmounts: true });
+  try {
+    await openNav(page, /金銀島/);
+    const recv = page.locator('#helm-invest-overlay .hi-b-recv');
+    assert.match(await recv.innerText(), /任務卡應收合計 暫時無法取得/);
+    assert.match(await page.locator('[data-hi-status]').innerText(), /任務卡應收合計.*HTTP 500/);
+    assert.deepEqual(errors, []);
+  } finally { await page.close(); }
 });
 await browser.close();
 server.close();
