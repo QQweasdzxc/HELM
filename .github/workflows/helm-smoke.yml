@@ -1,0 +1,20 @@
+name: HELM smoke tests
+on:
+  pull_request:
+  push:
+    branches: [main]
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install playwright-core
+        run: npm install --prefix tests/smoke --no-audit --no-fund
+      - name: Run smoke tests
+        env:
+          CHROMIUM_PATH: /usr/bin/google-chrome
+          PLAYWRIGHT_MODULE: ${{ github.workspace }}/tests/smoke/node_modules/playwright-core/index.mjs
+        run: node tests/smoke/helm-smoke.mjs
