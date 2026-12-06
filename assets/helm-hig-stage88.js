@@ -18,7 +18,6 @@
     '.view-tabs{-webkit-mask-image:linear-gradient(to right,#000 88%,transparent);mask-image:linear-gradient(to right,#000 88%,transparent);}' +
     '.view-tabs>*{flex:0 0 auto;}' +
     '}' +
-    '.view-tab{font-size:12px !important;}' +
     '.view-tab:focus-visible,.toolbar-tools button:focus-visible{outline:2px solid #0a84ff;outline-offset:2px;}' +
     '@media (pointer:coarse){' +
     '.toolbar-tools button{position:relative;}' +
