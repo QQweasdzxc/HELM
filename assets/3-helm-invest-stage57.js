@@ -287,7 +287,7 @@
         '<label style="color:#9fd8e3;font-size:12px;display:flex;align-items:center;gap:5px;cursor:pointer;"><input data-f="only" type="checkbox"' + (TC.only ? ' checked' : '') + '> 只看有金額</label>' +
         '<button type="button" data-f="reload" style="background:none;border:1px solid rgba(24,224,255,.35);color:#9fd8e3;border-radius:8px;font-size:12px;padding:6px 12px;cursor:pointer;">重新整理</button>' +
       '</div>' +
-      (TC.msg ? '<div style="color:#ff8a3d;font-size:12px;margin-bottom:8px;">' + esc(TC.msg) + '</div>' : '') +
+      '<div data-f="msg"' + (TC.msg ? '' : ' hidden') + ' style="color:#ff8a3d;font-size:12px;margin-bottom:8px;">' + esc(TC.msg) + '</div>' +
       '<div style="max-height:46vh;overflow:auto;border:1px solid rgba(24,224,255,.15);border-radius:10px;">' +
       '<table style="width:100%;border-collapse:collapse;"><thead><tr style="color:#5f8a96;font-size:12px;text-align:left;">' +
         '<th style="padding:8px 10px;">任務卡</th><th style="padding:8px 6px;">金額</th><th style="padding:8px 6px;">類型</th><th style="padding:8px 6px;"></th>' +
@@ -297,23 +297,32 @@
     box.querySelector('[data-f=filter]').addEventListener('input', function(e){ TC.filter = e.target.value; tcPaint(root); var f = box.querySelector('[data-f=filter]'); f.focus(); f.setSelectionRange(f.value.length, f.value.length); });
     box.querySelector('[data-f=only]').addEventListener('change', function(e){ TC.only = e.target.checked; tcPaint(root); });
     box.querySelector('[data-f=reload]').addEventListener('click', function(){ tcLoad(root); });
+    var msg = box.querySelector('[data-f=msg]');
+    function showMessage(text){
+      TC.msg = text;
+      msg.textContent = text;
+      msg.hidden = !text;
+    }
     box.querySelectorAll('button[data-f=save]').forEach(function(btn){
       btn.addEventListener('click', async function(){
         var tr = btn.closest('tr');
         var id = tr.getAttribute('data-id');
-        var amtRaw = tr.querySelector('input[data-f=amount]').value.trim();
+        var amountInput = tr.querySelector('input[data-f=amount]');
+        var amtRaw = amountInput.value.trim();
         var kind = tr.querySelector('select[data-f=kind]').value;
         var amt = amtRaw === '' ? null : Number(amtRaw);
-        if (amtRaw !== '' && isNaN(amt)) { TC.msg = '金額要是數字。'; tcPaint(root); return; }
-        if ((amt == null) !== (kind === '')) { TC.msg = '金額和類型要一起填，或一起清空。'; tcPaint(root); return; }
-        btn.disabled = true; TC.msg = '儲存中…';
+        if (amountInput.validity.badInput || isNaN(amt)) { showMessage('金額要是數字。'); return; }
+        if ((amt == null) !== (kind === '')) { showMessage('金額和類型要一起填，或一起清空。'); return; }
+        btn.disabled = true; showMessage('儲存中…');
         try {
           await rpc('helm_issue_set_amount_v1', {p_issue_id: id, p_amount: amt, p_amount_kind: kind === '' ? null : kind});
           var it = TC.tasks.find(function(x){ return x.id === id; });
           if (it) { it.amount = amt; it.amount_kind = kind === '' ? null : kind; }
           TC.msg = '';
         } catch (e2) {
-          TC.msg = e2.message || '儲存失敗';
+          btn.disabled = false;
+          showMessage(e2.message || '儲存失敗');
+          return;
         }
         tcPaint(root);
       });
@@ -722,8 +731,8 @@
     var realized = {}; pos.forEach(function(p){ var c = p.currency || '?'; realized[c] = (realized[c]||0) + Number(p.realized_pnl||0); });
     var pend = recv.filter(function(r){ return !COLL[String(r.status||'').toLowerCase()] && !COLL[r.status]; });
     var pendSum = {}; pend.forEach(function(r){ var c = r.currency || 'TWD'; pendSum[c] = (pendSum[c]||0) + Number(r.amount||0); });
-    var tcRecv = 0;
-    try { var tcList = await rpc('helm_issue_amounts_v1', {}); tcList.forEach(function(x){ if (x.amount != null && x.amount_kind === '應收') tcRecv += Number(x.amount); }); } catch (e) {}
+    var tcRecv = 0, tcError = '';
+    try { var tcList = await rpc('helm_issue_amounts_v1', {}); tcList.forEach(function(x){ if (x.amount != null && x.amount_kind === '應收') tcRecv += Number(x.amount); }); } catch (e) { tcError = '任務卡應收合計：' + e.message; }
     var act = subs.filter(function(x){ return x.active; });
     var expired = act.filter(function(x){ return daysUntil(x.next_renewal_on) < 0; }).length;
     var soon = act.filter(function(x){ var d = daysUntil(x.next_renewal_on); return d >= 0 && d <= 30; }).length;
@@ -733,10 +742,10 @@
       '<div class="hi-note">金銀島總覽 · 點色塊進入對應區塊</div>' +
       '<div class="hi-dash">' +
         '<button type="button" class="hi-block hi-b-invest" data-hi-go="invest"><small>投資</small><b>' + cur.length + ' 檔在手</b><span>投入成本 ' + esc(moneyByCurrency(sum)) + '<br>已實現損益 ' + esc(moneyByCurrency(realized)) + '</span><em>查看持股 ›</em></button>' +
-        '<button type="button" class="hi-block hi-b-recv" data-hi-go="recv"><small>應收款</small><b>' + pend.length + ' 筆待收</b><span>既有登記 ' + esc(moneyByCurrency(pendSum)) + '<br>任務卡應收合計 ' + esc(fmt(tcRecv,0)) + '</span><em>查看待收 ›</em></button>' +
+        '<button type="button" class="hi-block hi-b-recv" data-hi-go="recv"><small>應收款</small><b>' + pend.length + ' 筆待收</b><span>既有登記 ' + esc(moneyByCurrency(pendSum)) + '<br>任務卡應收合計 ' + (tcError ? '暫時無法取得' : esc(fmt(tcRecv,0))) + '</span><em>查看待收 ›</em></button>' +
         '<button type="button" class="hi-block hi-b-subs" data-hi-go="subs"><small>訂閱服務</small>' + subsSummary + '<em>查看訂閱 ›</em></button>' +
       '</div>';
-    status.textContent = [err, subsError].filter(Boolean).join(' · ') || ('已更新 · ' + new Date().toLocaleTimeString('zh-TW', {hour:'2-digit', minute:'2-digit'}));
+    status.textContent = [err, subsError, tcError].filter(Boolean).join(' · ') || ('已更新 · ' + new Date().toLocaleTimeString('zh-TW', {hour:'2-digit', minute:'2-digit'}));
     main.querySelector('[data-hi-go=invest]').addEventListener('click', function(){ activate(root, 'overview'); });
     main.querySelector('[data-hi-go=recv]').addEventListener('click', function(){ activate(root, 'overview', 'hi-recv'); });
     main.querySelector('[data-hi-go=subs]').addEventListener('click', function(){ activate(root, 'subs'); });
