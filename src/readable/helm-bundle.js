@@ -14898,6 +14898,7 @@ function jt() {
   return Et;
 }
 function Mt() {
+  window.__helmBoardAmounts?.clear();
   if (typeof helmRepairBinding !== "undefined") helmRepairBinding?.cleanup();
   (ve(),
     (Ct = null),
@@ -15051,6 +15052,7 @@ async function It() {
   return (
     (Dt = _t(t, n)),
     Ot.clear(),
+    window.__helmBoardAmounts?.refresh?.(),
     window.dispatchEvent(
       new CustomEvent(`helm-snapshot-changed`, { detail: { generation: Et } }),
     ),
@@ -31852,6 +31854,34 @@ function eh({
     },
   });
 }
+function HelmIssueAmountBadge({ issueId }) {
+  const amounts = window.__helmBoardAmounts;
+  const row = (0, f.useSyncExternalStore)(amounts.subscribe, () =>
+    amounts.get(issueId),
+  );
+  const amount = Number(row?.amount);
+  if (!Number.isFinite(amount) || amount === 0) return null;
+
+  const label = [
+    row.amount_kind,
+    row.currency,
+    amount.toLocaleString("zh-TW", { maximumFractionDigits: 20 }),
+  ]
+    .filter(Boolean)
+    .join(" ");
+  return (0, K.jsx)("button", {
+    type: "button",
+    className: "helm-issue-amount-badge",
+    "data-kind": row.amount_kind,
+    "aria-label": label + "，開啟金銀島應收",
+    title: label,
+    onClick: (event) => {
+      event.stopPropagation();
+      window.__helmInvestOpen("recv");
+    },
+    children: label,
+  });
+}
 function th({
   task: e,
   variant: t = `main`,
@@ -32085,6 +32115,8 @@ function th({
           dateTime: e.createdAt,
           children: Um(e.createdAt, C, w),
         }),
+      window.__helmBoardAmounts &&
+        (0, K.jsx)(HelmIssueAmountBadge, { issueId: e.id }),
     ],
   });
 }

@@ -36,6 +36,51 @@
     if (!r.ok) { var t = await r.text(); throw new Error('操作失敗（HTTP ' + r.status + '）' + t.slice(0,120)); }
     return r.json();
   }
+  // Mounted cards share the latest read, whether it came from the board or the 應收 tab.
+  var boardAmounts = new Map();
+  var boardAmountRequest;
+  var boardAmountListeners = new Set();
+
+  function publishBoardAmounts(rows){
+    boardAmounts = new Map((Array.isArray(rows) ? rows : []).map(function(row){
+      return [String(row.id), Object.assign({}, row)];
+    }));
+    boardAmountListeners.forEach(function(listener){ listener(); });
+  }
+
+  function readBoardAmounts(){
+    var request = boardAmountRequest = rpc('helm_issue_amounts_v1', {});
+    request.then(function(rows){
+      if (request === boardAmountRequest) publishBoardAmounts(rows);
+    }, function(){
+      if (request !== boardAmountRequest) return;
+      boardAmountRequest = null;
+      publishBoardAmounts([]);
+    });
+    return request;
+  }
+
+  function loadBoardAmounts(){
+    if (!boardAmountRequest) readBoardAmounts();
+  }
+
+  window.__helmBoardAmounts = {
+    get: function(id){ return boardAmounts.get(String(id)); },
+    clear: function(){
+      boardAmountRequest = null;
+      publishBoardAmounts([]);
+    },
+    refresh: function(){
+      boardAmountRequest = null;
+      if (boardAmountListeners.size) loadBoardAmounts();
+    },
+    subscribe: function(listener){
+      boardAmountListeners.add(listener);
+      loadBoardAmounts();
+      return function(){ boardAmountListeners.delete(listener); };
+    }
+  };
+
   function todayTW(){ return new Date().toLocaleDateString('en-CA', {timeZone:'Asia/Taipei'}); }
   function daysUntil(dateStr){ var t = todayTW(); return Math.round((new Date(dateStr+'T00:00:00') - new Date(t+'T00:00:00')) / 86400000); }
   function addMonths(dateStr, n){
@@ -248,7 +293,7 @@
     var box = root.querySelector('[data-hi-tcamt]');
     if (!box) return;
     try {
-      TC.tasks = await rpc('helm_issue_amounts_v1', {});
+      TC.tasks = await readBoardAmounts();
       TC.msg = '';
     } catch (e) {
       TC.tasks = [];
@@ -328,6 +373,7 @@
         btn.disabled = true; showMessage('儲存中…');
         try {
           await rpc('helm_issue_set_amount_v1', {p_issue_id: id, p_amount: amt, p_amount_kind: kind === '' ? null : kind});
+          window.__helmBoardAmounts.refresh();
           var it = TC.tasks.find(function(x){ return x.id === id; });
           if (it) { it.amount = amt; it.amount_kind = kind === '' ? null : kind; }
           TC.msg = '';
@@ -770,7 +816,7 @@
   }
 
   var closeInvest = null;
-  window.__helmInvestOpen = function () {
+  window.__helmInvestOpen = function (tab) {
     ensureStyle();
     if (closeInvest) closeInvest();
     var root = document.createElement('div');
@@ -796,6 +842,6 @@
         activate(root, btn.getAttribute('data-hi-tab'));
       });
     });
-    activate(root, location.hash === '#subs' ? 'subs' : 'dash');
+    activate(root, tab === 'recv' ? 'recv' : location.hash === '#subs' ? 'subs' : 'dash');
   };
 })();
