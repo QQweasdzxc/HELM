@@ -36,27 +36,43 @@
     if (!r.ok) { var t = await r.text(); throw new Error('操作失敗（HTTP ' + r.status + '）' + t.slice(0,120)); }
     return r.json();
   }
-  // The board shares one read across its mounted cards, including empty or failed reads.
+  // Mounted cards share the latest read, whether it came from the board or the 應收 tab.
   var boardAmounts = new Map();
   var boardAmountRequest;
   var boardAmountListeners = new Set();
 
-  function loadBoardAmounts(){
-    if (boardAmountRequest) return;
-    var request = boardAmountRequest = rpc('helm_issue_amounts_v1', {}).catch(function(){ return []; });
+  function publishBoardAmounts(rows){
+    boardAmounts = new Map((Array.isArray(rows) ? rows : []).map(function(row){
+      return [String(row.id), Object.assign({}, row)];
+    }));
+    boardAmountListeners.forEach(function(listener){ listener(); });
+  }
+
+  function readBoardAmounts(){
+    var request = boardAmountRequest = rpc('helm_issue_amounts_v1', {});
     request.then(function(rows){
+      if (request === boardAmountRequest) publishBoardAmounts(rows);
+    }, function(){
       if (request !== boardAmountRequest) return;
-      boardAmounts = new Map((Array.isArray(rows) ? rows : []).map(function(row){ return [String(row.id), row]; }));
-      boardAmountListeners.forEach(function(listener){ listener(); });
+      boardAmountRequest = null;
+      publishBoardAmounts([]);
     });
+    return request;
+  }
+
+  function loadBoardAmounts(){
+    if (!boardAmountRequest) readBoardAmounts();
   }
 
   window.__helmBoardAmounts = {
     get: function(id){ return boardAmounts.get(String(id)); },
     clear: function(){
       boardAmountRequest = null;
-      boardAmounts = new Map();
-      boardAmountListeners.forEach(function(listener){ listener(); });
+      publishBoardAmounts([]);
+    },
+    refresh: function(){
+      boardAmountRequest = null;
+      if (boardAmountListeners.size) loadBoardAmounts();
     },
     subscribe: function(listener){
       boardAmountListeners.add(listener);
@@ -277,7 +293,7 @@
     var box = root.querySelector('[data-hi-tcamt]');
     if (!box) return;
     try {
-      TC.tasks = await rpc('helm_issue_amounts_v1', {});
+      TC.tasks = await readBoardAmounts();
       TC.msg = '';
     } catch (e) {
       TC.tasks = [];
@@ -357,9 +373,7 @@
         btn.disabled = true; showMessage('儲存中…');
         try {
           await rpc('helm_issue_set_amount_v1', {p_issue_id: id, p_amount: amt, p_amount_kind: kind === '' ? null : kind});
-          boardAmountRequest = null;
-          if (boardAmountListeners.size) loadBoardAmounts();
-          else boardAmounts = new Map();
+          window.__helmBoardAmounts.refresh();
           var it = TC.tasks.find(function(x){ return x.id === id; });
           if (it) { it.amount = amt; it.amount_kind = kind === '' ? null : kind; }
           TC.msg = '';

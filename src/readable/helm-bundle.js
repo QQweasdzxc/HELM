@@ -15052,6 +15052,7 @@ async function It() {
   return (
     (Dt = _t(t, n)),
     Ot.clear(),
+    window.__helmBoardAmounts?.refresh?.(),
     window.dispatchEvent(
       new CustomEvent(`helm-snapshot-changed`, { detail: { generation: Et } }),
     ),
