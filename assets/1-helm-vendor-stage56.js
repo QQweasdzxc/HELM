@@ -220,7 +220,7 @@
       + '#helm-vendor-overlay .hv-cols-menu{position:absolute;right:0;top:110%;z-index:5;background:#0b2230;border:1px solid rgba(63,217,255,.4);border-radius:8px;padding:10px;display:grid;grid-template-columns:repeat(2,minmax(140px,1fr));gap:4px 12px;box-shadow:0 8px 24px rgba(0,0,0,.5);max-height:60vh;overflow:auto}'
       + '#helm-vendor-overlay .hv-col-opt{font-size:12px;white-space:nowrap}'
       + '#helm-vendor-overlay .hv-meta{display:flex;gap:14px;align-items:baseline;margin-bottom:8px;font-size:13px}'
-      + '#helm-vendor-overlay .hv-note{font-size:11px;opacity:.6}'
+      + '#helm-vendor-overlay .hv-note{font-size:12px;opacity:.6}'
       + '#helm-vendor-overlay .hv-table-wrap{flex:1;overflow:auto;border:1px solid rgba(63,217,255,.25);border-radius:8px}'
       + '#helm-vendor-overlay .hv-table{border-collapse:collapse;width:100%;font-size:13px}'
       + '#helm-vendor-overlay .hv-table th{position:sticky;top:0;background:#0b2230;color:#3fd9ff;text-align:left;padding:8px 10px;border-bottom:1px solid rgba(63,217,255,.35);white-space:nowrap}'
@@ -239,7 +239,16 @@
       + '#hv-form-wrap .hv-fbar button{background:#0b2230;border:1px solid rgba(63,217,255,.5);color:#bfefff;border-radius:6px;padding:8px 18px;cursor:pointer;font-size:13px}'
       + '#hv-form-wrap .hv-fbar [data-hvf-save]{background:rgba(63,217,255,.18)}'
       + '#hv-form-wrap .hv-fstatus{font-size:12px;color:#ff9d5c;flex:1}'
-      + '#hv-form-wrap .hv-fnote{margin-top:10px;font-size:11px;opacity:.6}';
+      + '#hv-form-wrap .hv-fnote{margin-top:10px;font-size:12px;opacity:.6}'
+      + '@media (max-width:760px){'
+      + '#helm-vendor-overlay .hv-close{min-height:44px;display:inline-flex;align-items:center;box-sizing:border-box}'
+      + '#helm-vendor-overlay .hv-filters input[type=search],#helm-vendor-overlay .hv-filters select{min-height:44px;box-sizing:border-box}'
+      + '#helm-vendor-overlay .hv-filters button{min-height:44px;display:inline-flex;align-items:center;box-sizing:border-box}'
+      + '#helm-vendor-overlay .hv-cols summary{min-height:44px;display:inline-flex;align-items:center;box-sizing:border-box}'
+      + '#helm-vendor-overlay .hv-edit{min-height:44px;display:inline-flex;align-items:center;box-sizing:border-box}'
+      + '#hv-form-wrap .hv-fl input,#hv-form-wrap .hv-fl select{min-height:44px;box-sizing:border-box}'
+      + '#hv-form-wrap .hv-fbar button{min-height:44px;display:inline-flex;align-items:center;box-sizing:border-box}'
+      + '}';
     (document.head||document.documentElement).appendChild(st);
   }
 
