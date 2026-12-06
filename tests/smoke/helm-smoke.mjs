@@ -68,7 +68,7 @@ async function open(width, opts = {}) {
     }
     if (p.includes('gas-vendor-bridge')) {
       opts.log?.push({ kind: 'vendor', auth: route.request().headers().authorization });
-      return route.fulfill({ json: { rows: [] }, headers: cors });
+      return route.fulfill({ json: { rows: [{ rowNumber: 2, 公司名稱: '測試公司', 分類: '測試分類' }] }, headers: cors });
     }
     if (p.includes('/auth/v1/user')) json = { id: 'ac5afcc7-f045-41a9-8827-eaf085a04c0d', email: 'tester@example.com', user_metadata: {} };
     else if (p.includes('helm_owner_media_read')) json = { prefix: 'TF', issues: [{ id: 'i1', number: 1, title: '測試任務', status: 'todo', priority: 'medium', labels: [], revision: 1, project_id: 'p1', created_at: '2026-12-01T00:00:00Z' }] };
@@ -145,6 +145,47 @@ await test('廠商清單用主登入刷新，不用舊 session', async () => {
     assert.equal(log.filter((x) => x.kind === 'refresh' && x.token === 'LEGACY').length, 0);
     assert.doesNotMatch(await page.locator('body').innerText(), /登入授權已過期/);
   } finally { await page.close(); }
+});
+await test('廠商清單 Apple HIG：說明文字 ≥12px、手機版點擊區 ≥44px', async () => {
+ {
+   const { page, errors } = await open(1440);
+   try {
+     await openNav(page, /廠商清單/);
+     const note = page.locator('#helm-vendor-overlay .hv-note');
+     await note.waitFor();
+     const fs = await note.evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
+     assert.ok(fs >= 12, 'hv-note font-size ' + fs);
+     assert.deepEqual(errors, []);
+   } finally { await page.close(); }
+ }
+ {
+   const { page, errors } = await open(390);
+   try {
+     await openNav(page, /廠商清單/);
+     await page.locator('#helm-vendor-overlay .hv-note').waitFor();
+     await page.locator('#helm-vendor-overlay .hv-edit').first().waitFor();
+     const targets = [
+       ['#helm-vendor-overlay .hv-head .hv-close', 0],
+       ['#helm-vendor-overlay .hv-filters input[type=search]', 0],
+       ['#helm-vendor-overlay .hv-filters select', 0],
+       ['#helm-vendor-overlay .hv-filters button', 0],
+       ['#helm-vendor-overlay .hv-cols summary', 0],
+       ['#helm-vendor-overlay .hv-edit', 0],
+     ];
+     for (const [sel, idx] of targets) {
+       const h = await page.locator(sel).nth(idx).evaluate((el) => el.getBoundingClientRect().height);
+       assert.ok(h >= 44, sel + ' height ' + h);
+     }
+     await page.locator('#helm-vendor-overlay .hv-edit').first().click();
+     const fnote = page.locator('#hv-form-wrap .hv-fnote');
+     await fnote.waitFor();
+     const ffs = await fnote.evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
+     assert.ok(ffs >= 12, 'hv-fnote font-size ' + ffs);
+     const ih = await page.locator('#hv-form-wrap .hv-fl input').first().evaluate((el) => el.getBoundingClientRect().height);
+     assert.ok(ih >= 44, 'form input height ' + ih);
+     assert.deepEqual(errors, []);
+   } finally { await page.close(); }
+ }
 });
 await test('啟用中的補丁不含舊 session 與私自刷新', async () => {
   const html = await readFile(join(repo, 'index.html'), 'utf8');
