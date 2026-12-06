@@ -614,10 +614,10 @@
     var main = root.querySelector('[data-hi-main]');
     status.textContent = '讀取中…';
     main.innerHTML = '<p class="hi-status">讀取中…</p>';
-    var pos = [], recv = [], subs = [], err = '';
+    var pos = [], recv = [], subs = [], err = '', subsError = '';
     try { pos = await q('investment_current_positions_view?select=symbol,name,market,quantity,invested_cost,realized_pnl,currency,position_status'); } catch (e) { err = e.message; }
     try { recv = await q('investment_receivables?select=amount,currency,status'); } catch (e) { err = err || e.message; }
-    try { subs = await q('investment_subscriptions?select=id,active,next_renewal_on'); } catch (e) {}
+    try { subs = await q('investment_subscriptions?select=id,active,next_renewal_on'); } catch (e) { subsError = '訂閱服務：' + e.message; }
     var cur = pos.filter(function(p){ return p.position_status === 'current' && Number(p.quantity) > 0; });
     var sum = {}; cur.forEach(function(p){ var c = p.currency || '?'; sum[c] = (sum[c]||0) + Number(p.invested_cost||0); });
     var realized = {}; pos.forEach(function(p){ var c = p.currency || '?'; realized[c] = (realized[c]||0) + Number(p.realized_pnl||0); });
@@ -626,29 +626,40 @@
     var act = subs.filter(function(x){ return x.active; });
     var expired = act.filter(function(x){ return daysUntil(x.next_renewal_on) < 0; }).length;
     var soon = act.filter(function(x){ var d = daysUntil(x.next_renewal_on); return d >= 0 && d <= 30; }).length;
+    var subsSummary = subsError ? '<b>暫時無法取得</b>' :
+      '<b>' + act.length + ' 個訂閱中</b><span>' + (expired ? expired + ' 個已過期 · ' : '') + soon + ' 個 30 天內到期</span>';
     main.innerHTML =
       '<div class="hi-note">金銀島總覽 · 點色塊進入對應區塊</div>' +
       '<div class="hi-dash">' +
         '<button type="button" class="hi-block hi-b-invest" data-hi-go="invest"><small>投資</small><b>' + cur.length + ' 檔在手</b><span>投入成本 ' + esc(moneyByCurrency(sum)) + '<br>已實現損益 ' + esc(moneyByCurrency(realized)) + '</span><em>查看持股 ›</em></button>' +
         '<button type="button" class="hi-block hi-b-recv" data-hi-go="recv"><small>應收款</small><b>' + pend.length + ' 筆待收</b><span>' + esc(moneyByCurrency(pendSum)) + '</span><em>查看待收 ›</em></button>' +
-        '<button type="button" class="hi-block hi-b-subs" data-hi-go="subs"><small>訂閱服務</small><b>' + act.length + ' 個訂閱中</b><span>' + (expired ? expired + ' 個已過期 · ' : '') + soon + ' 個 30 天內到期</span><em>查看訂閱 ›</em></button>' +
+        '<button type="button" class="hi-block hi-b-subs" data-hi-go="subs"><small>訂閱服務</small>' + subsSummary + '<em>查看訂閱 ›</em></button>' +
       '</div>';
-    status.textContent = err || ('已更新 · ' + new Date().toLocaleTimeString('zh-TW', {hour:'2-digit', minute:'2-digit'}));
+    status.textContent = [err, subsError].filter(Boolean).join(' · ') || ('已更新 · ' + new Date().toLocaleTimeString('zh-TW', {hour:'2-digit', minute:'2-digit'}));
     main.querySelector('[data-hi-go=invest]').addEventListener('click', function(){ activate(root, 'overview'); });
     main.querySelector('[data-hi-go=recv]').addEventListener('click', function(){ activate(root, 'overview', 'hi-recv'); });
     main.querySelector('[data-hi-go=subs]').addEventListener('click', function(){ activate(root, 'subs'); });
   }
 
+  var closeInvest = null;
   window.__helmInvestOpen = function () {
     ensureStyle();
-    var old = document.getElementById('helm-invest-overlay');
-    if (old) old.remove();
+    if (closeInvest) closeInvest();
     var root = document.createElement('div');
     root.id = 'helm-invest-overlay';
     root.innerHTML = '<div class="hi-head"><button type="button" class="hi-close" data-hi-back>← 返回</button><h2>金銀島 · 投資與應收</h2><span class="hi-status" data-hi-status></span><button type="button" class="hi-close" data-hi-close>✕ 關閉</button></div><div class="hi-tabs"><button type="button" data-hi-tab="dash" class="on">總覽</button><button type="button" data-hi-tab="overview">投資總覽</button><button type="button" data-hi-tab="subs">訂閱與現額</button><button type="button" data-hi-tab="watch">關注</button></div><div data-hi-main></div>';
     document.body.appendChild(root);
     var undock = dockInvest(root);
-    var closeAll = function(){ undock(); root.remove(); };
+    var closeOnNav = function(e){
+      if (window.innerWidth >= 901 && e.target.closest && e.target.closest('aside.tf-nav')) closeAll();
+    };
+    var closeAll = closeInvest = function(){
+      document.removeEventListener('click', closeOnNav, true);
+      undock();
+      root.remove();
+      closeInvest = null;
+    };
+    document.addEventListener('click', closeOnNav, true);
     root.querySelector('[data-hi-close]').addEventListener('click', closeAll);
     root.querySelector('[data-hi-back]').addEventListener('click', closeAll);
     root.addEventListener('keydown', function(e){ if (e.key === 'Escape') closeAll(); });

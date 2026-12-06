@@ -273,16 +273,25 @@
     return function(){ window.removeEventListener('resize', apply); if (ro) ro.disconnect(); };
   }
 
+  var closeVendor = null;
   window.__helmVendorOpen = function () {
     ensureStyle();
-    var old = document.getElementById('helm-vendor-overlay');
-    if (old) old.remove();
+    if (closeVendor) closeVendor();
     var root = document.createElement('div');
     root.id = 'helm-vendor-overlay';
     root.innerHTML = '<div class="hv-head"><button type="button" class="hv-close" data-hv-back>← 返回</button><h2>廠商清單</h2><span class="hv-status" data-hv-status></span><button type="button" class="hv-close" data-hv-close>✕ 關閉</button></div><div data-hv-main></div>';
     document.body.appendChild(root);
     var undock = dockOverlay(root);
-    var closeAll = function(){ undock(); root.remove(); };
+    var closeOnNav = function(e){
+      if (window.innerWidth >= 901 && e.target.closest && e.target.closest('aside.tf-nav')) closeAll();
+    };
+    var closeAll = closeVendor = function(){
+      document.removeEventListener('click', closeOnNav, true);
+      undock();
+      root.remove();
+      closeVendor = null;
+    };
+    document.addEventListener('click', closeOnNav, true);
     root.querySelector('[data-hv-close]').addEventListener('click', closeAll);
     root.querySelector('[data-hv-back]').addEventListener('click', closeAll);
     root.addEventListener('click', function(e){
