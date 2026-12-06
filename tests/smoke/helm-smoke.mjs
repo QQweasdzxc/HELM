@@ -79,6 +79,7 @@ async function open(width, opts = {}) {
     else if (p.includes('display_config')) json = { workspace_id: 'ws', projects: [{ id: 'p1', title: '測試專案' }], statuses: [{ key: 'todo', name: '待辦', category: 'todo' }, { key: 'done', name: '完成', category: 'done' }] };
     else if (p.includes('investment_current_positions_view')) json = [{ symbol: '2330', name: '台積電', market: 'TWSE', asset_type: 'stock', quantity: 100, avg_cost: 500, invested_cost: 50000, realized_pnl: 1200, currency: 'TWD', position_status: 'current' }];
     else if (p.includes('investment_receivables')) json = [{ amount: 12000, currency: 'TWD', counterparty: '測試對象', reason: '代墊測試', occurred_on: '2026-12-01', status: 'pending', task_ref: null, note: '' }];
+    else if (p.includes('investment_subscriptions') && opts.failSubscriptions) return route.fulfill({ status: 500, json: {}, headers: cors });
     else if (p.includes('investment_subscriptions')) json = [{ id: 's1', name: '測試訂閱', category: '', amount: 390, currency: 'TWD', cycle: 'monthly', next_renewal_on: '2026-12-20', active: true, pay_method: 'cash', gift_card_id: null, owner: '我', note: '' }];
     else if (p.includes('investment_gift_card')) json = [];
     else if (p.includes('stock-quotes')) json = { rows: [] };
@@ -270,6 +271,18 @@ await test('金銀島總覽：三色塊著陸並可進入對應區塊', async ()
     assert.deepEqual(errors, []);
   } finally { await page.close(); }
 });
+await test('金銀島總覽：訂閱服務讀取失敗時顯示暫時無法取得', async () => {
+  const { page, errors } = await open(1440, { failSubscriptions: true });
+  try {
+    await openNav(page, /金銀島/);
+    const block = page.locator('#helm-invest-overlay .hi-b-subs');
+    assert.match(await block.innerText(), /暫時無法取得/);
+    assert.doesNotMatch(await block.innerText(), /個訂閱中|天內到期/);
+    assert.match(await page.locator('[data-hi-status]').innerText(), /訂閱服務.*HTTP 500/);
+    assert.match(await page.locator('.hi-b-invest').innerText(), /1 檔在手/);
+    assert.deepEqual(errors, []);
+  } finally { await page.close(); }
+});
 await test('蓋版停靠：桌面保留頂欄與左側導航，手機維持全螢幕', async () => {
   {
     const { page, errors } = await open(1440);
@@ -285,11 +298,21 @@ await test('蓋版停靠：桌面保留頂欄與左側導航，手機維持全�
       assert.ok(r.navVisible, 'sidebar visible');
       assert.ok(Math.abs(r.oLeft - r.navRight) <= 2, 'overlay left ' + r.oLeft + ' vs nav right ' + r.navRight);
       assert.ok(Math.abs(r.oTop - r.tbBottom) <= 2, 'overlay top ' + r.oTop + ' vs topbar bottom ' + r.tbBottom);
-      await page.locator('#helm-vendor-overlay [data-hv-close]').click();
       await openNav(page, /金銀島/);
+      await page.locator('#helm-vendor-overlay').waitFor({ state: 'hidden' });
       await page.locator('#helm-invest-overlay').waitFor();
       const l = await page.evaluate(() => document.getElementById('helm-invest-overlay').getBoundingClientRect().left);
       assert.ok(l > 0, 'invest overlay docked, left ' + l);
+      await goVoyage(page);
+      await page.locator('#helm-invest-overlay').waitFor({ state: 'hidden' });
+      const receivables = page.getByText('＄　應收連結');
+      for (let i = 0; i < 2; i++) {
+        await page.evaluate(() => window.__helmReceivablesOpen());
+        await receivables.waitFor();
+        await openNav(page, /廠商清單/);
+        await receivables.waitFor({ state: 'hidden' });
+        await page.locator('#helm-vendor-overlay [data-hv-close]').click();
+      }
       assert.deepEqual(errors, []);
     } finally { await page.close(); }
   }
