@@ -7,8 +7,8 @@
 
   function userKey(){
     try {
-      var s = JSON.parse(localStorage.getItem('zhuge_ai_os_session_v1') || '{}');
-      var id = s.user_uuid || s.uuid || 'anon';
+      var g = JSON.parse(localStorage.getItem('zhuge_ai_os_google_auth_session_v1') || 'null');
+      var id = JSON.parse(atob(g.access_token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).sub || 'anon';
       return 'helm.shortcuts.v1:' + id;
     } catch (e) { return 'helm.shortcuts.v1:anon'; }
   }
