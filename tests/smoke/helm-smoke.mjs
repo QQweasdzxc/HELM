@@ -28,10 +28,12 @@ async function open(width, opts = {}) {
   page.setDefaultTimeout(8000);
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
-  await page.addInitScript(() => {
-    const payload = btoa(JSON.stringify({ sub: 'ac5afcc7-f045-41a9-8827-eaf085a04c0d', session_id: 'mock-session', exp: 2147483647 }));
-    localStorage.setItem('zhuge_ai_os_google_auth_session_v1', JSON.stringify({ refresh_token: 'r', access_token: `mock.${payload}.mock` }));
-  });
+  if (!opts.loggedOut) {
+    await page.addInitScript(() => {
+      const payload = btoa(JSON.stringify({ sub: 'ac5afcc7-f045-41a9-8827-eaf085a04c0d', session_id: 'mock-session', exp: 2147483647 }));
+      localStorage.setItem('zhuge_ai_os_google_auth_session_v1', JSON.stringify({ refresh_token: 'r', access_token: `mock.${payload}.mock` }));
+    });
+  }
   if (opts.spyLegacy) {
     await page.addInitScript(() => {
       window.__legacyTouched = [];
@@ -78,7 +80,7 @@ async function open(width, opts = {}) {
     return route.fulfill({ json, headers: cors });
   });
   await page.goto(origin);
-  await page.getByText('測試任務').first().waitFor();
+  if (!opts.loggedOut) await page.getByText('測試任務').first().waitFor();
   return { page, errors };
 }
 
@@ -182,6 +184,19 @@ await test('ECP 提醒：請假不算未關聯，出差仍提醒', async () => {
     assert.match(text, /1 筆工時/);
     assert.match(text, /12\/02 出差-台中/);
     assert.doesNotMatch(text, /請假|12\/07/);
+  } finally { await page.close(); }
+});
+await test('AI 摘要浮鈕：未登入不顯示、登入後顯示', async () => {
+  const loggedOut = await open(1440, { loggedOut: true });
+  try {
+    await loggedOut.page.locator('text=使用 Google 登入').first().waitFor({ timeout: 15000 });
+    await loggedOut.page.waitForTimeout(3000);
+    assert.equal(await loggedOut.page.locator('#helm-ai-summary-btn').count(), 0, 'logged out must hide the fab');
+  } finally { await loggedOut.page.close(); }
+  const { page } = await open(1440);
+  try {
+    await page.locator('#helm-ai-summary-btn').waitFor({ timeout: 15000 });
+    assert.match(await page.locator('#helm-ai-summary-btn').innerText(), /AI 摘要/);
   } finally { await page.close(); }
 });
 await browser.close();
