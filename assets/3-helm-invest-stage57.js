@@ -1,4 +1,5 @@
-/* HELM native 金銀島 (stage54). 投資總覽 read-only + 訂閱與現額 + 關注 (watchlist, per-user RLS).
+/* HELM native 金銀島 (stage54). stage93: 總覽三色塊 dashboard（紫投資/黃應收款/綠訂閱）為預設著陸；蓋版在桌面版停靠頂欄與左側導航旁，不再蓋住整個畫面（手機版維持全螢幕）。
+   Original stage54 note: 投資總覽 read-only + 訂閱與現額 + 關注 (watchlist, per-user RLS).
    Exposes window.__helmInvestOpen(). stage57 adds free delayed quotes (edge function) on 投資總覽 + 關注. */
 (function () {
   if (window.__helmInvest) return; window.__helmInvest = 1;
@@ -53,6 +54,8 @@
       '</tbody></table></div>';
   }
   function tds(vals){ return '<tr>'+vals.map(function(v){ return '<td>'+v+'</td>'; }).join('')+'</tr>'; }
+  function moneyByCurrency(map){ var ks = Object.keys(map); if (!ks.length) return '—'; return ks.map(function(k){ return fmt(map[k],0)+' '+k; }).join(' · '); }
+  var COLL = {received:1, collected:1, '已收':1};
 
   /* ---- 延遲行情 (stage57): free quotes via stock-quotes edge function; TW official delayed / US ~15 min ---- */
   function quoteParam(symbol, market){
@@ -216,7 +219,7 @@
       '</div>'+
       '<div data-hi-quotes></div>'+
       '<h3>持股（在手）</h3>'+ table(['名稱','股數','平均成本','投入成本','已實現損益'], holdRows)+
-      '<h3>應收款</h3>'+ table(['對象／事由','金額','日期','狀態','關聯任務'], recvRows)+
+      '<h3 id="hi-recv">應收款</h3>'+ table(['對象／事由','金額','日期','狀態','關聯任務'], recvRows)+
       '<h3>最近交易（20 筆）</h3>'+ table(['日期','類型','名稱','股數','價格','淨額'], txRows);
     loadQuotesBox(root, cur);
   }
@@ -469,7 +472,19 @@
       + '#helm-invest-overlay .sz-warn{color:#f5a623}'
       + '#helm-invest-overlay .sz-card-acts{display:flex;gap:6px;margin-top:8px}'
       + '#helm-invest-overlay .sz-ledger{margin-top:8px}'
-      + '#helm-invest-overlay .sz-card-acts input{width:110px;background:#04121a;border:1px solid rgba(63,217,255,.35);color:#cfeef7;border-radius:6px;padding:6px 8px;font-size:13px}';
+      + '#helm-invest-overlay .sz-card-acts input{width:110px;background:#04121a;border:1px solid rgba(63,217,255,.35);color:#cfeef7;border-radius:6px;padding:6px 8px;font-size:13px}'
+      + '#helm-invest-overlay .hi-dash{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px;margin-top:6px}'
+      + '#helm-invest-overlay .hi-block{display:block;text-align:left;border-radius:14px;padding:18px;cursor:pointer;border:1px solid;min-height:44px;font-family:inherit;width:100%}'
+      + '#helm-invest-overlay .hi-block small{display:block;font-size:12px;opacity:.8;margin-bottom:6px;letter-spacing:.08em}'
+      + '#helm-invest-overlay .hi-block b{display:block;font-size:20px;margin-bottom:4px}'
+      + '#helm-invest-overlay .hi-block span{display:block;font-size:13px;opacity:.85;line-height:1.6}'
+      + '#helm-invest-overlay .hi-block em{display:block;font-style:normal;font-size:12px;margin-top:10px;opacity:.9}'
+      + '#helm-invest-overlay .hi-b-invest{background:rgba(139,92,246,.14);border-color:#8b5cf6;color:#4c348f}'
+      + '#helm-invest-overlay .hi-b-invest b{color:#6d28d9}'
+      + '#helm-invest-overlay .hi-b-recv{background:rgba(245,166,35,.14);border-color:#d48806;color:#6e4a08}'
+      + '#helm-invest-overlay .hi-b-recv b{color:#b45309}'
+      + '#helm-invest-overlay .hi-b-subs{background:rgba(61,220,132,.14);border-color:#16a34a;color:#14532d}'
+      + '#helm-invest-overlay .hi-b-subs b{color:#15803d}';
     (document.head||document.documentElement).appendChild(st);
   }
 
@@ -558,23 +573,91 @@
     });
   }
 
+  /* stage93: dock the overlay next to the top bar and left navigation on desktop (>=901px).
+     Mobile keeps the previous full-screen behaviour. */
+  function dockInvest(root){
+    var apply = function(){
+      var top = 0, left = 0;
+      if (window.innerWidth >= 901) {
+        var tb = document.querySelector('.helm-topbar');
+        var nav = document.querySelector('aside.tf-nav');
+        var nr = nav ? nav.getBoundingClientRect() : null;
+        var navOn = !!(nav && nr && nr.width > 0 && nr.left >= 0 && nr.right > 0 && getComputedStyle(nav).display !== 'none');
+        if (navOn) left = Math.round(nr.right);
+        top = tb ? Math.round(tb.getBoundingClientRect().bottom) : 48;
+      }
+      root.style.top = top + 'px'; root.style.left = left + 'px'; root.style.right = '0'; root.style.bottom = '0';
+    };
+    apply();
+    window.addEventListener('resize', apply);
+    var ro = null, navEl = document.querySelector('aside.tf-nav');
+    if (window.ResizeObserver && navEl) { ro = new ResizeObserver(apply); ro.observe(navEl); }
+    return function(){ window.removeEventListener('resize', apply); if (ro) ro.disconnect(); };
+  }
+
+  function openTab(root, tb, anchor){
+    if (tb === 'subs') { loadSubs(root); return; }
+    if (tb === 'watch') { loadWatch(root); return; }
+    if (tb === 'dash') { loadDash(root); return; }
+    Promise.resolve(load(root)).then(function(){
+      if (anchor) { var el = root.querySelector('#' + anchor); if (el) el.scrollIntoView({block:'start'}); }
+    });
+  }
+  function activate(root, tb, anchor){
+    Array.prototype.forEach.call(root.querySelectorAll('[data-hi-tab]'), function(b){ b.classList.toggle('on', b.getAttribute('data-hi-tab') === tb); });
+    openTab(root, tb, anchor);
+  }
+
+  /* stage93: 總覽 dashboard with the three colour blocks (purple 投資 / amber 應收款 / green 訂閱服務). */
+  async function loadDash(root){
+    var status = root.querySelector('[data-hi-status]');
+    var main = root.querySelector('[data-hi-main]');
+    status.textContent = '讀取中…';
+    main.innerHTML = '<p class="hi-status">讀取中…</p>';
+    var pos = [], recv = [], subs = [], err = '';
+    try { pos = await q('investment_current_positions_view?select=symbol,name,market,quantity,invested_cost,realized_pnl,currency,position_status'); } catch (e) { err = e.message; }
+    try { recv = await q('investment_receivables?select=amount,currency,status'); } catch (e) { err = err || e.message; }
+    try { subs = await q('investment_subscriptions?select=id,active,next_renewal_on'); } catch (e) {}
+    var cur = pos.filter(function(p){ return p.position_status === 'current' && Number(p.quantity) > 0; });
+    var sum = {}; cur.forEach(function(p){ var c = p.currency || '?'; sum[c] = (sum[c]||0) + Number(p.invested_cost||0); });
+    var realized = {}; pos.forEach(function(p){ var c = p.currency || '?'; realized[c] = (realized[c]||0) + Number(p.realized_pnl||0); });
+    var pend = recv.filter(function(r){ return !COLL[String(r.status||'').toLowerCase()] && !COLL[r.status]; });
+    var pendSum = {}; pend.forEach(function(r){ var c = r.currency || 'TWD'; pendSum[c] = (pendSum[c]||0) + Number(r.amount||0); });
+    var act = subs.filter(function(x){ return x.active; });
+    var expired = act.filter(function(x){ return daysUntil(x.next_renewal_on) < 0; }).length;
+    var soon = act.filter(function(x){ var d = daysUntil(x.next_renewal_on); return d >= 0 && d <= 30; }).length;
+    main.innerHTML =
+      '<div class="hi-note">金銀島總覽 · 點色塊進入對應區塊</div>' +
+      '<div class="hi-dash">' +
+        '<button type="button" class="hi-block hi-b-invest" data-hi-go="invest"><small>投資</small><b>' + cur.length + ' 檔在手</b><span>投入成本 ' + esc(moneyByCurrency(sum)) + '<br>已實現損益 ' + esc(moneyByCurrency(realized)) + '</span><em>查看持股 ›</em></button>' +
+        '<button type="button" class="hi-block hi-b-recv" data-hi-go="recv"><small>應收款</small><b>' + pend.length + ' 筆待收</b><span>' + esc(moneyByCurrency(pendSum)) + '</span><em>查看待收 ›</em></button>' +
+        '<button type="button" class="hi-block hi-b-subs" data-hi-go="subs"><small>訂閱服務</small><b>' + act.length + ' 個訂閱中</b><span>' + (expired ? expired + ' 個已過期 · ' : '') + soon + ' 個 30 天內到期</span><em>查看訂閱 ›</em></button>' +
+      '</div>';
+    status.textContent = err || ('已更新 · ' + new Date().toLocaleTimeString('zh-TW', {hour:'2-digit', minute:'2-digit'}));
+    main.querySelector('[data-hi-go=invest]').addEventListener('click', function(){ activate(root, 'overview'); });
+    main.querySelector('[data-hi-go=recv]').addEventListener('click', function(){ activate(root, 'overview', 'hi-recv'); });
+    main.querySelector('[data-hi-go=subs]').addEventListener('click', function(){ activate(root, 'subs'); });
+  }
+
   window.__helmInvestOpen = function () {
     ensureStyle();
     var old = document.getElementById('helm-invest-overlay');
     if (old) old.remove();
     var root = document.createElement('div');
     root.id = 'helm-invest-overlay';
-    root.innerHTML = '<div class="hi-head"><button type="button" class="hi-close" data-hi-back>← 返回</button><h2>金銀島 · 投資與應收</h2><span class="hi-status" data-hi-status></span><button type="button" class="hi-close" data-hi-close>✕ 關閉</button></div><div class="hi-tabs"><button type="button" data-hi-tab="overview" class="on">投資總覽</button><button type="button" data-hi-tab="subs">訂閱與現額</button><button type="button" data-hi-tab="watch">關注</button></div><div data-hi-main></div>';
+    root.innerHTML = '<div class="hi-head"><button type="button" class="hi-close" data-hi-back>← 返回</button><h2>金銀島 · 投資與應收</h2><span class="hi-status" data-hi-status></span><button type="button" class="hi-close" data-hi-close>✕ 關閉</button></div><div class="hi-tabs"><button type="button" data-hi-tab="dash" class="on">總覽</button><button type="button" data-hi-tab="overview">投資總覽</button><button type="button" data-hi-tab="subs">訂閱與現額</button><button type="button" data-hi-tab="watch">關注</button></div><div data-hi-main></div>';
     document.body.appendChild(root);
-    root.querySelector('[data-hi-close]').addEventListener('click', function(){ root.remove(); });
-    root.querySelector('[data-hi-back]').addEventListener('click', function(){ root.remove(); });
-    root.addEventListener('keydown', function(e){ if (e.key === 'Escape') root.remove(); });
+    var undock = dockInvest(root);
+    var closeAll = function(){ undock(); root.remove(); };
+    root.querySelector('[data-hi-close]').addEventListener('click', closeAll);
+    root.querySelector('[data-hi-back]').addEventListener('click', closeAll);
+    root.addEventListener('keydown', function(e){ if (e.key === 'Escape') closeAll(); });
     Array.prototype.forEach.call(root.querySelectorAll('[data-hi-tab]'), function(btn){
       btn.addEventListener('click', function(){
         Array.prototype.forEach.call(root.querySelectorAll('[data-hi-tab]'), function(b){ b.classList.toggle('on', b===btn); });
-        var tb = btn.getAttribute('data-hi-tab'); if (tb === 'subs') loadSubs(root); else if (tb === 'watch') loadWatch(root); else load(root);
+        openTab(root, btn.getAttribute('data-hi-tab'));
       });
     });
-    if (location.hash === '#subs') { root.querySelector('[data-hi-tab=subs]').click(); } else { load(root); }
+    if (location.hash === '#subs') { root.querySelector('[data-hi-tab=subs]').click(); } else { openTab(root, 'dash'); }
   };
 })();

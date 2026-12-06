@@ -125,6 +125,28 @@
     });
   }
 
+  /* stage93: dock the overlay next to the top bar and left navigation on desktop (>=901px). Mobile keeps full-screen. */
+  function dockOverlay(root){
+    var apply = function(){
+      var top = 0, left = 0;
+      if (window.innerWidth >= 901) {
+        var tb = document.querySelector('.helm-topbar');
+        var nav = document.querySelector('aside.tf-nav');
+        var nr = nav ? nav.getBoundingClientRect() : null;
+        var navOn = !!(nav && nr && nr.width > 0 && nr.left >= 0 && nr.right > 0 && getComputedStyle(nav).display !== 'none');
+        if (navOn) left = Math.round(nr.right);
+        top = tb ? Math.round(tb.getBoundingClientRect().bottom) : 48;
+      }
+      root.style.top = top + 'px'; root.style.left = left + 'px'; root.style.right = '0'; root.style.bottom = '0';
+    };
+    apply();
+    window.addEventListener('resize', apply);
+    var ro = null, navEl = document.querySelector('aside.tf-nav');
+    if (window.ResizeObserver && navEl) { ro = new ResizeObserver(apply); ro.observe(navEl); }
+    return function(){ window.removeEventListener('resize', apply); if (ro) ro.disconnect(); };
+  }
+
+  var undockRecv = null;
   window.__helmReceivablesOpen = function () {
     if (overlay) { overlay.style.display = 'flex'; loadTasks().catch(function(err){ setMsg(err.message, true); }); return; }
     overlay = document.createElement('div');
@@ -144,6 +166,7 @@
     overlay.addEventListener('click', function (e) { if (e.target === overlay) overlay.style.display = 'none'; });
     document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && overlay) overlay.style.display = 'none'; });
     document.body.appendChild(overlay);
+    undockRecv = dockOverlay(overlay);
     loadTasks().catch(function(err){ setMsg(err.message, true); });
   };
 })();
