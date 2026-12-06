@@ -36,6 +36,35 @@
     if (!r.ok) { var t = await r.text(); throw new Error('操作失敗（HTTP ' + r.status + '）' + t.slice(0,120)); }
     return r.json();
   }
+  // The board shares one read across its mounted cards, including empty or failed reads.
+  var boardAmounts = new Map();
+  var boardAmountRequest;
+  var boardAmountListeners = new Set();
+
+  function loadBoardAmounts(){
+    if (boardAmountRequest) return;
+    var request = boardAmountRequest = rpc('helm_issue_amounts_v1', {}).catch(function(){ return []; });
+    request.then(function(rows){
+      if (request !== boardAmountRequest) return;
+      boardAmounts = new Map((Array.isArray(rows) ? rows : []).map(function(row){ return [String(row.id), row]; }));
+      boardAmountListeners.forEach(function(listener){ listener(); });
+    });
+  }
+
+  window.__helmBoardAmounts = {
+    get: function(id){ return boardAmounts.get(String(id)); },
+    clear: function(){
+      boardAmountRequest = null;
+      boardAmounts = new Map();
+      boardAmountListeners.forEach(function(listener){ listener(); });
+    },
+    subscribe: function(listener){
+      boardAmountListeners.add(listener);
+      loadBoardAmounts();
+      return function(){ boardAmountListeners.delete(listener); };
+    }
+  };
+
   function todayTW(){ return new Date().toLocaleDateString('en-CA', {timeZone:'Asia/Taipei'}); }
   function daysUntil(dateStr){ var t = todayTW(); return Math.round((new Date(dateStr+'T00:00:00') - new Date(t+'T00:00:00')) / 86400000); }
   function addMonths(dateStr, n){
@@ -328,6 +357,9 @@
         btn.disabled = true; showMessage('儲存中…');
         try {
           await rpc('helm_issue_set_amount_v1', {p_issue_id: id, p_amount: amt, p_amount_kind: kind === '' ? null : kind});
+          boardAmountRequest = null;
+          if (boardAmountListeners.size) loadBoardAmounts();
+          else boardAmounts = new Map();
           var it = TC.tasks.find(function(x){ return x.id === id; });
           if (it) { it.amount = amt; it.amount_kind = kind === '' ? null : kind; }
           TC.msg = '';
@@ -770,7 +802,7 @@
   }
 
   var closeInvest = null;
-  window.__helmInvestOpen = function () {
+  window.__helmInvestOpen = function (tab) {
     ensureStyle();
     if (closeInvest) closeInvest();
     var root = document.createElement('div');
@@ -796,6 +828,6 @@
         activate(root, btn.getAttribute('data-hi-tab'));
       });
     });
-    activate(root, location.hash === '#subs' ? 'subs' : 'dash');
+    activate(root, tab === 'recv' ? 'recv' : location.hash === '#subs' ? 'subs' : 'dash');
   };
 })();

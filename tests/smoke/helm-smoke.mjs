@@ -71,6 +71,11 @@ async function open(width, opts = {}) {
       if (opts.failFirstTaskSave && opts.log.filter((x) => x.kind === 'tcset').length === 1) {
         return route.fulfill({ status: 500, json: {}, headers: cors });
       }
+      if (opts.taskAmounts) {
+        const { p_issue_id, p_amount, p_amount_kind } = route.request().postDataJSON();
+        const row = opts.taskAmounts.find(({ id }) => id === p_issue_id);
+        if (row) Object.assign(row, { amount: p_amount, amount_kind: p_amount_kind });
+      }
       return route.fulfill({ json: {}, headers: cors });
     }
     if (p.includes('gas-vendor-bridge')) {
@@ -78,7 +83,7 @@ async function open(width, opts = {}) {
       return route.fulfill({ json: { rows: [{ rowNumber: 2, 公司名稱: '測試公司', 分類: '測試分類' }] }, headers: cors });
     }
     if (p.includes('/auth/v1/user')) json = { id: 'ac5afcc7-f045-41a9-8827-eaf085a04c0d', email: 'tester@example.com', user_metadata: {} };
-    else if (p.includes('helm_owner_media_read')) json = { prefix: 'TF', issues: [{ id: 'i1', number: 1, title: '測試任務', status: 'todo', priority: 'medium', labels: [], revision: 1, project_id: 'p1', created_at: '2026-12-01T00:00:00Z' }] };
+    else if (p.includes('helm_owner_media_read')) json = { prefix: 'TF', issues: opts.issues ?? [{ id: 'i1', number: 1, title: '測試任務', status: 'todo', priority: 'medium', labels: [], revision: 1, project_id: 'p1', created_at: '2026-12-01T00:00:00Z' }] };
     else if (p.includes('work_entries')) json = [
       { work_date: '2026-12-07', title: '請假', ecp_task_name_snapshot: '', event_type: 'LEAVE', user_uuid: 'ac5afcc7-f045-41a9-8827-eaf085a04c0d', started_at: '2026-12-07T09:00:00Z' },
       { work_date: '2026-12-02', title: '出差-台中 與智勝討論文字雲', ecp_task_name_snapshot: '', event_type: 'WORK', user_uuid: 'ac5afcc7-f045-41a9-8827-eaf085a04c0d', started_at: '2026-12-02T09:00:00Z' },
@@ -90,18 +95,25 @@ async function open(width, opts = {}) {
     else if (p.includes('investment_subscriptions')) json = [{ id: 's1', name: '測試訂閱', category: '', amount: 390, currency: 'TWD', cycle: 'monthly', next_renewal_on: '2026-12-20', active: true, pay_method: 'cash', gift_card_id: null, owner: '我', note: '' }];
     else if (p.includes('investment_gift_card')) json = [];
     else if (p.includes('stock-quotes')) json = { rows: [] };
-    else if (p.includes('helm_issue_amounts_v1') && opts.failTaskAmounts) return route.fulfill({ status: 500, json: {}, headers: cors });
-    else if (p.includes('helm_issue_amounts_v1')) json = [{ id: 'i1', number: 1, title: '測試任務', status: 'todo', project_title: '測試專案', amount: 5000, amount_kind: '代墊' }];
+    else if (p.includes('helm_issue_amounts_v1')) {
+      opts.log?.push({ kind: 'taskAmounts' });
+      if (opts.failTaskAmounts) return route.fulfill({ status: 500, json: {}, headers: cors });
+      json = opts.taskAmounts ?? [{ id: 'i1', number: 1, title: '測試任務', status: 'todo', project_title: '測試專案', amount: 5000, amount_kind: '代墊' }];
+    }
     else if (p.includes('transactions')) json = [];
     return route.fulfill({ json, headers: cors });
   });
+  const boardAmounts = opts.waitForBoardAmounts
+    ? page.waitForResponse((response) => response.url().endsWith('/rpc/helm_issue_amounts_v1'))
+    : null;
   await page.goto(origin);
+  if (boardAmounts) await (await boardAmounts).finished();
   if (!opts.loggedOut) await page.getByText('測試任務').first().waitFor();
   return { page, errors };
 }
 
 async function openNav(page, name) {
-  const item = page.getByRole('button', { name }).first();
+  const item = page.locator('aside.tf-nav').getByRole('button', { name }).first();
   if (!(await item.isVisible())) await page.locator('button', { hasText: '☰' }).first().click();
   await item.click();
 }
@@ -256,6 +268,73 @@ await test('AI 摘要浮鈕：未登入不顯示、登入後顯示', async () =>
     assert.match(await page.locator('#helm-ai-summary-btn').innerText(), /AI 摘要/);
   } finally { await page.close(); }
 });
+await test('看板金額標章：共用讀取、手機版單行、開啟應收且不開啟任務', async () => {
+  const log = [];
+  const issues = Array.from({ length: 6 }, (_, index) => ({
+    id: `i${index + 1}`, number: index + 1, title: `測試任務 ${index + 1}`,
+    status: 'todo', priority: 'medium', labels: [], revision: 1, project_id: 'p1',
+    created_at: '2026-12-01T00:00:00Z',
+  }));
+  const taskAmounts = [
+    { id: 'i1', amount: '1200', amount_kind: '應收' },
+    { id: 'i2', amount: 0, amount_kind: '應收' },
+    { id: 'i3', amount: null, amount_kind: '應收' },
+    { id: 'i5', amount: 2500.5, amount_kind: '應付', currency: 'USD' },
+    { id: 'i6', amount: 500, amount_kind: '代墊' },
+  ];
+  const { page, errors } = await open(390, { issues, taskAmounts, log });
+  try {
+    const cards = page.locator('.board .task-card');
+    const card = cards.and(page.locator('[data-task-id="i1"]'));
+    const badge = card.getByRole('button', { name: '應收 1,200，開啟金銀島應收' });
+    await badge.waitFor();
+    assert.equal(await badge.innerText(), '應收 1,200');
+    assert.equal(await cards.count(), 6);
+    assert.equal(await cards.locator('.helm-issue-amount-badge').count(), 3);
+    for (const id of ['i2', 'i3', 'i4']) {
+      assert.equal(await cards.and(page.locator(`[data-task-id="${id}"]`)).locator('.helm-issue-amount-badge').count(), 0);
+    }
+    assert.equal(await cards.locator('[data-kind="應付"]').innerText(), '應付 USD 2,500.5');
+    assert.equal(await cards.locator('[data-kind="代墊"]').innerText(), '代墊 500');
+    assert.equal(log.filter((entry) => entry.kind === 'taskAmounts').length, 1);
+
+    await badge.scrollIntoViewIfNeeded();
+    const layout = await badge.evaluate((button) => {
+      const { left, right } = button.getBoundingClientRect();
+      const card = button.closest('.task-card').getBoundingClientRect();
+      return { left, right, cardLeft: card.left, cardRight: card.right,
+        whiteSpace: getComputedStyle(button).whiteSpace, fitsText: button.scrollWidth <= button.clientWidth };
+    });
+    assert.ok(layout.left >= Math.max(0, layout.cardLeft) && layout.right <= Math.min(390, layout.cardRight));
+    assert.equal(layout.whiteSpace, 'nowrap');
+    assert.ok(layout.fitsText);
+
+    const overlay = page.locator('#helm-invest-overlay');
+    for (const activate of [() => badge.click(), () => badge.press('Enter')]) {
+      await activate();
+      await overlay.locator('[data-hi-tab="recv"].on').waitFor();
+      assert.equal(await page.locator('.issue-detail').count(), 0);
+      await overlay.locator('[data-hi-close]').click();
+    }
+    assert.equal(log.some((entry) => entry.kind === 'tcset'), false);
+    assert.deepEqual(errors, []);
+  } finally { await page.close(); }
+});
+for (const [scenario, options] of [
+  ['RPC 失敗', { failTaskAmounts: true }],
+  ['RPC 無資料', { taskAmounts: [] }],
+]) {
+  await test(`看板金額標章：${scenario}時維持原卡片`, async () => {
+    const log = [];
+    const { page, errors } = await open(1440, { ...options, log, waitForBoardAmounts: true });
+    try {
+      assert.equal(log.filter((entry) => entry.kind === 'taskAmounts').length, 1);
+      assert.equal(await page.locator('.board .task-card[data-task-id="i1"]').count(), 1);
+      assert.equal(await page.locator('.helm-issue-amount-badge, .toast-stack .toast-slot').count(), 0);
+      assert.deepEqual(errors, []);
+    } finally { await page.close(); }
+  });
+}
 await test('金銀島總覽：三色塊著陸並可進入對應區塊', async () => {
   const { page, errors } = await open(1440);
   try {
@@ -348,8 +427,11 @@ await test('蓋版停靠：桌面保留頂欄與左側導航，手機維持全�
 });
 await test('金銀島應收分頁：既有登記唯讀，任務卡金額可編輯', async () => {
   const log = [];
-  const { page, errors } = await open(1440, { log, failFirstTaskSave: true });
+  const taskAmounts = [{ id: 'i1', number: 1, title: '測試任務', status: 'todo', project_title: '測試專案', amount: 5000, amount_kind: '代墊' }];
+  const { page, errors } = await open(1440, { log, failFirstTaskSave: true, taskAmounts });
   try {
+    const badge = page.locator('.board [data-task-id="i1"] .helm-issue-amount-badge');
+    await badge.filter({ hasText: '代墊 5,000' }).waitFor();
     const navText = await page.locator('aside.tf-nav').innerText();
     assert.doesNotMatch(navText, /應收/);
     await openNav(page, /金銀島/);
@@ -387,6 +469,8 @@ await test('金銀島應收分頁：既有登記唯讀，任務卡金額可編�
     assert.ok(call, 'set-amount rpc called');
     assert.equal(call.body.p_amount, 6000);
     assert.equal(call.body.p_amount_kind, '代墊');
+    await overlay.locator('[data-hi-close]').click();
+    await badge.filter({ hasText: '代墊 6,000' }).waitFor();
     assert.deepEqual(errors, []);
   } finally { await page.close(); }
 });
