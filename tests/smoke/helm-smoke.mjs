@@ -32,6 +32,18 @@ async function open(width, opts = {}) {
     const payload = btoa(JSON.stringify({ sub: 'mock-user', session_id: 'mock-session', exp: 2147483647 }));
     localStorage.setItem('zhuge_ai_os_google_auth_session_v1', JSON.stringify({ refresh_token: 'r', access_token: `mock.${payload}.mock` }));
   });
+  if (opts.spyLegacy) {
+    await page.addInitScript(() => {
+      window.__legacyTouched = [];
+      for (const m of ['getItem', 'setItem']) {
+        const real = Storage.prototype[m];
+        Storage.prototype[m] = function (k, ...rest) {
+          if (k === 'zhuge_ai_os_session_v1') window.__legacyTouched.push(m);
+          return real.call(this, k, ...rest);
+        };
+      }
+    });
+  }
   if (opts.expiredMainWithLegacy) {
     await page.addInitScript(() => {
       const b64 = (o) => btoa(JSON.stringify(o));
@@ -126,6 +138,29 @@ await test('廠商清單用主登入刷新，不用舊 session', async () => {
     assert.match(vendor.auth, /\.fresh$/);
     assert.equal(log.filter((x) => x.kind === 'refresh' && x.token === 'LEGACY').length, 0);
     assert.doesNotMatch(await page.locator('body').innerText(), /登入授權已過期/);
+  } finally { await page.close(); }
+});
+await test('啟用中的補丁不含舊 session 與私自刷新', async () => {
+  const html = await readFile(join(repo, 'index.html'), 'utf8');
+  const scripts = [...html.matchAll(/src="\.\/assets\/([^"?]+\.js)/g)].map((m) => m[1]).filter((f) => f !== '1-1-8-helm-docs-cards-order.js');
+  assert.ok(scripts.length > 10);
+  for (const f of scripts) {
+    const text = await readFile(join(repo, 'assets', f), 'utf8');
+    assert.ok(!text.includes('zhuge_ai_os_session_v1'), f + ' must not use the old session key');
+    assert.ok(!text.includes('grant_type=refresh_token'), f + ' must not refresh logins itself');
+  }
+});
+await test('執行時不讀寫舊 session 鍵（首頁、廠商清單、捷徑）', async () => {
+  const { page } = await open(1440, { spyLegacy: true });
+  try {
+    await openNav(page, /廠商清單/);
+    await page.waitForTimeout(1200);
+    await page.goto(origin);
+    await page.getByText('測試任務').first().waitFor();
+    await openNav(page, /捷徑/);
+    await page.waitForTimeout(800);
+    const touched = await page.evaluate(() => window.__legacyTouched);
+    assert.deepEqual(touched, []);
   } finally { await page.close(); }
 });
 await browser.close();
