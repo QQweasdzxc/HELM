@@ -68,6 +68,9 @@ async function open(width, opts = {}) {
     }
     if (p.includes('helm_issue_set_amount_v1')) {
       opts.log?.push({ kind: 'tcset', body: route.request().postDataJSON() });
+      if (opts.failFirstTaskSave && opts.log.filter((x) => x.kind === 'tcset').length === 1) {
+        return route.fulfill({ status: 500, json: {}, headers: cors });
+      }
       return route.fulfill({ json: {}, headers: cors });
     }
     if (p.includes('gas-vendor-bridge')) {
@@ -258,15 +261,20 @@ await test('金銀島總覽：三色塊著陸並可進入對應區塊', async ()
   try {
     await openNav(page, /金銀島/);
     await page.locator('#helm-invest-overlay .hi-block').nth(2).waitFor();
-    const blocks = page.locator('#helm-invest-overlay .hi-block');
+    const overlay = page.locator('#helm-invest-overlay');
+    assert.deepEqual(await overlay.locator('[data-hi-tab]').allTextContents(), ['總覽', '投資總覽', '應收', '訂閱與現額', '關注']);
+    const blocks = overlay.locator('.hi-block');
     assert.equal(await blocks.count(), 3);
     assert.match(await blocks.nth(0).innerText(), /投資/);
     assert.match(await blocks.nth(1).innerText(), /應收款/);
     assert.match(await blocks.nth(2).innerText(), /訂閱服務/);
     await blocks.nth(1).click();
-    await page.locator('#helm-invest-overlay [data-hi-tab="overview"].on').waitFor();
-    await page.locator('#helm-invest-overlay #hi-recv').waitFor();
-    assert.match(await page.locator('#helm-invest-overlay #hi-recv').innerText(), /應收款/);
+    await overlay.locator('[data-hi-tab="recv"].on').waitFor();
+    await overlay.getByRole('heading', { name: '應收款', exact: true }).waitFor();
+    await overlay.locator('[data-hi-tab="overview"]').click();
+    await overlay.getByRole('heading', { name: '最近交易（20 筆）' }).waitFor();
+    assert.equal(await overlay.locator('#hi-recv, [data-hi-tcamt]').count(), 0);
+    assert.doesNotMatch(await overlay.locator('[data-hi-main]').innerText(), /既有應收登記|任務卡金額/);
     await page.locator('#helm-invest-overlay [data-hi-tab="dash"]').click();
     await page.locator('#helm-invest-overlay .hi-b-subs').waitFor();
     await page.locator('#helm-invest-overlay .hi-b-subs').click();
@@ -321,27 +329,43 @@ await test('蓋版停靠：桌面保留頂欄與左側導航，手機維持全�
       const r = await page.evaluate(() => { const o = document.getElementById('helm-invest-overlay').getBoundingClientRect(); return { left: o.left, width: o.width }; });
       assert.equal(r.left, 0);
       assert.equal(r.width, 390);
+      const tabBar = page.locator('#helm-invest-overlay > .hi-tabs');
+      const layout = await tabBar.evaluate((bar) => {
+        const bounds = bar.getBoundingClientRect().toJSON();
+        const tabs = Array.from(bar.querySelectorAll('[data-hi-tab]'), (tab) => tab.getBoundingClientRect().toJSON());
+        return { bounds, tabs, fits: bar.scrollWidth <= bar.clientWidth };
+      });
+      assert.equal(layout.tabs.length, 5);
+      assert.ok(layout.fits, 'tab bar fits at 390px');
+      for (const box of layout.tabs) {
+        assert.ok(box.height >= 44 && box.width >= 44, 'tab has a 44px touch target');
+        assert.ok(box.left >= layout.bounds.left && box.right <= 390, 'tab is within the viewport');
+        assert.ok(box.top >= layout.bounds.top && box.bottom <= layout.bounds.bottom, 'tab is within the tab bar');
+      }
       assert.deepEqual(errors, []);
     } finally { await page.close(); }
   }
 });
-await test('應收併入金銀島：左欄無獨立入口，任務卡金額在金銀島內可編輯', async () => {
+await test('金銀島應收分頁：既有登記唯讀，任務卡金額可編輯', async () => {
   const log = [];
-  const { page, errors } = await open(1440, { log });
+  const { page, errors } = await open(1440, { log, failFirstTaskSave: true });
   try {
     const navText = await page.locator('aside.tf-nav').innerText();
     assert.doesNotMatch(navText, /應收/);
     await openNav(page, /金銀島/);
-    const recv = page.locator('#helm-invest-overlay .hi-b-recv');
-    await recv.waitFor();
-    assert.match(await recv.innerText(), /任務卡應收合計/);
-    await recv.click();
-    await page.locator('#helm-invest-overlay [data-hi-tcamt] table').waitFor();
-    const main = await page.locator('#helm-invest-overlay [data-hi-main]').innerText();
-    assert.match(main, /既有應收登記/);
-    assert.match(main, /任務卡金額/);
-    const tc = page.locator('#helm-invest-overlay [data-hi-tcamt]');
-    assert.match(await tc.innerText(), /測試任務/);
+    const overlay = page.locator('#helm-invest-overlay');
+    await overlay.locator('[data-hi-tab="recv"]').click();
+    const legacyHeading = overlay.getByRole('heading', { name: '既有應收登記（金銀島舊資料 · 唯讀）' });
+    await legacyHeading.waitFor();
+    const legacyTable = overlay.locator('.hi-table').first();
+    assert.match(await legacyTable.innerText(), /測試對象/);
+    assert.equal(await legacyTable.locator('input, select, button').count(), 0);
+    await overlay.getByRole('heading', { name: /^任務卡金額/ }).waitFor();
+    const tc = overlay.locator('[data-hi-tcamt]');
+    await tc.getByText(/測試任務/).waitFor();
+    assert.match(await tc.innerText(), /應收合計.*應付合計.*代墊合計/s);
+    assert.ok(await tc.getByPlaceholder('搜尋 TQ 代號、標題或專案').isVisible());
+    assert.ok(await tc.getByLabel('只看有金額').isChecked());
     const amount = tc.locator('input[data-f=amount]').first();
     const kind = tc.locator('select[data-f=kind]').first();
     const save = tc.locator('button[data-f=save]').first();
@@ -353,6 +377,10 @@ await test('應收併入金銀島：左欄無獨立入口，任務卡金額在�
     assert.equal(await kind.inputValue(), '');
     assert.equal(log.some((x) => x.kind === 'tcset'), false);
     await kind.selectOption('代墊');
+    await save.click();
+    await tc.getByText(/HTTP 500/).waitFor();
+    assert.equal(await amount.inputValue(), '6000');
+    assert.equal(await kind.inputValue(), '代墊');
     await save.click();
     await tc.getByText('6,000', { exact: true }).waitFor();
     const call = log.find((x) => x.kind === 'tcset');
