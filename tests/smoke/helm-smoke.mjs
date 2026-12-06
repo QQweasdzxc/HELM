@@ -1,0 +1,102 @@
+// HELM smoke tests: load the shipped files from this checkout, mock Supabase, check key pages render.
+// Run: npm i --no-save playwright-core@1.55.1 && CHROMIUM_PATH=/usr/bin/google-chrome node tests/smoke/helm-smoke.mjs
+import assert from 'node:assert/strict';
+import http from 'node:http';
+import { readFile } from 'node:fs/promises';
+import { resolve, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const { chromium } = await import(process.env.PLAYWRIGHT_MODULE || 'playwright-core');
+const repo = fileURLToPath(new URL('../..', import.meta.url));
+const types = { html: 'text/html', css: 'text/css', js: 'text/javascript', mjs: 'text/javascript', svg: 'image/svg+xml', json: 'application/json', png: 'image/png', webmanifest: 'application/json' };
+const server = http.createServer(async (req, res) => {
+  let p = decodeURIComponent(new URL(req.url, 'http://x').pathname);
+  if (p === '/') p = '/index.html';
+  try {
+    const data = await readFile(join(repo, p));
+    res.writeHead(200, { 'content-type': types[p.split('.').at(-1)] || 'application/octet-stream' });
+    res.end(data);
+  } catch { res.writeHead(404); res.end(); }
+}).listen(0);
+const origin = `http://localhost:${server.address().port}`;
+const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || '/usr/bin/google-chrome', args: ['--no-sandbox'] });
+const cors = { 'access-control-allow-origin': '*' };
+const results = [];
+
+async function open(width) {
+  const page = await browser.newPage({ viewport: { width, height: 900 } });
+  page.setDefaultTimeout(8000);
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.addInitScript(() => {
+    const payload = btoa(JSON.stringify({ sub: 'mock-user', session_id: 'mock-session', exp: 2147483647 }));
+    localStorage.setItem('zhuge_ai_os_google_auth_session_v1', JSON.stringify({ refresh_token: 'r', access_token: `mock.${payload}.mock` }));
+  });
+  await page.route('**/*', (route) => {
+    const url = new URL(route.request().url());
+    if (url.origin === origin) return route.continue();
+    if (!url.hostname.endsWith('.supabase.co')) return route.abort();
+    const p = url.pathname;
+    let json = [];
+    if (p.includes('/auth/v1/user')) json = { id: 'mock-user', email: 'tester@example.com', user_metadata: {} };
+    else if (p.includes('helm_owner_media_read')) json = { prefix: 'TF', issues: [{ id: 'i1', number: 1, title: '測試任務', status: 'todo', priority: 'medium', labels: [], revision: 1, project_id: 'p1', created_at: '2026-12-01T00:00:00Z' }] };
+    else if (p.includes('display_config')) json = { workspace_id: 'ws', projects: [{ id: 'p1', title: '測試專案' }], statuses: [{ key: 'todo', name: '待辦', category: 'todo' }, { key: 'done', name: '完成', category: 'done' }] };
+    return route.fulfill({ json, headers: cors });
+  });
+  await page.goto(origin);
+  await page.getByText('測試任務').first().waitFor();
+  return { page, errors };
+}
+
+async function openNav(page, name) {
+  const item = page.getByRole('button', { name }).first();
+  if (!(await item.isVisible())) await page.locator('button', { hasText: '☰' }).first().click();
+  await item.click();
+}
+
+async function goVoyage(page) {
+  await openNav(page, /航行日誌/);
+  await page.locator('.hw-heading h1', { hasText: '航行日誌' }).waitFor();
+}
+
+async function test(name, fn) {
+  try { await fn(); results.push([name, 'PASS']); console.log('PASS', name); }
+  catch (e) { results.push([name, 'FAIL']); console.log('FAIL', name, '\n', e.message); process.exitCode = 1; }
+}
+
+for (const width of [1440, 390]) {
+  await test(`載入主畫面 ${width}px`, async () => {
+    const { page, errors } = await open(width);
+    try {
+      assert.equal(await page.title(), 'TRQN HELM｜舵台');
+      const text = await page.locator('body').innerText();
+      for (const label of ['全部任務', '航行日誌', '廠商清單', '金銀島', '應收']) assert.ok(text.includes(label) || width < 600, label);
+      assert.doesNotMatch(text, /登入授權已過期|登入紀錄無法驗證/);
+      assert.deepEqual(errors, []);
+    } finally { await page.close(); }
+  });
+  await test(`航行日誌頁 ${width}px`, async () => {
+    const { page, errors } = await open(width);
+    try {
+      await goVoyage(page);
+      assert.doesNotMatch(await page.locator('.hw-page').innerText(), /登入授權已過期/);
+      assert.deepEqual(errors, []);
+    } finally { await page.close(); }
+  });
+  await test(`航行設定頁 ${width}px`, async () => {
+    const { page, errors } = await open(width);
+    try {
+      await goVoyage(page);
+      await openNav(page, '航行設定');
+      await page.locator('#helm-settings h2', { hasText: '知識庫' }).waitFor();
+      for (const title of ['職務', 'ECP 設定', 'ECP 匯入檔', 'Google 日曆連結']) {
+        assert.equal(await page.locator('#helm-settings h2').filter({ hasText: title }).count(), 1, title);
+      }
+      assert.doesNotMatch(await page.locator('#helm-settings').innerText(), /月報/);
+      assert.deepEqual(errors, []);
+    } finally { await page.close(); }
+  });
+}
+await browser.close();
+server.close();
+console.log(results.every(([, r]) => r === 'PASS') ? 'ALL PASS' : 'FAILURES');

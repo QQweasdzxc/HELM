@@ -1,0 +1,7 @@
+{
+  "name": "helm-smoke",
+  "private": true,
+  "type": "module",
+  "scripts": { "test": "node helm-smoke.mjs" },
+  "devDependencies": { "playwright-core": "1.55.1" }
+}
