@@ -117,9 +117,19 @@
     if (saved) generate(overlay);
   }
   window.__helmAiSummaryOpen = open;
+  function hasLogin(){
+    /* 顯示條件：主登入(session)存在才顯示浮鈕；不動 AI 摘要任何邏輯與樣式。 */
+    try {
+      var s = JSON.parse(localStorage.getItem('zhuge_ai_os_google_auth_session_v1') || 'null');
+      if (!s || !s.access_token) return false;
+      var p = JSON.parse(atob(s.access_token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
+      return !!(p && p.exp && p.exp * 1e3 > Date.now() + 15e3);
+    } catch (e) { return false; }
+  }
   function injectButton(){
     if (document.getElementById('helm-ai-summary-btn')) return;
     if (!document.body) return;
+    if (!hasLogin()) return;
     var b = document.createElement('button');
     b.id = 'helm-ai-summary-btn';
     b.textContent = '✨ AI 摘要';
@@ -127,5 +137,6 @@
     b.onclick = open;
     document.body.appendChild(b);
   }
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', injectButton); else injectButton();
+  function bootFab(){ injectButton(); if (!document.getElementById('helm-ai-summary-btn')) setTimeout(bootFab, 2000); }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bootFab); else bootFab();
 })();
