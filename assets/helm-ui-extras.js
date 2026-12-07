@@ -502,7 +502,7 @@ if(document.body)start();else document.addEventListener('DOMContentLoaded',start
     if (!btn) return;
     var form = btn.closest('form'), dlg = btn.closest('dialog');
     var titleEl = $('textarea', form); var title = titleEl ? titleEl.value.trim() : ''; if (!title) return;
-    var statusBtn = $$('button', form).filter(function (b) { return /待|執行|規劃|進行|驗收|阻礙|完成|Backlog|To do|In progress|In review|Blocked|Done/i.test(b.textContent) && b.textContent.length < 30; })[0];
+    var statusBtn = $$('button', form).filter(function (b) { return /待執行|阻礙|驗收中|待|執行|規劃|進行|驗收|完成|Backlog|To do|In progress|In review|Blocked|Done/i.test(b.textContent) && b.textContent.length < 30; })[0];
     var colName = statusBtn ? statusBtn.textContent.trim().toLowerCase() : '';
     var target = colName && $$('.board-column').find(function (col) {
       var heading = $('h2', col);
@@ -759,7 +759,9 @@ if(document.body)start();else document.addEventListener('DOMContentLoaded',start
     var cur = {};
     $$('.board-column').forEach(function (col) {
       var h = col.querySelector('h2');
-      if (!h || !/阻礙|Blocked/i.test(h.textContent || '')) return;
+      if (!h) return;
+      var original = (h.dataset.columnLabel || '').trim();
+      if (!/阻礙|Blocked/i.test((h.textContent || '') + ' ' + original)) return;
       $$('.task-card', col).forEach(function (c) {
         var m = (c.textContent || '').match(/TQ-\d+/);
         if (m) cur[m[0]] = 1;
