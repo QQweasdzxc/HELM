@@ -60850,7 +60850,7 @@ function iL(e, t, n) {
     month: `numeric`,
     day: `numeric`,
   }).format(new Date(e));
-  return n(`${r}封存`, `Archived ${r}`);
+  return n(`${r}封存`, `${r}封存`);
 }
 function aL({ task: e, busy: t, restoring: n, onRestore: r, onDelete: i }) {
   let { language: a, locale: o, text: s } = Fp(),
@@ -60879,7 +60879,7 @@ function aL({ task: e, busy: t, restoring: n, onRestore: r, onDelete: i }) {
             className: `archived-task-status`,
             children: [
               (0, K.jsx)(lm, { status: e.status, size: 14 }),
-              Mp(a, e.status),
+              a === `zh` ? Mp(a, e.status) : helmBoardStatusLabel(e.status, Mp(a, e.status)),
             ],
           }),
           e.source !== `jira` &&
@@ -60892,14 +60892,14 @@ function aL({ task: e, busy: t, restoring: n, onRestore: r, onDelete: i }) {
                   onClick: () => r(e),
                   children: [
                     (0, K.jsx)(Dm, { color: `currentColor` }),
-                    n ? s(`恢復中…`, `Restoring…`) : s(`恢復`, `Restore`),
+                    n ? s(`恢復中…`, `恢復中…`) : s(`恢復`, `恢復`),
                   ],
                 }),
                 (0, K.jsx)(`button`, {
                   className: `archived-task-action archived-task-delete`,
                   type: `button`,
-                  "aria-label": s(`永久刪除 ${c}`, `Permanently delete ${c}`),
-                  title: s(`永久刪除`, `Delete permanently`),
+                  "aria-label": s(`永久刪除 ${c}`, `永久刪除 ${c}`),
+                  title: s(`永久刪除`, `永久刪除`),
                   disabled: t,
                   onClick: () => i(e),
                   children: (0, K.jsx)(vm, { color: `currentColor` }),
@@ -64436,7 +64436,7 @@ function BL({
                       options: [...new Set([...ni, ...Bt(E.projectId)])].map(
                         (e) => ({
                           value: e,
-                          label: Mp(C, e),
+                          label: C === `zh` ? Mp(C, e) : helmBoardStatusLabel(e, Mp(C, e)),
                           icon: (0, K.jsx)(lm, {
                             status: e,
                             color: `currentColor`,
@@ -64460,11 +64460,11 @@ function BL({
                           }),
                           (0, K.jsx)(`span`, {
                             className: `task-property-trigger-label`,
-                            children: Mp(C, E.status),
+                            children: C === `zh` ? Mp(C, E.status) : helmBoardStatusLabel(E.status, Mp(C, E.status)),
                           }),
                         ],
                       }),
-                      ariaLabel: T(`狀態`, `Status`),
+                      ariaLabel: T(`狀態`, `狀態`),
                       onOpenChange: (e) => P(e ? `status` : null),
                       onChange: (e) => void Je({ status: e }, `status`),
                     }),
@@ -65115,6 +65115,7 @@ function JL({
   return (0, K.jsx)(`dialog`, {
     ref: v,
     className: `task-dialog${me ? ` is-expanded` : ``}`,
+    "data-status-key": ee,
     "aria-labelledby": `task-dialog-title`,
     onCancel: (e) => {
       (e.preventDefault(), ge || Ve());
