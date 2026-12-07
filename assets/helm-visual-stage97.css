@@ -1,0 +1,269 @@
+/* The shortcut markup ships with inline colors. Keep its controls on the active theme palette. */
+#helm-shortcuts-overlay .helm-shortcuts-panel {
+  background: var(--surface, #fff) !important;
+  color: var(--text-primary, #1b1b1b);
+  border: 1px solid var(--border, #e1e1e1) !important;
+  border-radius: 12px !important;
+  box-shadow: var(--dialog-shadow, 0 12px 32px #0003) !important;
+}
+#helm-shortcuts-overlay :is(.helm-shortcuts-head > *, .helm-shortcut-tile a, input) {
+  color: var(--text-primary, #1b1b1b) !important;
+}
+#helm-shortcuts-overlay :is(.helm-shortcuts-note, .helm-shortcut-grid > div:not(.helm-shortcut-tile)) {
+  color: var(--text-secondary, #5d5d5f) !important;
+}
+#helm-shortcuts-overlay :is(.helm-shortcut-tile, input, .helm-shortcut-tile button, .helm-shortcut-tile a > span:first-child) {
+  background: var(--surface-muted, #f3f3f4) !important;
+  border: 1px solid var(--border-strong, #d5d5d5) !important;
+  color: var(--text-primary, #1b1b1b) !important;
+}
+#helm-shortcuts-overlay input::placeholder {
+  color: var(--text-secondary, #5d5d5f);
+  opacity: 1;
+}
+#helm-shortcuts-overlay input {
+  min-width: 0;
+  max-width: 100%;
+}
+#helm-shortcuts-overlay .helm-shortcuts-note {
+  border-color: var(--border, #e1e1e1) !important;
+}
+#helm-shortcuts-overlay .helm-shortcut-form button {
+  background: #ff8a3d !important;
+  color: #211307 !important;
+  border-radius: 8px;
+}
+#helm-shortcuts-overlay .helm-shortcut-form button:hover {
+  background: #ff9e60 !important;
+}
+
+/* Size the board to the space below the top bar so its bottom edge stays in view. */
+.app-shell:not(.embedded):has(.issue-board-layout) {
+  grid-template-rows: minmax(0, 1fr);
+}
+.app-shell:not(.embedded) .workspace:has(.issue-board-layout) {
+  height: 100%;
+  min-height: 0;
+}
+
+@media (min-width: 641px) {
+  .app-shell:not(.embedded) .issue-board-layout > .board-scroll {
+    overflow-x: scroll;
+    scrollbar-width: auto;
+    scrollbar-color: var(--text-tertiary) var(--surface-muted);
+  }
+  @supports selector(::-webkit-scrollbar) {
+    .app-shell:not(.embedded) .issue-board-layout > .board-scroll {
+      scrollbar-color: auto;
+    }
+    .app-shell:not(.embedded) .issue-board-layout > .board-scroll::-webkit-scrollbar {
+      display: block;
+      height: 12px;
+    }
+    .app-shell:not(.embedded) .issue-board-layout > .board-scroll::-webkit-scrollbar-track {
+      background: var(--surface-muted);
+    }
+    .app-shell:not(.embedded) .issue-board-layout > .board-scroll::-webkit-scrollbar-thumb {
+      background: var(--text-tertiary);
+      border: 2px solid var(--surface-muted);
+      border-radius: 8px;
+    }
+  }
+  .app-shell:not(.embedded) .issue-board-layout:not(.has-other-tasks) > .board-scroll {
+    grid-area: 1 / 1 / 2 / span var(--main-column-count, 3);
+  }
+  .app-shell:not(.embedded) .issue-board-layout:not(.has-other-tasks)::after {
+    content: "";
+    grid-area: 1 / 1 / 2 / span var(--main-column-count, 3);
+    justify-self: start;
+    width: 100%;
+    max-width: var(--main-board-max-width, 1248px);
+    margin-bottom: 12px;
+    background: linear-gradient(to right, transparent, color-mix(in srgb, var(--text-primary) 13%, transparent)) right / 16px 100% no-repeat;
+    pointer-events: none;
+  }
+}
+
+@media (max-width: 640px) {
+  body {
+    font-size: 14px;
+  }
+  .app-shell:not(.embedded) .task-card h3,
+  .tf-nav :is(.helm-fn, .helm-project-link),
+  body #helm-vendor-overlay .hv-table {
+    font-size: 14px;
+  }
+  .app-shell:not(.embedded) :is(.task-identifier, .project-chip, .task-property-trigger,
+    .task-property-trigger-label, .task-card-description, .task-card-created-at, .column-count, .view-tabs .view-tab, .workspace-kicker,
+    .helm-mobtab82, .helm-filterbar82),
+  body #helm-invest-overlay .hi-card span,
+  .tf-nav .helm-nav-settings,
+  .hw-page :is(.hw-week small, .hw-week-month, .hw-heading p),
+  #helm-shortcuts-overlay .helm-shortcut-tile button {
+    font-size: 12px !important;
+  }
+
+  /* The top bar may adopt the appearance and decoration controls after startup. */
+  body > .helm-tour-replay,
+  html body #helm-theme-fab,
+  html body .helm-deco82.helm-deco82 {
+    position: fixed !important;
+    bottom: max(10px, env(safe-area-inset-bottom));
+    top: auto;
+    display: inline-flex !important;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    min-width: 44px;
+    min-height: 44px !important;
+    height: 44px;
+    padding: 0 6px;
+    margin: 0 !important;
+    border: 1px solid var(--border-strong);
+    border-radius: 8px;
+    background: var(--surface-raised);
+    color: var(--text-primary);
+    font-size: 12px;
+    white-space: nowrap;
+    z-index: 60;
+  }
+  body > .helm-tour-replay {
+    left: 12px;
+    width: 56px;
+  }
+  html body #helm-theme-fab {
+    left: 74px;
+    width: 50px;
+  }
+  html body .helm-deco82.helm-deco82 {
+    left: 130px;
+    width: 44px;
+    font-size: 16px;
+  }
+  body > .helm-theme-panel {
+    left: 12px !important;
+    right: auto !important;
+    top: auto !important;
+    bottom: max(62px, calc(env(safe-area-inset-bottom) + 52px)) !important;
+  }
+  .app-shell:not(.embedded) .issue-board-layout {
+    margin-bottom: max(62px, calc(env(safe-area-inset-bottom) + 52px));
+  }
+
+  .app-shell:not(.embedded) .board-toolbar {
+    flex: 0 0 auto;
+    flex-direction: column;
+    align-items: stretch;
+    height: auto;
+    gap: 4px;
+    padding-block: 4px;
+    overflow: visible;
+  }
+  .app-shell:not(.embedded) .board-toolbar .toolbar-tools {
+    justify-content: flex-end;
+  }
+  .app-shell:not(.embedded) .board-toolbar .view-tabs {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    height: auto;
+  }
+  .app-shell:not(.embedded) .board-toolbar .view-tabs:has(.view-tab:nth-child(5)) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .app-shell:not(.embedded) .board-toolbar .view-tab {
+    min-width: 0;
+    padding-inline: 4px;
+    white-space: normal;
+    text-align: center;
+  }
+  .app-shell:not(.embedded) :is(.header-actions, .toolbar-tools) :is(
+    .project-automation-trigger, .header-create-button, .task-filter-trigger, .helm-sortbtn81),
+  #helm-shortcuts-overlay .helm-shortcuts-head button,
+  .hw-page .hw-week > :is([aria-label="上一週"], [aria-label="下一週"]) {
+    min-height: 44px;
+    min-width: 44px;
+  }
+  .hw-page .hw-week {
+    grid-template-columns: 44px repeat(7, minmax(0, 1fr)) 44px;
+  }
+
+  body :is(#helm-invest-overlay, #helm-vendor-overlay) > :is(.hi-head, .hv-head) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 4px 12px;
+  }
+  body :is(#helm-invest-overlay, #helm-vendor-overlay) :is([data-hi-back], [data-hv-back]) {
+    grid-area: 1 / 1;
+    justify-self: start;
+  }
+  body :is(#helm-invest-overlay, #helm-vendor-overlay) :is([data-hi-close], [data-hv-close]) {
+    grid-area: 1 / 2;
+    justify-self: end;
+  }
+  body :is(#helm-invest-overlay, #helm-vendor-overlay) > :is(.hi-head, .hv-head) h2 {
+    grid-area: 2 / 1 / 3 / -1;
+    white-space: nowrap;
+  }
+  body :is(#helm-invest-overlay, #helm-vendor-overlay) :is([data-hi-status], [data-hv-status]) {
+    grid-area: 3 / 1 / 4 / -1;
+  }
+
+  body #helm-vendor-overlay .hv-table-wrap {
+    border: 0;
+  }
+  body #helm-vendor-overlay .hv-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  body #helm-vendor-overlay .hv-table :is(tbody, tr, td) {
+    display: block;
+  }
+  body #helm-vendor-overlay .hv-table {
+    display: block;
+  }
+  body #helm-vendor-overlay .hv-table tr {
+    margin-bottom: 8px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--surface);
+    color: var(--text-primary);
+  }
+  body #helm-vendor-overlay .hv-table td {
+    max-width: none;
+    border-color: var(--border);
+  }
+  body #helm-vendor-overlay .hv-table td:last-child {
+    border-bottom: 0;
+  }
+  body #helm-vendor-overlay .hv-table td::before {
+    content: attr(data-label);
+    display: block;
+    color: var(--text-secondary);
+    font-size: 12px;
+  }
+  body #helm-vendor-overlay .hv-table .hv-cell {
+    max-width: none;
+    overflow: visible;
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+  body #helm-vendor-overlay .hv-filters :is(input, select) {
+    max-width: 100%;
+  }
+  body #helm-vendor-overlay .hv-cols {
+    position: static;
+  }
+  body #helm-vendor-overlay .hv-filters {
+    position: relative;
+  }
+  body #helm-vendor-overlay .hv-cols-menu {
+    max-width: 100%;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  body #helm-vendor-overlay .hv-col-opt {
+    white-space: normal;
+  }
+}
