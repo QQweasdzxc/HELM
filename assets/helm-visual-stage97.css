@@ -846,3 +846,10 @@ html body #helm-settings summary:focus-visible {
     white-space: nowrap !important;
   }
 }
+
+/* stage111 chip font */
+.app-shell:not(.embedded) .board .task-card .project-chip {
+  font-size: 12px;
+  max-width: min(132px, 100%);
+  min-width: 0;
+}

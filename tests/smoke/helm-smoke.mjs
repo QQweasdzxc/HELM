@@ -934,6 +934,45 @@ await test('stage110 甘特圖手機欄寬與中文標籤（390px／1440px）', 
   console.log(`stage110 measured Gantt list widths: 390px=${measuredWidths[390]}px, 1440px=${measuredWidths[1440]}px`);
 });
 
+await test('stage111 看板卡片專案標籤字級與寬度（1440px／390px）', async () => {
+  const projectTitle = '跨部門專案工作待辦與交付進度追蹤'.repeat(3);
+  const displayConfig = {
+    workspace_id: 'ws',
+    projects: [{ id: 'p1', title: projectTitle }],
+    statuses: [{ key: 'todo', name: '待辦', category: 'todo' }],
+  };
+  const measurements = [];
+
+  for (const width of [1440, 390]) {
+    const { page } = await open(width, { displayConfig, locale: 'en-US', tourDone: true, hasTouch: width === 390 });
+    try {
+      const chip = page.locator('.board .task-card .project-chip').filter({ hasText: projectTitle });
+      await chip.waitFor({ state: 'visible' });
+      const layout = await chip.evaluate((element) => {
+        const card = element.closest('.task-card').getBoundingClientRect();
+        const box = element.getBoundingClientRect();
+        const label = element.querySelector(':scope > span');
+        return {
+          fontSize: parseFloat(getComputedStyle(label).fontSize),
+          fitsCard: box.left >= card.left && box.right <= card.right &&
+            box.top >= card.top && box.bottom <= card.bottom,
+          textOverflow: getComputedStyle(label).textOverflow,
+          truncated: label.scrollWidth > label.clientWidth,
+        };
+      });
+      measurements.push({ width, ...layout });
+    } finally { await page.close(); }
+  }
+
+  console.log('stage111 project chip font sizes:', measurements.map(({ width, fontSize }) => `${width}px=${fontSize}px`).join(', '));
+  for (const { width, fontSize, fitsCard, textOverflow, truncated } of measurements) {
+    assert.ok(fontSize >= 12, `project chip text is ${fontSize}px at ${width}px`);
+    assert.ok(fitsCard, `project chip fits its card at ${width}px`);
+    assert.equal(textOverflow, 'ellipsis');
+    assert.ok(truncated, `long project name truncates at ${width}px`);
+  }
+});
+
 for (const [locale, status, dialogLabel, boardLabel] of [
   ['en-US', 'backlog', 'Backlog', '待辦'],
   ['zh-TW', 'backlog', '待執行', '待辦'],
