@@ -364,6 +364,7 @@
       content: "";
       grid-area: 1 / 1 / 2 / span var(--main-column-count, 3);
       justify-self: start;
+      z-index: 5;
       width: 100%;
       max-width: var(--main-board-max-width, 1248px);
       margin-bottom: 12px;
