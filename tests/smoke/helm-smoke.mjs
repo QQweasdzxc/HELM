@@ -30,6 +30,7 @@ const results = [];
 async function open(width, opts = {}) {
   const page = await browser.newPage({ viewport: { width, height: opts.height ?? 900 }, locale: opts.locale, hasTouch: opts.hasTouch ?? false });
   page.setDefaultTimeout(8000);
+  if (opts.clockTime) await page.clock.install({ time: new Date(opts.clockTime) });
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
   if (opts.checkConsole) {
@@ -731,7 +732,7 @@ await test('stage109 看板標籤對比與手機點擊區（1440px／390px）', 
   };
 
   for (const width of [1440, 390]) {
-    const { page } = await open(width, { issues, locale: 'en-US', tourDone: true, hasTouch: width === 390 });
+    const { page } = await open(width, { issues, locale: 'en-US', tourDone: true, hasTouch: width === 390, clockTime: '2026-12-07T12:00:00Z' });
     try {
       const headingSizes = await page.locator('.board .column-heading h2').evaluateAll((elements) =>
         elements.map((el) => parseFloat(getComputedStyle(el).fontSize)));
@@ -812,7 +813,7 @@ await test('stage109 甘特圖文字、點擊區與 390px 版面（1440px／390p
       const banner = page.locator('.helm-unsched');
       await banner.waitFor({ state: 'visible' });
       assert.ok((await banner.innerText()).includes('13 張任務還沒排程'), 'the 13-task unscheduled banner is visible');
-      assert.ok((await page.locator('.gantt_grid_data').innerText()).includes('In progress'), 'the in-progress group is visible');
+      assert.ok((await page.locator('.gantt_grid_data').innerText()).includes('進行中'), 'the in-progress group is visible');
 
       const smallText = await page.evaluate(() => {
         const selector = '.view-tabs .view-tab, .gantt-hide-completed, .gantt-hide-completed span, .gantt-today-button, .gantt-toolbar-controls input, .gantt-scale-weekday, .gantt_task_scale .gantt_scale_cell, .gantt-today-marker > span, .helm-unsched .tgl';
@@ -861,6 +862,76 @@ await test('stage109 甘特圖文字、點擊區與 390px 版面（1440px／390p
       }
     } finally { await page.close(); }
   }
+});
+
+await test('stage110 甘特圖手機欄寬與中文標籤（390px／1440px）', async () => {
+  const issues = Array.from({ length: 13 }, (_, index) => ({
+    id: `00000000-0000-4000-8000-${String(index + 201).padStart(12, '0')}`,
+    number: index + 1,
+    title: index === 0 ? '測試任務｜跨部門交付流程調整與所有利害關係人確認' : `未排程長標題任務 ${index + 1}`,
+    status: 'in_progress', priority: 'medium', labels: [], start_date: null, due_date: null,
+    revision: 1, project_id: 'p1', created_at: `2026-12-${String(index + 1).padStart(2, '0')}T00:00:00Z`,
+  }));
+  const measuredWidths = {};
+
+  for (const width of [390, 1440]) {
+    const { page } = await open(width, { issues, locale: 'en-US', tourDone: true, hasTouch: width === 390 });
+    try {
+      await page.getByRole('button', { name: '甘特圖', exact: true }).click();
+      await page.locator('.gantt-canvas-shell').waitFor({ state: 'visible' });
+      await page.locator('.gantt_grid_data .gantt-grid-issue > strong').first().waitFor({ state: 'visible' });
+
+      assert.ok((await page.locator('.gantt_grid_data').innerText()).includes('進行中'), 'the in-progress group is Chinese');
+      assert.equal((await page.locator('.gantt-hide-completed span').innerText()).trim(), '隱藏已完成');
+      assert.equal((await page.locator('.gantt-today-button').innerText()).trim(), '今天');
+      assert.equal((await page.locator('.gantt-today-marker > span').innerText()).trim(), '今天');
+      assert.equal((await page.locator('.gantt_grid_head_cell').first().innerText()).trim(), '任務');
+
+      const layout = await page.evaluate(() => {
+        const canvas = document.querySelector('.gantt-canvas');
+        const list = document.querySelector('.gantt_grid');
+        const title = [...document.querySelectorAll('.gantt_task_scale .gantt_scale_line:first-child .gantt_scale_cell')]
+          .find((cell) => cell.textContent.includes('December 2026'));
+        const issueTitle = document.querySelector('.gantt_grid_data .gantt-grid-issue > strong');
+        const dateArea = document.querySelector('.gantt_task');
+        const horizontalScroller = document.querySelector('.gantt_hor_scroll');
+        return {
+          canvasWidth: canvas.getBoundingClientRect().width,
+          listWidth: list.getBoundingClientRect().width,
+          monthText: title.textContent.trim(),
+          monthClientWidth: title.clientWidth,
+          monthScrollWidth: title.scrollWidth,
+          dayFontSize: parseFloat(getComputedStyle(document.querySelector('.gantt_task_scale .gantt_scale_line:last-child .gantt_scale_cell')).fontSize),
+          issueTitleClientWidth: issueTitle.clientWidth,
+          issueTitleScrollWidth: issueTitle.scrollWidth,
+          issueTitleOverflow: getComputedStyle(issueTitle).textOverflow,
+          dateAreaWidth: dateArea.getBoundingClientRect().width,
+          dateScrollClientWidth: horizontalScroller?.clientWidth ?? 0,
+          dateScrollWidth: horizontalScroller?.scrollWidth ?? 0,
+        };
+      });
+      measuredWidths[width] = Math.round(layout.listWidth);
+      assert.ok(layout.monthText.includes('December 2026'), `the December 2026 month title is present: ${layout.monthText}`);
+      assert.ok(layout.dayFontSize >= 12, `day number text remains at least 12px: ${layout.dayFontSize}px`);
+      assert.ok(layout.dateAreaWidth > 0, 'the date area remains visible');
+
+      if (width === 390) {
+        assert.ok(layout.listWidth >= 120 && layout.listWidth <= 160, `mobile list column is ${layout.listWidth}px`);
+        assert.ok(layout.monthScrollWidth <= layout.monthClientWidth, `month title is clipped: ${layout.monthText} ${layout.monthScrollWidth}/${layout.monthClientWidth}px`);
+        assert.equal(layout.issueTitleOverflow, 'ellipsis');
+        assert.ok(layout.issueTitleScrollWidth > layout.issueTitleClientWidth, 'the long mobile task title truncates');
+        assert.ok(layout.dateScrollClientWidth > 0 && layout.dateScrollWidth > layout.dateScrollClientWidth, 'the date area remains horizontally scrollable');
+        const horizontalScroller = page.locator('.gantt_hor_scroll');
+        await horizontalScroller.evaluate((element) => { element.scrollLeft = 24; });
+        assert.ok(await horizontalScroller.evaluate((element) => element.scrollLeft) > 0, 'the mobile date scroller responds to horizontal scrolling');
+      } else {
+        const originalDesktopWidth = Math.round(Math.max(300, Math.min(460, layout.canvasWidth * (layout.canvasWidth >= 1200 ? 0.3 : 0.32))));
+        assert.ok(Math.abs(layout.listWidth - originalDesktopWidth) <= 2, `desktop list column remains ${layout.listWidth}px (expected ${originalDesktopWidth}px)`);
+      }
+    } finally { await page.close(); }
+  }
+
+  console.log(`stage110 measured Gantt list widths: 390px=${measuredWidths[390]}px, 1440px=${measuredWidths[1440]}px`);
 });
 
 for (const [locale, status, dialogLabel, boardLabel] of [
