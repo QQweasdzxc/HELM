@@ -28,7 +28,7 @@ const cors = { 'access-control-allow-origin': '*' };
 const results = [];
 
 async function open(width, opts = {}) {
-  const page = await browser.newPage({ viewport: { width, height: 900 }, locale: opts.locale });
+  const page = await browser.newPage({ viewport: { width, height: opts.height ?? 900 }, locale: opts.locale });
   page.setDefaultTimeout(8000);
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
@@ -199,11 +199,39 @@ await test('新手教學重播的最後一步', async () => {
     await next.click();
     await tip.getByRole('heading', { name: '教學完成，隨時可重看' }).waitFor();
     const body = await tip.locator('p').textContent();
-    assert.match(body, /右下角「大副」旁邊/);
+    assert.equal(body, '「? 教學」按鈕在畫面下方：手機在左下角，電腦在右下角大副旁邊，任何時候想重看都可以點它。\n開始使用吧！');
     assert.doesNotMatch(body, /AI 摘要|✨/);
-    assert.ok(body.endsWith('\n開始使用吧！'));
   } finally { await page.close(); }
 });
+
+for (const [width, height] of [[1440, 900], [1920, 990]]) {
+  await test(`桌面教學按鈕位於大副左側（${width}×${height}）`, async () => {
+    const { page } = await open(width, { height, theme: 'christmas' });
+    try {
+      const replay = page.locator('.helm-tour-replay');
+      await replay.waitFor();
+      const layout = await replay.evaluate((button) => {
+        const bounds = (element) => element.getBoundingClientRect().toJSON();
+        return {
+          replay: bounds(button),
+          summary: bounds(document.querySelector('#helm-ai-summary-btn')),
+          tree: bounds(document.querySelector('#helm-xmas-tree')),
+          width: innerWidth,
+          height: innerHeight,
+        };
+      });
+      const { left, right, top, bottom } = layout.replay;
+      assert.ok(left >= 0 && right <= layout.width && top >= 0 && bottom <= layout.height);
+      assert.equal(layout.replay.height, 44);
+      assert.equal(layout.width - right, 64);
+      assert.equal(layout.height - bottom, 10);
+      assert.ok(right < layout.summary.left, 'replay clears the summary button on its left');
+      assert.ok(right <= layout.tree.left || bottom <= layout.tree.top || top >= layout.tree.bottom,
+        'replay clears the Christmas tree');
+      await replay.click({ trial: true });
+    } finally { await page.close(); }
+  });
+}
 
 await test('stage97 手機看板的觸控區與底部留白（390px）', async () => {
   const issues = Array.from({ length: 18 }, (_, i) => ({
@@ -236,6 +264,8 @@ await test('stage97 手機看板的觸控區與底部留白（390px）', async (
     assert.ok(layout.bodyFont >= 14, 'body font ≥14px');
     const { left, right, top, bottom } = layout.summary;
     assert.ok(left >= 0 && right <= 390 && top >= 0 && bottom <= layout.viewportHeight, 'fab fits the viewport');
+    const replay = layout.buttons[0];
+    assert.deepEqual([replay.left, replay.top, replay.width, replay.height], [12, 846, 56, 44]);
     for (const [i, box] of layout.buttons.entries()) {
       assert.ok(box.height >= 44 && box.width >= 44, controls[i] + ' touch target');
       assert.equal(box.bottom, layout.buttons[0].bottom, 'one row');
