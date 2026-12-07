@@ -193,10 +193,15 @@ html[data-helm-fx="off"] .helm-bulb { animation: none; opacity: 0.85; }
 @media (prefers-reduced-motion: reduce) { html[data-helm-theme="christmas"] .helm-bulb { animation: none; opacity: 0.85; } }
 
 /* Cranberry + candle gold accents (markers, new items, floating buttons); green stays the evergreen base */
-html[data-helm-theme="christmas"] #helm-ai-summary-btn,
 html[data-helm-theme="christmas"] .helm-ai-fab {
   background: var(--cranberry) !important; color: #fff6e0 !important; border-color: var(--candle) !important;
   box-shadow: 0 0 12px rgba(212,70,94,0.45), 0 2px 8px #00000080;
+}
+html[data-helm-theme="christmas"] #helm-ai-summary-btn {
+  background: #fff !important;
+  border-color: #e1e1e1 !important;
+  color: #168b9d !important;
+  box-shadow: 0 2px 8px rgba(0,0,0,.14) !important;
 }
 /* stage75 (12/03 裁示): 外觀按鈕低調化——與頂列文字同級距,不鋪紅底,僅留低調虛線外框 */
 html[data-helm-theme="christmas"] .helm-theme-fab {
@@ -204,7 +209,7 @@ html[data-helm-theme="christmas"] .helm-theme-fab {
   border: 1px dashed rgba(227,179,65,0.45) !important; box-shadow: none !important;
 }
 html[data-helm-theme="christmas"] .helm-theme-fab:hover { background: rgba(227,179,65,0.10) !important; }
-html[data-helm-theme="christmas"] [role="tab"][aria-selected="true"],
+html[data-helm-theme="christmas"] [role="tab"][aria-selected="true"]:where(:not(#helm-ai-tab-summary, #helm-ai-tab-chat)),
 html[data-helm-theme="christmas"] .view-tab.active,
 html[data-helm-theme="christmas"] .view-tab[aria-current="page"] {
   background: var(--cranberry) !important; color: #fff6e0 !important; border-color: var(--candle) !important;
