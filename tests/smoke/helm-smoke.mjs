@@ -19,7 +19,11 @@ const server = http.createServer(async (req, res) => {
   } catch { res.writeHead(404); res.end(); }
 }).listen(0);
 const origin = `http://localhost:${server.address().port}`;
-const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || '/usr/bin/google-chrome', args: ['--no-sandbox'] });
+const browser = await chromium.launch({
+  executablePath: process.env.CHROMIUM_PATH || '/usr/bin/google-chrome',
+  args: ['--no-sandbox'],
+  ignoreDefaultArgs: ['--hide-scrollbars'], // Measure the scrollbar as displayed.
+});
 const cors = { 'access-control-allow-origin': '*' };
 const results = [];
 
@@ -33,6 +37,9 @@ async function open(width, opts = {}) {
       const payload = btoa(JSON.stringify({ sub: 'ac5afcc7-f045-41a9-8827-eaf085a04c0d', session_id: 'mock-session', exp: 2147483647 }));
       localStorage.setItem('zhuge_ai_os_google_auth_session_v1', JSON.stringify({ refresh_token: 'r', access_token: `mock.${payload}.mock` }));
     });
+  }
+  if (opts.theme) {
+    await page.addInitScript((theme) => localStorage.setItem('helm.theme.v2', theme), opts.theme);
   }
   if (opts.spyLegacy) {
     await page.addInitScript(() => {
@@ -80,7 +87,7 @@ async function open(width, opts = {}) {
     }
     if (p.includes('gas-vendor-bridge')) {
       opts.log?.push({ kind: 'vendor', auth: route.request().headers().authorization });
-      return route.fulfill({ json: { rows: [{ rowNumber: 2, 公司名稱: '測試公司', 分類: '測試分類' }] }, headers: cors });
+      return route.fulfill({ json: { rows: [{ rowNumber: 2, company: '測試公司', businessCategory: '測試分類' }] }, headers: cors });
     }
     if (p.includes('/auth/v1/user')) json = { id: 'ac5afcc7-f045-41a9-8827-eaf085a04c0d', email: 'tester@example.com', user_metadata: {} };
     else if (p.includes('helm_owner_media_read')) json = { prefix: 'TF', issues: opts.issues ?? [{ id: 'i1', number: 1, title: '測試任務', status: 'todo', priority: 'medium', labels: [], revision: 1, project_id: 'p1', created_at: '2026-12-01T00:00:00Z' }] };
@@ -144,6 +151,15 @@ for (const width of [1440, 390]) {
     try {
       await goVoyage(page);
       assert.doesNotMatch(await page.locator('.hw-page').innerText(), /登入授權已過期/);
+      if (width === 390) {
+        const week = page.locator('.hw-week');
+        await week.waitFor();
+        for (const name of ['上一週', '下一週']) {
+          const bounds = await week.getByRole('button', { name }).boundingBox();
+          assert.ok(bounds && bounds.width >= 44 && bounds.height >= 44, name);
+          assert.ok(bounds.x >= 0 && bounds.x + bounds.width <= width, name + ' fits');
+        }
+      }
       assert.deepEqual(errors, []);
     } finally { await page.close(); }
   });
@@ -161,6 +177,172 @@ for (const width of [1440, 390]) {
     } finally { await page.close(); }
   });
 }
+await test('stage97 手機看板的觸控區與底部留白（390px）', async () => {
+  const issues = Array.from({ length: 18 }, (_, i) => ({
+    id: 'mobile-' + i, number: i + 1, title: i === 0 ? '測試任務' : '測試任務 ' + (i + 1),
+    status: 'todo', priority: 'medium', labels: [], revision: 1, project_id: 'p1',
+    created_at: '2026-12-01T00:00:00Z',
+  }));
+  const { page } = await open(390, { issues });
+  try {
+    const controls = ['.helm-tour-replay', '#helm-theme-fab', '.helm-deco82'];
+    for (const selector of controls) {
+      await page.locator(selector).click({ trial: true });
+    }
+    const layout = await page.evaluate((selectors) => {
+      const bounds = (e) => e.getBoundingClientRect().toJSON();
+      const list = document.querySelector('.board-column.status-todo .column-list');
+      list.scrollTop = list.scrollHeight;
+      return {
+        pageWidth: document.documentElement.scrollWidth,
+        bodyWidth: document.body.scrollWidth,
+        bodyFont: parseFloat(getComputedStyle(document.body).fontSize),
+        buttons: selectors.map((selector) => bounds(document.querySelector(selector))),
+        summary: bounds(document.querySelector('#helm-ai-summary-btn')),
+        list: bounds(list),
+        lastCard: bounds([...list.querySelectorAll('.task-card')].at(-1)),
+      };
+    }, controls);
+    assert.ok(layout.pageWidth <= 390 && layout.bodyWidth <= 390, 'page fits the viewport');
+    assert.ok(layout.bodyFont >= 14, 'body font ≥14px');
+    for (const [i, box] of layout.buttons.entries()) {
+      assert.ok(box.height >= 44 && box.width >= 44, controls[i] + ' touch target');
+      assert.equal(box.bottom, layout.buttons[0].bottom, 'one row');
+      assert.ok(layout.summary.left - box.right >= 12, 'summary has at least 12px of clearance');
+      if (i) assert.ok(box.left > layout.buttons[i - 1].right, 'adjacent controls have clearance');
+    }
+    assert.ok(layout.lastCard.top >= layout.list.top && layout.lastCard.bottom <= layout.list.bottom);
+    assert.ok(layout.lastCard.bottom < Math.min(layout.buttons[0].top, layout.summary.top), 'last card clears floating controls');
+
+    for (const selector of ['.project-automation-trigger', '.header-create-button',
+      '.toolbar-tools .task-filter-trigger', '.helm-sortbtn81']) {
+      for (const control of await page.locator(selector).all()) {
+        const box = await control.boundingBox();
+        assert.ok(box && box.width >= 44 && box.height >= 44 && box.x + box.width <= 390, selector);
+      }
+    }
+  } finally { await page.close(); }
+});
+
+await test('stage97 手機蓋版標題與廠商卡片（390px）', async () => {
+  const { page } = await open(390);
+  try {
+    for (const [name, header] of [
+      [/金銀島/, '#helm-invest-overlay .hi-head'],
+      [/廠商清單/, '#helm-vendor-overlay .hv-head'],
+    ]) {
+      await openNav(page, name);
+      const title = page.locator(header + ' h2');
+      await title.waitFor();
+      const layout = await title.evaluate((el) => {
+        const range = document.createRange();
+        range.selectNodeContents(el);
+        const [back, , status, close] = el.parentElement.children;
+        return {
+          lines: range.getClientRects().length, textRight: range.getBoundingClientRect().right,
+          titleTop: el.getBoundingClientRect().top, titleBottom: el.getBoundingClientRect().bottom,
+          back: back.getBoundingClientRect().toJSON(), close: close.getBoundingClientRect().toJSON(),
+          statusTop: status.getBoundingClientRect().top,
+        };
+      });
+      assert.equal(layout.lines, 1);
+      assert.ok(layout.textRight <= 390);
+      assert.equal(layout.back.top, layout.close.top);
+      assert.ok(layout.back.right < layout.close.left);
+      assert.ok(layout.titleTop >= layout.back.bottom && layout.statusTop >= layout.titleBottom);
+      await page.locator(header).getByRole('button', { name: /關閉/ }).click();
+    }
+
+    await openNav(page, /廠商清單/);
+    const card = page.locator('.hv-table tbody tr').first();
+    await card.waitFor();
+    const labels = () => card.locator('td').evaluateAll((cells) => cells.map((cell) => {
+      return [getComputedStyle(cell).display, JSON.parse(getComputedStyle(cell, '::before').content)];
+    }));
+    const defaults = ['廠商名稱', '公司', '業務分類', '產品／服務', '聯絡人', '手機', 'Email', '操作'];
+    assert.deepEqual(await labels(), defaults.map((label) => ['block', label]));
+    await page.getByText('顯示欄位', { exact: true }).click();
+    await page.getByRole('checkbox', { name: '電話', exact: true }).click();
+    const withPhone = [...defaults.slice(0, -1), '電話', '操作'];
+    assert.deepEqual(await labels(), withPhone.map((label) => ['block', label]));
+    await page.locator('[data-hv-q]').fill('測試公司');
+    assert.deepEqual(await labels(), withPhone.map((label) => ['block', label]), 'labels survive filtering');
+    assert.ok(await page.locator('.hv-table-wrap').evaluate((el) => el.scrollWidth <= el.clientWidth));
+  } finally { await page.close(); }
+});
+
+await test('stage97 手機專案分頁與深色捷徑（390px）', async () => {
+  const { page } = await open(390, { theme: 'night' });
+  try {
+    await page.locator('button', { hasText: '☰' }).first().click();
+    await page.locator('.helm-project-link', { hasText: '測試專案' }).click();
+    const tabs = page.locator('.view-tabs');
+    assert.equal(await tabs.getByRole('button').count(), 6);
+    assert.ok(await tabs.evaluate((el) => el.scrollWidth <= el.clientWidth), 'project tabs fit');
+
+    await openNav(page, /捷徑/);
+    const panel = page.locator('.helm-shortcuts-panel');
+    const close = panel.getByRole('button', { name: '關閉' });
+    const box = await close.boundingBox();
+    assert.ok(box && box.height >= 44 && box.width >= 44);
+    const colors = await panel.evaluate((el) => ({
+      background: getComputedStyle(el).backgroundColor,
+      text: getComputedStyle(el.querySelector('input')).color,
+      fits: el.scrollWidth <= el.clientWidth,
+    }));
+    const rgb = (value) => value.match(/\d+/g).slice(0, 3).map(Number);
+    assert.ok(rgb(colors.background).every((value) => value <= 80));
+    assert.ok(rgb(colors.text).every((value) => value >= 180));
+    assert.ok(colors.fits);
+    await close.click();
+    await panel.waitFor({ state: 'hidden' });
+  } finally { await page.close(); }
+});
+
+await test('stage97 桌面看板捲軸、捷徑與總覽停靠（1440px）', async () => {
+  const { page } = await open(1440);
+  try {
+    const board = page.locator('.board-scroll');
+    const scrollbar = await board.evaluate((el) => {
+      const { left, width, bottom } = el.getBoundingClientRect();
+      return {
+        left, width, bottom, viewportHeight: window.innerHeight,
+        height: el.offsetHeight - el.clientHeight,
+        overflow: el.scrollWidth > el.clientWidth,
+      };
+    });
+    assert.equal(scrollbar.left, 246, 'desktop board left edge');
+    assert.equal(scrollbar.width, 1176, 'desktop board width');
+    assert.ok(scrollbar.bottom <= scrollbar.viewportHeight && scrollbar.overflow && scrollbar.height >= 8);
+    assert.ok(await board.evaluate((el) => {
+      el.scrollLeft = el.scrollWidth;
+      return el.scrollLeft > 0;
+    }), 'board scrolls horizontally');
+
+    await openNav(page, /捷徑/);
+    const panel = page.locator('.helm-shortcuts-panel');
+    await panel.waitFor();
+    const channels = (await panel.evaluate((el) => getComputedStyle(el).backgroundColor)).match(/\d+/g).map(Number);
+    assert.ok(channels.slice(0, 3).every((value) => value >= 230), 'default dialog is light');
+    await panel.getByRole('button', { name: '關閉' }).click();
+
+    await openNav(page, /金銀島/);
+    await page.locator('#helm-invest-overlay .hi-block').nth(2).waitFor();
+    const layout = await page.evaluate(() => {
+      const rect = (selector) => document.querySelector(selector).getBoundingClientRect();
+      const nav = rect('aside.tf-nav');
+      const overview = rect('#helm-invest-overlay');
+      return {
+        nav: [nav.left, nav.top, nav.width], overview: [overview.left, overview.top],
+        tabTop: rect('#helm-invest-overlay .hi-tabs').top,
+      };
+    });
+    assert.deepEqual(layout.nav, [0, 48, 228]);
+    assert.deepEqual(layout.overview, [228, 48]);
+    assert.equal(layout.tabTop, 108);
+  } finally { await page.close(); }
+});
+
 await test('廠商清單用主登入刷新，不用舊 session', async () => {
   const log = [];
   const { page } = await open(1440, { expiredMainWithLegacy: true, log });

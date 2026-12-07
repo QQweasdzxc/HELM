@@ -30,6 +30,7 @@
 
   function tile(item, idx, rerender){
     var el = document.createElement('div');
+    el.className = 'helm-shortcut-tile';
     el.style.cssText = 'position:relative;background:#0a1b26;border:1px solid rgba(24,224,255,.25);border-radius:10px;padding:14px 12px;min-width:120px;max-width:160px;flex:1 1 120px;display:flex;flex-direction:column;align-items:center;gap:8px;';
     var initial = (item.name || '?').trim().charAt(0) || '?';
     el.innerHTML =
@@ -59,6 +60,7 @@
     var list = load();
     body.innerHTML = '';
     var grid = document.createElement('div');
+    grid.className = 'helm-shortcut-grid';
     grid.style.cssText = 'display:flex;flex-wrap:wrap;gap:12px;margin-bottom:18px;';
     if (!list.length) {
       grid.innerHTML = '<div style="color:#5f8a96;font-size:13px;padding:18px 4px;">還沒有捷徑。在下面新增第一個。</div>';
@@ -68,6 +70,7 @@
     body.appendChild(grid);
 
     var form = document.createElement('div');
+    form.className = 'helm-shortcut-form';
     form.style.cssText = 'display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px;';
     form.innerHTML =
       '<input type="text" placeholder="名稱" style="flex:1 1 120px;background:#04121b;border:1px solid rgba(24,224,255,.3);border-radius:8px;color:#cfeff5;padding:8px 10px;font-size:13px;">' +
@@ -85,6 +88,7 @@
     body.appendChild(form);
 
     var note = document.createElement('div');
+    note.className = 'helm-shortcuts-note';
     note.style.cssText = 'color:#5f8a96;font-size:12px;border-top:1px solid rgba(24,224,255,.12);padding-top:10px;';
     note.textContent = '捷徑只儲存在這台瀏覽器（本機儲存）；換瀏覽器、換裝置或清除瀏覽資料後不會跟著走。';
     body.appendChild(note);
@@ -93,10 +97,13 @@
   window.__helmShortcutsOpen = function () {
     if (overlay) { overlay.style.display = 'flex'; return; }
     overlay = document.createElement('div');
+    overlay.id = 'helm-shortcuts-overlay';
     overlay.style.cssText = 'position:fixed;inset:0;background:rgba(2,8,12,.72);z-index:9999;display:flex;align-items:center;justify-content:center;padding:20px;';
     var panel = document.createElement('div');
+    panel.className = 'helm-shortcuts-panel';
     panel.style.cssText = 'background:#07141c;border:1px solid rgba(24,224,255,.4);border-radius:14px;max-width:640px;width:100%;max-height:80vh;overflow:auto;padding:20px 22px;box-shadow:0 0 40px rgba(24,224,255,.15);font-family:inherit;';
     var head = document.createElement('div');
+    head.className = 'helm-shortcuts-head';
     head.style.cssText = 'display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;';
     head.innerHTML = '<span style="color:#18e0ff;font-size:16px;font-weight:600;letter-spacing:.08em;">⧉　捷徑</span>' +
       '<button type="button" aria-label="關閉" style="background:none;border:none;color:#9fd8e3;font-size:18px;cursor:pointer;">✕</button>';
