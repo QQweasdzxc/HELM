@@ -853,3 +853,22 @@ html body #helm-settings summary:focus-visible {
   max-width: min(132px, 100%);
   min-width: 0;
 }
+
+/* stage112 sidebar font */
+@media (min-width: 769px) {
+  aside.tf-nav .helm-brand small,
+  aside.tf-nav .helm-eyebrow,
+  aside.tf-nav .helm-projects summary > small,
+  aside.tf-nav .helm-project-link > small {
+    font-size: 12px;
+    line-height: 16.5px;
+  }
+
+  aside.tf-nav .helm-eyebrow {
+    margin-block: 11px;
+  }
+
+  aside.tf-nav .helm-projects summary > small {
+    line-height: 16.25px;
+  }
+}
