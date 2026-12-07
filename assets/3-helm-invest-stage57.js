@@ -592,11 +592,9 @@
     st.id = 'helm-invest-style';
     st.textContent = ''
       + '#helm-invest-overlay{position:fixed;inset:0;z-index:90000;background:#04121a;color:#cfeef7;display:flex;flex-direction:column;font-family:inherit}'
-      + '#helm-invest-overlay .hi-head{display:flex;align-items:center;gap:12px;padding:12px 18px;border-bottom:1px solid rgba(63,217,255,.35)}'
+      + '#helm-invest-overlay .hi-head{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;padding:12px 18px;border-bottom:1px solid rgba(63,217,255,.35)}'
       + '#helm-invest-overlay .hi-head h2{margin:0;font-size:18px;color:#3fd9ff;flex:1}'
       + '#helm-invest-overlay .hi-status{font-size:12px;opacity:.75}'
-      + '#helm-invest-overlay .hi-close{background:none;border:1px solid rgba(63,217,255,.5);color:#bfefff;border-radius:6px;padding:6px 14px;cursor:pointer;font-size:14px}'
-      + '#helm-invest-overlay .hi-close:hover{background:rgba(63,217,255,.12)}'
       + '#helm-invest-overlay [data-hi-main]{flex:1;overflow:auto;padding:14px 18px 40px}'
       + '#helm-invest-overlay .hi-note{font-size:12px;opacity:.65;margin-bottom:10px}'
       + '#helm-invest-overlay .hi-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;margin-bottom:16px}'
@@ -742,25 +740,23 @@
     });
   }
 
-  /* stage93: dock the overlay next to the top bar and left navigation on desktop (>=901px).
-     Mobile keeps the previous full-screen behaviour. */
   function dockInvest(root){
+    var topbar = document.querySelector('.helm-topbar');
+    var nav = document.querySelector('aside.tf-nav');
     var apply = function(){
-      var top = 0, left = 0;
-      if (window.innerWidth >= 901) {
-        var tb = document.querySelector('.helm-topbar');
-        var nav = document.querySelector('aside.tf-nav');
-        var nr = nav ? nav.getBoundingClientRect() : null;
-        var navOn = !!(nav && nr && nr.width > 0 && nr.left >= 0 && nr.right > 0 && getComputedStyle(nav).display !== 'none');
-        if (navOn) left = Math.round(nr.right);
-        top = tb ? Math.round(tb.getBoundingClientRect().bottom) : 48;
+      var top = topbar ? Math.round(topbar.getBoundingClientRect().bottom) : 48;
+      var left = 0;
+      if (nav && getComputedStyle(nav).position !== 'fixed') {
+        left = Math.round(nav.getBoundingClientRect().right);
       }
-      root.style.top = top + 'px'; root.style.left = left + 'px'; root.style.right = '0'; root.style.bottom = '0';
+      root.style.top = top + 'px';
+      root.style.left = left + 'px';
     };
     apply();
     window.addEventListener('resize', apply);
-    var ro = null, navEl = document.querySelector('aside.tf-nav');
-    if (window.ResizeObserver && navEl) { ro = new ResizeObserver(apply); ro.observe(navEl); }
+    var ro = window.ResizeObserver ? new ResizeObserver(apply) : null;
+    if (ro && nav) ro.observe(nav);
+    if (ro && topbar) ro.observe(topbar);
     return function(){ window.removeEventListener('resize', apply); if (ro) ro.disconnect(); };
   }
 
@@ -815,28 +811,41 @@
     main.querySelector('[data-hi-go=subs]').addEventListener('click', function(){ activate(root, 'subs'); });
   }
 
+  function closeDrawer(){
+    var backdrop = document.querySelector('button.helm-backdrop');
+    if (backdrop && backdrop.getBoundingClientRect().width > 0) backdrop.click();
+  }
+
   var closeInvest = null;
   window.__helmInvestOpen = function (tab) {
     ensureStyle();
+    closeDrawer();
+    if (closeInvest && tab !== 'recv') return;
     if (closeInvest) closeInvest();
+    var investButton = Array.prototype.find.call(document.querySelectorAll('aside.tf-nav button'), function(button){
+      return button.textContent.trim() === '◈　金銀島';
+    });
+    if (investButton) investButton.setAttribute('data-helm-invest-current', '');
     var root = document.createElement('div');
     root.id = 'helm-invest-overlay';
-    root.innerHTML = '<div class="hi-head"><button type="button" class="hi-close" data-hi-back>← 返回</button><h2>金銀島 · 投資與應收</h2><span class="hi-status" data-hi-status></span><button type="button" class="hi-close" data-hi-close>✕ 關閉</button></div><div class="hi-tabs"><button type="button" data-hi-tab="dash" class="on">總覽</button><button type="button" data-hi-tab="overview">投資總覽</button><button type="button" data-hi-tab="recv">應收</button><button type="button" data-hi-tab="subs">訂閱與現額</button><button type="button" data-hi-tab="watch">關注</button></div><div data-hi-main></div>';
+    root.tabIndex = -1;
+    root.innerHTML = '<div class="hi-head"><h2>金銀島 · 投資與應收</h2><span class="hi-status" data-hi-status></span></div><div class="hi-tabs"><button type="button" data-hi-tab="dash" class="on">總覽</button><button type="button" data-hi-tab="overview">投資總覽</button><button type="button" data-hi-tab="recv">應收</button><button type="button" data-hi-tab="subs">訂閱與現額</button><button type="button" data-hi-tab="watch">關注</button></div><div data-hi-main></div>';
     document.body.appendChild(root);
     var undock = dockInvest(root);
     var closeOnNav = function(e){
-      if (window.innerWidth >= 901 && e.target.closest && e.target.closest('aside.tf-nav')) closeAll();
+      var button = e.target.closest && e.target.closest('aside.tf-nav button');
+      if (button && button !== investButton) closeAll();
     };
     var closeAll = closeInvest = function(){
       document.removeEventListener('click', closeOnNav, true);
       undock();
+      if (investButton) investButton.removeAttribute('data-helm-invest-current');
       root.remove();
       closeInvest = null;
     };
     document.addEventListener('click', closeOnNav, true);
-    root.querySelector('[data-hi-close]').addEventListener('click', closeAll);
-    root.querySelector('[data-hi-back]').addEventListener('click', closeAll);
     root.addEventListener('keydown', function(e){ if (e.key === 'Escape') closeAll(); });
+    root.focus({ preventScroll: true });
     Array.prototype.forEach.call(root.querySelectorAll('[data-hi-tab]'), function(btn){
       btn.addEventListener('click', function(){
         activate(root, btn.getAttribute('data-hi-tab'));
