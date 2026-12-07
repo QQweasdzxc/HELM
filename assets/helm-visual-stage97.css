@@ -823,3 +823,13 @@ html body #helm-settings summary:focus-visible {
     }
   }
 }
+
+/* costtest A-1 */
+@media (min-width: 769px) {
+  .app-shell:not(.embedded) .board .task-card .project-chip > span,
+  .app-shell:not(.embedded) .header-actions .project-automation-trigger:is([aria-label="Automation"], [aria-label="自動化"]) > span,
+  .app-shell:not(.embedded) .gantt_task_scale .gantt-scale-date > .gantt-scale-day,
+  .app-shell:not(.embedded) .gantt_grid_data .gantt-grid-group > span {
+    font-size: 12px;
+  }
+}
