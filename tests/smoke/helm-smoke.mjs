@@ -412,6 +412,30 @@ await test('stage97 手機蓋版標題與廠商卡片（390px）', async () => {
   } finally { await page.close(); }
 });
 
+await test('stage105 手機側欄抽屜不被浮動按鈕遮住（390px）', async () => {
+  const { page } = await open(390);
+  try {
+    const controls = [page.locator('#helm-theme-fab'), page.locator('.helm-deco82')];
+    const toggle = page.locator('.tf-nav-toggle');
+    await toggle.click({ trial: true });
+    assert.equal(await toggle.getAttribute('aria-expanded'), 'false');
+    for (const control of controls) await control.waitFor({ state: 'visible' });
+
+    await toggle.click();
+    const lastRow = page.locator('.tf-nav').getByRole('button', { name: /捷徑/ });
+    await lastRow.scrollIntoViewIfNeeded();
+    assert.ok(await lastRow.evaluate((row) => {
+      const { left, top, width, height } = row.getBoundingClientRect();
+      return Boolean(document.elementFromPoint(left + width / 2, top + height / 2)?.closest('.tf-nav'));
+    }), 'the drawer receives taps at the center of the shortcuts row');
+    for (const control of controls) assert.equal(await control.isVisible(), false);
+
+    await lastRow.click();
+    assert.equal(await toggle.getAttribute('aria-expanded'), 'false');
+    for (const control of controls) await control.waitFor({ state: 'visible' });
+  } finally { await page.close(); }
+});
+
 await test('stage97 手機專案分頁與深色捷徑（390px）', async () => {
   const { page } = await open(390, { theme: 'night' });
   try {
