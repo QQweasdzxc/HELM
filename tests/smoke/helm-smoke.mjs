@@ -404,6 +404,90 @@ await test('stage97 桌面看板捲軸、捷徑與總覽停靠（1440px）', asy
   } finally { await page.close(); }
 });
 
+await test('stage103 看板欄位對比、桌面字級與工具按鈕', async () => {
+  for (const theme of ['native', 'night', 'christmas']) {
+    const { page } = await open(1440, { theme });
+    try {
+      const headings = await page.locator('.board-scroll .column-heading h2').evaluateAll((elements) => {
+        const context = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+        const fill = (color) => {
+          context.fillStyle = color;
+          context.fillRect(0, 0, 1, 1);
+        };
+        const luminance = () => {
+          const [r, g, b] = Array.from(context.getImageData(0, 0, 1, 1).data).slice(0, 3)
+            .map((value) => value / 255)
+            .map((value) => value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4);
+          return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+        };
+        return elements.map((heading) => {
+          const header = heading.closest('.column-header');
+          fill(getComputedStyle(header.closest('.issue-board-layout')).backgroundColor);
+          fill(getComputedStyle(header).backgroundColor);
+          const background = luminance();
+          fill(getComputedStyle(heading).color);
+          const text = luminance();
+          return {
+            status: header.parentElement.className,
+            ratio: (Math.max(text, background) + 0.05) / (Math.min(text, background) + 0.05),
+          };
+        });
+      });
+      assert.ok(headings.length >= 6, 'board status headings exist');
+      for (const { status, ratio } of headings) {
+        assert.ok(ratio >= 4.5, `${theme} ${status} contrast is ${ratio.toFixed(2)}:1`);
+      }
+
+      const tabs = page.locator('.view-tabs .view-tab');
+      assert.equal(await tabs.count(), 4);
+      for (const tab of await tabs.all()) {
+        assert.equal(await tab.evaluate((el) => getComputedStyle(el).fontSize), '12px');
+      }
+      assert.equal(await page.locator('.board-scroll .task-card .task-identifier').first()
+        .evaluate((el) => getComputedStyle(el).fontSize), '12px');
+      const icons = page.locator('.toolbar-tools :is(.task-filter-trigger, .other-tasks-trigger)');
+      assert.ok(await icons.count() >= 2);
+      for (const icon of await icons.all()) {
+        const [width, height] = await icon.evaluate((el) => {
+          const style = getComputedStyle(el);
+          return [parseFloat(style.minWidth), parseFloat(style.minHeight)];
+        });
+        assert.ok(width >= 32 && height >= 32, 'desktop toolbar icon minimum size');
+      }
+      const fade = await page.locator('.issue-board-layout').evaluate((el) => {
+        const style = getComputedStyle(el, '::after');
+        return [style.backgroundImage, style.backgroundSize, style.pointerEvents];
+      });
+      assert.match(fade[0], /linear-gradient/);
+      assert.deepEqual(fade.slice(1), ['24px 100%', 'none']);
+    } finally { await page.close(); }
+  }
+});
+
+await test('stage103 手機看板分頁與專案選單觸控區', async () => {
+  for (const width of [390, 768]) {
+    const { page } = await open(width, { locale: 'en-US' });
+    try {
+      const tabs = page.locator('.view-tabs .view-tab');
+      assert.equal(await tabs.count(), 4);
+      const selector = page.locator('.header-project-button');
+      const controls = [...await tabs.all(), selector];
+      const boxes = [];
+      for (const control of controls) {
+        assert.ok(await control.evaluate((el) => parseFloat(getComputedStyle(el).minHeight) >= 44));
+        await control.click({ trial: true });
+        const box = await control.boundingBox();
+        assert.ok(box && box.height >= 44 && box.x >= 0 && box.x + box.width <= width);
+        boxes.push(box);
+      }
+      assert.ok(boxes.slice(0, 4).every((box) => box.y === boxes[0].y), 'tabs share one row');
+      assert.ok(await page.locator('.view-tabs').evaluate((el) => el.scrollWidth <= el.clientWidth));
+      assert.equal(await page.locator('.issue-board-layout')
+        .evaluate((el) => getComputedStyle(el, '::after').content), 'none');
+    } finally { await page.close(); }
+  }
+});
+
 await test('廠商清單用主登入刷新，不用舊 session', async () => {
   const log = [];
   const { page } = await open(1440, { expiredMainWithLegacy: true, log });
