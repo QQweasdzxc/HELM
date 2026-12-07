@@ -591,13 +591,15 @@
     var st = document.createElement('style');
     st.id = 'helm-invest-style';
     st.textContent = ''
-      + '#helm-invest-overlay{position:fixed;inset:0;z-index:90000;background:#04121a;color:#cfeef7;display:flex;flex-direction:column;font-family:inherit}'
-      + '#helm-invest-overlay .hi-head{display:flex;align-items:center;gap:12px;padding:12px 18px;border-bottom:1px solid rgba(63,217,255,.35)}'
+      + '#helm-invest-overlay{background:#04121a;color:#cfeef7;display:flex;flex-direction:column;font-family:inherit}'
+      + 'body > #helm-invest-overlay{position:fixed;inset:0;z-index:90000}'
+      + '.app-shell[data-helm-invest-open] > main.workspace{display:none}'
+      + '.app-shell > #helm-invest-overlay{position:relative;flex:1;min-width:0;min-height:0;overflow:auto}'
+      + ':root:not([data-helm-theme="tron"],[data-helm-skin="native"]) .app-shell > #helm-invest-overlay{background:var(--bg,#fcfcfd);color:var(--text-primary,#1b1b1b)}'
+      + '#helm-invest-overlay .hi-head{display:flex;flex-wrap:wrap;flex-shrink:0;align-items:center;gap:4px 12px;padding:12px 18px;border-bottom:1px solid rgba(63,217,255,.35)}'
       + '#helm-invest-overlay .hi-head h2{margin:0;font-size:18px;color:#3fd9ff;flex:1}'
       + '#helm-invest-overlay .hi-status{font-size:12px;opacity:.75}'
-      + '#helm-invest-overlay .hi-close{background:none;border:1px solid rgba(63,217,255,.5);color:#bfefff;border-radius:6px;padding:6px 14px;cursor:pointer;font-size:14px}'
-      + '#helm-invest-overlay .hi-close:hover{background:rgba(63,217,255,.12)}'
-      + '#helm-invest-overlay [data-hi-main]{flex:1;overflow:auto;padding:14px 18px 40px}'
+      + '#helm-invest-overlay [data-hi-main]{flex:1;min-height:0;overflow:auto;padding:14px 18px 40px}'
       + '#helm-invest-overlay .hi-note{font-size:12px;opacity:.65;margin-bottom:10px}'
       + '#helm-invest-overlay .hi-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;margin-bottom:16px}'
       + '#helm-invest-overlay .hi-card{background:#0b2230;border:1px solid rgba(63,217,255,.3);border-radius:10px;padding:12px 14px;display:flex;flex-direction:column;gap:4px}'
@@ -612,7 +614,7 @@
       + '#helm-invest-overlay .hi-table tr:hover td{background:rgba(63,217,255,.06)}'
       + '#helm-invest-overlay .hi-dim{opacity:.6}'
       + '#helm-invest-overlay .hi-empty{text-align:center;opacity:.6;padding:18px}'
-      + '#helm-invest-overlay .hi-tabs{display:flex;gap:8px;padding:0 18px 10px}'
+      + '#helm-invest-overlay .hi-tabs{display:flex;flex-shrink:0;gap:8px;padding:0 18px 10px}'
       + '#helm-invest-overlay .hi-tabs button{background:none;border:1px solid rgba(63,217,255,.4);color:#bfefff;border-radius:6px;padding:6px 14px;cursor:pointer;font-size:13px}'
       + '#helm-invest-overlay .hi-tabs button.on{background:rgba(63,217,255,.15);border-color:#3fd9ff;color:#3fd9ff}'
       + '#helm-invest-overlay .sz-t-red b{color:#ff5f56}'+ '#helm-invest-overlay .sz-t-orange b{color:#f5a623}'+ '#helm-invest-overlay .sz-t-green b{color:#3ddc84}'
@@ -742,26 +744,79 @@
     });
   }
 
-  /* stage93: dock the overlay next to the top bar and left navigation on desktop (>=901px).
-     Mobile keeps the previous full-screen behaviour. */
   function dockInvest(root){
+    var topbar = document.querySelector('.helm-topbar');
+    var nav = document.querySelector('aside.tf-nav');
     var apply = function(){
-      var top = 0, left = 0;
-      if (window.innerWidth >= 901) {
-        var tb = document.querySelector('.helm-topbar');
-        var nav = document.querySelector('aside.tf-nav');
-        var nr = nav ? nav.getBoundingClientRect() : null;
-        var navOn = !!(nav && nr && nr.width > 0 && nr.left >= 0 && nr.right > 0 && getComputedStyle(nav).display !== 'none');
-        if (navOn) left = Math.round(nr.right);
-        top = tb ? Math.round(tb.getBoundingClientRect().bottom) : 48;
+      var top = topbar ? Math.round(topbar.getBoundingClientRect().bottom) : 48;
+      var left = 0;
+      if (nav && getComputedStyle(nav).position !== 'fixed') {
+        left = Math.round(nav.getBoundingClientRect().right);
       }
-      root.style.top = top + 'px'; root.style.left = left + 'px'; root.style.right = '0'; root.style.bottom = '0';
+      root.style.top = top + 'px';
+      root.style.left = left + 'px';
     };
     apply();
     window.addEventListener('resize', apply);
-    var ro = null, navEl = document.querySelector('aside.tf-nav');
-    if (window.ResizeObserver && navEl) { ro = new ResizeObserver(apply); ro.observe(navEl); }
+    var ro = window.ResizeObserver ? new ResizeObserver(apply) : null;
+    if (ro && nav) ro.observe(nav);
+    if (ro && topbar) ro.observe(topbar);
     return function(){ window.removeEventListener('resize', apply); if (ro) ro.disconnect(); };
+  }
+
+  function mountInvest(root, closeAll){
+    var workspaceSelector = '.app-shell > main.workspace';
+    var workspace = document.querySelector(workspaceSelector);
+    if (!workspace) {
+      document.body.appendChild(root);
+      return dockInvest(root);
+    }
+
+    var openAttr = 'data-helm-invest-open';
+    var content = root.querySelector('[data-hi-main]');
+    var scrollTop = 0;
+    var scrollLeft = 0;
+    function rememberScroll(){
+      scrollTop = content.scrollTop;
+      scrollLeft = content.scrollLeft;
+    }
+    content.addEventListener('scroll', rememberScroll);
+
+    var shell;
+    var frame = null;
+    function mount(main){
+      var currentShell = main.parentElement;
+      if (shell && shell !== currentShell) shell.removeAttribute(openAttr);
+      shell = currentShell;
+      var needsMount = main.nextElementSibling !== root;
+      if (needsMount) {
+        if (root.isConnected) rememberScroll();
+        main.after(root);
+      }
+      if (!shell.hasAttribute(openAttr)) shell.setAttribute(openAttr, '');
+      if (needsMount) content.scrollTo(scrollLeft, scrollTop);
+    }
+    mount(workspace);
+
+    var observer = new MutationObserver(function(){
+      if (frame !== null) return;
+      frame = requestAnimationFrame(function(){
+        frame = null;
+        var main = document.querySelector(workspaceSelector);
+        if (main) mount(main);
+        else if (!root.isConnected) closeAll();
+      });
+    });
+    observer.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: [openAttr] });
+    return function(){
+      observer.disconnect();
+      content.removeEventListener('scroll', rememberScroll);
+      if (frame !== null) cancelAnimationFrame(frame);
+      shell.removeAttribute(openAttr);
+      document.querySelectorAll('.app-shell[' + openAttr + ']').forEach(function(currentShell){
+        currentShell.removeAttribute(openAttr);
+      });
+    };
   }
 
   function isActiveTab(root, tb){
@@ -815,28 +870,42 @@
     main.querySelector('[data-hi-go=subs]').addEventListener('click', function(){ activate(root, 'subs'); });
   }
 
+  function closeDrawer(){
+    var backdrop = document.querySelector('button.helm-backdrop');
+    if (backdrop && backdrop.getBoundingClientRect().width > 0) backdrop.click();
+  }
+
   var closeInvest = null;
+  var investRoot = null;
   window.__helmInvestOpen = function (tab) {
     ensureStyle();
+    closeDrawer();
+    if (closeInvest && investRoot.isConnected && tab !== 'recv') return;
     if (closeInvest) closeInvest();
-    var root = document.createElement('div');
+    var investButton = Array.prototype.find.call(document.querySelectorAll('aside.tf-nav button'), function(button){
+      return button.textContent.trim() === '◈　金銀島';
+    });
+    if (investButton) investButton.setAttribute('data-helm-invest-current', '');
+    var root = investRoot = document.createElement('div');
     root.id = 'helm-invest-overlay';
-    root.innerHTML = '<div class="hi-head"><button type="button" class="hi-close" data-hi-back>← 返回</button><h2>金銀島 · 投資與應收</h2><span class="hi-status" data-hi-status></span><button type="button" class="hi-close" data-hi-close>✕ 關閉</button></div><div class="hi-tabs"><button type="button" data-hi-tab="dash" class="on">總覽</button><button type="button" data-hi-tab="overview">投資總覽</button><button type="button" data-hi-tab="recv">應收</button><button type="button" data-hi-tab="subs">訂閱與現額</button><button type="button" data-hi-tab="watch">關注</button></div><div data-hi-main></div>';
-    document.body.appendChild(root);
-    var undock = dockInvest(root);
+    root.tabIndex = -1;
+    root.innerHTML = '<div class="hi-head"><h2>金銀島 · 投資與應收</h2><span class="hi-status" data-hi-status></span></div><div class="hi-tabs"><button type="button" data-hi-tab="dash" class="on">總覽</button><button type="button" data-hi-tab="overview">投資總覽</button><button type="button" data-hi-tab="recv">應收</button><button type="button" data-hi-tab="subs">訂閱與現額</button><button type="button" data-hi-tab="watch">關注</button></div><div data-hi-main></div>';
     var closeOnNav = function(e){
-      if (window.innerWidth >= 901 && e.target.closest && e.target.closest('aside.tf-nav')) closeAll();
+      var button = e.target.closest && e.target.closest('aside.tf-nav button');
+      if (button && button !== investButton) closeAll();
     };
     var closeAll = closeInvest = function(){
       document.removeEventListener('click', closeOnNav, true);
-      undock();
+      unmount();
+      if (investButton) investButton.removeAttribute('data-helm-invest-current');
       root.remove();
       closeInvest = null;
+      investRoot = null;
     };
+    var unmount = mountInvest(root, closeAll);
     document.addEventListener('click', closeOnNav, true);
-    root.querySelector('[data-hi-close]').addEventListener('click', closeAll);
-    root.querySelector('[data-hi-back]').addEventListener('click', closeAll);
     root.addEventListener('keydown', function(e){ if (e.key === 'Escape') closeAll(); });
+    root.focus({ preventScroll: true });
     Array.prototype.forEach.call(root.querySelectorAll('[data-hi-tab]'), function(btn){
       btn.addEventListener('click', function(){
         activate(root, btn.getAttribute('data-hi-tab'));
