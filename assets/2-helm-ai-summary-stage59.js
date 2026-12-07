@@ -60,13 +60,14 @@
   }
   var overlay = null;
   function close(){ if (overlay) { overlay.remove(); overlay = null; } }
-  function setStatus(root, msg){
+  function setStatus(root, msg, isErr){
     var el = root.querySelector('[data-ai-status]');
     el.textContent = msg;
+    el.style.color = isErr ? '#c0392b' : '#5d5d5f';
   }
   async function generate(root){
     var key = localStorage.getItem(KEY_LS) || '';
-    if (!key) { setStatus(root, '請先貼上 Gemini API key(只需設定一次)。'); return; }
+    if (!key) { setStatus(root, '請先貼上 Gemini API key(只需設定一次)。', true); return; }
     setStatus(root, '讀取看板任務…');
     try {
       var tasks = await fetchTasks();
@@ -76,7 +77,7 @@
       root.querySelector('[data-ai-result]').style.display = 'block';
       setStatus(root, '完成 · ' + new Date().toLocaleTimeString('zh-TW', {hour:'2-digit', minute:'2-digit'}) + ' 更新(共讀取 ' + tasks.length + ' 筆任務)');
     } catch (e) {
-      setStatus(root, e.message || String(e));
+      setStatus(root, e.message || String(e), true);
     }
   }
   function open(){
@@ -137,7 +138,7 @@
     overlay.addEventListener('click', function(e){ if (e.target === overlay) close(); });
     overlay.querySelector('[data-ai-savekey]').onclick = function(){
       var v = keyInput.value.trim();
-      if (!v) { setStatus(overlay, '請先貼上 key。'); return; }
+      if (!v) { setStatus(overlay, '請先貼上 key。', true); return; }
       try { localStorage.setItem(KEY_LS, v); } catch (e) {}
       overlay.querySelector('[data-ai-keyrow]').style.display = 'none';
       setStatus(overlay, 'key 已儲存在這台裝置。');
