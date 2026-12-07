@@ -477,6 +477,37 @@ for (const [width, locale] of [[390, 'en-US'], [1440, 'zh-TW']]) {
   });
 }
 
+await test('新建任務在伺服器回應前顯示於選定的中文欄位', async () => {
+  const { page } = await open(1440, { locale: 'en-US', tourDone: true });
+  const createRpc = '**/rpc/ownboard_owner_issue_create_20261126_v1';
+  const { promise: reply, resolve: releaseReply } = Promise.withResolvers();
+  try {
+    await page.route(createRpc, async (route) => {
+      await reply;
+      await route.fulfill({ json: [], headers: cors });
+    });
+    const target = page.locator('.board .board-column.status-backlog');
+    const heading = target.locator('h2');
+    assert.match(await heading.textContent(), /^待辦/);
+    assert.equal(await heading.getAttribute('data-column-label'), 'Backlog');
+    await page.locator('.header-create-button').click();
+    const dialog = page.locator('dialog.task-dialog');
+    const title = 'Optimistic backlog task';
+    await dialog.locator('textarea').first().fill(title);
+    await dialog.getByRole('button', { name: 'Status', exact: true }).click();
+    await dialog.getByRole('option', { name: 'Backlog', exact: true }).click();
+    await Promise.all([
+      page.waitForRequest(createRpc),
+      dialog.locator('button[type=submit]').click(),
+    ]);
+    const card = target.locator('.column-list .helm-optimistic', { hasText: title });
+    assert.equal(await card.count(), 1, 'optimistic card appears in 待辦 before the create reply');
+  } finally {
+    releaseReply();
+    await page.close();
+  }
+});
+
 await test('stage97 手機專案分頁與深色捷徑（390px）', async () => {
   const { page } = await open(390, { theme: 'night' });
   try {
