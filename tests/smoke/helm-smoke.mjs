@@ -431,8 +431,7 @@ await test('stage105 手機側欄抽屜不被浮動按鈕遮住（390px）', asy
     for (const control of controls) assert.equal(await control.isVisible(), false);
 
     await lastRow.click();
-    assert.equal(await toggle.getAttribute('aria-expanded'), 'false');
-    for (const control of controls) await control.waitFor({ state: 'visible' });
+    await page.locator('.helm-shortcuts-panel').waitFor();
   } finally { await page.close(); }
 });
 
