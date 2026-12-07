@@ -28,7 +28,7 @@ const cors = { 'access-control-allow-origin': '*' };
 const results = [];
 
 async function open(width, opts = {}) {
-  const page = await browser.newPage({ viewport: { width, height: opts.height ?? 900 }, locale: opts.locale });
+  const page = await browser.newPage({ viewport: { width, height: opts.height ?? 900 }, locale: opts.locale, hasTouch: opts.hasTouch ?? false });
   page.setDefaultTimeout(8000);
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
@@ -97,8 +97,14 @@ async function open(width, opts = {}) {
     if (opts.tourDone && p.endsWith('/helm_ui_prefs') && url.searchParams.get('pref_key') === 'eq.onboarding_v1') {
       return route.fulfill({ json: [{ value: { status: 'done' } }], headers: cors });
     }
+    if (p.includes('/functions/v1/tw-holidays')) {
+      return route.fulfill({ json: { days: [{ date: '2026-12-25', is_off: true, note: '行憲紀念日', weekday: '五' }] }, headers: cors });
+    }
     if (p.includes('/auth/v1/user')) json = { id: 'ac5afcc7-f045-41a9-8827-eaf085a04c0d', email: 'tester@example.com', user_metadata: {} };
     else if (p.includes('helm_owner_media_read')) json = { prefix: 'TF', issues: opts.issues ?? [{ id: 'i1', number: 1, title: '測試任務', status: 'todo', priority: 'medium', labels: [], revision: 1, project_id: 'p1', created_at: '2026-12-01T00:00:00Z' }] };
+    else if (p.includes('user_work_models')) json = opts.workModels ?? [];
+    else if (p.includes('user_work_profiles')) json = opts.workProfiles ?? [];
+    else if (p.includes('knowledge_recommendation_candidates')) json = opts.knowledgeCandidates ?? [];
     else if (p.includes('work_entries')) json = [
       { work_date: '2026-12-07', title: '請假', ecp_task_name_snapshot: '', event_type: 'LEAVE', user_uuid: 'ac5afcc7-f045-41a9-8827-eaf085a04c0d', started_at: '2026-12-07T09:00:00Z' },
       { work_date: '2026-12-02', title: '出差-台中 與智勝討論文字雲', ecp_task_name_snapshot: '', event_type: 'WORK', user_uuid: 'ac5afcc7-f045-41a9-8827-eaf085a04c0d', started_at: '2026-12-02T09:00:00Z' },
@@ -121,7 +127,7 @@ async function open(width, opts = {}) {
   const boardAmounts = opts.waitForBoardAmounts
     ? page.waitForResponse((response) => response.url().endsWith('/rpc/helm_issue_amounts_v1'))
     : null;
-  await page.goto(opts.theme === 'christmas' ? origin + '/?helmdate=2026-12-25' : origin);
+  await page.goto(opts.date ? `${origin}/?date=${encodeURIComponent(opts.date)}` : opts.theme === 'christmas' ? origin + '/?helmdate=2026-12-25' : origin);
   if (boardAmounts) await (await boardAmounts).finished();
   if (!opts.loggedOut) await page.getByText('測試任務').first().waitFor();
   return { page, errors };
@@ -185,6 +191,154 @@ for (const width of [1440, 390]) {
     } finally { await page.close(); }
   });
 }
+await test('stage108 航行日誌：文字尺寸、卡片版面與點擊區', async () => {
+  const user = 'ac5afcc7-f045-41a9-8827-eaf085a04c0d';
+  const workModels = [{
+    id: 'stage108-model-1', user_uuid: user, name: '跨部門需求彙整與流程確認',
+    description: '整理需求、流程與相關工作項目。', category: '一般工作',
+    default_duration_minutes: 60, is_active: true, sort_order: 1,
+  }];
+  const workProfiles = [{ user_uuid: user, role_code: 'PROCUREMENT', default_task: '測試任務' }];
+  const knowledgeCandidates = [
+    { id: 'stage108-kb-1', user_uuid: user, title: '供應商詢比與交期確認', content: '比較規格、價格與預計交付日期。', default_duration: 1, confidence: 0.9, status: 'active', priority: 1, created_at: '2026-12-01T00:00:00Z' },
+    { id: 'stage108-kb-2', user_uuid: user, title: '知識庫資料整理與索引更新', content: '整理既有資料並確認索引。', default_duration: 1.5, confidence: 0.8, status: 'active', priority: 2, created_at: '2026-12-02T00:00:00Z' },
+    { id: 'stage108-kb-3', user_uuid: user, title: '處理文件與版本差異檢查', content: '確認文件內容與版本差異。', default_duration: 2, confidence: 0.7, status: 'active', priority: 3, created_at: '2026-12-03T00:00:00Z' },
+  ];
+
+  for (const width of [390, 1440]) {
+    const { page, errors } = await open(width, {
+      date: '2026-12-25', hasTouch: width <= 820,
+      workModels, workProfiles, knowledgeCandidates,
+    });
+    try {
+      await goVoyage(page);
+      const pageRoot = page.locator('.hw-page');
+      await pageRoot.locator('.hw-dayhead > div > small').waitFor();
+      const descriptions = page.locator('.hw-suggestion:visible .hw-suggestion-description summary');
+      const visibleCards = page.locator('.hw-suggestion:visible');
+      await visibleCards.first().waitFor();
+      assert.ok(await visibleCards.count() >= 3, 'mock suggestion cards render');
+
+      const holiday = page.locator('.hw-monthgrid button.hw-holiday').filter({ hasText: '行憲紀念日' });
+      await holiday.waitFor({ state: 'attached' });
+      const fontSizes = await Promise.all([
+        pageRoot.locator('.hw-dayhead > div > small').evaluate((el) => parseFloat(getComputedStyle(el).fontSize)),
+        descriptions.evaluateAll((els) => els.map((el) => parseFloat(getComputedStyle(el).fontSize))),
+        holiday.evaluate((el) => parseFloat(getComputedStyle(el).fontSize)),
+      ]);
+      assert.ok(fontSizes[0] >= 12, `我的工時 ${fontSizes[0]}px`);
+      assert.ok(fontSizes[1].length > 0 && fontSizes[1].every((size) => size >= 12), `說明 ${fontSizes[1]}px`);
+      assert.ok(fontSizes[2] >= 12, `行憲紀念日 ${fontSizes[2]}px`);
+
+      const titles = page.locator('.hw-suggestion:visible label > span > b');
+      const titleWidths = await titles.evaluateAll((els) => els.map((el) => el.getBoundingClientRect().width));
+      assert.ok(titleWidths.length >= 3 && titleWidths.every((value) => value >= 80), `${width}px card title widths ${titleWidths}`);
+      const metas = page.locator('.hw-suggestion:visible label > span > small');
+      const metaStyles = await metas.evaluateAll((els) => els.map((el) => {
+        const style = getComputedStyle(el);
+        return { whiteSpace: style.whiteSpace, height: el.getBoundingClientRect().height, lineHeight: parseFloat(style.lineHeight) };
+      }));
+      assert.ok(metaStyles.length >= 3 && metaStyles.every((item) => item.whiteSpace === 'nowrap' && item.height <= item.lineHeight + 1), 'card metadata stays on one line');
+
+      const cardButtons = page.locator('.hw-suggestion:visible button:visible');
+      const buttonBoxes = await cardButtons.evaluateAll((els) => els.map((el) => {
+        const { width: w, height: h } = el.getBoundingClientRect();
+        return [w, h];
+      }));
+      const minimum = width <= 820 ? 44 : 32;
+      assert.ok(buttonBoxes.length > 0 && buttonBoxes.every(([w, h]) => w >= minimum && h >= minimum), `${width}px suggestion buttons ${JSON.stringify(buttonBoxes)}`);
+      if (width <= 820) {
+        const checkLabels = page.locator('.hw-suggestion:visible label:has(> input[type="checkbox"])');
+        const labelBoxes = await checkLabels.evaluateAll((els) => els.map((el) => {
+          const { width: w, height: h } = el.getBoundingClientRect();
+          return [w, h];
+        }));
+        assert.ok(labelBoxes.length > 0 && labelBoxes.every(([w, h]) => w >= 44 && h >= 44), `checkbox labels ${JSON.stringify(labelBoxes)}`);
+
+        const grid = page.locator('.hw-desktop-suggestions');
+        const bottomPadding = await pageRoot.evaluate((el) => parseFloat(getComputedStyle(el).paddingBottom));
+        assert.ok(bottomPadding >= 72, `mobile scroll padding ${bottomPadding}px`);
+        await page.evaluate(() => {
+          const scroller = document.querySelector('.hw-page');
+          scroller.scrollTop = scroller.scrollHeight;
+        });
+        const lastCard = page.locator('.hw-mobile-suggestions .hw-suggestion:visible').last();
+        const lastBox = await lastCard.boundingBox();
+        const lastBottom = lastBox ? lastBox.y + lastBox.height : null;
+        assert.ok(lastBottom !== null && lastBottom <= await page.evaluate(() => innerHeight - 72), 'last suggestion scrolls above the floating controls');
+        assert.equal(await grid.isVisible(), false, 'desktop suggestion grid stays hidden on mobile');
+      } else {
+        const trackWidths = await page.locator('.hw-desktop-suggestions').evaluate((el) =>
+          getComputedStyle(el).gridTemplateColumns.split(' ').map((value) => parseFloat(value)));
+        assert.ok(trackWidths.length >= 2 && trackWidths.every((value) => value >= 150), `desktop card tracks ${trackWidths}`);
+      }
+
+      const focusTarget = page.locator(width <= 820 ? '.hw-week button[data-date]' : '.hw-monthgrid button').first();
+      await page.keyboard.press('Tab');
+      await focusTarget.focus();
+      assert.deepEqual(await focusTarget.evaluate((el) => {
+        const style = getComputedStyle(el);
+        return [style.outlineWidth, style.outlineStyle, style.outlineColor, style.outlineOffset];
+      }), ['2px', 'solid', 'rgb(22, 139, 157)', '2px']);
+
+      const [scrollWidth, innerWidth] = await page.evaluate(() => [document.documentElement.scrollWidth, window.innerWidth]);
+      assert.equal(innerWidth, width);
+      assert.equal(scrollWidth, innerWidth, 'worklog viewport has no horizontal overflow');
+      assert.deepEqual(errors, []);
+    } finally { await page.close(); }
+  }
+});
+await test('stage108 航行日誌：今天按鈕維持停用且文字清晰', async () => {
+  const { page } = await open(390, { hasTouch: true });
+  try {
+    await goVoyage(page);
+    const today = page.locator('.hw-page .hw-return-today');
+    await today.waitFor();
+    assert.equal(await today.isDisabled(), true, 'current-day state remains disabled');
+    assert.deepEqual(await today.evaluate((el) => {
+      const style = getComputedStyle(el);
+      return [style.color, style.opacity];
+    }), ['rgb(75, 85, 99)', '1']);
+  } finally { await page.close(); }
+});
+await test('stage108 航行設定：文字尺寸、點擊區與水平寬度', async () => {
+  for (const width of [390, 1440]) {
+    const { page, errors } = await open(width, { hasTouch: width <= 820 });
+    try {
+      await goVoyage(page);
+      await openNav(page, '航行設定');
+      const settings = page.locator('#helm-settings');
+      await settings.locator('h2', { hasText: '知識庫' }).waitFor();
+      const textElements = settings.locator(':is(small, summary, .hs-desc, .hs-steps span, .hs-note, .hs-msg, .hs-cf, .hs-sw)');
+      const textSizes = await textElements.evaluateAll((els) => els
+        .filter((el) => el.innerText.trim())
+        .map((el) => parseFloat(getComputedStyle(el).fontSize)));
+      assert.ok(textSizes.length > 0 && textSizes.every((size) => size >= 12), `settings text sizes ${textSizes}`);
+
+      const visibleControls = settings.locator(':is(button, input[type="text"], input[type="checkbox"], select):visible');
+      const controlBoxes = await visibleControls.evaluateAll((els) => els.map((el) => {
+        const { width: w, height: h } = el.getBoundingClientRect();
+        return [w, h];
+      }));
+      const minimum = width <= 820 ? 44 : 32;
+      assert.ok(controlBoxes.length > 0 && controlBoxes.every(([w, h]) => w >= minimum && h >= minimum), `${width}px settings control sizes ${JSON.stringify(controlBoxes)}`);
+
+      const description = settings.locator('.hs-desc').first();
+      assert.deepEqual(await description.evaluate((el) => getComputedStyle(el).color), 'rgb(107, 114, 128)');
+      await page.keyboard.press('Tab');
+      const focusTarget = visibleControls.first();
+      await focusTarget.focus();
+      assert.deepEqual(await focusTarget.evaluate((el) => {
+        const style = getComputedStyle(el);
+        return [style.outlineWidth, style.outlineStyle, style.outlineColor, style.outlineOffset];
+      }), ['2px', 'solid', 'rgb(22, 139, 157)', '2px']);
+      const [scrollWidth, innerWidth] = await page.evaluate(() => [document.documentElement.scrollWidth, window.innerWidth]);
+      assert.equal(innerWidth, width);
+      assert.equal(scrollWidth, innerWidth, 'settings viewport has no horizontal overflow');
+      assert.deepEqual(errors, []);
+    } finally { await page.close(); }
+  }
+});
 await test('新手教學重播的最後一步', async () => {
   const { page } = await open(1440, { locale: 'zh-TW', tourDone: true });
   try {
