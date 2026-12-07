@@ -1206,7 +1206,8 @@ await test('stage113 主檢視中文標籤與工具列寬度（390px／1440px）
           const expected = statuses.map(([, , label]) => label);
           assert.deepEqual(await page.locator('.issue-list-group-header strong').allTextContents(), expected);
           await filter.click();
-          await page.getByRole('menuitem', { name: '狀態', exact: true }).press('Enter');
+          // ArrowRight opens the submenu even if a pointer hover opened it first.
+          await page.getByRole('menuitem', { name: '狀態', exact: true }).press('ArrowRight');
           const submenu = page.locator('.task-filter-submenu');
           await submenu.getByText('已取消', { exact: true }).waitFor();
           const options = await submenu.locator('.task-filter-item-label').allTextContents();
