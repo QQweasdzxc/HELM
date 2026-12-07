@@ -749,8 +749,8 @@ await test('stage109 看板標籤對比與手機點擊區（1440px／390px）', 
       for (const chip of [high, low, label, due]) {
         assert.ok(await chip.evaluate((el) => parseFloat(getComputedStyle(el).fontSize) >= 12), `${await chip.innerText()} font size`);
       }
-      assert.equal((await high.innerText()).trim(), 'High');
-      assert.equal((await low.innerText()).trim(), 'Low');
+      assert.equal((await high.innerText()).trim(), '高');
+      assert.equal((await low.innerText()).trim(), '低');
       assert.equal((await label.innerText()).trim(), 'Ai Board');
 
       const colors = await page.evaluate(() => ({
@@ -875,7 +875,7 @@ await test('stage110 甘特圖手機欄寬與中文標籤（390px／1440px）', 
   const measuredWidths = {};
 
   for (const width of [390, 1440]) {
-    const { page } = await open(width, { issues, locale: 'en-US', tourDone: true, hasTouch: width === 390 });
+    const { page } = await open(width, { issues, locale: 'en-US', tourDone: true, hasTouch: width === 390, clockTime: '2026-12-07T12:00:00Z' });
     try {
       await page.getByRole('button', { name: '甘特圖', exact: true }).click();
       await page.locator('.gantt-canvas-shell').waitFor({ state: 'visible' });
@@ -891,7 +891,7 @@ await test('stage110 甘特圖手機欄寬與中文標籤（390px／1440px）', 
         const canvas = document.querySelector('.gantt-canvas');
         const list = document.querySelector('.gantt_grid');
         const title = [...document.querySelectorAll('.gantt_task_scale .gantt_scale_line:first-child .gantt_scale_cell')]
-          .find((cell) => cell.textContent.includes('December 2026'));
+          .find((cell) => cell.textContent.includes('2026年12月'));
         const issueTitle = document.querySelector('.gantt_grid_data .gantt-grid-issue > strong');
         const dateArea = document.querySelector('.gantt_task');
         const horizontalScroller = document.querySelector('.gantt_hor_scroll');
@@ -911,12 +911,12 @@ await test('stage110 甘特圖手機欄寬與中文標籤（390px／1440px）', 
         };
       });
       measuredWidths[width] = Math.round(layout.listWidth);
-      assert.ok(layout.monthText.includes('December 2026'), `the December 2026 month title is present: ${layout.monthText}`);
+      assert.ok(layout.monthText.includes('2026年12月'), `the 2026年12月 month title is present: ${layout.monthText}`);
       assert.ok(layout.dayFontSize >= 12, `day number text remains at least 12px: ${layout.dayFontSize}px`);
       assert.ok(layout.dateAreaWidth > 0, 'the date area remains visible');
 
       if (width === 390) {
-        assert.ok(layout.listWidth >= 120 && layout.listWidth <= 160, `mobile list column is ${layout.listWidth}px`);
+        assert.ok(Math.round(layout.listWidth) === 148, `mobile list column is ${layout.listWidth}px`);
         assert.ok(layout.monthScrollWidth <= layout.monthClientWidth, `month title is clipped: ${layout.monthText} ${layout.monthScrollWidth}/${layout.monthClientWidth}px`);
         assert.equal(layout.issueTitleOverflow, 'ellipsis');
         assert.ok(layout.issueTitleScrollWidth > layout.issueTitleClientWidth, 'the long mobile task title truncates');
@@ -932,6 +932,130 @@ await test('stage110 甘特圖手機欄寬與中文標籤（390px／1440px）', 
   }
 
   console.log(`stage110 measured Gantt list widths: 390px=${measuredWidths[390]}px, 1440px=${measuredWidths[1440]}px`);
+});
+
+await test('stage113 主檢視中文標籤與工具列寬度（390px／1440px）', async () => {
+  const statuses = [
+    ['backlog', 'Backlog', '待辦'],
+    ['todo', 'To do', '待執行'],
+    ['in_progress', 'In progress', '進行中'],
+    ['in_review', 'In review', '驗收中'],
+    ['blocked', 'Blocked', '阻礙'],
+    ['done', 'Completed', '已完成'],
+    ['cancelled', 'Canceled', '已取消'],
+  ];
+  const displayConfig = {
+    workspace_id: 'ws', projects: [{ id: 'p1', title: '測試專案' }],
+    statuses: statuses.map(([key, name]) => ({
+      key, name, category: { backlog: 'todo', cancelled: 'canceled' }[key] ?? key,
+    })),
+  };
+  const issues = statuses.map(([status], index) => ({
+    id: `00000000-0000-4000-8000-${String(index + 301).padStart(12, '0')}`,
+    number: index + 1, title: index ? `中文任務 ${index}` : '測試任務',
+    status, priority: 'medium', labels: [], start_date: '2026-12-07', due_date: '2026-12-09',
+    revision: 1, project_id: 'p1', created_at: '2026-12-01T00:00:00Z',
+  }));
+  const english = /\b(?:Blocked|To do|Completed|Canceled|Day|Week|Month|Search issues|Create issue|Filter issues|Display settings)\b/i;
+
+  for (const [width, locale] of [[390, 'en-US'], [1440, 'en-US'], [1440, 'zh-TW']]) {
+    const { page } = await open(width, {
+      issues, displayConfig, locale, tourDone: true, hasTouch: width === 390,
+      clockTime: '2026-12-07T12:00:00Z',
+    });
+    try {
+      const tabs = page.locator('.view-tabs');
+      const assertLabels = async () => {
+        assert.doesNotMatch(await page.locator('body').innerText(), english);
+        const automation = page.locator('.project-automation-trigger');
+        assert.ok(await automation.isVisible());
+        // The existing mobile control displays only its icon.
+        if (width === 1440 && locale === 'en-US') assert.equal((await automation.innerText()).trim(), 'Automation');
+      };
+      const assertFits = async (selector) => {
+        const controls = page.locator(selector);
+        assert.ok(await controls.count(), selector);
+        assert.deepEqual(await controls.evaluateAll((elements) => elements
+          .filter((element) => element.getClientRects().length)
+          .filter((element) => {
+            const text = document.createRange();
+            text.selectNodeContents(element);
+            const box = element.getBoundingClientRect();
+            return box.left < -1 || box.right > innerWidth + 1 ||
+              element.scrollWidth > element.clientWidth + 3 ||
+              [...text.getClientRects()].some((rect) => rect.left < box.left - 1 || rect.right > box.right + 1);
+          }).map((element) => element.className)), [], `${width}px: ${selector}`);
+      };
+
+      await tabs.getByRole('button', { name: '儀表板', exact: true }).click();
+      const metrics = page.locator('.dashboard-metric-label');
+      await metrics.first().waitFor();
+      assert.deepEqual(await metrics.allTextContents(), ['進行中', '驗收中', '阻礙', '已逾期', '待辦']);
+
+      for (const [view, selector] of [
+        ['甘特圖', '.gantt_grid_data'], ['任務看板', '.board'], ['清單', '.issue-list-groups'],
+      ]) {
+        await tabs.getByRole('button', { name: view, exact: true }).click();
+        await page.locator(selector).waitFor();
+        await assertLabels();
+        assert.equal(await page.locator('.header-create-button').getAttribute('aria-label'), '新增任務');
+        const filter = page.locator('.task-filter-trigger[aria-haspopup="menu"]');
+        assert.equal(await filter.getAttribute('aria-label'), '篩選任務');
+        assert.equal(await filter.getAttribute('title'), '篩選任務 (F)');
+        const settings = page.locator('.board-card-display-trigger');
+        if (await settings.isVisible()) {
+          assert.equal(await settings.getAttribute('aria-label'), '顯示設定');
+          assert.equal(await settings.getAttribute('title'), '顯示設定');
+        }
+        await assertFits('.header-actions button, .view-tabs button, .toolbar-tools button');
+
+        if (view === '甘特圖') {
+          const grid = page.locator(selector);
+          const headings = grid.locator('.gantt-grid-group strong');
+          await headings.first().waitFor();
+          assert.deepEqual(await headings.allTextContents(), ['進行中', '阻礙', '待執行', '已完成', '已取消']);
+          await page.locator('.gantt-view-menu-trigger').click();
+          const zoom = page.getByRole('menuitemradio');
+          assert.deepEqual(await zoom.allTextContents(), ['日', '週', '月']);
+          await assertLabels();
+          await assertFits('.gantt-toolbar-controls button, .gantt-toolbar-controls label, .gantt-toolbar-controls [role="menuitemradio"]');
+          await zoom.getByText('月', { exact: true }).click();
+          await assertLabels();
+          await page.locator('.gantt-view-menu-trigger').click();
+          await zoom.getByText('日', { exact: true }).click();
+          await page.locator('.gantt_task_scale').getByText('2026年12月', { exact: true }).waitFor();
+        } else if (view === '任務看板') {
+          for (const [status, , label] of statuses.filter(([key]) => key === 'backlog' || key === 'todo')) {
+            assert.equal(await page.locator(`#column-${status}`).innerText(), `${label} 1`);
+          }
+          if (await settings.isVisible()) {
+            await settings.click();
+            await page.getByRole('button', { name: '更多顯示設定', exact: true }).click();
+            const dialog = page.locator('.display-settings-dialog');
+            await dialog.getByText('遇到阻礙（預設隱藏）', { exact: true }).waitFor();
+            await dialog.getByRole('button', { name: '關閉顯示設定', exact: true }).click();
+          }
+        } else {
+          const expected = statuses.map(([, , label]) => label);
+          assert.deepEqual(await page.locator('.issue-list-group-header strong').allTextContents(), expected);
+          await filter.click();
+          await page.getByRole('menuitem', { name: '狀態', exact: true }).press('Enter');
+          const submenu = page.locator('.task-filter-submenu');
+          await submenu.getByText('已取消', { exact: true }).waitFor();
+          const options = await submenu.locator('.task-filter-item-label').allTextContents();
+          assert.deepEqual(options.sort(), expected.sort());
+          await assertLabels();
+          await filter.click();
+        }
+      }
+      const search = page.locator('#task-search');
+      assert.equal(await search.getAttribute('placeholder'), '搜尋任務…');
+      assert.equal(await search.getAttribute('aria-label'), '搜尋任務');
+      await tabs.getByRole('button', { name: '甘特圖', exact: true }).click();
+      await page.locator('.gantt_grid_data').getByText('待執行', { exact: true }).waitFor();
+      await assertLabels();
+    } finally { await page.close(); }
+  }
 });
 
 await test('stage111 看板卡片專案標籤字級與寬度（1440px／390px）', async () => {
@@ -974,11 +1098,11 @@ await test('stage111 看板卡片專案標籤字級與寬度（1440px／390px）
 });
 
 for (const [locale, status, dialogLabel, boardLabel] of [
-  ['en-US', 'backlog', 'Backlog', '待辦'],
-  ['zh-TW', 'backlog', '待執行', '待辦'],
+  ['en-US', 'backlog', '待辦', '待辦'],
+  ['zh-TW', 'backlog', '待辦', '待辦'],
   ['zh-TW', 'in_progress', '進行中', '進行中'],
 ]) {
-  await test(`stage107 建卡儲存中卡片（${dialogLabel}）`, async () => {
+  await test(`stage107 建卡儲存中卡片（${locale}／${dialogLabel}）`, async () => {
     const issues = [{
       id: 'i1', number: 1, title: '測試任務', status, priority: 'medium',
       labels: [], revision: 1, project_id: 'p1', created_at: '2026-12-01T00:00:00Z',
