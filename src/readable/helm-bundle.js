@@ -30,7 +30,7 @@ const __vite__mapDeps = (
       "./chunk-2E4U76K2-n7UnwVbL.js",
       "./graphlib-DS17s2tU.js",
       "./chunk-LNGE3PJU-DNNNwF8Y.js",
-      "./1-GanttView-fix1.js?v=2",
+      "./1-GanttView-fix1.js?v=3",
       "./GanttView-D8wnfGrG.css",
     ]),
 ) => i.map((i) => d[i]);
@@ -30268,9 +30268,9 @@ function Mp(e, t) {
 }
 const helmBoardDisplayLabels = {
   Backlog: `待辦`,
-  "To do": `待辦`,
+  "To do": `待執行`,
   "In progress": `進行中`,
-  Blocked: `受阻`,
+  Blocked: `阻礙`,
   "In review": `驗收中`,
   Done: `已完成`,
   Dashboard: `儀表板`,
@@ -30286,13 +30286,13 @@ function helmBoardDisplayLabel(label) {
 function helmBoardStatusLabel(status, label) {
   if (status === `backlog` && (label === `Backlog` || label === `待執行`))
     return helmBoardDisplayLabels.Backlog;
-  if (status === `todo` && label === `To do`)
+  if (status === `todo` && (label === `To do` || label === `待規劃`))
     return helmBoardDisplayLabels["To do"];
   if (status === `in_progress` && label === `In progress`)
     return helmBoardDisplayLabels["In progress"];
-  if (status === `blocked` && label === `Blocked`)
+  if (status === `blocked` && (label === `Blocked` || label === `遇到阻礙`))
     return helmBoardDisplayLabels.Blocked;
-  if (status === `in_review` && label === `In review`)
+  if (status === `in_review` && (label === `In review` || label === `待驗收`))
     return helmBoardDisplayLabels["In review"];
   if (status === `done` && label === `Done`) return helmBoardDisplayLabels.Done;
   if (status === `done` && label === `Completed`) return helmBoardDisplayLabels.Done;
@@ -32646,10 +32646,10 @@ function sh({ settings: e, onChange: t, onReset: n }) {
                                           ? i(`已封存`, `已封存`)
                                           : t === `blocked`
                                             ? i(
-                                                `受阻（預設隱藏）`,
-                                                `受阻（預設隱藏）`,
+                                                `遇到阻礙（預設隱藏）`,
+                                                `遇到阻礙（預設隱藏）`,
                                               )
-                                            : (r === `zh` ? Mp(r, t) : helmBoardStatusLabel(t, Mp(r, t))),
+                                            : helmBoardStatusLabel(t, Mp(r, t)),
                                     }),
                                     (0, K.jsxs)(`span`, {
                                       className: `display-status-actions`,
@@ -32658,7 +32658,7 @@ function sh({ settings: e, onChange: t, onReset: n }) {
                                           type: `button`,
                                           disabled: x(e).indexOf(t) === 0,
                                           "aria-label":
-                                            i(`上移 `, `上移 `) + (r === `zh` ? Mp(r, t) : helmBoardStatusLabel(t, Mp(r, t))),
+                                            i(`上移 `, `上移 `) + helmBoardStatusLabel(t, Mp(r, t)),
                                           onClick: () => C(t, e, -1),
                                           children: `↑`,
                                         }),
@@ -32667,7 +32667,7 @@ function sh({ settings: e, onChange: t, onReset: n }) {
                                           disabled:
                                             x(e).indexOf(t) === x(e).length - 1,
                                           "aria-label":
-                                            i(`下移 `, `下移 `) + (r === `zh` ? Mp(r, t) : helmBoardStatusLabel(t, Mp(r, t))),
+                                            i(`下移 `, `下移 `) + helmBoardStatusLabel(t, Mp(r, t)),
                                           onClick: () => C(t, e, 1),
                                           children: `↓`,
                                         }),
@@ -60464,7 +60464,7 @@ function nL({
       children: [...new Set([...ni, ...t.map((e) => e.status)])].map((e) => {
         let f = t.filter((t) => t.status === e),
           p = d.has(e),
-          v = (c === `zh` ? Mp(c, e) : helmBoardStatusLabel(e, Mp(c, e)));
+          v = helmBoardStatusLabel(e, Mp(c, e));
         return (0, K.jsxs)(
           `section`,
           {
@@ -60879,7 +60879,7 @@ function aL({ task: e, busy: t, restoring: n, onRestore: r, onDelete: i }) {
             className: `archived-task-status`,
             children: [
               (0, K.jsx)(lm, { status: e.status, size: 14 }),
-              a === `zh` ? Mp(a, e.status) : helmBoardStatusLabel(e.status, Mp(a, e.status)),
+              helmBoardStatusLabel(e.status, Mp(a, e.status)),
             ],
           }),
           e.source !== `jira` &&
@@ -64436,7 +64436,7 @@ function BL({
                       options: [...new Set([...ni, ...Bt(E.projectId)])].map(
                         (e) => ({
                           value: e,
-                          label: C === `zh` ? Mp(C, e) : helmBoardStatusLabel(e, Mp(C, e)),
+                          label: helmBoardStatusLabel(e, Mp(C, e)),
                           icon: (0, K.jsx)(lm, {
                             status: e,
                             color: `currentColor`,
@@ -64460,7 +64460,7 @@ function BL({
                           }),
                           (0, K.jsx)(`span`, {
                             className: `task-property-trigger-label`,
-                            children: C === `zh` ? Mp(C, E.status) : helmBoardStatusLabel(E.status, Mp(C, E.status)),
+                            children: helmBoardStatusLabel(E.status, Mp(C, E.status)),
                           }),
                         ],
                       }),
@@ -65252,7 +65252,7 @@ function JL({
                     ]),
                   ].map((e) => ({
                     value: e,
-                    label: (h === `zh` ? Mp(h, e) : helmBoardStatusLabel(e, Mp(h, e))),
+                    label: helmBoardStatusLabel(e, Mp(h, e)),
                     icon: (0, K.jsx)(lm, {
                       status: e,
                       color: `currentColor`,
@@ -66012,7 +66012,7 @@ function aR({
           )
           .map((e) => ({
             id: `status-${e}`,
-            label: (s === `zh` ? Mp(s, e) : helmBoardStatusLabel(e, Mp(s, e))),
+            label: helmBoardStatusLabel(e, Mp(s, e)),
             category: c(`狀態`, `狀態`),
             keywords: e,
             count: j.statuses.get(e) ?? 0,
@@ -66065,7 +66065,7 @@ function aR({
         keywords: `status state`,
         icon: (0, K.jsx)(lm, { status: `todo`, color: `currentColor` }),
         summary: iR(
-          r.statuses.map((e) => (s === `zh` ? Mp(s, e) : helmBoardStatusLabel(e, Mp(s, e)))),
+          r.statuses.map((e) => helmBoardStatusLabel(e, Mp(s, e))),
           c(`狀態`, `狀態`),
           s,
         ),
@@ -66891,7 +66891,7 @@ var hR = [`day`, `week`, `month`],
   _R = (0, f.lazy)(() =>
     rb(
       () =>
-        import(`./1-GanttView-fix1.js?v=2`).then((e) => ({ default: e.GanttView })),
+        import(`./1-GanttView-fix1.js?v=3`).then((e) => ({ default: e.GanttView })),
       __vite__mapDeps([24, 25]),
       import.meta.url,
     ),
