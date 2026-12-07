@@ -30,7 +30,7 @@ const __vite__mapDeps = (
       "./chunk-2E4U76K2-n7UnwVbL.js",
       "./graphlib-DS17s2tU.js",
       "./chunk-LNGE3PJU-DNNNwF8Y.js",
-      "./1-GanttView-fix1.js",
+      "./1-GanttView-fix1.js?v=2",
       "./GanttView-D8wnfGrG.css",
     ]),
 ) => i.map((i) => d[i]);
@@ -30268,9 +30268,9 @@ function Mp(e, t) {
 }
 const helmBoardDisplayLabels = {
   Backlog: `待辦`,
-  "To do": `待執行`,
+  "To do": `待辦`,
   "In progress": `進行中`,
-  Blocked: `阻礙`,
+  Blocked: `受阻`,
   "In review": `驗收中`,
   Done: `已完成`,
   Dashboard: `儀表板`,
@@ -30295,6 +30295,8 @@ function helmBoardStatusLabel(status, label) {
   if (status === `in_review` && label === `In review`)
     return helmBoardDisplayLabels["In review"];
   if (status === `done` && label === `Done`) return helmBoardDisplayLabels.Done;
+  if (status === `done` && label === `Completed`) return helmBoardDisplayLabels.Done;
+  if ((status === `canceled` || status === `cancelled`) && (label === `Canceled` || label === `Cancelled`)) return `已取消`;
   return label;
 }
 function Np(e, t) {
@@ -31798,13 +31800,13 @@ function Zm({ task: e }) {
   });
 }
 function Qm({ task: e, disabled: t, open: n, onOpenChange: r, onChange: i }) {
-  let { language: a, text: o } = Fp(),
+  let { text: o } = Fp(),
     s = e.externalKey ?? e.identifier;
   return (0, K.jsx)(Fm, {
     value: e.priority,
     options: ri.map((e) => ({
       value: e,
-      label: Np(a, e),
+      label: Np(`zh`, e),
       icon: (0, K.jsx)(dm, { priority: e, size: 14 }),
       className: `priority-${e}`,
     })),
@@ -31814,8 +31816,8 @@ function Qm({ task: e, disabled: t, open: n, onOpenChange: r, onChange: i }) {
     triggerClassName: `priority-chip priority-chip-${e.priority}`,
     ariaLabel: o(`${s} 優先順序`, `${s} priority`),
     title: o(
-      `優先順序：${Np(a, e.priority)}`,
-      `Priority: ${Np(a, e.priority)}`,
+      `優先順序：${Np(`zh`, e.priority)}`,
+      `Priority: ${Np(`zh`, e.priority)}`,
     ),
     onOpenChange: r,
     onChange: i,
@@ -32255,11 +32257,11 @@ function rh({
                 onClick: () => y(t),
                 "aria-label":
                   displayName === A
-                    ? te(`在「${A}」新增任務`, `Create issue in ${A}`)
+                    ? te(`在「${A}」新增任務`, `在「${A}」新增任務`)
                     : `在「${displayName}」新增任務`,
                 title:
                   displayName === A
-                    ? te(`新增到${A}`, `Add to ${A}`)
+                    ? te(`新增到${A}`, `新增到${A}`)
                     : `新增到${displayName}`,
                 children: (0, K.jsx)(_m, {
                   color: `var(--column-status-color)`,
@@ -32446,7 +32448,7 @@ function sh({ settings: e, onChange: t, onReset: n }) {
             ref: o,
             className: `project-automation-menu board-display-menu no-drag`,
             role: `dialog`,
-            "aria-label": i(`顯示設定`, `Display settings`),
+            "aria-label": i(`顯示設定`, `顯示設定`),
             style: {
               left: p.left,
               top: p.top,
@@ -32456,19 +32458,19 @@ function sh({ settings: e, onChange: t, onReset: n }) {
               (0, K.jsx)(`div`, {
                 className: `project-automation-menu-heading`,
                 children: (0, K.jsx)(`strong`, {
-                  children: i(`顯示設定`, `Display settings`),
+                  children: i(`顯示設定`, `顯示設定`),
                 }),
               }),
               (0, K.jsxs)(`div`, {
                 className: `project-automation-switch`,
                 children: [
-                  (0, K.jsx)(`span`, { children: i(`封面`, `Cover`) }),
+                  (0, K.jsx)(`span`, { children: i(`封面`, `封面`) }),
                   (0, K.jsx)(`button`, {
                     type: `button`,
                     className:
                       `board-setting-switch` + (e.cover ? ` is-on` : ``),
                     role: `switch`,
-                    "aria-label": i(`顯示封面`, `Show cover`),
+                    "aria-label": i(`顯示封面`, `顯示封面`),
                     "aria-checked": e.cover,
                     onClick: () => t({ ...e, cover: !e.cover }),
                     children: (0, K.jsx)(`span`, { "aria-hidden": `true` }),
@@ -32478,13 +32480,13 @@ function sh({ settings: e, onChange: t, onReset: n }) {
               (0, K.jsxs)(`div`, {
                 className: `project-automation-switch`,
                 children: [
-                  (0, K.jsx)(`span`, { children: i(`正文`, `Body`) }),
+                  (0, K.jsx)(`span`, { children: i(`正文`, `正文`) }),
                   (0, K.jsx)(`button`, {
                     type: `button`,
                     className:
                       `board-setting-switch` + (e.body ? ` is-on` : ``),
                     role: `switch`,
-                    "aria-label": i(`顯示正文`, `Show body`),
+                    "aria-label": i(`顯示正文`, `顯示正文`),
                     "aria-checked": e.body,
                     onClick: () => t({ ...e, body: !e.body }),
                     children: (0, K.jsx)(`span`, { "aria-hidden": `true` }),
@@ -32495,14 +32497,14 @@ function sh({ settings: e, onChange: t, onReset: n }) {
                 className: `project-automation-switch`,
                 children: [
                   (0, K.jsx)(`span`, {
-                    children: i(`建立時間`, `Creation date`),
+                    children: i(`建立時間`, `建立時間`),
                   }),
                   (0, K.jsx)(`button`, {
                     type: `button`,
                     className:
                       `board-setting-switch` + (e.createdAt ? ` is-on` : ``),
                     role: `switch`,
-                    "aria-label": i(`顯示建立時間`, `Show creation date`),
+                    "aria-label": i(`顯示建立時間`, `顯示建立時間`),
                     "aria-checked": !!e.createdAt,
                     onClick: () => t({ ...e, createdAt: !e.createdAt }),
                     children: (0, K.jsx)(`span`, { "aria-hidden": `true` }),
@@ -32518,7 +32520,7 @@ function sh({ settings: e, onChange: t, onReset: n }) {
                 },
                 children: [
                   (0, K.jsx)(`span`, {
-                    children: i(`更多顯示設定`, `More display settings`),
+                    children: i(`更多顯示設定`, `更多顯示設定`),
                   }),
                   (0, K.jsx)(`span`, { "aria-hidden": `true`, children: `›` }),
                 ],
@@ -32546,13 +32548,13 @@ function sh({ settings: e, onChange: t, onReset: n }) {
                   children: [
                     (0, K.jsx)(`h2`, {
                       id: `display-settings-title`,
-                      children: i(`更多顯示設定`, `More display settings`),
+                      children: i(`更多顯示設定`, `更多顯示設定`),
                     }),
                     (0, K.jsx)(`button`, {
                       ref: s,
                       className: `icon-button display-settings-close`,
                       type: `button`,
-                      "aria-label": i(`關閉顯示設定`, `Close display settings`),
+                      "aria-label": i(`關閉顯示設定`, `關閉顯示設定`),
                       onClick: D,
                       children: (0, K.jsx)(q, { name: `close` }),
                     }),
@@ -32562,15 +32564,15 @@ function sh({ settings: e, onChange: t, onReset: n }) {
                   className: `display-settings-save-note`,
                   children: i(
                     `僅此瀏覽器記住，依登入帳號及專案分開，不跨裝置同步。可拖曳或用上移、下移調整。`,
-                    `Saved in this browser, separately for each signed-in account and project. Not synced across devices. Drag or use Move up / Move down.`,
+                    `僅此瀏覽器記住，依登入帳號及專案分開，不跨裝置同步。可拖曳或用上移、下移調整。`,
                   ),
                 }),
                 (0, K.jsx)(`div`, {
                   className: `display-settings-columns`,
                   children: [
-                    [`main`, i(`正常顯示`, `Main board`)],
-                    [`sidebar`, i(`側邊欄顯示`, `Sidebar`)],
-                    [`hidden`, i(`隱藏`, `Hidden`)],
+                    [`main`, i(`正常顯示`, `正常顯示`)],
+                    [`sidebar`, i(`側邊欄顯示`, `側邊欄顯示`)],
+                    [`hidden`, i(`隱藏`, `隱藏`)],
                   ].map(([e, t]) =>
                     (0, K.jsxs)(
                       `section`,
@@ -32641,13 +32643,13 @@ function sh({ settings: e, onChange: t, onReset: n }) {
                                     (0, K.jsx)(`span`, {
                                       children:
                                         t === `archived`
-                                          ? i(`已封存`, `Archived`)
+                                          ? i(`已封存`, `已封存`)
                                           : t === `blocked`
                                             ? i(
-                                                `遇到阻礙（預設隱藏）`,
-                                                `Blocked (hidden by default)`,
+                                                `受阻（預設隱藏）`,
+                                                `受阻（預設隱藏）`,
                                               )
-                                            : Mp(r, t),
+                                            : (r === `zh` ? Mp(r, t) : helmBoardStatusLabel(t, Mp(r, t))),
                                     }),
                                     (0, K.jsxs)(`span`, {
                                       className: `display-status-actions`,
@@ -32656,7 +32658,7 @@ function sh({ settings: e, onChange: t, onReset: n }) {
                                           type: `button`,
                                           disabled: x(e).indexOf(t) === 0,
                                           "aria-label":
-                                            i(`上移 `, `Move up `) + Mp(r, t),
+                                            i(`上移 `, `上移 `) + (r === `zh` ? Mp(r, t) : helmBoardStatusLabel(t, Mp(r, t))),
                                           onClick: () => C(t, e, -1),
                                           children: `↑`,
                                         }),
@@ -32665,7 +32667,7 @@ function sh({ settings: e, onChange: t, onReset: n }) {
                                           disabled:
                                             x(e).indexOf(t) === x(e).length - 1,
                                           "aria-label":
-                                            i(`下移 `, `Move down `) + Mp(r, t),
+                                            i(`下移 `, `下移 `) + (r === `zh` ? Mp(r, t) : helmBoardStatusLabel(t, Mp(r, t))),
                                           onClick: () => C(t, e, 1),
                                           children: `↓`,
                                         }),
@@ -32689,7 +32691,7 @@ function sh({ settings: e, onChange: t, onReset: n }) {
                     className: `button secondary`,
                     type: `button`,
                     onClick: n,
-                    children: i(`重置為預設`, `Reset to default`),
+                    children: i(`重置為預設`, `重置為預設`),
                   }),
                 }),
               ],
@@ -32706,10 +32708,10 @@ function sh({ settings: e, onChange: t, onReset: n }) {
           `task-filter-trigger board-card-display-trigger` +
           (c || u ? ` is-open` : ``),
         type: `button`,
-        "aria-label": i(`顯示設定`, `Display settings`),
+        "aria-label": i(`顯示設定`, `顯示設定`),
         "aria-haspopup": `dialog`,
         "aria-expanded": c,
-        title: i(`顯示設定`, `Display settings`),
+        title: i(`顯示設定`, `顯示設定`),
         onClick: () => {
           (c || m({ left: 0, top: 0, ready: !1 }), l((e) => !e));
         },
@@ -32910,9 +32912,10 @@ function Sh({
   );
 }
 function Ch({ progressData: e, todayValue: t }) {
-  let { locale: n, text: r } = Fp(),
+  let { text: r } = Fp(),
     [i, a] = (0, f.useState)(null),
     o = new Date(t);
+  const n = `zh-TW`;
   o.setMonth(o.getMonth() + 3);
   let s = o.getTime(),
     c = (0, f.useMemo)(() => {
@@ -32964,7 +32967,7 @@ function Ch({ progressData: e, todayValue: t }) {
           (0, K.jsx)(`div`, {
             className: `dashboard-progress-title`,
             children: (0, K.jsx)(`span`, {
-              children: r(`累計進度`, `Cumulative progress`),
+              children: r(`累計進度`, `累計進度`),
             }),
           }),
           (0, K.jsxs)(`div`, {
@@ -32974,7 +32977,7 @@ function Ch({ progressData: e, todayValue: t }) {
                 className: `tone-scope`,
                 children: [
                   (0, K.jsx)(`i`, {}),
-                  r(`範圍`, `Scope`),
+                  r(`範圍`, `範圍`),
                   ` `,
                   (0, K.jsx)(`strong`, { children: e.scope }),
                 ],
@@ -32983,7 +32986,7 @@ function Ch({ progressData: e, todayValue: t }) {
                 className: `tone-started`,
                 children: [
                   (0, K.jsx)(`i`, {}),
-                  r(`已開始`, `Started`),
+                  r(`已開始`, `已開始`),
                   ` `,
                   (0, K.jsx)(`strong`, { children: e.started }),
                 ],
@@ -32992,7 +32995,7 @@ function Ch({ progressData: e, todayValue: t }) {
                 className: `tone-completed`,
                 children: [
                   (0, K.jsx)(`i`, {}),
-                  r(`已完成`, `Completed`),
+                  r(`已完成`, `已完成`),
                   ` `,
                   (0, K.jsx)(`strong`, { children: e.completed }),
                 ],
@@ -33009,7 +33012,7 @@ function Ch({ progressData: e, todayValue: t }) {
           role: `img`,
           "aria-label": r(
             `專案累計進度：範圍 ${e.scope}，已開始 ${e.started}，已完成 ${e.completed}`,
-            `Cumulative project progress: scope ${e.scope}, started ${e.started}, completed ${e.completed}`,
+            `專案累計進度：範圍 ${e.scope}，已開始 ${e.started}，已完成 ${e.completed}`,
           ),
           children: [
             (0, K.jsxs)(`defs`, {
@@ -33166,13 +33169,13 @@ function Ch({ progressData: e, todayValue: t }) {
                         (0, K.jsxs)(`text`, {
                           x: `12`,
                           y: `40`,
-                          children: [r(`範圍`, `Scope`), ` `, l.scope],
+                          children: [r(`範圍`, `範圍`), ` `, l.scope],
                         }),
                         (0, K.jsxs)(`text`, {
                           x: `12`,
                           y: `58`,
                           children: [
-                            r(`已開始`, `Started`),
+                            r(`已開始`, `已開始`),
                             ` `,
                             Math.max(0, l.started - l.completed),
                           ],
@@ -33181,7 +33184,7 @@ function Ch({ progressData: e, todayValue: t }) {
                           x: `88`,
                           y: `58`,
                           children: [
-                            r(`已完成`, `Completed`),
+                            r(`已完成`, `已完成`),
                             ` `,
                             l.completed,
                           ],
@@ -33268,7 +33271,7 @@ function wh({
   onOpenTask: c,
   onOpenConversation: l,
 }) {
-  let { language: u, locale: d, text: p } = Fp(),
+  let { language: u, text: p } = Fp(),
     [m, h] = (0, f.useState)(null),
     [g, _] = (0, f.useState)(!1);
   (0, f.useEffect)(() => {
@@ -33309,6 +33312,7 @@ function wh({
       }
     );
   }, [n, e]);
+  const d = `zh-TW`;
   let v = new Date();
   v.setHours(0, 0, 0, 0);
   let y = v.getTime(),
@@ -33353,7 +33357,7 @@ function wh({
         l = Math.max(1, n.length),
         f = uh.map((e) => ({
           priority: e,
-          label: Np(u, e),
+          label: Np(`zh`, e),
           count: r.filter((t) => t.priority === e).length,
         })),
         m = new Map();
@@ -33383,7 +33387,7 @@ function wh({
                     ...Vp(`其他`),
                     name: p(
                       `其他（${h.length - 11}個）`,
-                      `Other (${h.length - 11})`,
+                      `其他（${h.length - 11}個）`,
                     ),
                   },
                 },
@@ -33455,16 +33459,16 @@ function wh({
               tone: `progress`,
             },
             {
-              label: Mp(u, `in_review`),
+              label: helmBoardStatusLabel(`in_review`, Mp(u, `in_review`)),
               value: r.filter((e) => e.status === `in_review`).length,
               tone: `review`,
             },
             {
-              label: Mp(u, `blocked`),
+              label: helmBoardStatusLabel(`blocked`, Mp(u, `blocked`)),
               value: r.filter((e) => e.status === `blocked`).length,
               tone: `blocked`,
             },
-            { label: p(`已逾期`, `Overdue`), value: i.length, tone: `overdue` },
+            { label: p(`已逾期`, `已逾期`), value: i.length, tone: `overdue` },
             {
               label: helmBoardStatusLabel(`backlog`, Mp(u, `backlog`)),
               value: r.filter((e) => e.status === `backlog`).length,
@@ -33512,36 +33516,36 @@ function wh({
     z = n
       ? p(
           `所有專案共有 ${r.length} 個任務，${x.length} 個已完成，${b.length} 個尚未結束；當前 ${r.filter((e) => e.status === `blocked`).length} 個遇到阻礙，${S.length} 個已逾期。`,
-          `Across all projects, ${r.length} issues are tracked: ${x.length} completed and ${b.length} still open; ${r.filter((e) => e.status === `blocked`).length} are blocked and ${S.length} overdue.`,
+          `所有專案共有 ${r.length} 個任務，${x.length} 個已完成，${b.length} 個尚未結束；當前 ${r.filter((e) => e.status === `blocked`).length} 個遇到阻礙，${S.length} 個已逾期。`,
         )
       : (m?.summary ??
         (m?.refreshing
           ? p(
               `Codex 正在整理當前專案的進展、風險和下一步重點…`,
-              `Codex is reviewing the project's progress, risks, and next steps…`,
+              `Codex 正在整理當前專案的進展、風險和下一步重點…`,
             )
           : g || m?.error
             ? p(
                 `Codex 暫時無法生成專案總結。`,
-                `Codex cannot generate the project summary now.`,
+                `Codex 暫時無法生成專案總結。`,
               )
             : p(
                 `Codex 正在整理當前專案的進展、風險和下一步重點…`,
-                `Codex is reviewing the project's progress, risks, and next steps…`,
+                `Codex 正在整理當前專案的進展、風險和下一步重點…`,
               ))),
     B = new Date().getHours(),
     ie =
       B < 12
-        ? p(`上午好`, `Good morning`)
+        ? p(`上午好`, `上午好`)
         : B < 18
-          ? p(`下午好`, `Good afternoon`)
-          : p(`晚上好`, `Good evening`),
+          ? p(`下午好`, `下午好`)
+          : p(`晚上好`, `晚上好`),
     ae = new Intl.DateTimeFormat(d, { month: `long`, day: `numeric` }).format(
       v,
     ),
     oe = p(
       `${ie}，${a.name}，今天是${ae}，${z}`,
-      `${ie}, ${a.name}. Today is ${ae}. ${z}`,
+      `${ie}，${a.name}，今天是${ae}，${z}`,
     ),
     V = n || m !== null || g;
   return (0, K.jsx)(`div`, {
@@ -33556,7 +33560,7 @@ function wh({
               className: `dashboard-heading`,
               children: [
                 (0, K.jsx)(`h1`, {
-                  children: p(`專案完成度`, `Project completion`),
+                  children: p(`專案完成度`, `專案完成度`),
                 }),
                 (0, K.jsxs)(`div`, {
                   className: `dashboard-hero-value`,
@@ -33568,8 +33572,8 @@ function wh({
                           ? `${w.completedParents}/${w.parentCount} 個頂層任務完成 · ${x.length} 個任務已完成`
                           : `暫無可計算的任務`,
                         w.parentCount > 0
-                          ? `${w.completedParents}/${w.parentCount} top-level issues complete · ${x.length} issues complete`
-                          : `No issues to calculate`,
+                          ? `${w.completedParents}/${w.parentCount} 個頂層任務完成 · ${x.length} 個任務已完成`
+                          : `暫無可計算的任務`,
                       ),
                     }),
                   ],
@@ -33590,7 +33594,7 @@ function wh({
           role: `note`,
           children: p(
             `統計範圍：共 ${r.length} 筆；已完成 ${x.length} 筆、未結束 ${b.length} 筆、已取消 ${R} 筆。其中 ${L} 筆使用自訂狀態，已計入總量與完成度，未合併至原生狀態卡；原生待認領也未設獨立卡。下方含逾期等可重疊指標，並非完整、互斥的狀態分布。完成度分母為 ${w.parentCount} 筆未取消頂層任務，含子任務進度；狀態卡以 ${b.length} 筆未結束任務為分母。`,
-            `Scope: ${r.length} total; ${x.length} complete, ${b.length} open, ${R} canceled. ${L} use custom statuses, counted in totals and completion scope but not merged into the native status cards below. Native To do also has no separate card. The cards include overlapping indicators such as overdue and are not a complete, mutually exclusive status distribution. Completion follows non-canceled top-level issues and child progress, with ${w.parentCount} top-level issues as denominator; status card percentages use ${b.length} open issues.`,
+            `統計範圍：共 ${r.length} 筆；已完成 ${x.length} 筆、未結束 ${b.length} 筆、已取消 ${R} 筆。其中 ${L} 筆使用自訂狀態，已計入總量與完成度，未合併至原生狀態卡；原生待認領也未設獨立卡。下方含逾期等可重疊指標，並非完整、互斥的狀態分布。完成度分母為 ${w.parentCount} 筆未取消頂層任務，含子任務進度；狀態卡以 ${b.length} 筆未結束任務為分母。`,
           ),
         }),
         (0, K.jsx)(`div`, {
@@ -33627,7 +33631,7 @@ function wh({
         (0, K.jsx)(`div`, {
           className: `dashboard-analysis-heading`,
           children: (0, K.jsx)(`h2`, {
-            children: p(`專案分析`, `Project analysis`),
+            children: p(`專案分析`, `專案分析`),
           }),
         }),
         (0, K.jsxs)(`div`, {
@@ -33638,7 +33642,7 @@ function wh({
               children: [
                 (0, K.jsx)(`header`, {
                   children: (0, K.jsx)(`span`, {
-                    children: p(`優先順序`, `Priority`),
+                    children: p(`優先順序`, `優先順序`),
                   }),
                 }),
                 (0, K.jsx)(`div`, {
@@ -33683,7 +33687,7 @@ function wh({
                   children: (0, K.jsx)(`span`, {
                     children: p(
                       `需要關注（未讀、阻塞）`,
-                      `Needs attention (unread, blocked)`,
+                      `需要關注（未讀、阻塞）`,
                     ),
                   }),
                 }),
@@ -33720,7 +33724,7 @@ function wh({
                         className: `dashboard-empty`,
                         children: p(
                           `當前沒有需要關注的任務`,
-                          `No issues need attention`,
+                          `當前沒有需要關注的任務`,
                         ),
                       }),
                 }),
@@ -33805,7 +33809,7 @@ function wh({
                 (0, K.jsxs)(`header`, {
                   children: [
                     (0, K.jsx)(`span`, {
-                      children: p(`角色貢獻`, `Role contributions`),
+                      children: p(`角色貢獻`, `角色貢獻`),
                     }),
                     (0, K.jsx)(`b`, { children: T.length }),
                   ],
@@ -33848,7 +33852,7 @@ function wh({
                                       (0, K.jsx)(`small`, {
                                         children: p(
                                           `${e.count} 個已完成任務`,
-                                          `${e.count} completed ${e.count === 1 ? `issue` : `issues`}`,
+                                          `${e.count} 個已完成任務`,
                                         ),
                                       }),
                                     ],
@@ -33870,7 +33874,7 @@ function wh({
                     })
                   : (0, K.jsx)(`div`, {
                       className: `dashboard-empty`,
-                      children: p(`當前沒有角色資料`, `No role data`),
+                      children: p(`當前沒有角色資料`, `當前沒有角色資料`),
                     }),
               ],
             }),
@@ -33879,7 +33883,7 @@ function wh({
               children: [
                 (0, K.jsx)(`header`, {
                   children: (0, K.jsx)(`span`, {
-                    children: p(`貢獻圖`, `Contribution chart`),
+                    children: p(`貢獻圖`, `貢獻圖`),
                   }),
                 }),
                 (0, K.jsx)(`div`, {
@@ -33910,15 +33914,15 @@ function wh({
                             children: [
                               (0, K.jsx)(`span`, {
                                 style: { gridRow: 2 },
-                                children: p(`一`, `M`),
+                                children: p(`一`, `一`),
                               }),
                               (0, K.jsx)(`span`, {
                                 style: { gridRow: 4 },
-                                children: p(`三`, `W`),
+                                children: p(`三`, `三`),
                               }),
                               (0, K.jsx)(`span`, {
                                 style: { gridRow: 6 },
-                                children: p(`五`, `F`),
+                                children: p(`五`, `五`),
                               }),
                             ],
                           }),
@@ -33926,7 +33930,7 @@ function wh({
                             className: `dashboard-contribution-grid`,
                             "aria-label": p(
                               `過去一年任務貢獻圖`,
-                              `Issue contributions over the past year`,
+                              `過去一年任務貢獻圖`,
                             ),
                             children: A.flat().map((e) =>
                               (0, K.jsx)(
@@ -33950,10 +33954,10 @@ function wh({
                         className: `dashboard-contribution-legend`,
                         "aria-label": p(
                           `貢獻強度圖例`,
-                          `Contribution intensity legend`,
+                          `貢獻強度圖例`,
                         ),
                         children: [
-                          (0, K.jsx)(`span`, { children: p(`少`, `Less`) }),
+                          (0, K.jsx)(`span`, { children: p(`少`, `少`) }),
                           [0, 1, 2, 3, 4].map((e) =>
                             (0, K.jsx)(
                               `i`,
@@ -33963,7 +33967,7 @@ function wh({
                               e,
                             ),
                           ),
-                          (0, K.jsx)(`span`, { children: p(`多`, `More`) }),
+                          (0, K.jsx)(`span`, { children: p(`多`, `多`) }),
                         ],
                       }),
                     ],
@@ -33976,7 +33980,7 @@ function wh({
               children: [
                 (0, K.jsx)(`header`, {
                   children: (0, K.jsx)(`span`, {
-                    children: p(`即將到期`, `Due soon`),
+                    children: p(`即將到期`, `即將到期`),
                   }),
                 }),
                 (0, K.jsx)(`div`, {
@@ -34013,7 +34017,7 @@ function wh({
                         className: `dashboard-empty`,
                         children: p(
                           `近期沒有到期任務`,
-                          `No issues are due soon`,
+                          `近期沒有到期任務`,
                         ),
                       }),
                 }),
@@ -34025,7 +34029,7 @@ function wh({
                 (0, K.jsx)(`header`, {
                   children: (0, K.jsxs)(`span`, {
                     children: [
-                      p(`標籤分佈`, `Label distribution`),
+                      p(`標籤分佈`, `標籤分佈`),
                       ` `,
                       Math.min(12, O.length),
                     ],
@@ -34065,7 +34069,7 @@ function wh({
                     })
                   : (0, K.jsx)(`div`, {
                       className: `dashboard-empty`,
-                      children: p(`當前沒有標籤資料`, `No label data`),
+                      children: p(`當前沒有標籤資料`, `當前沒有標籤資料`),
                     }),
               ],
             }),
@@ -60439,9 +60443,10 @@ function nL({
   onOpenConversation: o,
   onUpdate: s,
 }) {
-  let { language: c, locale: l, text: u } = Fp(),
+  let { language: c, text: u } = Fp(),
     [d, p] = (0, f.useState)(() => new Set($I)),
     [m, h] = (0, f.useState)(null);
+  const l = `zh-TW`;
   function g(e) {
     e.stopPropagation();
   }
@@ -60459,7 +60464,7 @@ function nL({
       children: [...new Set([...ni, ...t.map((e) => e.status)])].map((e) => {
         let f = t.filter((t) => t.status === e),
           p = d.has(e),
-          v = Mp(c, e);
+          v = (c === `zh` ? Mp(c, e) : helmBoardStatusLabel(e, Mp(c, e)));
         return (0, K.jsxs)(
           `section`,
           {
@@ -60512,14 +60517,14 @@ function nL({
                                       className: `task-unread-dot`,
                                       "aria-label": u(
                                         `有未讀更新`,
-                                        `Unread updates`,
+                                        `有未讀更新`,
                                       ),
                                     }),
                                 ],
                               }),
                               (0, K.jsxs)(`span`, {
                                 className: `issue-list-metadata`,
-                                "aria-label": u(`任務屬性`, `Issue properties`),
+                                "aria-label": u(`任務屬性`, `任務屬性`),
                                 children: [
                                   (0, K.jsx)(`span`, {
                                     className: `issue-list-priority-control`,
@@ -60529,7 +60534,7 @@ function nL({
                                       value: e.priority,
                                       options: ri.map((e) => ({
                                         value: e,
-                                        label: Np(c, e),
+                                        label: Np(`zh`, e),
                                         icon: (0, K.jsx)(dm, {
                                           priority: e,
                                           size: 14,
@@ -60541,7 +60546,7 @@ function nL({
                                       triggerClassName: `issue-list-priority priority-${e.priority}`,
                                       ariaLabel: u(
                                         `${i} 優先順序`,
-                                        `${i} priority`,
+                                        `${i} 優先順序`,
                                       ),
                                       onOpenChange: (t) => h(t ? e.id : null),
                                       onChange: (t) =>
@@ -60596,7 +60601,7 @@ function nL({
                                           type: `date`,
                                           "aria-label": u(
                                             `${i} 截止日期`,
-                                            `${i} due date`,
+                                            `${i} 截止日期`,
                                           ),
                                           value: e.dueDate,
                                           onChange: (t) =>
@@ -60622,7 +60627,7 @@ function nL({
                                       (0, K.jsxs)(`select`, {
                                         "aria-label": u(
                                           `${i} 負責人`,
-                                          `${i} assignee`,
+                                          `${i} 負責人`,
                                         ),
                                         value: t,
                                         onChange: (t) =>
@@ -60648,7 +60653,7 @@ function nL({
                                 dateTime: e.createdAt,
                                 title: u(
                                   `建立於 ${new Date(e.createdAt).toLocaleString(l)}`,
-                                  `Created ${new Date(e.createdAt).toLocaleString(l)}`,
+                                  `建立於 ${new Date(e.createdAt).toLocaleString(l)}`,
                                 ),
                                 children: eL(e.createdAt, l),
                               }),
@@ -60662,9 +60667,9 @@ function nL({
                         children: i
                           ? u(
                               `當前篩選下沒有匹配任務`,
-                              `No issues match the current filters`,
+                              `當前篩選下沒有匹配任務`,
                             )
-                          : u(`沒有${v}任務`, `No ${v.toLowerCase()} issues`),
+                          : u(`沒有${v}任務`, `沒有${v}任務`),
                       }),
                 }),
             ],
@@ -60934,7 +60939,7 @@ function oL({
             (0, K.jsxs)(`h2`, {
               id: `column-archived`,
               children: [
-                o(`已封存`, `Archived`),
+                o(`已封存`, `已封存`),
                 e.length > 0 ? ` ${e.length}` : ``,
               ],
             }),
@@ -60963,9 +60968,9 @@ function oL({
               children: t
                 ? o(
                     `當前篩選下無匹配任務`,
-                    `No issues match the current filters`,
+                    `當前篩選下無匹配任務`,
                   )
-                : o(`目前沒有已封存任務`, `No archived issues`),
+                : o(`目前沒有已封存任務`, `目前沒有已封存任務`),
             }),
         ],
       }),
@@ -61010,7 +61015,7 @@ function sL({
 }) {
   let { language: j, text: M } = Fp(),
     N = t === `archived`,
-    P = N ? M(`已封存`, `Archived`) : Mp(j, t),
+    P = N ? M(`已封存`, `已封存`) : Mp(j, t),
     displayName = helmBoardStatusLabel(t, P),
     F = N ? i : r[t],
     {
@@ -61035,18 +61040,18 @@ function sL({
   return (0, K.jsxs)(`aside`, {
     className: `other-tasks-panel${e ? ` is-open` : ``}`,
     id: `other-tasks-panel`,
-    "aria-label": M(`其他任務`, `Other issues`),
+    "aria-label": M(`其他任務`, `其他任務`),
     "aria-hidden": !e,
     children: [
       (0, K.jsx)(`div`, {
         className: `other-tasks-tabs`,
         role: `tablist`,
-        "aria-label": M(`其他任務狀態`, `Other issue statuses`),
+        "aria-label": M(`其他任務狀態`, `其他任務狀態`),
         style: { "--other-task-tab-count": n.length },
         children: n.map((e) => {
           let n =
               e === `archived`
-                ? M(`已封存`, `Archived`)
+                ? M(`已封存`, `已封存`)
                 : helmBoardStatusLabel(e, Mp(j, e)),
             a = e === `archived` ? i.length : r[e].length,
             o = e === t;
@@ -61069,7 +61074,7 @@ function sL({
                 }),
                 (0, K.jsx)(`span`, {
                   className: `other-tasks-tab-count`,
-                  "aria-label": M(`${a} 個任務`, `${a} issues`),
+                  "aria-label": M(`${a} 個任務`, `${a} 個任務`),
                   children: a,
                 }),
               ],
@@ -61085,11 +61090,11 @@ function sL({
           type: `button`,
           "aria-label":
             displayName === P
-              ? M(`在${P}中新建任務`, `Create issue in ${P}`)
+              ? M(`在${P}中新建任務`, `在${P}中新建任務`)
               : `在${displayName}中新建任務`,
           title:
             displayName === P
-              ? M(`新增到${P}`, `Add to ${P}`)
+              ? M(`新增到${P}`, `新增到${P}`)
               : `新增到${displayName}`,
           onClick: () => C(t),
           children: (0, K.jsx)(_m, { color: `currentColor`, size: 11 }),
@@ -61165,19 +61170,19 @@ function sL({
                   children: o
                     ? M(
                         `當前篩選下無匹配任務`,
-                        `No issues match the current filters`,
+                        `當前篩選下無匹配任務`,
                       )
-                    : M(`暫無任務`, `No issues`),
+                    : M(`暫無任務`, `暫無任務`),
                 }),
                 (0, K.jsx)(`span`, {
                   children: o
                     ? M(
                         `搜尋和篩選會同步作用於所有狀態。`,
-                        `Search and filters apply to every status.`,
+                        `搜尋和篩選會同步作用於所有狀態。`,
                       )
                     : N
-                      ? M(`目前沒有已封存任務`, `No archived issues`)
-                      : M(`沒有${P}。`, `There are no issues in ${P}.`),
+                      ? M(`目前沒有已封存任務`, `目前沒有已封存任務`)
+                      : M(`目前沒有「${displayName}」任務。`, `目前沒有「${displayName}」任務。`),
                 }),
               ],
             }),
@@ -62213,7 +62218,7 @@ function yL({
             "aria-activedescendant": h[c]
               ? `relation-option-${h[c].id}`
               : void 0,
-            placeholder: a(`搜尋任務…`, `Search issues…`),
+            placeholder: a(`搜尋任務…`, `搜尋任務…`),
             onChange: (e) => {
               (s(e.target.value), l(0));
             },
@@ -65246,7 +65251,7 @@ function JL({
                     ]),
                   ].map((e) => ({
                     value: e,
-                    label: Mp(h, e),
+                    label: (h === `zh` ? Mp(h, e) : helmBoardStatusLabel(e, Mp(h, e))),
                     icon: (0, K.jsx)(lm, {
                       status: e,
                       color: `currentColor`,
@@ -66006,8 +66011,8 @@ function aR({
           )
           .map((e) => ({
             id: `status-${e}`,
-            label: Mp(s, e),
-            category: c(`狀態`, `Status`),
+            label: (s === `zh` ? Mp(s, e) : helmBoardStatusLabel(e, Mp(s, e))),
+            category: c(`狀態`, `狀態`),
             keywords: e,
             count: j.statuses.get(e) ?? 0,
             selected: r.statuses.includes(e),
@@ -66023,8 +66028,8 @@ function aR({
       () =>
         ri.map((e) => ({
           id: `priority-${e}`,
-          label: Np(s, e),
-          category: c(`優先順序`, `Priority`),
+          label: Np(`zh`, e),
+          category: c(`優先順序`, `優先順序`),
           keywords: e,
           count: j.priorities.get(e) ?? 0,
           selected: r.priorities.includes(e),
@@ -66038,7 +66043,7 @@ function aR({
         n.map((e) => ({
           id: `label-${e}`,
           label: zp(e, s),
-          category: c(`標籤`, `Label`),
+          category: c(`標籤`, `標籤`),
           count: j.labels.get(e) ?? 0,
           selected: r.labels.includes(e),
           icon: (0, K.jsx)(rR, { label: e }),
@@ -66048,47 +66053,47 @@ function aR({
     ),
     L = { statuses: F, priorities: re, labels: I },
     R = [
-      { value: `default`, label: c(`預設排序`, `Default order`) },
-      { value: `name`, label: c(`名稱排序`, `Name order`) },
-      { value: `priority`, label: c(`優先順序排序`, `Priority order`) },
+      { value: `default`, label: c(`預設排序`, `預設排序`) },
+      { value: `name`, label: c(`名稱排序`, `名稱排序`) },
+      { value: `priority`, label: c(`優先順序排序`, `優先順序排序`) },
     ],
     z = [
       {
         id: `statuses`,
-        label: c(`狀態`, `Status`),
+        label: c(`狀態`, `狀態`),
         keywords: `status state`,
         icon: (0, K.jsx)(lm, { status: `todo`, color: `currentColor` }),
         summary: iR(
-          r.statuses.map((e) => Mp(s, e)),
-          c(`狀態`, `statuses`),
+          r.statuses.map((e) => (s === `zh` ? Mp(s, e) : helmBoardStatusLabel(e, Mp(s, e)))),
+          c(`狀態`, `狀態`),
           s,
         ),
       },
       {
         id: `priorities`,
-        label: c(`優先順序`, `Priority`),
+        label: c(`優先順序`, `優先順序`),
         keywords: `priority urgent high medium low`,
         icon: (0, K.jsx)(dm, { color: `currentColor` }),
         summary: iR(
-          r.priorities.map((e) => Np(s, e)),
-          c(`優先順序`, `priorities`),
+          r.priorities.map((e) => Np(`zh`, e)),
+          c(`優先順序`, `優先順序`),
           s,
         ),
       },
       {
         id: `labels`,
-        label: c(`標籤`, `Labels`),
+        label: c(`標籤`, `標籤`),
         keywords: `label tag`,
         icon: (0, K.jsx)(pm, { color: `currentColor` }),
         summary: iR(
           r.labels.map((e) => zp(e, s)),
-          c(`標籤`, `labels`),
+          c(`標籤`, `標籤`),
           s,
         ),
       },
       {
         id: `link`,
-        label: c(`關聯`, `Link`),
+        label: c(`關聯`, `關聯`),
         keywords: `link linked conversation 關聯 對話`,
         icon: (0, K.jsx)(q, { name: `openExternal` }),
         summary:
@@ -66101,14 +66106,14 @@ function aR({
       },
       {
         id: `content`,
-        label: c(`內容`, `Content`),
+        label: c(`內容`, `內容`),
         keywords: `content text 內容 文字`,
         icon: (0, K.jsx)(q, { name: `search` }),
         summary: r.content.trim() ? r.content.trim() : null,
       },
       {
         id: `sort`,
-        label: c(`排序`, `Sort`),
+        label: c(`排序`, `排序`),
         keywords: `sort order name priority 預設 名稱 優先順序`,
         icon: (0, K.jsx)(q, { name: `displayOptions` }),
         summary: R.find((e) => e.value === a)?.label ?? null,
@@ -66297,9 +66302,9 @@ function aR({
         className: `task-filter-scroll`,
         role: `menu`,
         children: [
-          { v: `all`, label: c(`全部`, `All`) },
-          { v: `linked`, label: c(`已關聯`, `Linked`) },
-          { v: `unlinked`, label: c(`未關聯`, `Unlinked`) },
+          { v: `all`, label: c(`全部`, `全部`) },
+          { v: `linked`, label: c(`已關聯`, `已關聯`) },
+          { v: `unlinked`, label: c(`未關聯`, `未關聯`) },
         ].map((opt) =>
           (0, K.jsxs)(
             `button`,
@@ -66336,7 +66341,7 @@ function aR({
           children: [
             (0, K.jsx)(`span`, {
               className: `sr-only`,
-              children: c(`內容`, `Content`),
+              children: c(`內容`, `內容`),
             }),
             (0, K.jsx)(`input`, {
               "data-filter-level": `submenu`,
@@ -66344,7 +66349,7 @@ function aR({
               onChange: (e) => i({ ...r, content: e.target.value }),
               placeholder: c(
                 `輸入標題或描述關鍵字…`,
-                `Type title or description keyword…`,
+                `輸入標題或描述關鍵字…`,
               ),
             }),
           ],
@@ -66399,13 +66404,13 @@ function aR({
           children: [
             (0, K.jsx)(`span`, {
               className: `sr-only`,
-              children: c(`篩選值`, `Filter values`),
+              children: c(`篩選值`, `篩選值`),
             }),
             (0, K.jsx)(`input`, {
               "data-filter-level": `submenu`,
               value: b,
               onChange: (e) => x(e.target.value),
-              placeholder: c(`篩選…`, `Filter…`),
+              placeholder: c(`篩選…`, `篩選…`),
             }),
           ],
         }),
@@ -66419,7 +66424,7 @@ function aR({
                 children: [
                   (0, K.jsx)(`div`, {
                     className: `task-filter-section-label`,
-                    children: c(`當前檢視中無匹配`, `No matches in this view`),
+                    children: c(`當前檢視中無匹配`, `當前檢視中無匹配`),
                   }),
                   (0, K.jsx)(`div`, {
                     className: `task-filter-unmatched`,
@@ -66430,7 +66435,7 @@ function aR({
             r.length === 0 &&
               (0, K.jsx)(`div`, {
                 className: `task-filter-no-results`,
-                children: c(`沒有匹配的篩選值`, `No matching filter values`),
+                children: c(`沒有匹配的篩選值`, `沒有匹配的篩選值`),
               }),
           ],
         }),
@@ -66456,7 +66461,7 @@ function aR({
               children: [
                 (0, K.jsx)(`span`, {
                   className: `sr-only`,
-                  children: c(`新增篩選`, `Add filter`),
+                  children: c(`新增篩選`, `新增篩選`),
                 }),
                 (0, K.jsx)(`input`, {
                   "data-filter-level": `root`,
@@ -66464,7 +66469,7 @@ function aR({
                   onChange: (e) => {
                     (y(e.target.value), _(null));
                   },
-                  placeholder: c(`新增篩選…`, `Add filter…`),
+                  placeholder: c(`新增篩選…`, `新增篩選…`),
                 }),
                 (0, K.jsx)(`kbd`, { children: `F` }),
               ],
@@ -66528,7 +66533,7 @@ function aR({
                       ie.length > 0 &&
                         (0, K.jsx)(`div`, {
                           className: `task-filter-section-label`,
-                          children: c(`篩選值`, `Filter values`),
+                          children: c(`篩選值`, `篩選值`),
                         }),
                       ae.map((e) => se(e, `root`)),
                     ],
@@ -66537,7 +66542,7 @@ function aR({
                   ae.length === 0 &&
                   (0, K.jsx)(`div`, {
                     className: `task-filter-no-results`,
-                    children: c(`沒有匹配的篩選項`, `No matching filters`),
+                    children: c(`沒有匹配的篩選項`, `沒有匹配的篩選項`),
                   }),
               ],
             }),
@@ -66550,7 +66555,7 @@ function aR({
                   "data-filter-level": `root`,
                   onClick: () => i(YL),
                   children: [
-                    c(`清除所有篩選`, `Clear all filters`),
+                    c(`清除所有篩選`, `清除所有篩選`),
                     (0, K.jsx)(`span`, { children: O }),
                   ],
                 }),
@@ -66567,13 +66572,13 @@ function aR({
         type: `button`,
         className: `task-filter-trigger${O ? ` is-active` : ``}${m ? ` is-open` : ``}`,
         "aria-label": O
-          ? c(`篩選任務，已啟用 ${O} 個條件`, `Filter issues, ${O} active`)
-          : c(`篩選任務`, `Filter issues`),
+          ? c(`篩選任務，已啟用 ${O} 個條件`, `篩選任務，已啟用 ${O} 個條件`)
+          : c(`篩選任務`, `篩選任務`),
         "aria-haspopup": `menu`,
         "aria-expanded": m,
         title: O
-          ? c(`已啟用 ${O} 個篩選條件 (F)`, `${O} active filters (F)`)
-          : c(`篩選任務 (F)`, `Filter issues (F)`),
+          ? c(`已啟用 ${O} 個篩選條件 (F)`, `已啟用 ${O} 個篩選條件 (F)`)
+          : c(`篩選任務 (F)`, `篩選任務 (F)`),
         onClick: () => (m ? ee() : te()),
         children: [
           (0, K.jsx)(dL, { name: `filter`, className: `filter-icon` }),
@@ -66885,7 +66890,7 @@ var hR = [`day`, `week`, `month`],
   _R = (0, f.lazy)(() =>
     rb(
       () =>
-        import(`./1-GanttView-fix1.js`).then((e) => ({ default: e.GanttView })),
+        import(`./1-GanttView-fix1.js?v=2`).then((e) => ({ default: e.GanttView })),
       __vite__mapDeps([24, 25]),
       import.meta.url,
     ),
@@ -69638,10 +69643,10 @@ function JR() {
     }
   }
   let Ca = Yn
-      ? u(`所有專案`, `All projects`)
+      ? u(`所有專案`, `所有專案`)
       : qn?.id === yR
-        ? u(`臨時任務`, `Temporary tasks`)
-        : (qn?.name ?? u(`任務面板`, `Taskboard`)),
+        ? u(`臨時任務`, `臨時任務`)
+        : (qn?.name ?? u(`任務面板`, `任務面板`)),
     wa = n
       ? { "--codex-titlebar-left-inset": `${o?.titlebarLeftInset ?? 0}px` }
       : void 0;
@@ -69681,11 +69686,11 @@ function JR() {
                           type: `button`,
                           "aria-label": u(
                             `返回任務看板`,
-                            `Back to issue board`,
+                            `返回任務看板`,
                           ),
                           title: u(
                             `返回任務看板 (Esc)`,
-                            `Back to issue board (Esc)`,
+                            `返回任務看板 (Esc)`,
                           ),
                           onClick: Nr,
                           children: (0, K.jsx)(q, { name: `chevronLeft` }),
@@ -69699,7 +69704,7 @@ function JR() {
                             `展開 Codex 側邊欄`,
                             `Expand Codex sidebar`,
                           ),
-                          title: u(`展開側邊欄`, `Expand sidebar`),
+                          title: u(`展開側邊欄`, `展開側邊欄`),
                           onClick: qi,
                           children: (0, K.jsx)(q, {
                             name: `codexSidebarExpand`,
@@ -69712,7 +69717,7 @@ function JR() {
                           (0, K.jsxs)(`button`, {
                             className: `header-project-button`,
                             type: `button`,
-                            "aria-label": u(`切換專案`, `Switch project`),
+                            "aria-label": u(`切換專案`, `切換專案`),
                             "aria-haspopup": `menu`,
                             "aria-expanded": Ot,
                             onClick: () => {
@@ -69733,10 +69738,10 @@ function JR() {
                             (0, K.jsxs)(`div`, {
                               className: `header-project-menu`,
                               role: `menu`,
-                              "aria-label": u(`專案`, `Projects`),
+                              "aria-label": u(`專案`, `專案`),
                               children: [
                                 (0, K.jsx)(`span`, {
-                                  children: u(`切換專案`, `Switch project`),
+                                  children: u(`切換專案`, `切換專案`),
                                 }),
                                 (0, K.jsxs)(`div`, {
                                   className: `project-menu-search`,
@@ -69746,7 +69751,7 @@ function JR() {
                                       htmlFor: `project-menu-search-input`,
                                       children: u(
                                         `按名稱篩選專案`,
-                                        `Filter projects by name`,
+                                        `按名稱篩選專案`,
                                       ),
                                     }),
                                     (0, K.jsx)(dL, { name: `search` }),
@@ -69764,7 +69769,7 @@ function JR() {
                                       onChange: (e) => jt(e.target.value),
                                       placeholder: u(
                                         `篩選專案…`,
-                                        `Filter projects…`,
+                                        `篩選專案…`,
                                       ),
                                     }),
                                     At &&
@@ -69773,7 +69778,7 @@ function JR() {
                                         type: `button`,
                                         "aria-label": u(
                                           `清除專案篩選`,
-                                          `Clear project filter`,
+                                          `清除專案篩選`,
                                         ),
                                         onClick: () => jt(``),
                                         children: (0, K.jsx)(q, {
@@ -69804,7 +69809,7 @@ function JR() {
                                               (0, K.jsx)(`span`, {
                                                 children: u(
                                                   `所有專案`,
-                                                  `All projects`,
+                                                  `所有專案`,
                                                 ),
                                               }),
                                               Yn &&
@@ -69886,7 +69891,7 @@ function JR() {
                                         className: `project-menu-empty`,
                                         children: u(
                                           `沒有匹配專案`,
-                                          `No matching projects`,
+                                          `沒有匹配專案`,
                                         ),
                                       }),
                                   ],
@@ -69912,8 +69917,8 @@ function JR() {
                                         }),
                                         (0, K.jsx)(`span`, {
                                           children: Vt?.configured
-                                            ? u(`Jira 設定`, `Jira settings`)
-                                            : u(`連線 Jira`, `Connect Jira`),
+                                            ? u(`Jira 設定`, `Jira 設定`)
+                                            : u(`連線 Jira`, `連線 Jira`),
                                         }),
                                       ],
                                     }),
@@ -69931,7 +69936,7 @@ function JR() {
                                         (0, K.jsx)(`span`, {
                                           children: u(
                                             `建立專案`,
-                                            `Create project`,
+                                            `建立專案`,
                                           ),
                                         }),
                                       ],
@@ -69969,8 +69974,8 @@ function JR() {
                         type: `button`,
                         disabled: Gt,
                         onClick: () => void ha(),
-                        "aria-label": u(`同步 Jira`, `Sync Jira`),
-                        title: u(`同步 Jira`, `Sync Jira`),
+                        "aria-label": u(`同步 Jira`, `同步 Jira`),
+                        title: u(`同步 Jira`, `同步 Jira`),
                         children: (0, K.jsx)(Dm, { color: `currentColor` }),
                       }),
                     or &&
@@ -69986,8 +69991,8 @@ function JR() {
                         className: `icon-button header-create-button`,
                         type: `button`,
                         onClick: () => Qe({ status: `todo` }),
-                        "aria-label": u(`新建任務`, `Create issue`),
-                        title: u(`新建任務 (C)`, `Create issue (C)`),
+                        "aria-label": u(`新增任務`, `新增任務`),
+                        title: u(`新增任務 (C)`, `新增任務 (C)`),
                         children: (0, K.jsx)(_m, {
                           color: `currentColor`,
                           size: 14,
@@ -70004,7 +70009,7 @@ function JR() {
                 children: [
                   (0, K.jsxs)(`div`, {
                     className: `view-tabs`,
-                    "aria-label": u(`看板檢視`, `Board views`),
+                    "aria-label": u(`看板檢視`, `看板檢視`),
                     children: [
                       (0, K.jsx)(`button`, {
                         className: `view-tab${W === `dashboard` ? ` active` : ``}`,
@@ -70042,7 +70047,7 @@ function JR() {
                           "aria-pressed": W === `readme`,
                           disabled: !1,
                           onClick: () => ci(`readme`),
-                          children: u(`專案文件`, `Project Docs`),
+                          children: u(`專案文件`, `專案文件`),
                         }),
                       !Yn &&
                         (0, K.jsx)(`button`, {
@@ -70050,7 +70055,7 @@ function JR() {
                           type: `button`,
                           "aria-pressed": W === `files`,
                           onClick: () => ci(`files`),
-                          children: u(`專案檔案`, `Project Files`),
+                          children: u(`專案檔案`, `專案檔案`),
                         }),
                     ],
                   }),
@@ -70060,7 +70065,7 @@ function JR() {
                       children: [
                         (0, K.jsxs)(`div`, {
                           className: `search-field${_e ? ` has-value` : ``}`,
-                          title: u(`搜尋任務 (/)`, `Search issues (/)`),
+                          title: u(`搜尋任務 (/)`, `搜尋任務 (/)`),
                           children: [
                             (0, K.jsx)(dL, {
                               className: `search-icon`,
@@ -70069,17 +70074,17 @@ function JR() {
                             (0, K.jsx)(`input`, {
                               id: `task-search`,
                               type: `search`,
-                              "aria-label": u(`搜尋任務`, `Search issues`),
+                              "aria-label": u(`搜尋任務`, `搜尋任務`),
                               value: _e,
                               onChange: (e) => ve(e.target.value),
-                              placeholder: u(`搜尋任務…`, `Search issues…`),
+                              placeholder: u(`搜尋任務…`, `搜尋任務…`),
                             }),
                             !_e && (0, K.jsx)(`kbd`, { children: `/` }),
                             _e &&
                               (0, K.jsx)(`button`, {
                                 className: `search-clear`,
                                 type: `button`,
-                                "aria-label": u(`清除搜尋`, `Clear search`),
+                                "aria-label": u(`清除搜尋`, `清除搜尋`),
                                 onClick: () => {
                                   (ve(``),
                                     document
@@ -70124,7 +70129,7 @@ function JR() {
                                     className: `gantt-view-menu-trigger`,
                                     "aria-label": u(
                                       `時間軸檢視選項`,
-                                      `Timeline view options`,
+                                      `時間軸檢視選項`,
                                     ),
                                     "aria-expanded": Fe,
                                     onClick: () => Ie((e) => !e),
@@ -70150,16 +70155,10 @@ function JR() {
                                             children: [
                                               (0, K.jsx)(`span`, {
                                                 children:
-                                                  c === `zh`
-                                                    ? {
-                                                        day: `日檢視`,
-                                                        week: `周檢視`,
-                                                        month: `月檢視`,
-                                                      }[e]
-                                                    : {
-                                                        day: `Day`,
-                                                        week: `Week`,
-                                                        month: `Month`,
+                                                  {
+                                                        day: `日`,
+                                                        week: `週`,
+                                                        month: `月`,
                                                       }[e],
                                               }),
                                               ke === e &&
@@ -70200,9 +70199,9 @@ function JR() {
                             "aria-controls": `other-tasks-panel`,
                             "aria-expanded": Le,
                             "aria-label": Le
-                              ? u(`關閉其他任務`, `Close other issues`)
-                              : u(`開啟其他任務`, `Open other issues`),
-                            title: u(`其他任務`, `Other issues`),
+                              ? u(`關閉其他任務`, `關閉其他任務`)
+                              : u(`開啟其他任務`, `開啟其他任務`),
+                            title: u(`其他任務`, `其他任務`),
                             onClick: () => Re((e) => !e),
                             children: (0, K.jsx)(dL, { name: `panel` }),
                           }),
@@ -70226,7 +70225,7 @@ function JR() {
                       (0, K.jsx)(`strong`, {
                         children: u(
                           `任務面板需要處理`,
-                          `Taskboard needs attention`,
+                          `任務面板需要處理`,
                         ),
                       }),
                       (0, K.jsx)(`p`, { children: me ?? fe?.message }),
@@ -70244,7 +70243,7 @@ function JR() {
                             ? Ir(Mn)
                             : Pr());
                     },
-                    children: u(`重試`, `Try again`),
+                    children: u(`重試`, `重試`),
                   }),
                 ],
               }),
@@ -70291,7 +70290,7 @@ function JR() {
                       (0, K.jsx)(`h2`, {
                         children: u(
                           `當前專案還沒有任務`,
-                          `This project has no issues yet`,
+                          `當前專案還沒有任務`,
                         ),
                       }),
                       (0, K.jsx)(`p`, {
@@ -70327,7 +70326,7 @@ function JR() {
                             className: `button secondary`,
                             type: `button`,
                             onClick: () => Qe({ status: `todo` }),
-                            children: u(`新增任務`, `Add issue`),
+                            children: u(`新增任務`, `新增任務`),
                           }),
                         ],
                       }),
@@ -70418,7 +70417,7 @@ function JR() {
                                       className: `loading-board`,
                                       "aria-label": u(
                                         `正在載入任務`,
-                                        `Loading issues`,
+                                        `正在載入任務`,
                                       ),
                                       "aria-busy": `true`,
                                       children: Yr.map((e) =>
@@ -70474,11 +70473,11 @@ function JR() {
                                                       emptyMessage: Gr
                                                         ? u(
                                                             `當前篩選下無匹配任務`,
-                                                            `No issues match the current filters`,
+                                                            `當前篩選下無匹配任務`,
                                                           )
                                                         : u(
                                                             `暫無任務`,
-                                                            `No issues`,
+                                                            `暫無任務`,
                                                           ),
                                                       isDropTarget: _t === e,
                                                       draggedTaskId: pt,
