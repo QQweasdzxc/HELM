@@ -253,6 +253,17 @@ await test('stage104 側欄選取對比、手機列高與桌面外觀按鈕', as
         if (!(await nav.isVisible())) await page.locator('.tf-nav-toggle').click();
       };
       const checkSelected = async (selector) => {
+        await page.waitForFunction(async (selectedSelector) => {
+          const row = document.querySelector(selectedSelector);
+          if (!row) return false;
+
+          const background = getComputedStyle(row).backgroundColor;
+          if (background === 'transparent' || /^rgba\(.*,\s*0\)$/.test(background)) return false;
+
+          await new Promise((resolve) => setTimeout(resolve, 100));
+          return row.matches(selectedSelector) && getComputedStyle(row).backgroundColor === background;
+        }, `aside.tf-nav ${selector}`, { timeout: 3000, polling: 100 });
+
         const { ink, tint, base } = await nav.locator(selector).evaluate((el) => ({
           ink: getComputedStyle(el).color,
           tint: getComputedStyle(el).backgroundColor,
