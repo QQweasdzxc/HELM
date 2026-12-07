@@ -477,6 +477,51 @@ for (const [width, locale] of [[390, 'en-US'], [1440, 'zh-TW']]) {
   });
 }
 
+for (const [locale, status, dialogLabel, boardLabel] of [
+  ['en-US', 'backlog', 'Backlog', '待辦'],
+  ['zh-TW', 'backlog', '待執行', '待辦'],
+  ['zh-TW', 'in_progress', '進行中', '進行中'],
+]) {
+  await test(`stage107 建卡儲存中卡片（${dialogLabel}）`, async () => {
+    const issues = [{
+      id: 'i1', number: 1, title: '測試任務', status, priority: 'medium',
+      labels: [], revision: 1, project_id: 'p1', created_at: '2026-12-01T00:00:00Z',
+    }];
+    const { page, errors } = await open(1440, { issues, locale, tourDone: true });
+    const createRpc = '**/rpc/ownboard_owner_issue_create_20261126_v1';
+    const { promise: savePending, resolve: releaseSave } = Promise.withResolvers();
+    try {
+      // Keep the write pending until the saving card and hidden dialog can be checked.
+      await page.route(createRpc, async (route) => {
+        await savePending;
+        await route.abort();
+      });
+      await page.locator('.helm-project-link', { hasText: '測試專案' }).click();
+      const column = page.locator(`.board-column.status-${status}`);
+      assert.equal(await column.locator('h2').textContent(), `${boardLabel} 1`);
+      await column.locator('.add-task-button').click();
+      const dialog = page.locator('dialog.task-dialog[open]');
+      assert.equal((await dialog.locator('.property-status').textContent()).trim(), dialogLabel);
+      const title = '測試新建任務';
+      await dialog.locator('textarea').first().fill(title);
+      const saveRequest = page.waitForRequest((request) =>
+        request.url().endsWith('/rpc/ownboard_owner_issue_create_20261126_v1'));
+      await dialog.locator('button[type=submit]').click();
+      assert.equal((await saveRequest).postDataJSON().p_body.status, status);
+
+      const card = column.locator('.helm-optimistic');
+      await card.getByText(title, { exact: true }).waitFor();
+      await card.getByText('⏳ 儲存中…', { exact: true }).waitFor();
+      await page.locator('dialog.task-dialog.helm-dialog-hidden80[open]').waitFor({ state: 'attached' });
+      assert.deepEqual(errors, []);
+    } finally {
+      releaseSave();
+      await page.unrouteAll({ behavior: 'ignoreErrors' });
+      await page.close();
+    }
+  });
+}
+
 await test('stage97 手機專案分頁與深色捷徑（390px）', async () => {
   const { page } = await open(390, { theme: 'night' });
   try {
