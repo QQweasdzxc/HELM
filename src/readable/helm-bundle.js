@@ -30268,7 +30268,10 @@ function Mp(e, t) {
 }
 const helmBoardDisplayLabels = {
   Backlog: `待辦`,
+  "To do": `待執行`,
   "In progress": `進行中`,
+  Blocked: `阻礙`,
+  "In review": `驗收中`,
   Done: `已完成`,
   Dashboard: `儀表板`,
   "Issue board": `任務看板`,
@@ -30283,8 +30286,14 @@ function helmBoardDisplayLabel(label) {
 function helmBoardStatusLabel(status, label) {
   if (status === `backlog` && (label === `Backlog` || label === `待執行`))
     return helmBoardDisplayLabels.Backlog;
+  if (status === `todo` && label === `To do`)
+    return helmBoardDisplayLabels["To do"];
   if (status === `in_progress` && label === `In progress`)
     return helmBoardDisplayLabels["In progress"];
+  if (status === `blocked` && label === `Blocked`)
+    return helmBoardDisplayLabels.Blocked;
+  if (status === `in_review` && label === `In review`)
+    return helmBoardDisplayLabels["In review"];
   if (status === `done` && label === `Done`) return helmBoardDisplayLabels.Done;
   return label;
 }

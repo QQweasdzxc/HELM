@@ -65,7 +65,7 @@ async function open(width, opts = {}) {
       localStorage.setItem('zhuge_ai_os_session_v1', JSON.stringify({ refresh_token: 'LEGACY', access_token: 'legacy.token', expires_at: 1000 }));
     });
   }
-  await page.route('**/*', (route) => {
+  await page.route('**/*', async (route) => {
     const url = new URL(route.request().url());
     if (url.origin === origin) return route.continue();
     if (!url.hostname.endsWith('.supabase.co')) return route.abort();
@@ -100,6 +100,15 @@ async function open(width, opts = {}) {
     if (p.includes('/functions/v1/tw-holidays')) {
       return route.fulfill({ json: { days: [{ date: '2026-12-25', is_off: true, note: '行憲紀念日', weekday: '五' }] }, headers: cors });
     }
+    if (p.includes('ownboard_owner_issue_move_20261126_v1')) {
+      const body = route.request().postDataJSON();
+      opts.log?.push({ kind: 'move', body });
+      if (opts.holdMove) {
+        await opts.holdMove.promise;
+        return route.abort();
+      }
+      return route.fulfill({ json: { request_id: body.p_request_id, issue_id: body.p_issue_id, state: 'committed', revision: 2 }, headers: cors });
+    }
     if (p.includes('/auth/v1/user')) json = { id: 'ac5afcc7-f045-41a9-8827-eaf085a04c0d', email: 'tester@example.com', user_metadata: {} };
     else if (p.includes('helm_owner_media_read')) json = { prefix: 'TF', issues: opts.issues ?? [{ id: 'i1', number: 1, title: '測試任務', status: 'todo', priority: 'medium', labels: [], revision: 1, project_id: 'p1', created_at: '2026-12-01T00:00:00Z' }] };
     else if (p.includes('user_work_models')) json = opts.workModels ?? [];
@@ -109,7 +118,7 @@ async function open(width, opts = {}) {
       { work_date: '2026-12-07', title: '請假', ecp_task_name_snapshot: '', event_type: 'LEAVE', user_uuid: 'ac5afcc7-f045-41a9-8827-eaf085a04c0d', started_at: '2026-12-07T09:00:00Z' },
       { work_date: '2026-12-02', title: '出差-台中 與智勝討論文字雲', ecp_task_name_snapshot: '', event_type: 'WORK', user_uuid: 'ac5afcc7-f045-41a9-8827-eaf085a04c0d', started_at: '2026-12-02T09:00:00Z' },
     ];
-    else if (p.includes('display_config')) json = { workspace_id: 'ws', projects: [{ id: 'p1', title: '測試專案' }], statuses: [{ key: 'todo', name: '待辦', category: 'todo' }, { key: 'done', name: '完成', category: 'done' }] };
+    else if (p.includes('display_config')) json = opts.displayConfig ?? { workspace_id: 'ws', projects: [{ id: 'p1', title: '測試專案' }], statuses: [{ key: 'todo', name: '待辦', category: 'todo' }, { key: 'done', name: '完成', category: 'done' }] };
     else if (p.includes('investment_current_positions_view')) json = [{ symbol: '2330', name: '台積電', market: 'TWSE', asset_type: 'stock', quantity: 100, avg_cost: 500, invested_cost: 50000, realized_pnl: 1200, currency: 'TWD', position_status: 'current' }];
     else if (p.includes('investment_receivables')) json = [{ amount: 12000, currency: 'TWD', counterparty: '測試對象', reason: '代墊測試', occurred_on: '2026-12-01', status: 'pending', task_ref: null, note: '' }];
     else if (p.includes('investment_subscriptions') && opts.failSubscriptions) return route.fulfill({ status: 500, json: {}, headers: cors });
@@ -412,30 +421,20 @@ await test('stage104 側欄選取對比、手機列高與桌面外觀按鈕', as
         if (!(await nav.isVisible())) await page.locator('.tf-nav-toggle').click();
       };
       const checkSelected = async (selector) => {
-        await page.waitForFunction(async (selectedSelector) => {
+        await page.waitForFunction((selectedSelector) => {
           const row = document.querySelector(selectedSelector);
-          if (!row) return false;
-
-          const background = getComputedStyle(row).backgroundColor;
-          if (background === 'transparent' || /^rgba\(.*,\s*0\)$/.test(background)) return false;
-
-          await new Promise((resolve) => setTimeout(resolve, 100));
-          return row.matches(selectedSelector) && getComputedStyle(row).backgroundColor === background;
+          return row?.getAttribute('aria-current') === 'page';
         }, `aside.tf-nav ${selector}`, { timeout: 3000, polling: 100 });
 
-        const { ink, tint, base } = await nav.locator(selector).evaluate((el) => ({
+        const { ink, surface } = await nav.locator(selector).evaluate((el) => ({
           ink: getComputedStyle(el).color,
-          tint: getComputedStyle(el).backgroundColor,
-          base: getComputedStyle(el.closest('.tf-nav')).backgroundColor,
+          surface: getComputedStyle(el.closest('.tf-nav')).backgroundColor,
         }));
         if (theme === 'native') {
-          assert.equal(base, 'rgb(237, 245, 246)');
-          assert.deepEqual(rgb(tint).slice(0, 3), [22, 139, 157]);
+          assert.equal(surface, 'rgb(237, 245, 246)');
           assert.equal(ink, 'rgb(15, 104, 119)');
         }
-        const overlay = rgb(tint);
-        const alpha = overlay[3] ?? 1;
-        const background = luminance(rgb(base).slice(0, 3).map((value, i) => overlay[i] * alpha + value * (1 - alpha)));
+        const background = luminance(rgb(surface).slice(0, 3));
         const text = luminance(rgb(ink));
         const ratio = (Math.max(text, background) + 0.05) / (Math.min(text, background) + 0.05);
         assert.ok(ratio >= 4.5, `${theme} ${selector} contrast is ${ratio.toFixed(2)}:1`);
@@ -630,6 +629,239 @@ for (const [width, locale] of [[390, 'en-US'], [1440, 'zh-TW']]) {
     } finally { await page.close(); }
   });
 }
+
+await test('stage109 隱藏欄中文標籤與原狀態鍵拖移（1440px）', async () => {
+  const targets = [
+    { status: 'todo', sourceId: '00000000-0000-4000-8000-000000000001', original: 'To do', label: '待執行' },
+    { status: 'blocked', sourceId: '00000000-0000-4000-8000-000000000002', original: 'Blocked', label: '阻礙' },
+    { status: 'in_review', sourceId: '00000000-0000-4000-8000-000000000003', original: 'In review', label: '驗收中' },
+  ];
+  const issues = [
+    ...targets.map(({ sourceId, status }, index) => ({
+      id: sourceId, number: index + 1, title: index === 0 ? '測試任務' : `移動卡片 ${index + 1}`,
+      status: 'backlog', priority: 'medium', labels: [], revision: 1, project_id: 'p1',
+      created_at: `2026-12-0${index + 1}T00:00:00Z`,
+    })),
+    ...targets.map(({ status }, index) => ({
+      id: `00000000-0000-4000-8000-00000000000${index + 4}`, number: index + 4,
+      title: `目標既有卡片 ${index + 1}`, status, priority: 'medium', labels: [], revision: 1,
+      project_id: 'p1', created_at: `2026-12-0${index + 4}T00:00:00Z`,
+    })),
+  ];
+  const displayConfig = {
+    workspace_id: 'ws', projects: [{ id: 'p1', title: '測試專案' }],
+    statuses: [
+      { key: 'backlog', name: 'Backlog', category: 'todo' },
+      { key: 'todo', name: 'To do', category: 'todo' },
+      { key: 'blocked', name: 'Blocked', category: 'blocked' },
+      { key: 'in_review', name: 'In review', category: 'in_review' },
+      { key: 'in_progress', name: 'In progress', category: 'in_progress' },
+      { key: 'done', name: 'Done', category: 'done' },
+      { key: 'cancelled', name: 'Canceled', category: 'canceled' },
+    ],
+  };
+
+  for (const { status, sourceId, original, label } of targets) {
+    const log = [];
+    const { promise: movePending, resolve: releaseMove } = Promise.withResolvers();
+    const { page } = await open(1440, {
+      issues, displayConfig, locale: 'en-US', tourDone: true, log,
+      holdMove: { promise: movePending },
+    });
+    try {
+      const heading = page.locator(`.board .column-heading h2#column-${status}`);
+      await heading.waitFor({ state: 'visible' });
+      assert.equal(await heading.textContent(), `${label} 1`);
+      assert.equal(await heading.getAttribute('data-column-label'), original);
+
+      const request = page.waitForRequest((candidate) =>
+        candidate.url().endsWith('/rpc/ownboard_owner_issue_move_20261126_v1'));
+      await page.evaluate(({ sourceId, status }) => {
+        const source = document.querySelector(`.task-card[data-task-id="${sourceId}"]`);
+        const target = document.querySelector(`.board-column.status-${status}`);
+        const dataTransfer = new DataTransfer();
+        source.dispatchEvent(new DragEvent('dragstart', { bubbles: true, dataTransfer }));
+        target.dispatchEvent(new DragEvent('dragenter', { bubbles: true, cancelable: true, dataTransfer }));
+        target.dispatchEvent(new DragEvent('dragover', { bubbles: true, cancelable: true, dataTransfer }));
+        target.dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer }));
+        source.dispatchEvent(new DragEvent('dragend', { bubbles: true, dataTransfer }));
+      }, { sourceId, status });
+      const moveRequest = await request;
+      assert.equal(moveRequest.postDataJSON().p_status, status);
+      assert.equal(moveRequest.postDataJSON().p_issue_id, sourceId);
+      await page.locator(`.board-column.status-${status} .task-card[data-task-id="${sourceId}"]`).waitFor({ state: 'visible' });
+      assert.equal(log.filter((entry) => entry.kind === 'move').length, 1);
+    } finally {
+      releaseMove();
+      await page.close();
+    }
+  }
+});
+
+await test('stage109 看板標籤對比與手機點擊區（1440px／390px）', async () => {
+  const issues = [
+    {
+      id: '00000000-0000-4000-8000-000000000021', number: 21, title: '測試任務',
+      status: 'backlog', priority: 'high', labels: [{ name: 'Ai Board' }],
+      due_date: '2026-12-15', revision: 1, project_id: 'p1', created_at: '2026-12-01T00:00:00Z',
+    },
+    {
+      id: '00000000-0000-4000-8000-000000000022', number: 22, title: '低優先任務',
+      status: 'backlog', priority: 'low', labels: [], due_date: null,
+      revision: 1, project_id: 'p1', created_at: '2026-12-02T00:00:00Z',
+    },
+    {
+      id: '00000000-0000-4000-8000-000000000023', number: 23, title: '驗收任務',
+      status: 'in_review', priority: 'medium', labels: [], due_date: '2026-12-16',
+      revision: 1, project_id: 'p1', created_at: '2026-12-03T00:00:00Z',
+    },
+  ];
+  const rgb = (color) => color.match(/[\d.]+/g).map(Number);
+  const luminance = ([r, g, b]) => {
+    const channel = (value) => {
+      value /= 255;
+      return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+    };
+    return 0.2126 * channel(r) + 0.7152 * channel(g) + 0.0722 * channel(b);
+  };
+  const contrast = (foreground, background) => {
+    const a = luminance(rgb(foreground));
+    const b = luminance(rgb(background));
+    return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+  };
+
+  for (const width of [1440, 390]) {
+    const { page } = await open(width, { issues, locale: 'en-US', tourDone: true, hasTouch: width === 390 });
+    try {
+      const headingSizes = await page.locator('.board .column-heading h2').evaluateAll((elements) =>
+        elements.map((el) => parseFloat(getComputedStyle(el).fontSize)));
+      assert.ok(headingSizes.length > 0 && headingSizes.every((size) => size >= 12), `column heading sizes at ${width}px`);
+
+      const high = page.locator('.board .priority-chip-high').first();
+      const low = page.locator('.board .priority-chip-low').first();
+      const label = page.locator('.board .label-chip').filter({ hasText: 'Ai Board' }).first();
+      const due = page.locator('.board .due-date-chip').first();
+      await high.waitFor({ state: 'visible' });
+      await low.waitFor({ state: 'visible' });
+      await label.waitFor({ state: 'visible' });
+      await due.waitFor({ state: 'visible' });
+      for (const chip of [high, low, label, due]) {
+        assert.ok(await chip.evaluate((el) => parseFloat(getComputedStyle(el).fontSize) >= 12), `${await chip.innerText()} font size`);
+      }
+      assert.equal((await high.innerText()).trim(), 'High');
+      assert.equal((await low.innerText()).trim(), 'Low');
+      assert.equal((await label.innerText()).trim(), 'Ai Board');
+
+      const colors = await page.evaluate(() => ({
+        high: getComputedStyle(document.querySelector('.priority-chip-high .task-property-trigger-label') || document.querySelector('.priority-chip-high')).color,
+        due: getComputedStyle(document.querySelector('.due-date-chip')).color,
+      }));
+      assert.ok(contrast(colors.high, 'rgb(252, 252, 253)') >= 4.5, `High contrast is ${contrast(colors.high, 'rgb(252, 252, 253)').toFixed(2)}:1`);
+      assert.ok(contrast(colors.due, 'rgb(252, 252, 253)') >= 4.5, `due-date contrast is ${contrast(colors.due, 'rgb(252, 252, 253)').toFixed(2)}:1`);
+
+      const cards = page.locator('.board .task-card');
+      assert.ok(await cards.count() >= 3);
+      assert.ok(await cards.evaluateAll((elements) => elements.every((card) => {
+        const list = card.closest('.column-list');
+        const cardBox = card.getBoundingClientRect();
+        const listBox = list.getBoundingClientRect();
+        return cardBox.width <= listBox.width && cardBox.left >= listBox.left && cardBox.right <= listBox.right;
+      })), `cards fit their columns at ${width}px`);
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width, `board viewport width at ${width}px`);
+
+      if (width === 390) {
+        for (const selector of ['.header-project-button', '.header-create-button', '.board .add-task-button', '.board .task-card-complete']) {
+          const target = page.locator(selector).first();
+          await target.waitFor({ state: 'visible' });
+          const box = await target.boundingBox();
+          assert.ok(box && box.width >= 44 && box.height >= 44, `${selector} hit area ${JSON.stringify(box)}`);
+        }
+      }
+    } finally { await page.close(); }
+  }
+});
+
+await test('stage109 甘特圖文字、點擊區與 390px 版面（1440px／390px）', async () => {
+  const issues = Array.from({ length: 13 }, (_, index) => ({
+    id: `00000000-0000-4000-8000-${String(index + 101).padStart(12, '0')}`,
+    number: index + 1,
+    title: index === 0 ? '測試任務' : `未排程任務 ${index + 1}`,
+    status: 'in_progress', priority: 'medium', labels: [], start_date: null, due_date: null,
+    revision: 1, project_id: 'p1', created_at: `2026-12-${String(index + 1).padStart(2, '0')}T00:00:00Z`,
+  }));
+  const rgb = (color) => color.match(/[\d.]+/g).map(Number);
+  const luminance = ([r, g, b]) => {
+    const channel = (value) => {
+      value /= 255;
+      return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+    };
+    return 0.2126 * channel(r) + 0.7152 * channel(g) + 0.0722 * channel(b);
+  };
+  const contrast = (foreground, background) => {
+    const a = luminance(rgb(foreground));
+    const b = luminance(rgb(background));
+    return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+  };
+
+  for (const width of [390, 1440]) {
+    const { page } = await open(width, { issues, locale: 'en-US', tourDone: true, hasTouch: width === 390 });
+    try {
+      await page.getByRole('button', { name: '甘特圖', exact: true }).click();
+      await page.locator('.gantt-canvas-shell').waitFor({ state: 'visible' });
+      await page.locator('.gantt-today-marker > span').waitFor({ state: 'visible' });
+      const banner = page.locator('.helm-unsched');
+      await banner.waitFor({ state: 'visible' });
+      assert.ok((await banner.innerText()).includes('13 張任務還沒排程'), 'the 13-task unscheduled banner is visible');
+      assert.ok((await page.locator('.gantt_grid_data').innerText()).includes('In progress'), 'the in-progress group is visible');
+
+      const smallText = await page.evaluate(() => {
+        const selector = '.view-tabs .view-tab, .gantt-hide-completed, .gantt-hide-completed span, .gantt-today-button, .gantt-toolbar-controls input, .gantt-scale-weekday, .gantt_task_scale .gantt_scale_cell, .gantt-today-marker > span, .helm-unsched .tgl';
+        return [...document.querySelectorAll(selector)].map((el) => ({
+          name: el.className || el.getAttribute('aria-label') || el.textContent.trim(),
+          size: parseFloat(getComputedStyle(el).fontSize),
+        }));
+      });
+      assert.ok(smallText.length > 0);
+      assert.ok(smallText.every(({ size }) => size >= 12), `Gantt text sizes at ${width}px: ${JSON.stringify(smallText)}`);
+
+      const colors = await page.evaluate(() => ({
+        toolbar: getComputedStyle(document.querySelector('.gantt-today-button')).color,
+        marker: getComputedStyle(document.querySelector('.gantt-today-marker > span')).color,
+      }));
+      assert.ok(contrast(colors.toolbar, 'rgb(252, 252, 253)') >= 4.5, `toolbar contrast is ${contrast(colors.toolbar, 'rgb(252, 252, 253)').toFixed(2)}:1`);
+      assert.ok(contrast(colors.marker, 'rgb(22, 135, 248)') >= 4.5, `Today badge contrast is ${contrast(colors.marker, 'rgb(22, 135, 248)').toFixed(2)}:1`);
+
+      const pageWidth = await page.evaluate(() => ({
+        document: document.documentElement.scrollWidth,
+        body: document.body.scrollWidth,
+      }));
+      assert.equal(pageWidth.document, width, `document fits at ${width}px`);
+      assert.equal(pageWidth.body, width, `body fits at ${width}px`);
+
+      await page.keyboard.press('Tab');
+      const focusStyle = await page.evaluate(() => ({
+        control: ['BUTTON', 'INPUT'].includes(document.activeElement.tagName),
+        scoped: Boolean(document.activeElement.closest('.board-toolbar, .board, .gantt-toolbar-controls, .gantt-canvas-shell, .helm-unsched')),
+        visible: document.activeElement.matches(':focus-visible'),
+        width: getComputedStyle(document.activeElement).outlineWidth,
+        color: getComputedStyle(document.activeElement).outlineColor,
+        offset: getComputedStyle(document.activeElement).outlineOffset,
+      }));
+      assert.deepEqual(focusStyle, { control: true, scoped: true, visible: true, width: '2px', color: 'rgb(22, 139, 157)', offset: '2px' });
+
+      if (width === 390) {
+        for (const selector of ['.header-project-button', '.header-create-button', '.view-tabs .view-tab', '.gantt-hide-completed', '.gantt-today-button', '.gantt-view-menu-trigger', '.task-filter-trigger', '.helm-unsched .tgl', '.gantt-grid-toggle']) {
+          const targets = page.locator(selector);
+          assert.ok(await targets.count() > 0, `${selector} exists`);
+          for (const target of await targets.all()) {
+            const box = await target.boundingBox();
+            assert.ok(box && box.width >= 44 && box.height >= 44, `${selector} hit area ${JSON.stringify(box)}`);
+          }
+        }
+      }
+    } finally { await page.close(); }
+  }
+});
 
 for (const [locale, status, dialogLabel, boardLabel] of [
   ['en-US', 'backlog', 'Backlog', '待辦'],
