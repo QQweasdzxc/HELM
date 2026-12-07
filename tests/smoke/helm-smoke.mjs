@@ -2497,7 +2497,7 @@ await test('stage120 廠商清單桌面與手機導航、切換及 Esc', async (
       await openNav(page, /全部任務/);
       await root.waitFor({ state: 'detached' });
       await main.locator('.board .task-card').first().waitFor();
-      assert.equal(await vendorButton.getAttribute('data-helm-vendor-current'), null);
+      assert.equal(await nav.locator('[data-helm-vendor-current]').count(), 0);
       await openNav(page, /廠商清單/);
       await goVoyage(page);
       await root.waitFor({ state: 'detached' });
