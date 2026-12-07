@@ -87,7 +87,7 @@
     overlay.innerHTML =
       '<div style="width:min(640px,96vw);max-height:88vh;overflow:auto;background:#04141c;border:1px solid #0e3a4a;border-radius:14px;padding:20px 22px;color:#d7f4ff;font-family:inherit;box-shadow:0 0 40px rgba(0,220,255,.15);">' +
         '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">' +
-          '<div style="font-size:18px;color:#5ee7ff;">專案 AI 摘要</div>' +
+          '<div style="font-size:18px;color:#5ee7ff;">大副</div>' +
           '<button data-ai-close style="background:none;border:1px solid #0e3a4a;color:#8adfff;border-radius:8px;padding:4px 12px;cursor:pointer;">✕ 關閉</button>' +
         '</div>' +
         '<div data-ai-keyrow style="margin-bottom:10px;">' +
@@ -132,30 +132,17 @@
     if (!hasLogin()) return;
     var b = document.createElement('button');
     b.id = 'helm-ai-summary-btn';
-    b.setAttribute('aria-label', 'AI 摘要');
-    var label = document.createElement('span');
-    label.style.cssText = 'display:inline-flex;align-items:center;gap:4px;';
-    var svgNS = 'http://www.w3.org/2000/svg';
-    var icon = document.createElementNS(svgNS, 'svg');
-    icon.setAttribute('width', '14');
-    icon.setAttribute('height', '14');
-    icon.setAttribute('viewBox', '0 0 24 24');
-    icon.setAttribute('fill', 'none');
-    icon.setAttribute('stroke', 'currentColor');
-    icon.setAttribute('stroke-width', '2');
-    icon.setAttribute('stroke-linecap', 'round');
-    icon.setAttribute('stroke-linejoin', 'round');
-    icon.setAttribute('aria-hidden', 'true');
-    var circle = document.createElementNS(svgNS, 'circle');
-    circle.setAttribute('cx', '12');
-    circle.setAttribute('cy', '12');
-    circle.setAttribute('r', '9');
-    var star = document.createElementNS(svgNS, 'path');
-    star.setAttribute('d', 'M12 7l1.6 3.4L17 12l-3.4 1.6L12 17l-1.6-3.4L7 12l3.4-1.6z');
-    icon.append(circle, star);
-    label.append(icon, document.createTextNode('AI 摘要'));
-    b.appendChild(label);
-    b.style.cssText = 'position:fixed;right:18px;bottom:18px;z-index:9000;background:#0a3547;color:#5ee7ff;border:1px solid #1a5a72;border-radius:7px;padding:2px 8px;cursor:pointer;font-size:11px;box-shadow:none;';
+    b.setAttribute('aria-label', '大副');
+    b.title = '大副';
+    b.innerHTML =
+      '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+        '<circle cx="12" cy="5" r="2.3"/>' +
+        '<line x1="12" y1="7.3" x2="12" y2="21"/>' +
+        '<line x1="8" y1="10.5" x2="16" y2="10.5"/>' +
+        '<path d="M4 14c0 4.5 3.5 7 8 7s8-2.5 8-7"/>' +
+        '<path d="M2.5 15.5L4 13.5l2 2M21.5 15.5L20 13.5l-2 2"/>' +
+      '</svg>';
+    b.style.cssText = 'position:fixed;right:18px;bottom:18px;z-index:9000;background:#0a3547;color:#5ee7ff;border:1px solid #1a5a72;box-sizing:border-box;width:44px;height:44px;border-radius:50%;padding:0;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;';
     b.onclick = open;
     document.body.appendChild(b);
   }
