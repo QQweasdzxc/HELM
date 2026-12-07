@@ -132,7 +132,8 @@
     if (!hasLogin()) return;
     var b = document.createElement('button');
     b.id = 'helm-ai-summary-btn';
-    b.setAttribute('aria-label', 'AI 摘要');
+    b.setAttribute('aria-label', 'AI 參謀，今日重點');
+    b.title = 'AI 參謀・今日重點';
     var label = document.createElement('span');
     label.style.cssText = 'display:inline-flex;align-items:center;gap:4px;';
     var svgNS = 'http://www.w3.org/2000/svg';
@@ -153,8 +154,11 @@
     var star = document.createElementNS(svgNS, 'path');
     star.setAttribute('d', 'M12 7l1.6 3.4L17 12l-3.4 1.6L12 17l-1.6-3.4L7 12l3.4-1.6z');
     icon.append(circle, star);
-    label.append(icon, document.createTextNode('AI 摘要'));
-    b.appendChild(label);
+    label.append(icon, document.createTextNode('AI 參謀'));
+    var helper = document.createElement('span');
+    helper.textContent = '今日重點';
+    helper.style.cssText = 'display:block;font-size:9px;opacity:.8;line-height:1.1;white-space:nowrap;';
+    b.append(label, helper);
     b.style.cssText = 'position:fixed;right:18px;bottom:18px;z-index:9000;background:#0a3547;color:#5ee7ff;border:1px solid #1a5a72;border-radius:7px;padding:2px 8px;cursor:pointer;font-size:11px;box-shadow:none;';
     b.onclick = open;
     document.body.appendChild(b);

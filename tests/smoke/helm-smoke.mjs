@@ -191,6 +191,7 @@ await test('stage97 手機看板的觸控區與底部留白（390px）', async (
     }
     const layout = await page.evaluate((selectors) => {
       const bounds = (e) => e.getBoundingClientRect().toJSON();
+      const summary = document.querySelector('#helm-ai-summary-btn');
       const list = document.querySelector('.board-column.status-todo .column-list');
       list.scrollTop = list.scrollHeight;
       return {
@@ -198,13 +199,19 @@ await test('stage97 手機看板的觸控區與底部留白（390px）', async (
         bodyWidth: document.body.scrollWidth,
         bodyFont: parseFloat(getComputedStyle(document.body).fontSize),
         buttons: selectors.map((selector) => bounds(document.querySelector(selector))),
-        summary: bounds(document.querySelector('#helm-ai-summary-btn')),
+        summary: bounds(summary),
+        summaryTextFits: summary.scrollWidth <= summary.clientWidth,
+        viewportHeight: window.innerHeight,
         list: bounds(list),
         lastCard: bounds([...list.querySelectorAll('.task-card')].at(-1)),
       };
     }, controls);
     assert.ok(layout.pageWidth <= 390 && layout.bodyWidth <= 390, 'page fits the viewport');
     assert.ok(layout.bodyFont >= 14, 'body font ≥14px');
+    assert.ok(layout.summary.left >= 0 && layout.summary.right <= 390 &&
+      layout.summary.top >= 0 && layout.summary.bottom <= layout.viewportHeight,
+      'AI 參謀 fits the viewport');
+    assert.ok(layout.summaryTextFits, 'AI 參謀 text fits the button');
     for (const [i, box] of layout.buttons.entries()) {
       assert.ok(box.height >= 44 && box.width >= 44, controls[i] + ' touch target');
       assert.equal(box.bottom, layout.buttons[0].bottom, 'one row');
@@ -437,7 +444,7 @@ await test('ECP 提醒：請假不算未關聯，出差仍提醒', async () => {
     assert.doesNotMatch(text, /請假|12\/07/);
   } finally { await page.close(); }
 });
-await test('AI 摘要浮鈕：未登入隱藏、登入後顯示圖示與文字、點擊開啟摘要', async () => {
+await test('AI 參謀浮鈕：未登入隱藏、登入後顯示圖示與文字、點擊開啟摘要', async () => {
   const loggedOut = await open(1440, { loggedOut: true });
   try {
     await loggedOut.page.locator('text=使用 Google 登入').first().waitFor({ timeout: 15000 });
@@ -449,7 +456,11 @@ await test('AI 摘要浮鈕：未登入隱藏、登入後顯示圖示與文字�
     const fab = page.locator('#helm-ai-summary-btn');
     await fab.waitFor({ timeout: 15000 });
     assert.equal(await fab.locator('svg > circle').count(), 1);
-    assert.equal(await fab.innerText(), 'AI 摘要');
+    const text = await fab.innerText();
+    assert.match(text, /AI 參謀\s*\n\s*今日重點/);
+    assert.doesNotMatch(text, /摘要/);
+    assert.equal(await fab.getAttribute('aria-label'), 'AI 參謀，今日重點');
+    assert.equal(await fab.getAttribute('title'), 'AI 參謀・今日重點');
     await fab.click();
     await page.getByText('專案 AI 摘要', { exact: true }).waitFor({ state: 'visible' });
   } finally { await page.close(); }
