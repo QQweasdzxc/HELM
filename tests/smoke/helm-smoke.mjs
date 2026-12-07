@@ -440,7 +440,7 @@ await test('ECP 提醒：請假不算未關聯，出差仍提醒', async () => {
     assert.doesNotMatch(text, /請假|12\/07/);
   } finally { await page.close(); }
 });
-await test('大副浮鈕：未登入隱藏、純船錨圖示、點擊開啟大副面板', async () => {
+await test('大副浮鈕：未登入隱藏、舵標誌風格船錨、點擊開啟大副面板', async () => {
   const loggedOut = await open(1440, { loggedOut: true });
   try {
     await loggedOut.page.locator('text=使用 Google 登入').first().waitFor({ timeout: 15000 });
@@ -455,17 +455,30 @@ await test('大副浮鈕：未登入隱藏、純船錨圖示、點擊開啟大�
     assert.equal(await fab.evaluate((button) => button.childNodes.length), 1);
     assert.equal(await fab.getAttribute('aria-label'), '大副');
     assert.equal(await fab.getAttribute('title'), '大副');
-    const anchor = fab.locator('svg[aria-hidden="true"][width="24"][height="24"]');
-    assert.equal(await anchor.locator('circle[cx="12"][cy="5"][r="2.3"]').count(), 1);
-    assert.equal(await anchor.locator('line[x1="12"][y1="7.3"][x2="12"][y2="21"]').count(), 1);
-    assert.equal(await anchor.locator('line[x1="8"][y1="10.5"][x2="16"][y2="10.5"]').count(), 1);
-    assert.equal(await anchor.locator('path').count(), 2);
-    const box = await fab.boundingBox();
-    assert.equal(box.width, 44);
-    assert.equal(box.height, 44);
-    assert.equal(await fab.evaluate((button) => getComputedStyle(button).borderRadius), '50%');
+    const anchor = fab.locator('svg[aria-hidden="true"][width="36"][height="36"]');
+    assert.equal(await anchor.locator('[stroke="#ff9a3c"]').count(), 2);
+    assert.equal(await anchor.locator('[stroke="#3fdcf7"]').count(), 2);
+    assert.equal(await anchor.locator('circle[cx="12"][cy="5"][r="2.3"]').count(), 4);
+    for (const theme of ['native', 'christmas']) {
+      await page.evaluate((value) => document.documentElement.setAttribute('data-helm-theme', value), theme);
+      const box = await fab.boundingBox();
+      assert.equal(box.width, 44);
+      assert.equal(box.height, 44);
+      assert.deepEqual(await fab.evaluate((button) => {
+        const style = getComputedStyle(button);
+        return [style.borderRadius, style.backgroundColor, style.borderColor];
+      }), ['50%', 'rgb(255, 255, 255)', 'rgb(225, 225, 225)']);
+    }
     await fab.click();
-    await page.getByText('大副', { exact: true }).waitFor({ state: 'visible' });
+    const title = page.getByText('大副', { exact: true });
+    await title.waitFor({ state: 'visible' });
+    const tabBar = page.getByRole('tablist', { name: '大副', exact: true });
+    assert.equal(await tabBar.evaluate((bar) => getComputedStyle(bar.parentElement).backgroundColor), 'rgb(255, 255, 255)');
+    const summaryTab = tabBar.getByRole('tab', { name: '摘要', selected: true });
+    assert.equal(await summaryTab.evaluate((tab) => getComputedStyle(tab).color), 'rgb(22, 139, 157)');
+    await tabBar.getByRole('tab', { name: '對話' }).click();
+    const chatTab = tabBar.getByRole('tab', { name: '對話', selected: true });
+    assert.equal(await chatTab.evaluate((tab) => getComputedStyle(tab).color), 'rgb(22, 139, 157)');
   } finally { await page.close(); }
 });
 await test('大副分頁：摘要預設、對話僅占位、切換無網路請求（390px）', async () => {
@@ -540,7 +553,7 @@ await test('聖誕主題大副浮鈕：維持 44px 圓形、船錨清楚可見',
     assert.equal(box.width, 44);
     assert.equal(box.height, 44);
     assert.equal(await fab.evaluate((button) => getComputedStyle(button).borderRadius), '50%');
-    assert.equal(await fab.locator('svg').evaluate((icon) => getComputedStyle(icon).stroke), 'rgb(255, 246, 224)');
+    assert.equal(await fab.evaluate((button) => getComputedStyle(button).backgroundColor), 'rgb(255, 255, 255)');
     const tree = await page.locator('#helm-xmas-tree').boundingBox();
     assert.equal(tree.x + tree.width / 2, box.x + box.width / 2, 'tree is horizontally centered');
   } finally { await page.close(); }
