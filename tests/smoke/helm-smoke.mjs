@@ -2329,7 +2329,7 @@ await test('stage106 金銀島按鈕尺寸、表格文字與手機版寬度', as
         }
       }
 
-      await checkMinimum('.hi-head button', 'minHeight', buttonMin);
+      assert.equal(await overlay.locator('.hi-head button').count(), 0);
       await checkMinimum('[data-hi-tab]', 'minHeight', width === 390 ? 44 : 36);
       await checkMinimum('.hi-block small', 'fontSize', 12);
       if (width === 390) await checkMinimum('.hi-block em', 'minHeight', 44);
