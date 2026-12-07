@@ -185,6 +185,32 @@ for (const width of [1440, 390]) {
     } finally { await page.close(); }
   });
 }
+await test('樂觀建卡依原始欄位名稱定位中文欄頭', async () => {
+  const { page } = await open(1440);
+  try {
+    await page.evaluate(() => {
+      document.querySelectorAll('.board-column').forEach((column) => column.remove());
+      document.body.insertAdjacentHTML('beforeend', `
+        <section class="board-column" id="smoke-target-column">
+          <header><h2 data-column-label="In progress">進行中</h2></header>
+          <div class="column-list"><div class="column-empty">空欄</div></div>
+        </section>
+        <dialog class="task-dialog" open>
+          <form class="task-form">
+            <textarea>樂觀建卡測試</textarea>
+            <button type="button">In progress</button>
+            <button type="submit">建立任務</button>
+          </form>
+        </dialog>`);
+    });
+    await page.locator('.task-dialog form').evaluate((form) => form.addEventListener('submit', (event) => event.preventDefault()));
+    await page.locator('.task-dialog button[type="submit"]').dispatchEvent('click');
+    await page.locator('#smoke-target-column .helm-optimistic').waitFor({ state: 'attached' });
+    assert.equal(await page.locator('#smoke-target-column .helm-optimistic').innerText(), '樂觀建卡測試\n⏳ 儲存中…');
+    assert.equal(await page.locator('#smoke-target-column .column-empty').evaluate((el) => getComputedStyle(el).display), 'none');
+  } finally { await page.close(); }
+});
+
 await test('新手教學重播的最後一步', async () => {
   const { page } = await open(1440, { locale: 'zh-TW', tourDone: true });
   try {
