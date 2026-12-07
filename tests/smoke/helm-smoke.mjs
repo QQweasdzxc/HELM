@@ -505,6 +505,10 @@ await test('大副分頁：摘要預設、對話僅占位、切換無網路請�
       assert.ok((await tab.boundingBox()).height >= 44);
     }
 
+    await generate.click();
+    const status = summary.getByText('請先貼上 Gemini API key(只需設定一次)。', { exact: true });
+    assert.equal(await status.evaluate((element) => getComputedStyle(element).color), 'rgb(192, 57, 43)');
+
     // Preserve an unsaved value to detect a reset when the summary returns.
     const key = summary.locator('[data-ai-key]');
     await key.fill('unsaved-test-value');
