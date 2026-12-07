@@ -449,11 +449,11 @@ await test('stage104 側欄選取對比、手機列高與桌面外觀按鈕', as
 
       const labels = nav.locator('.helm-eyebrow').filter({ hasText: /^(工作|連動與帳號)$/ });
       assert.deepEqual(await labels.evaluateAll((elements) => elements.map((el) => getComputedStyle(el).fontSize)),
-        Array(2).fill(mobile ? '12px' : '11px'));
+        Array(2).fill('12px'));
       const counts = nav.locator('.helm-projects summary > small, .helm-project-link > small');
       const countSizes = await counts.evaluateAll((elements) => elements.map((el) => parseFloat(getComputedStyle(el).fontSize)));
       assert.ok(countSizes.length > 0, 'sidebar count badges exist');
-      assert.ok(countSizes.every((size) => mobile ? size === 12 : size >= 10.8 && size <= 11), `badge sizes at ${width}px`);
+      assert.ok(countSizes.every((size) => size === 12), `badge sizes at ${width}px`);
 
       if (mobile) {
         const rows = nav.locator('.helm-fn:visible, .helm-project-link:visible, .helm-projects summary:visible, .helm-nav-footer :is(a, button):visible');
@@ -1017,6 +1017,38 @@ for (const [locale, status, dialogLabel, boardLabel] of [
     }
   });
 }
+
+await test('stage112 桌面側欄可見文字至少 12px（1440px）', async () => {
+  const { page } = await open(1440, { locale: 'zh-TW', theme: 'native', tourDone: true });
+  try {
+    const sidebar = page.locator('aside.tf-nav');
+    await sidebar.locator('.helm-project-link > small').first().waitFor({ state: 'visible' });
+
+    const text = await sidebar.evaluate((nav) => {
+      const walker = document.createTreeWalker(nav, NodeFilter.SHOW_TEXT);
+      const range = document.createRange();
+      const entries = [];
+      while (walker.nextNode()) {
+        const node = walker.currentNode;
+        const element = node.parentElement;
+        const label = node.textContent.trim();
+        if (!label || element.closest('.sr-only') ||
+          !element.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true })) continue;
+
+        range.selectNodeContents(node);
+        if (Array.from(range.getClientRects()).some(({ width, height }) => width > 0 && height > 0)) {
+          entries.push({ label, fontSize: parseFloat(getComputedStyle(element).fontSize) });
+        }
+      }
+      return entries;
+    });
+
+    for (const label of ['舵台 · 工作空間', '工作', '測試專案', '1']) {
+      assert.ok(text.some((entry) => entry.label === label), `sidebar contains visible text: ${label}`);
+    }
+    assert.deepEqual(text.filter(({ fontSize }) => fontSize < 12), [], 'sidebar text below 12px');
+  } finally { await page.close(); }
+});
 
 await test('stage97 手機專案分頁與深色捷徑（390px）', async () => {
   const { page } = await open(390, { theme: 'night' });
