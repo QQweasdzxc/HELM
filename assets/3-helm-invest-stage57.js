@@ -591,11 +591,15 @@
     var st = document.createElement('style');
     st.id = 'helm-invest-style';
     st.textContent = ''
-      + '#helm-invest-overlay{position:fixed;inset:0;z-index:90000;background:#04121a;color:#cfeef7;display:flex;flex-direction:column;font-family:inherit}'
-      + '#helm-invest-overlay .hi-head{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;padding:12px 18px;border-bottom:1px solid rgba(63,217,255,.35)}'
+      + '#helm-invest-overlay{background:#04121a;color:#cfeef7;display:flex;flex-direction:column;font-family:inherit}'
+      + 'body > #helm-invest-overlay{position:fixed;inset:0;z-index:90000}'
+      + '.app-shell[data-helm-invest-open] > main.workspace{display:none}'
+      + '.app-shell > #helm-invest-overlay{position:relative;flex:1;min-width:0;min-height:0;overflow:auto}'
+      + ':root:not([data-helm-theme="tron"],[data-helm-skin="native"]) .app-shell > #helm-invest-overlay{background:var(--bg,#fcfcfd);color:var(--text-primary,#1b1b1b)}'
+      + '#helm-invest-overlay .hi-head{display:flex;flex-wrap:wrap;flex-shrink:0;align-items:center;gap:4px 12px;padding:12px 18px;border-bottom:1px solid rgba(63,217,255,.35)}'
       + '#helm-invest-overlay .hi-head h2{margin:0;font-size:18px;color:#3fd9ff;flex:1}'
       + '#helm-invest-overlay .hi-status{font-size:12px;opacity:.75}'
-      + '#helm-invest-overlay [data-hi-main]{flex:1;overflow:auto;padding:14px 18px 40px}'
+      + '#helm-invest-overlay [data-hi-main]{flex:1;min-height:0;overflow:auto;padding:14px 18px 40px}'
       + '#helm-invest-overlay .hi-note{font-size:12px;opacity:.65;margin-bottom:10px}'
       + '#helm-invest-overlay .hi-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;margin-bottom:16px}'
       + '#helm-invest-overlay .hi-card{background:#0b2230;border:1px solid rgba(63,217,255,.3);border-radius:10px;padding:12px 14px;display:flex;flex-direction:column;gap:4px}'
@@ -610,7 +614,7 @@
       + '#helm-invest-overlay .hi-table tr:hover td{background:rgba(63,217,255,.06)}'
       + '#helm-invest-overlay .hi-dim{opacity:.6}'
       + '#helm-invest-overlay .hi-empty{text-align:center;opacity:.6;padding:18px}'
-      + '#helm-invest-overlay .hi-tabs{display:flex;gap:8px;padding:0 18px 10px}'
+      + '#helm-invest-overlay .hi-tabs{display:flex;flex-shrink:0;gap:8px;padding:0 18px 10px}'
       + '#helm-invest-overlay .hi-tabs button{background:none;border:1px solid rgba(63,217,255,.4);color:#bfefff;border-radius:6px;padding:6px 14px;cursor:pointer;font-size:13px}'
       + '#helm-invest-overlay .hi-tabs button.on{background:rgba(63,217,255,.15);border-color:#3fd9ff;color:#3fd9ff}'
       + '#helm-invest-overlay .sz-t-red b{color:#ff5f56}'+ '#helm-invest-overlay .sz-t-orange b{color:#f5a623}'+ '#helm-invest-overlay .sz-t-green b{color:#3ddc84}'
@@ -760,6 +764,29 @@
     return function(){ window.removeEventListener('resize', apply); if (ro) ro.disconnect(); };
   }
 
+  function mountInvest(root){
+    var main = document.querySelector('main.workspace');
+    var shell = main && main.parentElement;
+    if (!shell || !shell.matches('.app-shell')) {
+      document.body.appendChild(root);
+      return dockInvest(root);
+    }
+
+    var openAttr = 'data-helm-invest-open';
+    function restoreMount(){
+      var workspace = shell.querySelector(':scope > main.workspace');
+      if (workspace && workspace.nextElementSibling !== root) workspace.after(root);
+      if (!shell.hasAttribute(openAttr)) shell.setAttribute(openAttr, '');
+    }
+    restoreMount();
+    var observer = new MutationObserver(restoreMount);
+    observer.observe(shell, { childList: true, attributes: true, attributeFilter: [openAttr] });
+    return function(){
+      observer.disconnect();
+      shell.removeAttribute(openAttr);
+    };
+  }
+
   function isActiveTab(root, tb){
     return root.querySelector('[data-hi-tab].on').getAttribute('data-hi-tab') === tb;
   }
@@ -830,15 +857,14 @@
     root.id = 'helm-invest-overlay';
     root.tabIndex = -1;
     root.innerHTML = '<div class="hi-head"><h2>金銀島 · 投資與應收</h2><span class="hi-status" data-hi-status></span></div><div class="hi-tabs"><button type="button" data-hi-tab="dash" class="on">總覽</button><button type="button" data-hi-tab="overview">投資總覽</button><button type="button" data-hi-tab="recv">應收</button><button type="button" data-hi-tab="subs">訂閱與現額</button><button type="button" data-hi-tab="watch">關注</button></div><div data-hi-main></div>';
-    document.body.appendChild(root);
-    var undock = dockInvest(root);
+    var unmount = mountInvest(root);
     var closeOnNav = function(e){
       var button = e.target.closest && e.target.closest('aside.tf-nav button');
       if (button && button !== investButton) closeAll();
     };
     var closeAll = closeInvest = function(){
       document.removeEventListener('click', closeOnNav, true);
-      undock();
+      unmount();
       if (investButton) investButton.removeAttribute('data-helm-invest-current');
       root.remove();
       closeInvest = null;

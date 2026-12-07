@@ -431,22 +431,53 @@ body:has(#helm-invest-overlay) .tf-nav button[aria-current="page"]:not([data-hel
 }
 
 @media (max-width: 980px) {
-  /* The TRON root normally contains the drawer in its own stacking context. */
-  body:has(#helm-invest-overlay) #root:has(.tf-nav-toggle[aria-expanded="true"]) {
+  /* Keep the drawer above the fixed fallback. */
+  body:has(> #helm-invest-overlay) #root:has(.tf-nav-toggle[aria-expanded="true"]) {
     z-index: auto;
   }
 
-  body:has(#helm-invest-overlay) .tf-sb-root:has(.tf-nav-toggle[aria-expanded="true"]) > .helm-backdrop {
+  body:has(> #helm-invest-overlay) .tf-sb-root:has(.tf-nav-toggle[aria-expanded="true"]) > .helm-backdrop {
     z-index: 90001;
   }
 
-  body:has(#helm-invest-overlay) .tf-sb-root:has(.tf-nav-toggle[aria-expanded="true"]) > aside.tf-nav {
+  body:has(> #helm-invest-overlay) .tf-sb-root:has(.tf-nav-toggle[aria-expanded="true"]) > aside.tf-nav {
     z-index: 90002;
   }
 
-  body:has(#helm-invest-overlay) .helm-topbar:has(.tf-nav-toggle[aria-expanded="true"]) {
+  body:has(> #helm-invest-overlay) .helm-topbar:has(.tf-nav-toggle[aria-expanded="true"]) {
     z-index: 90003;
   }
+}
+
+html:not([data-helm-theme="tron"], [data-helm-skin="native"]) .app-shell > #helm-invest-overlay {
+  & :is(.hi-head, .hi-table-wrap, .hi-table td) {
+    border-color: var(--border);
+  }
+
+  & :is(.hi-head h2, h3, .hi-card b, .hi-sub, .sz-form h4, .sz-card-bal b) {
+    color: var(--text-primary);
+  }
+
+  & :is(.hi-card, .sz-card, .sz-form, .hi-table th, .hi-tabs button, .sz-toolbar button,
+    .sz-acts button, .sz-form-acts button, .sz-card-acts button, .sz-grid input,
+    .sz-grid select, .sz-card-acts input) {
+    background: var(--surface);
+    border-color: var(--border);
+    color: var(--text-primary);
+  }
+
+  & .hi-tabs button.on {
+    background: var(--accent-soft);
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+}
+
+html:is([data-helm-theme="night"], [data-helm-theme="christmas"]) .app-shell > #helm-invest-overlay
+  .hi-block:is(.hi-b-invest, .hi-b-recv, .hi-b-subs) {
+  color: var(--text-primary);
+
+  & b { color: inherit; }
 }
 
 /* stage106 voyage review */
