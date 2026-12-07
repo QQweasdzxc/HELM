@@ -823,34 +823,3 @@ html body #helm-settings summary:focus-visible {
     }
   }
 }
-
-@media (max-width: 600px) {
-  .app-shell:not(.embedded) .workspace:has(.view-tabs > .view-tab:nth-child(4):last-child) {
-    .gantt-canvas-shell .gantt_layout_cell.grid_cell,
-    .gantt-canvas-shell .gantt_layout_cell.grid_cell > .gantt_layout_content,
-    .gantt-canvas-shell .gantt_layout_cell.grid_cell .gantt_grid {
-      width: 164px !important;
-    }
-
-    .gantt-canvas-shell .gantt_layout_cell.timeline_cell {
-      width: calc(100% - 165px) !important;
-    }
-
-    .gantt-canvas-shell .gantt_grid_scale .gantt_grid_head_cell,
-    .gantt-canvas-shell .gantt_grid_data .gantt_row {
-      transform: translateX(135px) !important;
-    }
-
-    .gantt-canvas-shell .gantt_task_scale .gantt_scale_line:first-child .gantt_scale_cell {
-      transform: translateX(14px) !important;
-    }
-
-    .gantt-canvas-shell .gantt-today-marker > span {
-      transform: translateX(-100%) !important;
-    }
-
-    .gantt-grid-toggle {
-      left: 164px !important;
-    }
-  }
-}
