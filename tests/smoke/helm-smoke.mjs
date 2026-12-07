@@ -1542,9 +1542,13 @@ await test('大副浮鈕：未登入隱藏、舵標誌風格船錨、點擊開�
   } finally { await page.close(); }
 });
 await test('大副分頁：摘要招呼語時段、對話僅占位、開啟與切換無網路請求（390px）', async () => {
-  const { page, errors } = await open(390);
+  const { page, errors } = await open(390, { tourDone: true });
   try {
     const fab = page.locator('#helm-ai-summary-btn');
+    // Wait for the board's delayed settings preload and initial sync before counting requests.
+    await page.waitForFunction(() => window.__helmSyncStatus?.().checks > 0 &&
+      performance.getEntriesByType('resource').some((entry) =>
+        new URL(entry.name).pathname.endsWith('/rest/v1/user_ecp_tasks')));
     await page.waitForLoadState('networkidle');
     const requests = [];
     page.on('request', (request) => requests.push(request.url()));
