@@ -113,7 +113,7 @@ async function open(width, opts = {}) {
   const boardAmounts = opts.waitForBoardAmounts
     ? page.waitForResponse((response) => response.url().endsWith('/rpc/helm_issue_amounts_v1'))
     : null;
-  await page.goto(origin);
+  await page.goto(opts.theme === 'christmas' ? origin + '/?helmdate=2026-12-25' : origin);
   if (boardAmounts) await (await boardAmounts).finished();
   if (!opts.loggedOut) await page.getByText('測試任務').first().waitFor();
   return { page, errors };
@@ -198,6 +198,7 @@ await test('stage97 手機看板的觸控區與底部留白（390px）', async (
         bodyWidth: document.body.scrollWidth,
         bodyFont: parseFloat(getComputedStyle(document.body).fontSize),
         buttons: selectors.map((selector) => bounds(document.querySelector(selector))),
+        viewportHeight: window.innerHeight,
         summary: bounds(document.querySelector('#helm-ai-summary-btn')),
         list: bounds(list),
         lastCard: bounds([...list.querySelectorAll('.task-card')].at(-1)),
@@ -205,6 +206,8 @@ await test('stage97 手機看板的觸控區與底部留白（390px）', async (
     }, controls);
     assert.ok(layout.pageWidth <= 390 && layout.bodyWidth <= 390, 'page fits the viewport');
     assert.ok(layout.bodyFont >= 14, 'body font ≥14px');
+    const { left, right, top, bottom } = layout.summary;
+    assert.ok(left >= 0 && right <= 390 && top >= 0 && bottom <= layout.viewportHeight, 'fab fits the viewport');
     for (const [i, box] of layout.buttons.entries()) {
       assert.ok(box.height >= 44 && box.width >= 44, controls[i] + ' touch target');
       assert.equal(box.bottom, layout.buttons[0].bottom, 'one row');
@@ -437,7 +440,7 @@ await test('ECP 提醒：請假不算未關聯，出差仍提醒', async () => {
     assert.doesNotMatch(text, /請假|12\/07/);
   } finally { await page.close(); }
 });
-await test('AI 摘要浮鈕：未登入隱藏、登入後顯示圖示與文字、點擊開啟摘要', async () => {
+await test('大副浮鈕：未登入隱藏、純船錨圖示、點擊開啟大副面板', async () => {
   const loggedOut = await open(1440, { loggedOut: true });
   try {
     await loggedOut.page.locator('text=使用 Google 登入').first().waitFor({ timeout: 15000 });
@@ -448,10 +451,36 @@ await test('AI 摘要浮鈕：未登入隱藏、登入後顯示圖示與文字�
   try {
     const fab = page.locator('#helm-ai-summary-btn');
     await fab.waitFor({ timeout: 15000 });
-    assert.equal(await fab.locator('svg > circle').count(), 1);
-    assert.equal(await fab.innerText(), 'AI 摘要');
+    assert.equal(await fab.innerText(), '');
+    assert.equal(await fab.evaluate((button) => button.childNodes.length), 1);
+    assert.equal(await fab.getAttribute('aria-label'), '大副');
+    assert.equal(await fab.getAttribute('title'), '大副');
+    const anchor = fab.locator('svg[aria-hidden="true"][width="24"][height="24"]');
+    assert.equal(await anchor.locator('circle[cx="12"][cy="5"][r="2.3"]').count(), 1);
+    assert.equal(await anchor.locator('line[x1="12"][y1="7.3"][x2="12"][y2="21"]').count(), 1);
+    assert.equal(await anchor.locator('line[x1="8"][y1="10.5"][x2="16"][y2="10.5"]').count(), 1);
+    assert.equal(await anchor.locator('path').count(), 2);
+    const box = await fab.boundingBox();
+    assert.equal(box.width, 44);
+    assert.equal(box.height, 44);
+    assert.equal(await fab.evaluate((button) => getComputedStyle(button).borderRadius), '50%');
     await fab.click();
-    await page.getByText('專案 AI 摘要', { exact: true }).waitFor({ state: 'visible' });
+    await page.getByText('大副', { exact: true }).waitFor({ state: 'visible' });
+  } finally { await page.close(); }
+});
+await test('聖誕主題大副浮鈕：維持 44px 圓形、船錨清楚可見', async () => {
+  const { page } = await open(390, { theme: 'christmas' });
+  try {
+    assert.equal(await page.locator('html').getAttribute('data-helm-theme'), 'christmas');
+    const fab = page.locator('#helm-ai-summary-btn');
+    await fab.click({ trial: true });
+    const box = await fab.boundingBox();
+    assert.equal(box.width, 44);
+    assert.equal(box.height, 44);
+    assert.equal(await fab.evaluate((button) => getComputedStyle(button).borderRadius), '50%');
+    assert.equal(await fab.locator('svg').evaluate((icon) => getComputedStyle(icon).stroke), 'rgb(255, 246, 224)');
+    const tree = await page.locator('#helm-xmas-tree').boundingBox();
+    assert.equal(tree.x + tree.width / 2, box.x + box.width / 2, 'tree is horizontally centered');
   } finally { await page.close(); }
 });
 await test('看板金額標章：共用讀取、手機版單行、開啟應收且不開啟任務', async () => {

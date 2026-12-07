@@ -14,9 +14,9 @@
     + '.helm-theme-fab{position:static !important;display:inline-flex !important;align-items:center !important;justify-content:center !important;height:26px !important;min-height:0 !important;padding:0 10px !important;font-size:12px !important;line-height:1 !important;border-radius:7px !important;background:rgba(127,163,178,.12) !important;border:1px solid rgba(127,163,178,.35) !important;color:inherit !important;box-shadow:none !important;margin:0 10px 0 auto !important;cursor:pointer !important;}'
     + '.helm-theme-panel{left:auto !important;right:14px !important;top:48px !important;bottom:auto !important;z-index:2100 !important;}'
     /* 聖誕樹移到右下,作為 AI 摘要按鈕的底座(按鈕 z-index 9000 在上,樹在下層) */
-    /* 聖誕樹放大(12/03 使用者:比例很重要),置中於縮小的 AI 摘要鈕(右18/下18,約86x24) */
-    + '.hx-tree{left:auto !important;right:6px !important;bottom:36px !important;width:110px !important;height:150px !important;z-index:8999 !important;}'
-    + '@media (max-width:700px){.hx-tree{right:22px !important;bottom:200px !important;width:78px !important;height:106px !important;}.hx-sleigh{bottom:110px !important;}}'
+    /* 聖誕樹與 44px 浮鈕水平置中（實際右距 10px）。 */
+    + '.hx-tree{left:auto !important;right:0 !important;bottom:36px !important;width:64px !important;height:88px !important;z-index:8999 !important;}'
+    + '@media (max-width:700px){.hx-tree{right:4px !important;bottom:36px !important;width:56px !important;height:76px !important;}.hx-sleigh{bottom:110px !important;}}'
     /* 分頁列統一(12/03 使用者:全站同一條列一個樣):分頁不擠壓、右側圖示列不切邊;分頁多時橫向捲動 */
     + '.view-tabs .view-tab{flex:0 0 auto !important;}'
     + '.board-toolbar .toolbar-tools{flex:0 0 auto !important;}'
