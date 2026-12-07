@@ -30266,6 +30266,28 @@ function jp(e) {
 function Mp(e, t) {
   return Dp[e][t] ?? zt(t);
 }
+const helmBoardDisplayLabels = {
+  Backlog: `待辦`,
+  "In progress": `進行中`,
+  Done: `已完成`,
+  Dashboard: `儀表板`,
+  "Issue board": `任務看板`,
+  List: `清單`,
+  Gantt: `甘特圖`,
+};
+function helmBoardDisplayLabel(label) {
+  return Object.hasOwn(helmBoardDisplayLabels, label)
+    ? helmBoardDisplayLabels[label]
+    : label;
+}
+function helmBoardStatusLabel(status, label) {
+  if (status === `backlog` && (label === `Backlog` || label === `待執行`))
+    return helmBoardDisplayLabels.Backlog;
+  if (status === `in_progress` && label === `In progress`)
+    return helmBoardDisplayLabels["In progress"];
+  if (status === `done` && label === `Done`) return helmBoardDisplayLabels.Done;
+  return label;
+}
 function Np(e, t) {
   return Op[e][t];
 }
@@ -32164,6 +32186,7 @@ function rh({
   let { language: ee, text: te } = Fp(),
     k = nh[t] ?? { label: t, tone: `backlog` },
     A = Mp(ee, t),
+    displayName = helmBoardStatusLabel(t, A),
     {
       findDropBefore: ne,
       clearDropPreview: j,
@@ -32209,7 +32232,8 @@ function rh({
               }),
               (0, K.jsxs)(`h2`, {
                 id: `column-${t}`,
-                children: [A, n.length > 0 ? ` ${n.length}` : ``],
+                "data-column-label": displayName === A ? void 0 : A,
+                children: [displayName, n.length > 0 ? ` ${n.length}` : ``],
               }),
             ],
           }),
@@ -32220,8 +32244,14 @@ function rh({
                 type: `button`,
                 className: `icon-button add-task-button`,
                 onClick: () => y(t),
-                "aria-label": te(`在「${A}」新增任務`, `Create issue in ${A}`),
-                title: te(`新增到${A}`, `Add to ${A}`),
+                "aria-label":
+                  displayName === A
+                    ? te(`在「${A}」新增任務`, `Create issue in ${A}`)
+                    : `在「${displayName}」新增任務`,
+                title:
+                  displayName === A
+                    ? te(`新增到${A}`, `Add to ${A}`)
+                    : `新增到${displayName}`,
                 children: (0, K.jsx)(_m, {
                   color: `var(--column-status-color)`,
                   size: 12,
@@ -33411,7 +33441,7 @@ function wh({
           monthMarkers: E,
           metrics: [
             {
-              label: Mp(u, `in_progress`),
+              label: helmBoardStatusLabel(`in_progress`, Mp(u, `in_progress`)),
               value: r.filter((e) => e.status === `in_progress`).length,
               tone: `progress`,
             },
@@ -33427,7 +33457,7 @@ function wh({
             },
             { label: p(`已逾期`, `Overdue`), value: i.length, tone: `overdue` },
             {
-              label: Mp(u, `backlog`),
+              label: helmBoardStatusLabel(`backlog`, Mp(u, `backlog`)),
               value: r.filter((e) => e.status === `backlog`).length,
               tone: `backlog`,
             },
@@ -60972,6 +61002,7 @@ function sL({
   let { language: j, text: M } = Fp(),
     N = t === `archived`,
     P = N ? M(`已封存`, `Archived`) : Mp(j, t),
+    displayName = helmBoardStatusLabel(t, P),
     F = N ? i : r[t],
     {
       findDropBefore: re,
@@ -61004,7 +61035,10 @@ function sL({
         "aria-label": M(`其他任務狀態`, `Other issue statuses`),
         style: { "--other-task-tab-count": n.length },
         children: n.map((e) => {
-          let n = e === `archived` ? M(`已封存`, `Archived`) : Mp(j, e),
+          let n =
+              e === `archived`
+                ? M(`已封存`, `Archived`)
+                : helmBoardStatusLabel(e, Mp(j, e)),
             a = e === `archived` ? i.length : r[e].length,
             o = e === t;
           return (0, K.jsxs)(
@@ -61040,8 +61074,14 @@ function sL({
         (0, K.jsx)(`button`, {
           className: `other-tasks-add`,
           type: `button`,
-          "aria-label": M(`在${P}中新建任務`, `Create issue in ${P}`),
-          title: M(`新增到${P}`, `Add to ${P}`),
+          "aria-label":
+            displayName === P
+              ? M(`在${P}中新建任務`, `Create issue in ${P}`)
+              : `在${displayName}中新建任務`,
+          title:
+            displayName === P
+              ? M(`新增到${P}`, `Add to ${P}`)
+              : `新增到${displayName}`,
           onClick: () => C(t),
           children: (0, K.jsx)(_m, { color: `currentColor`, size: 11 }),
         }),
@@ -69962,28 +70002,29 @@ function JR() {
                         type: `button`,
                         "aria-pressed": W === `dashboard`,
                         onClick: () => ci(`dashboard`),
-                        children: u(`儀表板`, `Dashboard`),
+                        "data-original-label": u(`儀表板`, `Dashboard`),
+                        children: helmBoardDisplayLabel(`Dashboard`),
                       }),
                       (0, K.jsx)(`button`, {
                         className: `view-tab${W === `issues` ? ` active` : ``}`,
                         type: `button`,
                         "aria-pressed": W === `issues`,
                         onClick: () => ci(`issues`),
-                        children: u(`任務看板`, `Issue board`),
+                        children: helmBoardDisplayLabel(`Issue board`),
                       }),
                       (0, K.jsx)(`button`, {
                         className: `view-tab${W === `list` ? ` active` : ``}`,
                         type: `button`,
                         "aria-pressed": W === `list`,
                         onClick: () => ci(`list`),
-                        children: u(`列表檢視`, `List`),
+                        children: helmBoardDisplayLabel(`List`),
                       }),
                       (0, K.jsx)(`button`, {
                         className: `view-tab${W === `gantt` ? ` active` : ``}`,
                         type: `button`,
                         "aria-pressed": W === `gantt`,
                         onClick: () => ci(`gantt`),
-                        children: u(`甘特圖`, `Gantt`),
+                        children: helmBoardDisplayLabel(`Gantt`),
                       }),
                       !Yn &&
                         (0, K.jsx)(`button`, {
@@ -70340,10 +70381,7 @@ function JR() {
                           ? (0, K.jsx)(f.Suspense, {
                               fallback: (0, K.jsx)(`div`, {
                                 className: `board-view-loading`,
-                                children: u(
-                                  `正在開啟甘特圖…`,
-                                  `Opening Gantt…`,
-                                ),
+                                children: `正在開啟${helmBoardDisplayLabel(`Gantt`)}…`,
                               }),
                               children: (0, K.jsx)(_R, {
                                 tasks: Hr,
@@ -70394,10 +70432,10 @@ function JR() {
                                         (0, K.jsx)(`div`, {
                                           ref: En,
                                           className: `board-scroll`,
-                                          "aria-label": u(
-                                            `任務看板`,
-                                            `Issue board`,
-                                          ),
+                                          "aria-label":
+                                            helmBoardDisplayLabel(
+                                              `Issue board`,
+                                            ),
                                           children: (0, K.jsx)(`div`, {
                                             className: `board`,
                                             children: Yr.map((e) =>

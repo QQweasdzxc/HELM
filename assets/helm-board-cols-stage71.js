@@ -155,7 +155,8 @@
     var menu = document.createElement('div'); menu.className = 'helm-col-menu';
     var isSys = !!SYS[key];
     var h2 = sec.querySelector('h2[id^="column-"]');
-    var curName = h2 ? (h2.textContent || '').replace(/\d+\s*$/, '').trim() : key;
+    // The rename prompt uses the original column name.
+    var curName = h2 ? (h2.dataset.columnLabel ?? (h2.textContent || '').replace(/\d+\s*$/, '')).trim() : key;
 
     mkItem(menu, '重新命名「' + curName + '」…', function () {
       var nn = prompt('欄位新名稱:', curName);

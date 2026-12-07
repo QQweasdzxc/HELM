@@ -32,6 +32,11 @@ async function open(width, opts = {}) {
   page.setDefaultTimeout(8000);
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
+  if (opts.checkConsole) {
+    page.on('console', (message) => {
+      if (message.type() === 'error') errors.push(message.text());
+    });
+  }
   if (!opts.loggedOut) {
     await page.addInitScript(() => {
       const payload = btoa(JSON.stringify({ sub: 'ac5afcc7-f045-41a9-8827-eaf085a04c0d', session_id: 'mock-session', exp: 2147483647 }));
@@ -445,6 +450,77 @@ await test('stage105 手機側欄抽屜不被浮動按鈕遮住（390px）', asy
     await page.locator('.helm-shortcuts-panel').waitFor();
   } finally { await page.close(); }
 });
+
+for (const [width, locale] of [[390, 'en-US'], [1440, 'zh-TW']]) {
+  await test(`stage107 看板欄位與分頁中文標籤（${width}px）`, async () => {
+    const issues = ['backlog', 'in_progress', 'done'].map((status, index) => ({
+      id: `i${index + 1}`, number: index + 1, title: `測試任務 ${index + 1}`,
+      status, priority: 'medium', labels: [], revision: 1, project_id: 'p1',
+      created_at: '2026-12-01T00:00:00Z',
+    }));
+    const { page, errors } = await open(width, { issues, locale, tourDone: true, checkConsole: true });
+    try {
+      for (const [status, label] of [['backlog', '待辦'], ['in_progress', '進行中'], ['done', '已完成']]) {
+        const heading = page.locator(`.board .column-heading h2#column-${status}`);
+        await heading.waitFor({ state: 'visible' });
+        assert.equal(await heading.textContent(), `${label} 1`);
+      }
+      const tabs = page.locator('.view-tabs');
+      assert.deepEqual(await tabs.getByRole('button').allTextContents(), ['儀表板', '任務看板', '清單', '甘特圖']);
+      for (const label of ['儀表板', '任務看板', '清單', '甘特圖']) {
+        assert.equal(await tabs.getByRole('button', { name: label, exact: true }).count(), 1);
+      }
+      assert.ok(await tabs.evaluate((el) => el.scrollWidth <= el.clientWidth), 'view tabs fit');
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'page fits viewport');
+      assert.deepEqual(errors, []);
+    } finally { await page.close(); }
+  });
+}
+
+for (const [locale, status, dialogLabel, boardLabel] of [
+  ['en-US', 'backlog', 'Backlog', '待辦'],
+  ['zh-TW', 'backlog', '待執行', '待辦'],
+  ['zh-TW', 'in_progress', '進行中', '進行中'],
+]) {
+  await test(`stage107 建卡儲存中卡片（${dialogLabel}）`, async () => {
+    const issues = [{
+      id: 'i1', number: 1, title: '測試任務', status, priority: 'medium',
+      labels: [], revision: 1, project_id: 'p1', created_at: '2026-12-01T00:00:00Z',
+    }];
+    const { page, errors } = await open(1440, { issues, locale, tourDone: true });
+    const createRpc = '**/rpc/ownboard_owner_issue_create_20261126_v1';
+    const { promise: savePending, resolve: releaseSave } = Promise.withResolvers();
+    try {
+      // Keep the write pending until the saving card and hidden dialog can be checked.
+      await page.route(createRpc, async (route) => {
+        await savePending;
+        await route.abort();
+      });
+      await page.locator('.helm-project-link', { hasText: '測試專案' }).click();
+      const column = page.locator(`.board-column.status-${status}`);
+      assert.equal(await column.locator('h2').textContent(), `${boardLabel} 1`);
+      await column.locator('.add-task-button').click();
+      const dialog = page.locator('dialog.task-dialog[open]');
+      assert.equal((await dialog.locator('.property-status').textContent()).trim(), dialogLabel);
+      const title = '測試新建任務';
+      await dialog.locator('textarea').first().fill(title);
+      const saveRequest = page.waitForRequest((request) =>
+        request.url().endsWith('/rpc/ownboard_owner_issue_create_20261126_v1'));
+      await dialog.locator('button[type=submit]').click();
+      assert.equal((await saveRequest).postDataJSON().p_body.status, status);
+
+      const card = column.locator('.helm-optimistic');
+      await card.getByText(title, { exact: true }).waitFor();
+      await card.getByText('⏳ 儲存中…', { exact: true }).waitFor();
+      await page.locator('dialog.task-dialog.helm-dialog-hidden80[open]').waitFor({ state: 'attached' });
+      assert.deepEqual(errors, []);
+    } finally {
+      releaseSave();
+      await page.unrouteAll({ behavior: 'ignoreErrors' });
+      await page.close();
+    }
+  });
+}
 
 await test('stage97 手機專案分頁與深色捷徑（390px）', async () => {
   const { page } = await open(390, { theme: 'night' });
@@ -1004,7 +1080,7 @@ await test('看板金額標章：讀取失敗後重新掛載會重試', async ()
   try {
     const badge = page.locator('.board [data-task-id="i1"] .helm-issue-amount-badge');
     assert.equal(await badge.count(), 0);
-    await page.locator('.view-tabs').getByRole('button', { name: /列表檢視|^List$/ }).click();
+    await page.locator('.view-tabs').getByRole('button', { name: '清單', exact: true }).click();
     await page.locator('.board').waitFor({ state: 'detached' });
     options.failTaskAmounts = false;
     await page.locator('.view-tabs').getByRole('button', { name: /任務看板|Issue board/ }).click();

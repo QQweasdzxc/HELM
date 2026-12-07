@@ -28,7 +28,7 @@
       if (stub) return;
       var c = a.querySelector('.header-create-button');
       var t = document.querySelector('.view-tab');
-      var zh = t ? /[\u4e00-\u9fff]/.test(t.textContent) : /^zh/i.test(navigator.language || '');
+      var zh = t ? /[\u4e00-\u9fff]/.test(t.dataset.originalLabel ?? t.textContent) : /^zh/i.test(navigator.language || '');
       var label = zh ? '自動化' : 'Automation';
       var b = document.createElement('button');
       b.type = 'button'; b.disabled = true; b.setAttribute('data-helm-stub', '1');
@@ -503,9 +503,14 @@ if(document.body)start();else document.addEventListener('DOMContentLoaded',start
     var form = btn.closest('form'), dlg = btn.closest('dialog');
     var titleEl = $('textarea', form); var title = titleEl ? titleEl.value.trim() : ''; if (!title) return;
     var statusBtn = $$('button', form).filter(function (b) { return /待|執行|規劃|進行|驗收|阻礙|完成|Backlog|To do|In progress|In review|Blocked|Done/i.test(b.textContent) && b.textContent.length < 30; })[0];
-    var colName = statusBtn ? statusBtn.textContent.trim() : '';
-    var cols = $$('.board-column'); var target = null;
-    cols.forEach(function (c) { var h = $('h2', c); if (h && colName && h.textContent.trim().toLowerCase().indexOf(colName.toLowerCase()) === 0 && !target) target = c; });
+    var colName = statusBtn ? statusBtn.textContent.trim().toLowerCase() : '';
+    var target = colName && $$('.board-column').find(function (col) {
+      var heading = $('h2', col);
+      if (!heading) return false;
+      var original = (heading.dataset.columnLabel || '').trim().toLowerCase();
+      var visible = heading.textContent.trim().toLowerCase();
+      return original === colName || visible === colName || visible.replace(/\s+\d+$/, '') === colName;
+    });
     var ph = null;
     if (target) {
       var list = $('.column-list', target); var empty = $('.column-empty', list);
