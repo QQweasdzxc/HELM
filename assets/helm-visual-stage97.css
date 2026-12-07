@@ -373,3 +373,33 @@
     }
   }
 }
+
+/* stage104 sidebar review */
+:root:not([data-theme="dark"], [data-helm-theme="night"], [data-helm-theme="christmas"], [data-helm-theme="tron"])
+  .tf-nav button[aria-current="page"] {
+  color: #0f6877;
+}
+
+.tf-nav .helm-nav-footer a[href*="/pixel-office-3d/"] {
+  font-size: 12px;
+}
+
+@media (max-width: 768px) {
+  .tf-nav :is(.helm-fn, .helm-nav-settings, .helm-project-link) {
+    min-height: 44px;
+  }
+
+  .tf-nav :is(.helm-eyebrow, .helm-projects summary > small, .helm-project-link > small) {
+    font-size: 12px;
+  }
+
+  .tf-nav .helm-nav-footer a[href*="/pixel-office-3d/"] {
+    font-size: 14px;
+  }
+}
+
+@media (width > 768px) {
+  .helm-topbar #helm-theme-fab {
+    min-height: 32px !important;
+  }
+}
