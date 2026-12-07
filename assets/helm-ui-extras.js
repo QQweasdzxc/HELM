@@ -132,9 +132,10 @@ if(document.body)start();else document.addEventListener('DOMContentLoaded',start
    Completion (done or skipped) is recorded per user in public.helm_ui_prefs
    (pref_key "onboarding_v1", same write-on-change pattern as stage64 nav-order),
    with localStorage "helm_tour_done_v1" as a fast cache. Auto-starts once on load
-   when neither store has a record. A "? 教學" button next to the 大副 button
-   replays it any time. No timers beyond the lightweight tour observer; no polling
-   of the network. Cloud failures fall back to local only. */
+   when neither store has a record. The "? 教學" button at the bottom left on
+   mobile and next to 大副 at the bottom right on desktop replays it any time.
+   No timers beyond the lightweight tour observer; no polling of the network.
+   Cloud failures fall back to local only. */
 (function () {
   if (window.__helmTour) return; window.__helmTour = 1;
   var LKEY = 'helm_tour_done_v1', PKEY = 'onboarding_v1';
@@ -237,7 +238,7 @@ if(document.body)start();else document.addEventListener('DOMContentLoaded',start
       waitFor: function () { return hoursPageButton(); }, manualAfterWait: true,
       body: '請從左邊導航點「▦　航行日誌」。\n這裡用「＋ 新增工時」記每天的工作時間，也能看月曆、請假。要下載 ECP 匯入檔，請到「航行設定」下載。' },
     { title: '教學完成，隨時可重看', center: true,
-      body: '右下角「大副」旁邊有一個「? 教學」按鈕，任何時候想重看都可以點它。\n開始使用吧！' }
+      body: '「? 教學」按鈕在畫面下方：手機在左下角，電腦在右下角大副旁邊，任何時候想重看都可以點它。\n開始使用吧！' }
   ];
 
   /* ---------- tour engine ---------- */
