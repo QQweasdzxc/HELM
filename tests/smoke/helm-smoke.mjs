@@ -2446,6 +2446,11 @@ await test('stage118 金銀島與側欄並存（六種主題，1375px／390px）
         const tasks = nav.getByRole('button', { name: /全部任務/ });
         const invest = nav.getByRole('button', { name: /金銀島/ });
         const overlay = page.locator('#helm-invest-overlay');
+        const main = page.locator('main.workspace');
+        const workspace = await main.evaluate((el) => ({
+          background: getComputedStyle(el).backgroundColor,
+          height: el.getBoundingClientRect().height,
+        }));
         const navStyle = (button) => button.evaluate((el) => {
           const style = getComputedStyle(el);
           return [style.backgroundColor, style.backgroundImage, style.color, style.boxShadow, style.fontWeight];
@@ -2458,7 +2463,18 @@ await test('stage118 金銀島與側欄並存（六種主題，1375px／390px）
         await choose(invest);
         await overlay.locator('[data-hi-status]').filter({ hasText: /已更新/ }).waitFor();
         assert.equal(await overlay.locator('[data-hi-close], [data-hi-back]').count(), 0, label);
+        await main.waitFor({ state: 'hidden' });
+        assert.ok(await overlay.evaluate((el) => {
+          const style = getComputedStyle(el);
+          return el.parentElement.matches('.app-shell[data-helm-invest-open]')
+            && el.previousElementSibling.matches('main.workspace')
+            && ['static', 'relative'].includes(style.position)
+            && style.zIndex === 'auto';
+        }), label);
+        const background = await overlay.evaluate((el) => getComputedStyle(el).backgroundColor);
+        assert.equal(background, theme === 'tron' ? 'rgb(4, 18, 26)' : workspace.background, label);
         if (mobile) {
+          assert.ok(await page.locator('.helm-topbar').isVisible(), label);
           assert.equal(await toggle.getAttribute('aria-expanded'), 'false', label);
           assert.ok(await toggle.isVisible(), label);
           const target = await toggle.boundingBox();
@@ -2479,6 +2495,7 @@ await test('stage118 金銀島與側欄並存（六種主題，1375px／390px）
             tabs: Array.from(bar.querySelectorAll('[data-hi-tab]'), box),
           };
         });
+        assert.ok(Math.abs(layout.overlay.height - workspace.height) <= 1, label);
         assert.ok(Math.abs(layout.overlay.top - layout.topbar.bottom) <= 1, label);
         assert.ok(Math.abs(layout.overlay.left - (mobile ? 0 : layout.nav.right)) <= 1, label);
         if (mobile) assert.equal(layout.overlay.width, 390, label);
@@ -2516,6 +2533,7 @@ await test('stage118 金銀島與側欄並存（六種主題，1375px／390px）
         if (mobile) await toggle.tap();
         await choose(tasks);
         await overlay.waitFor({ state: 'detached' });
+        await main.waitFor();
         await page.locator('.board .task-card').first().waitFor();
         assert.equal(await nav.locator('[data-helm-invest-current]').count(), 0, label);
         if (mobile) {
@@ -2539,6 +2557,68 @@ await test('stage118 金銀島與側欄並存（六種主題，1375px／390px）
     }
   }
 });
+await test('stage119 金銀島內建頁復原、捲動與切換', async () => {
+  for (const width of [1375, 390]) {
+    const mobile = width === 390;
+    const { page, errors } = await open(width, { height: 550, hasTouch: mobile, isMobile: mobile, tourDone: true });
+    try {
+      const main = page.locator('main.workspace');
+      const shell = page.locator('.app-shell');
+      const root = page.locator('#helm-invest-overlay');
+      const toggle = page.locator('.helm-topbar .tf-nav-toggle');
+      const nav = page.locator('aside.tf-nav');
+      const choose = async (name) => {
+        const button = nav.getByRole('button', { name: new RegExp(name) });
+        if (mobile) {
+          await toggle.tap();
+          await button.tap();
+        } else {
+          await button.click();
+        }
+      };
+
+      for (const destination of ['全部任務', '航行日誌', '全部任務']) {
+        await choose('金銀島');
+        await root.locator('.hi-dash').waitFor();
+        await main.waitFor({ state: 'hidden' });
+        const original = await root.elementHandle();
+        await original.evaluate((el) => {
+          el.parentElement.removeAttribute('data-helm-invest-open');
+          el.remove();
+        });
+        await root.waitFor();
+        assert.ok(await original.evaluate((el) => el.isConnected));
+        assert.equal(await root.count(), 1);
+        assert.equal(await shell.getAttribute('data-helm-invest-open'), '');
+        await main.waitFor({ state: 'hidden' });
+
+        // Give the existing scroll area content taller than either viewport.
+        assert.ok(await root.evaluate((el) => {
+          const content = el.querySelector('[data-hi-main]');
+          const header = el.querySelector('.hi-head');
+          const top = header.getBoundingClientRect().top;
+          const spacer = document.createElement('div');
+          spacer.style.height = '1200px';
+          content.appendChild(spacer);
+          content.scrollTop = 200;
+          return content.scrollTop === 200 && header.getBoundingClientRect().top === top;
+        }));
+
+        await choose(destination);
+        await root.waitFor({ state: 'detached' });
+        assert.equal(await page.locator('.app-shell[data-helm-invest-open]').count(), 0);
+        if (destination === '航行日誌') {
+          await page.locator('.hw-heading h1', { hasText: '航行日誌' }).waitFor();
+          await choose('全部任務');
+        }
+        await main.waitFor();
+        await main.locator('.board .task-card').first().waitFor();
+      }
+      assert.deepEqual(errors, []);
+    } finally { await page.close(); }
+  }
+});
+
 await test('金銀島應收分頁：既有登記唯讀，任務卡金額可編輯', async () => {
   const log = [];
   const taskAmounts = [{ id: 'i1', number: 1, title: '測試任務', status: 'todo', project_title: '測試專案', amount: 5000, amount_kind: '代墊' }];
