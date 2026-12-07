@@ -823,3 +823,18 @@ html body #helm-settings summary:focus-visible {
     }
   }
 }
+
+/* costtest A-2 */
+@media (min-width: 769px) {
+  .app-shell:not(.embedded) .task-card .project-chip > span {
+    font-size: 12px;
+  }
+
+  .app-shell:not(.embedded) .project-automation-trigger {
+    font-size: 12px;
+  }
+
+  .app-shell:not(.embedded) .gantt-view .gantt-scale-day {
+    font-size: 12px;
+  }
+}
