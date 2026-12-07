@@ -403,3 +403,12 @@
     min-height: 32px !important;
   }
 }
+
+/* stage105 drawer overlap */
+@media (max-width: 768px) {
+  body:has(.tf-nav-toggle[aria-expanded="true"]) :is(#helm-theme-fab, .helm-deco82) {
+    visibility: hidden;
+    pointer-events: none;
+    opacity: 0;
+  }
+}
