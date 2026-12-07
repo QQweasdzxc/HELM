@@ -108,6 +108,8 @@ html[data-helm-theme="bridge"] {
   --dialog-shadow: 0 24px 60px #10141833, 0 4px 16px #1014181f;
 }
 html[data-helm-theme="bridge"] .task-card { box-shadow: var(--card-shadow); }
+html[data-helm-theme="bridge"] .board-column .column-heading h2#column-in_progress { color: #935e00; }
+html[data-helm-theme="bridge"] .board-column .column-heading h2#column-done { color: #006aa6; }
 
 /* ============ Theme: 聖誕雪夜 Christmas (December seasonal) ============
    Deep evergreen night with candlelight gold and cranberry, festive but still readable for daily board work. */
