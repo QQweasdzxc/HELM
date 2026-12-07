@@ -70106,7 +70106,7 @@ function JR() {
                                     children: (0, K.jsx)(q, { name: `check` }),
                                   }),
                                   (0, K.jsx)(`span`, {
-                                    children: u(`隱藏已完成`, `Hide completed`),
+                                    children: u(`隱藏已完成`, `隱藏已完成`),
                                   }),
                                 ],
                               }),
@@ -70114,7 +70114,7 @@ function JR() {
                                 type: `button`,
                                 className: `gantt-today-button`,
                                 onClick: () => Pe((e) => e + 1),
-                                children: u(`今天`, `Today`),
+                                children: u(`今天`, `今天`),
                               }),
                               (0, K.jsxs)(`div`, {
                                 className: `gantt-view-menu-wrap`,
