@@ -511,3 +511,187 @@ html body #helm-invest-overlay [data-hi-tcamt] :is(
     white-space: nowrap;
   }
 }
+
+/* stage108 worklog review */
+.hw-page .hw-dayhead > div > small,
+.hw-page .hw-suggestion-description summary,
+.hw-page .hw-monthgrid button.hw-holiday {
+  font-size: 12px;
+}
+
+.hw-page .hw-monthgrid button.hw-holiday {
+  line-height: 1.25;
+}
+
+.hw-page .hw-suggestion b {
+  overflow-wrap: break-word;
+  word-break: normal;
+}
+
+.hw-page .hw-suggestion label > span {
+  min-width: 0;
+}
+
+.hw-page .hw-suggestion label > span > small {
+  overflow-wrap: normal;
+  white-space: nowrap;
+}
+
+.hw-page .hw-suggestion.hw-kb-card .hw-suggestion-description summary {
+  font-size: 12px;
+}
+
+html[data-helm-skin="native"] .hw-page .hw-suggestion.hw-kb-card .hw-suggestion-description summary {
+  color: #4b5563;
+  opacity: 1;
+}
+
+.hw-page .hw-suggestion button {
+  min-width: 32px;
+  min-height: 32px;
+}
+
+.hw-page .hw-suggestion.hw-kb-card button {
+  min-width: 32px;
+  min-height: 32px;
+}
+
+html[data-helm-skin="native"] .hw-page .hw-summary strong,
+html[data-helm-skin="native"] .hw-page .hw-entry strong {
+  color: #6b4600;
+}
+
+html[data-helm-skin="native"] .hw-page .hw-return-today:disabled {
+  color: #4b5563;
+  opacity: 1;
+  background: #f1f5f9;
+  border-color: #cbd5e1;
+}
+
+html body .hw-page :is(button, input, select, textarea, summary):focus-visible {
+  outline: 2px solid #168b9d;
+  outline-offset: 2px;
+}
+
+html[data-helm-skin="native"] #helm-settings .hs-row small {
+  color: #374151;
+  opacity: 1;
+}
+
+html[data-helm-skin="native"] body #helm-settings .hs-role2 .hs-l1 span {
+  color: #374151 !important;
+  opacity: 1 !important;
+}
+
+html[data-helm-skin="native"] #helm-settings .hs-msg.hs-err,
+html[data-helm-skin="native"] #helm-settings .hs-cf {
+  color: #8f1d14;
+  opacity: 1;
+}
+
+html[data-helm-skin="native"] #helm-settings .hs-msg.hs-ok {
+  color: #14532d;
+  opacity: 1;
+}
+
+html[data-helm-skin="native"] #helm-settings .hs-ym {
+  color: #5b3c00;
+}
+
+html[data-helm-skin="native"] #helm-settings .hs-btn.hs-del {
+  color: #8f1d14 !important;
+}
+
+html body #helm-settings .hs-btn:focus-visible,
+html body #helm-settings .hs-pk-btn:focus-visible,
+html body #helm-settings .hs-pk-it:focus-visible,
+html body #helm-settings .hs-sw input:focus-visible,
+html body #helm-settings .hs-clr:focus-visible,
+html body #helm-settings .hs-fld input[type="text"]:focus-visible,
+html body #helm-settings select:focus-visible,
+html body #helm-settings textarea:focus-visible,
+html body #helm-settings summary:focus-visible {
+  outline: 2px solid #168b9d !important;
+  outline-offset: 2px;
+}
+
+.hw-page .hw-date-picker button:focus-visible {
+  outline: 2px solid #168b9d !important;
+  outline-offset: 2px;
+}
+
+#helm-settings .hs-clr::before {
+  content: "";
+  position: absolute;
+  inset: -7px;
+}
+
+@media (min-width: 1100px) {
+  .hw-page .hw-desktop-suggestions {
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  }
+
+  .hw-page .hw-desktop-suggestions:has(.hw-kb-card) {
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  }
+
+  .hw-page .hw-desktop-suggestions .hw-suggestion.hw-kb-card > button.hw-kb-drag:not(.x) {
+    width: 32px;
+    height: 32px;
+    min-width: 32px;
+    min-height: 32px;
+  }
+}
+
+@media (max-width: 1099px) {
+  .hw-page .hw-mobile-suggestions .hw-suggestion label > span {
+    width: 100%;
+  }
+}
+
+@media (max-width: 820px) {
+  .hw-page {
+    padding-bottom: calc(112px + env(safe-area-inset-bottom)) !important;
+  }
+
+  .hw-page .hw-suggestion label:has(> input[type="checkbox"]) {
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  .hw-page .hw-suggestion button {
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  .hw-page .hw-suggestion.hw-kb-card button {
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  .hw-page .hw-mobile-suggestions .hw-suggestion.hw-kb-card > button.hw-kb-drag:not(.x) {
+    width: 44px;
+    height: 44px;
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  html #helm-settings :is(input[type="text"], select, .hs-btn, .hs-pk-btn, .hs-sw input) {
+    height: 44px !important;
+    min-height: 44px !important;
+  }
+
+  html #helm-settings .hs-btn.hs-del {
+    height: 44px !important;
+    min-height: 44px !important;
+  }
+
+  html #helm-settings .hs-pk-it,
+  #helm-settings .hs-sw {
+    min-height: 44px;
+  }
+
+  #helm-settings .hs-clr::before {
+    inset: -13px;
+  }
+}
