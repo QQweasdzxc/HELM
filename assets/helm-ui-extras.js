@@ -325,8 +325,8 @@ if(document.body)start();else document.addEventListener('DOMContentLoaded',start
   /* ---------- replay button ---------- */
   function addReplay() {
     if (document.querySelector('.helm-tour-replay')) return true;
-    var ai = btnByText(/AI摘要/);
-    if (!ai || !ai.parentElement) return false;
+    var ai = document.getElementById('helm-ai-summary-btn');
+    if (!ai || !ai.parentElement || !ai.getClientRects().length) return false;
     var b = document.createElement('button');
     b.type = 'button'; b.className = 'helm-tour-replay ' + ai.className;
     b.textContent = '? 教學';
