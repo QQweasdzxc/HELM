@@ -360,7 +360,7 @@
     }
 
     /* Overlay the scrollport's grid area and leave the scrollbar exposed. */
-    .issue-board-layout:has(> .board-scroll)::after {
+    .issue-board-layout:not(.has-other-tasks):has(> .board-scroll)::after {
       content: "";
       grid-area: 1 / 1 / 2 / span var(--main-column-count, 3);
       justify-self: start;
