@@ -233,6 +233,86 @@ for (const [width, height] of [[1440, 900], [1920, 990]]) {
   });
 }
 
+await test('stage104 側欄選取對比、手機列高與桌面外觀按鈕', async () => {
+  const rgb = (color) => color.match(/[\d.]+/g).map(Number);
+  const luminance = (channels) => {
+    const [r, g, b] = channels.map((channel) => {
+      const value = channel / 255;
+      return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+    });
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+  const fontSize = (el) => getComputedStyle(el).fontSize;
+
+  for (const [width, theme] of [[1440, 'native'], [390, 'native'], [768, 'native'], [390, 'night'], [390, 'christmas']]) {
+    const { page } = await open(width, { theme, tourDone: true });
+    try {
+      const mobile = width <= 768;
+      const nav = page.locator('aside.tf-nav');
+      const showNav = async () => {
+        if (!(await nav.isVisible())) await page.locator('.tf-nav-toggle').click();
+      };
+      const checkSelected = async (selector) => {
+        const { ink, tint, base } = await nav.locator(selector).evaluate((el) => ({
+          ink: getComputedStyle(el).color,
+          tint: getComputedStyle(el).backgroundColor,
+          base: getComputedStyle(el.closest('.tf-nav')).backgroundColor,
+        }));
+        if (theme === 'native') {
+          assert.equal(base, 'rgb(237, 245, 246)');
+          assert.deepEqual(rgb(tint).slice(0, 3), [22, 139, 157]);
+          assert.equal(ink, 'rgb(15, 104, 119)');
+        }
+        const overlay = rgb(tint);
+        const alpha = overlay[3] ?? 1;
+        const background = luminance(rgb(base).slice(0, 3).map((value, i) => overlay[i] * alpha + value * (1 - alpha)));
+        const text = luminance(rgb(ink));
+        const ratio = (Math.max(text, background) + 0.05) / (Math.min(text, background) + 0.05);
+        assert.ok(ratio >= 4.5, `${theme} ${selector} contrast is ${ratio.toFixed(2)}:1`);
+      };
+
+      await showNav();
+      await nav.getByRole('button', { name: /全部任務/ }).and(nav.locator('.helm-fn')).waitFor();
+      await checkSelected('.helm-fn[aria-current="page"]');
+      const office = nav.getByRole('link', { name: /辦公室/ });
+      assert.equal(await office.evaluate(fontSize), mobile ? '14px' : '12px');
+
+      const labels = nav.locator('.helm-eyebrow').filter({ hasText: /^(工作|連動與帳號)$/ });
+      assert.deepEqual(await labels.evaluateAll((elements) => elements.map((el) => getComputedStyle(el).fontSize)),
+        Array(2).fill(mobile ? '12px' : '11px'));
+      const counts = nav.locator('.helm-projects summary > small, .helm-project-link > small');
+      const countSizes = await counts.evaluateAll((elements) => elements.map((el) => parseFloat(getComputedStyle(el).fontSize)));
+      assert.ok(countSizes.length > 0, 'sidebar count badges exist');
+      assert.ok(countSizes.every((size) => mobile ? size === 12 : size >= 10.8 && size <= 11), `badge sizes at ${width}px`);
+
+      if (mobile) {
+        const rows = nav.locator('.helm-fn:visible, .helm-project-link:visible, .helm-projects summary:visible, .helm-nav-footer :is(a, button):visible');
+        assert.ok(await rows.count() > 6, 'mobile function and project rows exist');
+        for (const row of await rows.all()) {
+          const size = await row.evaluate((el) => [parseFloat(getComputedStyle(el).minHeight), el.getBoundingClientRect().height]);
+          assert.ok(size.every((height) => height >= 44), `${await row.innerText()} height at ${width}px: ${size}`);
+        }
+        assert.ok(await nav.evaluate((el) => el.scrollWidth <= el.clientWidth), `drawer fits at ${width}px`);
+      } else {
+        const appearance = page.locator('.helm-topbar #helm-theme-fab');
+        assert.equal(await appearance.evaluate((el) => getComputedStyle(el).minHeight), '32px');
+        const dimensions = await appearance.evaluate((el) => {
+          const { width, height } = el.getBoundingClientRect();
+          const originalStyle = el.style.cssText;
+          el.style.setProperty('min-height', '0', 'important');
+          const baselineWidth = el.getBoundingClientRect().width;
+          el.style.cssText = originalStyle;
+          return { width, height, baselineWidth };
+        });
+        assert.ok(dimensions.height >= 32, 'appearance button height');
+        assert.equal(dimensions.width, dimensions.baselineWidth, 'appearance button keeps its intrinsic width');
+        await nav.getByRole('button', { name: /^測試專案/ }).press('Enter');
+        await checkSelected('.helm-project-link[aria-current="page"]');
+      }
+    } finally { await page.close(); }
+  }
+});
+
 await test('stage97 手機看板的觸控區與底部留白（390px）', async () => {
   const issues = Array.from({ length: 18 }, (_, i) => ({
     id: 'mobile-' + i, number: i + 1, title: i === 0 ? '測試任務' : '測試任務 ' + (i + 1),
