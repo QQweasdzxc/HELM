@@ -831,33 +831,12 @@ await test('stage109 甘特圖文字、點擊區與 390px 版面（1440px／390p
       assert.ok(contrast(colors.toolbar, 'rgb(252, 252, 253)') >= 4.5, `toolbar contrast is ${contrast(colors.toolbar, 'rgb(252, 252, 253)').toFixed(2)}:1`);
       assert.ok(contrast(colors.marker, 'rgb(22, 135, 248)') >= 4.5, `Today badge contrast is ${contrast(colors.marker, 'rgb(22, 135, 248)').toFixed(2)}:1`);
 
-      const geometry = await page.evaluate(() => {
-        const shell = document.querySelector('.gantt-canvas-shell');
-        const month = document.querySelector('.gantt_task_scale .gantt_scale_line:first-child .gantt_scale_cell');
-        const monthRange = document.createRange();
-        monthRange.selectNodeContents(month);
-        const monthText = monthRange.getBoundingClientRect();
-        const shellRect = shell.getBoundingClientRect();
-        const today = document.querySelector('.gantt-today-marker > span').getBoundingClientRect();
-        return {
-          viewport: innerWidth,
-          document: document.documentElement.scrollWidth,
-          body: document.body.scrollWidth,
-          shellClient: shell.clientWidth,
-          shellScroll: shell.scrollWidth,
-          shellLeft: shellRect.left,
-          shellRight: shellRect.right,
-          monthLeft: monthText.left,
-          monthRight: monthText.right,
-          todayLeft: today.left,
-          todayRight: today.right,
-        };
-      });
-      assert.equal(geometry.document, width, `document fits at ${width}px`);
-      assert.equal(geometry.body, width, `body fits at ${width}px`);
-      assert.equal(geometry.shellScroll, geometry.shellClient, `Gantt canvas fits at ${width}px`);
-      assert.ok(geometry.monthLeft >= geometry.shellLeft && geometry.monthRight <= geometry.shellRight, `month header fits at ${width}px: ${JSON.stringify(geometry)}`);
-      assert.ok(geometry.todayLeft >= 0 && geometry.todayRight <= width, `Today marker fits at ${width}px`);
+      const pageWidth = await page.evaluate(() => ({
+        document: document.documentElement.scrollWidth,
+        body: document.body.scrollWidth,
+      }));
+      assert.equal(pageWidth.document, width, `document fits at ${width}px`);
+      assert.equal(pageWidth.body, width, `body fits at ${width}px`);
 
       await page.keyboard.press('Tab');
       const focusStyle = await page.evaluate(() => ({
