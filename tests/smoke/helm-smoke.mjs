@@ -28,7 +28,7 @@ const cors = { 'access-control-allow-origin': '*' };
 const results = [];
 
 async function open(width, opts = {}) {
-  const page = await browser.newPage({ viewport: { width, height: opts.height ?? 900 }, locale: opts.locale, hasTouch: opts.hasTouch ?? false });
+  const page = await browser.newPage({ serviceWorkers: 'block', viewport: { width, height: opts.height ?? 900 }, locale: opts.locale, hasTouch: opts.hasTouch ?? false });
   page.setDefaultTimeout(8000);
   if (opts.clockTime) await page.clock.install({ time: new Date(opts.clockTime) });
   const errors = [];
@@ -72,6 +72,18 @@ async function open(width, opts = {}) {
     if (!url.hostname.endsWith('.supabase.co')) return route.abort();
     const p = url.pathname;
     let json = [];
+    if (opts.archived && p.endsWith('/rpc/helm_task_reads_v1')) {
+      if (opts.holdArchivedRead) {
+        opts.holdArchivedRead.started.resolve();
+        await opts.holdArchivedRead.release.promise;
+      }
+      return route.fulfill({ json: { archived_issues: opts.archived }, headers: cors });
+    }
+    if (p.endsWith('/rpc/helm_task_op_v1') && route.request().postDataJSON()?.p_op === 'delete_archived') {
+      if (opts.hangDelete) return; // Leave the intercepted request pending until the client aborts.
+      if (opts.archived) opts.archived.length = 0;
+      return route.fulfill({ json: {}, headers: cors });
+    }
     if (p.includes('/auth/v1/token')) {
       const body = route.request().postDataJSON();
       opts.log?.push({ kind: 'refresh', token: body.refresh_token });
@@ -111,7 +123,7 @@ async function open(width, opts = {}) {
       return route.fulfill({ json: { request_id: body.p_request_id, issue_id: body.p_issue_id, state: 'committed', revision: 2 }, headers: cors });
     }
     if (p.includes('/auth/v1/user')) json = { id: 'ac5afcc7-f045-41a9-8827-eaf085a04c0d', email: 'tester@example.com', user_metadata: {} };
-    else if (p.includes('helm_owner_media_read')) json = { prefix: 'TF', issues: opts.issues ?? [{ id: 'i1', number: 1, title: '測試任務', status: 'todo', priority: 'medium', labels: [], revision: 1, project_id: 'p1', created_at: '2026-12-01T00:00:00Z' }] };
+    else if (p.includes('helm_owner_media_read')) json = { prefix: opts.archived ? 'TQ' : 'TF', issues: opts.issues ?? [{ id: 'i1', number: 1, title: '測試任務', status: 'todo', priority: 'medium', labels: [], revision: 1, project_id: 'p1', created_at: '2026-12-01T00:00:00Z' }] };
     else if (p.includes('user_work_models')) json = opts.workModels ?? [];
     else if (p.includes('user_work_profiles')) json = opts.workProfiles ?? [];
     else if (p.includes('knowledge_recommendation_candidates')) json = opts.knowledgeCandidates ?? [];
@@ -139,7 +151,7 @@ async function open(width, opts = {}) {
     : null;
   await page.goto(opts.date ? `${origin}/?date=${encodeURIComponent(opts.date)}` : opts.theme === 'christmas' ? origin + '/?helmdate=2026-12-25' : origin);
   if (boardAmounts) await (await boardAmounts).finished();
-  if (!opts.loggedOut) await page.getByText('測試任務').first().waitFor();
+  if (!opts.loggedOut && !opts.skipInitialTaskWait) await page.getByText('測試任務').first().waitFor();
   return { page, errors };
 }
 
@@ -155,9 +167,98 @@ async function goVoyage(page) {
 }
 
 async function test(name, fn) {
+  if (process.env.HELM_SMOKE_FILTER && !name.includes(process.env.HELM_SMOKE_FILTER)) return;
   try { await fn(); results.push([name, 'PASS']); console.log('PASS', name); }
   catch (e) { results.push([name, 'FAIL']); console.log('FAIL', name, '\n', e.message); process.exitCode = 1; }
 }
+
+const stage115Clock = '2026-12-07T12:00:00Z';
+const stage115Read = '/rpc/helm_task_reads_v1';
+const stage115Delete = '/rpc/helm_task_op_v1';
+const stage115Archived = () => [{
+  id: 'archived-122', number: 122, title: '封存測試卡', status: 'done',
+  priority: 'medium', labels: [], revision: 1, project_id: 'p1', archived_at: stage115Clock,
+}];
+
+async function showArchivedTasks(page) {
+  await page.locator('.view-tabs').getByRole('button', { name: '任務看板' }).click();
+  await page.getByRole('button', { name: '開啟其他任務' }).click();
+  await page.locator('#other-tasks-tab-archived').click();
+}
+
+async function showPermanentDelete(page) {
+  await showArchivedTasks(page);
+  await page.getByRole('button', { name: '永久刪除 TQ-122', exact: true }).click();
+  return page.getByRole('alertdialog', { name: '永久刪除 TQ-122？' });
+}
+
+await test('stage115 永久刪除逾時與重新同步', async () => {
+  const { page } = await open(1440, {
+    archived: stage115Archived(), hangDelete: true, clockTime: stage115Clock, tourDone: true, locale: 'zh-TW',
+  });
+  try {
+    const dialog = await showPermanentDelete(page);
+    await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 100);
+    const [request] = await Promise.all([
+      page.waitForRequest((r) => r.url().endsWith(stage115Delete)),
+      dialog.getByRole('button', { name: '永久刪除', exact: true }).evaluate((button) => button.click()),
+    ]);
+    const body = request.postDataJSON();
+    assert.equal(body.p_op, 'delete_archived');
+    assert.deepEqual(body.p_body, { issue_id: 'archived-122', version: 1 });
+    const busy = dialog.getByRole('button', { name: '刪除中…', exact: true });
+    const cancel = dialog.getByRole('button', { name: '取消', exact: true });
+    await busy.waitFor();
+    await page.clock.runFor(7999);
+    assert.ok(await cancel.isDisabled(), '取消 stays disabled for the first 8 seconds');
+    await page.clock.runFor(1);
+    await cancel.and(page.locator('button:enabled')).waitFor({ timeout: 2000 });
+    assert.ok(await busy.isDisabled());
+    await page.clock.runFor(11999);
+    assert.ok(await busy.isVisible(), 'the write is still pending before 20 seconds');
+    const [aborted] = await Promise.all([
+      page.waitForEvent('requestfailed', (r) => r === request),
+      page.waitForRequest((r) => r.url().endsWith(stage115Read)),
+      page.getByText('刪除沒有回應，這張卡可能已刪除，請重新確認', { exact: true }).waitFor(),
+      page.clock.runFor(1),
+    ]);
+    assert.equal(aborted.failure().errorText, 'net::ERR_ABORTED');
+    await dialog.waitFor({ state: 'hidden' });
+    const deleteButton = page.getByRole('button', { name: '永久刪除 TQ-122', exact: true });
+    await deleteButton.and(page.locator('button:enabled')).waitFor();
+  } finally { await page.close(); }
+});
+
+await test('stage115 永久刪除成功', async () => {
+  const { page } = await open(1440, { archived: stage115Archived(), tourDone: true, locale: 'zh-TW' });
+  try {
+    const dialog = await showPermanentDelete(page);
+    await dialog.getByRole('button', { name: '永久刪除', exact: true }).click();
+    await page.getByText('TQ-122 已永久刪除。', { exact: true }).waitFor();
+    await dialog.waitFor({ state: 'hidden' });
+    await page.getByText('封存測試卡', { exact: true }).waitFor({ state: 'hidden' });
+  } finally { await page.close(); }
+});
+
+await test('stage115 封存讀取超過 20 秒仍完成', async () => {
+  const holdArchivedRead = { started: Promise.withResolvers(), release: Promise.withResolvers() };
+  const { page } = await open(1440, {
+    archived: stage115Archived(), holdArchivedRead, clockTime: stage115Clock,
+    tourDone: true, locale: 'zh-TW', skipInitialTaskWait: true,
+  });
+  try {
+    await holdArchivedRead.started.promise;
+    const [response] = await Promise.all([
+      page.waitForResponse((r) => r.url().endsWith(stage115Read)),
+      page.clock.runFor(21000).then(() => holdArchivedRead.release.resolve()),
+    ]);
+    assert.equal(await response.finished(), null);
+    await showPermanentDelete(page);
+  } finally {
+    holdArchivedRead.release.resolve();
+    await page.close();
+  }
+});
 
 // Keep five configured columns empty to exercise the board's wider minimum size.
 const stage114PopulatedStatuses = ['todo', 'backlog', 'in_progress', 'blocked', 'in_review', 'done', 'cancelled', 'custom_1'];
@@ -1105,7 +1206,8 @@ await test('stage113 主檢視中文標籤與工具列寬度（390px／1440px）
           const expected = statuses.map(([, , label]) => label);
           assert.deepEqual(await page.locator('.issue-list-group-header strong').allTextContents(), expected);
           await filter.click();
-          await page.getByRole('menuitem', { name: '狀態', exact: true }).press('Enter');
+          // ArrowRight opens the submenu even if a pointer hover opened it first.
+          await page.getByRole('menuitem', { name: '狀態', exact: true }).press('ArrowRight');
           const submenu = page.locator('.task-filter-submenu');
           await submenu.getByText('已取消', { exact: true }).waitFor();
           const options = await submenu.locator('.task-filter-item-label').allTextContents();
