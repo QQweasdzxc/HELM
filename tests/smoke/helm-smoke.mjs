@@ -1713,11 +1713,12 @@ await test('stage97 桌面看板捲軸、捷徑與總覽停靠（1440px）', asy
       return {
         nav: [nav.left, nav.top, nav.width], overview: [overview.left, overview.top],
         tabTop: rect('#helm-invest-overlay .hi-tabs').top,
+        headBottom: rect('#helm-invest-overlay .hi-head').bottom,
       };
     });
     assert.deepEqual(layout.nav, [0, 48, 228]);
     assert.deepEqual(layout.overview, [228, 48]);
-    assert.equal(layout.tabTop, 108);
+    assert.equal(layout.tabTop, layout.headBottom);
   } finally { await page.close(); }
 });
 
