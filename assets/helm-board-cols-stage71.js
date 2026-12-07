@@ -327,7 +327,7 @@
     + "html body .board .task-card-description{font-size:11px !important;line-height:16px !important}\n"
     + "html body .board .task-card-created-at{font-size:11px !important;line-height:18px !important}\n"
     + "html body .board .column-header .add-task-button,html body .board .column-header [aria-label^=\"Create issue in \"]{min-width:0 !important;min-height:0 !important;width:20px !important;height:20px !important}\n"
-    + "html body .board{grid-template-columns:none !important;grid-auto-flow:column !important;grid-auto-columns:minmax(300px,1fr) !important}\n"
+    + "html body .board{grid-template-columns:repeat(var(--main-column-count,3),300px) !important;grid-auto-flow:row !important;grid-auto-columns:auto !important}\n"
     + "@media (max-width:768px){html body .board .board-column{display:flex !important}html body .helm-mobtabs82{display:none !important}}\n"
     + "@media (max-width:719px){html body .board{display:flex !important;grid-auto-flow:row !important}html body .board .board-column{flex:0 0 300px !important;width:auto !important;min-width:300px !important}}\n";
   var st = document.createElement('style'); st.id = 'helm-board-size83'; st.textContent = css;
