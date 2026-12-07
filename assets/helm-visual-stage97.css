@@ -695,3 +695,131 @@ html body #helm-settings summary:focus-visible {
     inset: -13px;
   }
 }
+
+/* stage109 gantt review */
+.app-shell:not(.embedded) .workspace:has(.view-tabs > .view-tab:nth-child(4):last-child) .view-tabs .view-tab {
+  font-size: 12px !important;
+}
+
+.app-shell:not(.embedded) .workspace:has(.view-tabs > .view-tab:nth-child(4):last-child) .gantt-toolbar-controls :is(.gantt-hide-completed, .gantt-hide-completed span, .gantt-today-button) {
+  font-size: 12px !important;
+}
+
+.app-shell:not(.embedded) .workspace:has(.view-tabs > .view-tab:nth-child(4):last-child) .gantt-toolbar-controls input {
+  font-size: 12px !important;
+}
+
+.app-shell:not(.embedded) .workspace:has(.view-tabs > .view-tab:nth-child(4):last-child) .gantt_scale_cell,
+.app-shell:not(.embedded) .workspace:has(.view-tabs > .view-tab:nth-child(4):last-child) .gantt-scale-weekday {
+  font-size: 12px !important;
+}
+
+.app-shell:not(.embedded) .workspace:has(.view-tabs > .view-tab:nth-child(4):last-child) .gantt-today-marker > span {
+  color: #1b1b1b !important;
+  font-size: 12px !important;
+}
+
+:root:not([data-theme="dark"], [data-helm-theme="night"], [data-helm-theme="christmas"], [data-helm-theme="tron"]) .app-shell:not(.embedded) .workspace:has(.view-tabs > .view-tab:nth-child(4):last-child) .gantt-toolbar-controls :is(.gantt-hide-completed, .gantt-today-button) {
+  color: #1b1b1b !important;
+}
+
+:root[data-theme="dark"] .app-shell:not(.embedded) .workspace:has(.view-tabs > .view-tab:nth-child(4):last-child) .gantt-toolbar-controls :is(.gantt-hide-completed, .gantt-today-button),
+:root[data-helm-theme="night"] .app-shell:not(.embedded) .workspace:has(.view-tabs > .view-tab:nth-child(4):last-child) .gantt-toolbar-controls :is(.gantt-hide-completed, .gantt-today-button),
+:root[data-helm-theme="christmas"] .app-shell:not(.embedded) .workspace:has(.view-tabs > .view-tab:nth-child(4):last-child) .gantt-toolbar-controls :is(.gantt-hide-completed, .gantt-today-button),
+:root[data-helm-theme="tron"] .app-shell:not(.embedded) .workspace:has(.view-tabs > .view-tab:nth-child(4):last-child) .gantt-toolbar-controls :is(.gantt-hide-completed, .gantt-today-button) {
+  color: #fcfcfd !important;
+}
+
+.app-shell:not(.embedded) .workspace:has(.view-tabs > .view-tab:nth-child(4):last-child) .helm-unsched .tgl {
+  font-size: 12.5px !important;
+}
+
+.app-shell:not(.embedded) .workspace:has(.view-tabs > .view-tab:nth-child(4):last-child) .board .column-heading h2 {
+  font-size: 12px !important;
+}
+
+.app-shell:not(.embedded) .workspace:has(.view-tabs > .view-tab:nth-child(4):last-child) .board :is(.label-chip, .label-chip > span, .label-more, .priority-chip, .priority-chip .task-property-trigger-label, .due-date-chip) {
+  font-size: 12px !important;
+}
+
+:root:not([data-theme="dark"], [data-helm-theme="night"], [data-helm-theme="christmas"], [data-helm-theme="tron"]) .app-shell:not(.embedded) .workspace:has(.view-tabs > .view-tab:nth-child(4):last-child) .board .priority-chip-high,
+:root:not([data-theme="dark"], [data-helm-theme="night"], [data-helm-theme="christmas"], [data-helm-theme="tron"]) .app-shell:not(.embedded) .workspace:has(.view-tabs > .view-tab:nth-child(4):last-child) .board .priority-chip-high .task-property-trigger-label {
+  color: #8a2c0d !important;
+}
+
+:root:not([data-theme="dark"], [data-helm-theme="night"], [data-helm-theme="christmas"], [data-helm-theme="tron"]) .app-shell:not(.embedded) .workspace:has(.view-tabs > .view-tab:nth-child(4):last-child) .board .due-date-chip {
+  color: #1b1b1b !important;
+}
+
+:root:is([data-theme="dark"], [data-helm-theme="night"], [data-helm-theme="christmas"], [data-helm-theme="tron"]) .app-shell:not(.embedded) .workspace:has(.view-tabs > .view-tab:nth-child(4):last-child) .board .priority-chip-high,
+:root:is([data-theme="dark"], [data-helm-theme="night"], [data-helm-theme="christmas"], [data-helm-theme="tron"]) .app-shell:not(.embedded) .workspace:has(.view-tabs > .view-tab:nth-child(4):last-child) .board .priority-chip-high .task-property-trigger-label {
+  color: #ffb088 !important;
+}
+
+:root:is([data-theme="dark"], [data-helm-theme="night"], [data-helm-theme="christmas"], [data-helm-theme="tron"]) .app-shell:not(.embedded) .workspace:has(.view-tabs > .view-tab:nth-child(4):last-child) .board .due-date-chip {
+  color: #e5e7eb !important;
+}
+
+.app-shell:not(.embedded) .workspace:has(.view-tabs > .view-tab:nth-child(4):last-child) :is(.board-toolbar, .board, .gantt-toolbar-controls, .gantt-canvas-shell, .helm-unsched) :is(button, input):focus-visible {
+  outline: 2px solid #168b9d !important;
+  outline-offset: 2px !important;
+}
+
+@media (max-width: 768px) {
+  .app-shell:not(.embedded) .workspace:has(.view-tabs > .view-tab:nth-child(4):last-child) {
+    .header-project-button,
+    .header-create-button,
+    .board-toolbar .view-tabs .view-tab,
+    .board .add-task-button,
+    .board .task-card-complete,
+    .board .task-conversation-trigger,
+    .gantt-toolbar-controls .gantt-hide-completed,
+    .gantt-toolbar-controls .gantt-today-button,
+    .gantt-toolbar-controls .gantt-view-menu-trigger,
+    .gantt-view-menu button,
+    .helm-unsched .tgl,
+    .gantt-grid-toggle {
+      min-height: 44px !important;
+    }
+
+    .board .add-task-button,
+    .board .task-card-complete,
+    .board .task-conversation-trigger,
+    .gantt-toolbar-controls .gantt-hide-completed,
+    .gantt-toolbar-controls .gantt-today-button,
+    .gantt-toolbar-controls .gantt-view-menu-trigger,
+    .gantt-grid-toggle {
+      min-width: 44px !important;
+    }
+
+    .board .task-card-complete,
+    .board .task-conversation-trigger,
+    .gantt-toolbar-controls .gantt-hide-completed,
+    .gantt-toolbar-controls .gantt-today-button,
+    .gantt-toolbar-controls .gantt-view-menu-trigger {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .gantt-toolbar-controls .gantt-hide-completed {
+      width: 44px;
+      height: 44px;
+      flex: 0 0 44px;
+    }
+
+    .gantt-toolbar-controls .gantt-today-button,
+    .gantt-toolbar-controls .gantt-view-menu-trigger,
+    .gantt-grid-toggle {
+      width: 44px !important;
+      height: 44px !important;
+    }
+
+    .helm-unsched .tgl {
+      display: inline-flex;
+      align-items: center;
+      padding-top: 8px;
+      padding-bottom: 8px;
+    }
+  }
+}
