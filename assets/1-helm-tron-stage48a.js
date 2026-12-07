@@ -48,7 +48,7 @@ body::after{content:"";position:fixed;left:-60%;right:-60%;bottom:0;height:42vh;
 .helm-brand small{color:#ff8a1f !important;letter-spacing:.2em;}
 .helm-eyebrow{color:#ff8a1f !important;letter-spacing:.24em;font-size:11px;}
 .tf-nav button:hover,.tf-nav a:hover{background:linear-gradient(90deg,#19e3ff26,transparent) !important;}
-.tf-nav [aria-current=page],.tf-nav .active{background:linear-gradient(90deg,#ff8a1f55,#ff8a1f00) !important;box-shadow:inset 3px 0 0 #ff8a1f !important;color:#fff !important;clip-path:polygon(0 0,calc(100% - 12px) 0,100% 12px,100% 100%,0 100%);}
+.tf-nav [data-helm-invest-current],:where(body:not(:has(#helm-invest-overlay))) .tf-nav :is([aria-current=page],.active){background:linear-gradient(90deg,#ff8a1f55,#ff8a1f00) !important;box-shadow:inset 3px 0 0 #ff8a1f !important;color:#fff !important;clip-path:polygon(0 0,calc(100% - 12px) 0,100% 12px,100% 100%,0 100%);}
 .helm-project-link.active,.helm-project-item [aria-current=true]{background:linear-gradient(90deg,#ff8a1f55,transparent) !important;}
 .tf-nav input{clip-path:polygon(0 0,calc(100% - 10px) 0,100% 10px,100% 100%,0 100%);}
 /* top bar */

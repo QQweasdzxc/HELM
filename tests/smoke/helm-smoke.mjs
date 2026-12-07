@@ -32,7 +32,7 @@ const navV2 = 'helm.nav-order.v2';
 const navUserKey = navV2 + ':' + mockUser;
 
 async function open(width, opts = {}) {
-  const page = opts.context ? await opts.context.newPage() : await browser.newPage({ serviceWorkers: 'block', viewport: { width, height: opts.height ?? 900 }, locale: opts.locale, hasTouch: opts.hasTouch ?? false });
+  const page = opts.context ? await opts.context.newPage() : await browser.newPage({ serviceWorkers: 'block', viewport: { width, height: opts.height ?? 900 }, locale: opts.locale, hasTouch: opts.hasTouch ?? false, isMobile: opts.isMobile ?? false });
   page.setDefaultTimeout(8000);
   if (opts.clockTime) await page.clock.install({ time: new Date(opts.clockTime) });
   const errors = [];
@@ -1016,31 +1016,27 @@ await test('stage97 手機看板的觸控區與底部留白（390px）', async (
 await test('stage97 手機蓋版標題與廠商卡片（390px）', async () => {
   const { page } = await open(390);
   try {
-    for (const [name, header] of [
-      [/金銀島/, '#helm-invest-overlay .hi-head'],
-      [/廠商清單/, '#helm-vendor-overlay .hv-head'],
-    ]) {
-      await openNav(page, name);
-      const title = page.locator(header + ' h2');
-      await title.waitFor();
-      const layout = await title.evaluate((el) => {
-        const range = document.createRange();
-        range.selectNodeContents(el);
-        const [back, , status, close] = el.parentElement.children;
-        return {
-          lines: range.getClientRects().length, textRight: range.getBoundingClientRect().right,
-          titleTop: el.getBoundingClientRect().top, titleBottom: el.getBoundingClientRect().bottom,
-          back: back.getBoundingClientRect().toJSON(), close: close.getBoundingClientRect().toJSON(),
-          statusTop: status.getBoundingClientRect().top,
-        };
-      });
-      assert.equal(layout.lines, 1);
-      assert.ok(layout.textRight <= 390);
-      assert.equal(layout.back.top, layout.close.top);
-      assert.ok(layout.back.right < layout.close.left);
-      assert.ok(layout.titleTop >= layout.back.bottom && layout.statusTop >= layout.titleBottom);
-      await page.locator(header).getByRole('button', { name: /關閉/ }).click();
-    }
+    const header = '#helm-vendor-overlay .hv-head';
+    await openNav(page, /廠商清單/);
+    const title = page.locator(header + ' h2');
+    await title.waitFor();
+    const layout = await title.evaluate((el) => {
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      const [back, , status, close] = el.parentElement.children;
+      return {
+        lines: range.getClientRects().length, textRight: range.getBoundingClientRect().right,
+        titleTop: el.getBoundingClientRect().top, titleBottom: el.getBoundingClientRect().bottom,
+        back: back.getBoundingClientRect().toJSON(), close: close.getBoundingClientRect().toJSON(),
+        statusTop: status.getBoundingClientRect().top,
+      };
+    });
+    assert.equal(layout.lines, 1);
+    assert.ok(layout.textRight <= 390);
+    assert.equal(layout.back.top, layout.close.top);
+    assert.ok(layout.back.right < layout.close.left);
+    assert.ok(layout.titleTop >= layout.back.bottom && layout.statusTop >= layout.titleBottom);
+    await page.locator(header).getByRole('button', { name: /關閉/ }).click();
 
     await openNav(page, /廠商清單/);
     const card = page.locator('.hv-table tbody tr').first();
@@ -1717,11 +1713,12 @@ await test('stage97 桌面看板捲軸、捷徑與總覽停靠（1440px）', asy
       return {
         nav: [nav.left, nav.top, nav.width], overview: [overview.left, overview.top],
         tabTop: rect('#helm-invest-overlay .hi-tabs').top,
+        headBottom: rect('#helm-invest-overlay .hi-head').bottom,
       };
     });
     assert.deepEqual(layout.nav, [0, 48, 228]);
     assert.deepEqual(layout.overview, [228, 48]);
-    assert.equal(layout.tabTop, 108);
+    assert.equal(layout.tabTop, layout.headBottom);
   } finally { await page.close(); }
 });
 
@@ -2231,7 +2228,7 @@ await test('看板金額標章：共用讀取、手機版單行、開啟應收�
       await activate();
       await overlay.locator('[data-hi-tab="recv"].on').waitFor();
       assert.equal(await page.locator('.issue-detail').count(), 0);
-      await overlay.locator('[data-hi-close]').click();
+      await openNav(page, /全部任務/);
     }
     assert.equal(log.some((entry) => entry.kind === 'tcset'), false);
     assert.deepEqual(errors, []);
@@ -2262,7 +2259,7 @@ await test('看板金額標章：應收分頁讀取後同步金額', async () =>
     await badge.click();
     const overlay = page.locator('#helm-invest-overlay');
     await overlay.locator('[data-hi-tcamt] input[data-f=amount][value="6100"]').waitFor();
-    await overlay.locator('[data-hi-close]').click();
+    await openNav(page, /全部任務/);
     await badge.filter({ hasText: '代墊 6,100' }).waitFor();
     assert.deepEqual(errors, []);
   } finally { await page.close(); }
@@ -2332,7 +2329,7 @@ await test('stage106 金銀島按鈕尺寸、表格文字與手機版寬度', as
         }
       }
 
-      await checkMinimum('.hi-head button', 'minHeight', buttonMin);
+      assert.equal(await overlay.locator('.hi-head button').count(), 0);
       await checkMinimum('[data-hi-tab]', 'minHeight', width === 390 ? 44 : 36);
       await checkMinimum('.hi-block small', 'fontSize', 12);
       if (width === 390) await checkMinimum('.hi-block em', 'minHeight', 44);
@@ -2409,7 +2406,7 @@ await test('金銀島總覽：訂閱服務讀取失敗時顯示暫時無法取�
     assert.deepEqual(errors, []);
   } finally { await page.close(); }
 });
-await test('蓋版停靠：桌面保留頂欄與左側導航，手機維持全螢幕', async () => {
+await test('蓋版停靠：桌面保留頂欄與左側導航', async () => {
   {
     const { page, errors } = await open(1440);
     try {
@@ -2434,31 +2431,281 @@ await test('蓋版停靠：桌面保留頂欄與左側導航，手機維持全�
       assert.deepEqual(errors, []);
     } finally { await page.close(); }
   }
-  {
-    const { page, errors } = await open(390);
+});
+
+await test('stage118 金銀島與側欄並存（六種主題，1375px／390px）', async () => {
+  for (const width of [1375, 390]) {
+    const mobile = width === 390;
+    for (const theme of ['native', 'tron', 'harbor', 'night', 'bridge', 'christmas']) {
+      const { page, errors } = await open(width, { theme, hasTouch: mobile, isMobile: mobile, tourDone: true });
+      const label = `${theme} at ${width}px`;
+      try {
+        const nav = page.locator('aside.tf-nav');
+        const toggle = page.locator('.helm-topbar .tf-nav-toggle');
+        const backdrop = page.locator('button.helm-backdrop');
+        const tasks = nav.getByRole('button', { name: /全部任務/ });
+        const invest = nav.getByRole('button', { name: /金銀島/ });
+        const overlay = page.locator('#helm-invest-overlay');
+        const main = page.locator('main.workspace');
+        const workspace = await main.evaluate((el) => ({
+          background: getComputedStyle(el).backgroundColor,
+          height: el.getBoundingClientRect().height,
+        }));
+        const navStyle = (button) => button.evaluate((el) => {
+          const style = getComputedStyle(el);
+          return [style.backgroundColor, style.backgroundImage, style.color, style.boxShadow, style.fontWeight];
+        });
+        const choose = (button) => mobile ? button.tap() : button.click();
+
+        if (mobile) await toggle.tap();
+        await tasks.evaluate((el) => Promise.all(el.getAnimations().map((animation) => animation.finished)));
+        const selectedStyle = await navStyle(tasks);
+        await choose(invest);
+        await overlay.locator('[data-hi-status]').filter({ hasText: /已更新/ }).waitFor();
+        assert.equal(await overlay.locator('[data-hi-close], [data-hi-back]').count(), 0, label);
+        await main.waitFor({ state: 'hidden' });
+        assert.ok(await overlay.evaluate((el) => {
+          const style = getComputedStyle(el);
+          return el.parentElement.matches('.app-shell[data-helm-invest-open]')
+            && el.previousElementSibling.matches('main.workspace')
+            && ['static', 'relative'].includes(style.position)
+            && style.zIndex === 'auto';
+        }), label);
+        const background = await overlay.evaluate((el) => getComputedStyle(el).backgroundColor);
+        assert.equal(background, theme === 'tron' ? 'rgb(4, 18, 26)' : workspace.background, label);
+        if (mobile) {
+          assert.ok(await page.locator('.helm-topbar').isVisible(), label);
+          assert.equal(await toggle.getAttribute('aria-expanded'), 'false', label);
+          assert.ok(await toggle.isVisible(), label);
+          const target = await toggle.boundingBox();
+          assert.ok(target.width >= 44 && target.height >= 44, label);
+        } else {
+          assert.ok(await nav.isVisible(), label);
+        }
+
+        const layout = await overlay.evaluate((el) => {
+          const box = (node) => node.getBoundingClientRect().toJSON();
+          const head = el.querySelector('.hi-head');
+          const bar = el.querySelector('.hi-tabs');
+          return {
+            overlay: box(el), topbar: box(document.querySelector('.helm-topbar')),
+            nav: box(document.querySelector('aside.tf-nav')), head: box(head),
+            title: box(head.querySelector('h2')), status: box(head.querySelector('[data-hi-status]')),
+            bar: box(bar), fits: bar.scrollWidth <= bar.clientWidth,
+            tabs: Array.from(bar.querySelectorAll('[data-hi-tab]'), box),
+          };
+        });
+        assert.ok(Math.abs(layout.overlay.height - workspace.height) <= 1, label);
+        assert.ok(Math.abs(layout.overlay.top - layout.topbar.bottom) <= 1, label);
+        assert.ok(Math.abs(layout.overlay.left - (mobile ? 0 : layout.nav.right)) <= 1, label);
+        if (mobile) assert.equal(layout.overlay.width, 390, label);
+        assert.equal(layout.head.bottom, layout.bar.top, label);
+        assert.ok(layout.title.right <= layout.status.left || layout.title.bottom <= layout.status.top, label);
+        for (const box of [layout.title, layout.status]) {
+          assert.ok(box.top >= layout.head.top && box.bottom <= layout.head.bottom && box.right <= width, label);
+        }
+        assert.equal(layout.tabs.length, 5, label);
+        assert.ok(layout.fits, label);
+        for (const box of layout.tabs) {
+          if (mobile) assert.ok(box.height >= 44 && box.width >= 44, label);
+          assert.ok(box.left >= layout.bar.left && box.right <= width, label);
+          assert.ok(box.top >= layout.bar.top && box.bottom <= layout.bar.bottom, label);
+        }
+
+        if (mobile) {
+          await toggle.tap();
+          await backdrop.waitFor();
+          assert.equal(await backdrop.evaluate((el) => {
+            const { right, bottom } = el.getBoundingClientRect();
+            return document.elementFromPoint(right - 4, bottom - 4) === el;
+          }), true, label);
+        }
+        assert.equal(await invest.getAttribute('data-helm-invest-current'), '', label);
+        if (!mobile) await page.mouse.move(width - 20, 80);
+        await invest.evaluate((el) => Promise.all(el.getAnimations().map((animation) => animation.finished)));
+        assert.deepEqual(await navStyle(invest), selectedStyle, label);
+        assert.notDeepEqual(await navStyle(tasks), selectedStyle, label);
+
+        const title = overlay.getByRole('heading', { name: /金銀島/ });
+        const original = await title.elementHandle();
+        await choose(invest);
+        assert.ok(await original.evaluate((el) => el.isConnected), label);
+        if (mobile) await toggle.tap();
+        await choose(tasks);
+        await overlay.waitFor({ state: 'detached' });
+        await main.waitFor();
+        await page.locator('.board .task-card').first().waitFor();
+        assert.equal(await nav.locator('[data-helm-invest-current]').count(), 0, label);
+        if (mobile) {
+          assert.equal(await toggle.getAttribute('aria-expanded'), 'false', label);
+          await backdrop.waitFor({ state: 'detached' });
+          await toggle.tap();
+        }
+        if (!mobile) await page.mouse.move(width - 20, 80);
+        assert.equal(await tasks.getAttribute('aria-current'), 'page', label);
+        await tasks.evaluate((el) => Promise.all(el.getAnimations().map((animation) => animation.finished)));
+        assert.deepEqual(await navStyle(tasks), selectedStyle, label);
+        if (mobile) {
+          await toggle.tap();
+        } else {
+          await invest.click();
+          await page.keyboard.press('Escape');
+          await overlay.waitFor({ state: 'detached' });
+        }
+        assert.deepEqual(errors, []);
+      } finally { await page.close(); }
+    }
+  }
+});
+await test('stage119 金銀島內建頁復原、捲動與切換', async () => {
+  for (const width of [1375, 390]) {
+    const mobile = width === 390;
+    const { page, errors } = await open(width, { height: 550, hasTouch: mobile, isMobile: mobile, tourDone: true });
     try {
-      await openNav(page, /金銀島/);
-      await page.locator('#helm-invest-overlay').waitFor();
-      const r = await page.evaluate(() => { const o = document.getElementById('helm-invest-overlay').getBoundingClientRect(); return { left: o.left, width: o.width }; });
-      assert.equal(r.left, 0);
-      assert.equal(r.width, 390);
-      const tabBar = page.locator('#helm-invest-overlay > .hi-tabs');
-      const layout = await tabBar.evaluate((bar) => {
-        const bounds = bar.getBoundingClientRect().toJSON();
-        const tabs = Array.from(bar.querySelectorAll('[data-hi-tab]'), (tab) => tab.getBoundingClientRect().toJSON());
-        return { bounds, tabs, fits: bar.scrollWidth <= bar.clientWidth };
-      });
-      assert.equal(layout.tabs.length, 5);
-      assert.ok(layout.fits, 'tab bar fits at 390px');
-      for (const box of layout.tabs) {
-        assert.ok(box.height >= 44 && box.width >= 44, 'tab has a 44px touch target');
-        assert.ok(box.left >= layout.bounds.left && box.right <= 390, 'tab is within the viewport');
-        assert.ok(box.top >= layout.bounds.top && box.bottom <= layout.bounds.bottom, 'tab is within the tab bar');
+      const main = page.locator('main.workspace');
+      const shell = page.locator('.app-shell');
+      const root = page.locator('#helm-invest-overlay');
+      const toggle = page.locator('.helm-topbar .tf-nav-toggle');
+      const nav = page.locator('aside.tf-nav');
+      const choose = async (name) => {
+        const button = nav.getByRole('button', { name: new RegExp(name) });
+        if (mobile) {
+          await toggle.tap();
+          await button.tap();
+        } else {
+          await button.click();
+        }
+      };
+
+      for (const destination of ['全部任務', '航行日誌', '全部任務']) {
+        await choose('金銀島');
+        await root.locator('.hi-dash').waitFor();
+        await main.waitFor({ state: 'hidden' });
+        const original = await root.elementHandle();
+        await original.evaluate((el) => {
+          el.parentElement.removeAttribute('data-helm-invest-open');
+          el.remove();
+        });
+        await root.waitFor();
+        assert.ok(await original.evaluate((el) => el.isConnected));
+        assert.equal(await root.count(), 1);
+        assert.equal(await shell.getAttribute('data-helm-invest-open'), '');
+        await main.waitFor({ state: 'hidden' });
+
+        // Give the existing scroll area content taller than either viewport.
+        assert.ok(await root.evaluate((el) => {
+          const content = el.querySelector('[data-hi-main]');
+          const header = el.querySelector('.hi-head');
+          const top = header.getBoundingClientRect().top;
+          const spacer = document.createElement('div');
+          spacer.style.height = '1200px';
+          content.appendChild(spacer);
+          content.scrollTop = 200;
+          return content.scrollTop === 200 && header.getBoundingClientRect().top === top;
+        }));
+
+        await choose(destination);
+        await root.waitFor({ state: 'detached' });
+        assert.equal(await page.locator('.app-shell[data-helm-invest-open]').count(), 0);
+        if (destination === '航行日誌') {
+          await page.locator('.hw-heading h1', { hasText: '航行日誌' }).waitFor();
+          await choose('全部任務');
+        }
+        await main.waitFor();
+        await main.locator('.board .task-card').first().waitFor();
       }
       assert.deepEqual(errors, []);
     } finally { await page.close(); }
   }
 });
+
+await test('stage119 金銀島在主工作區重掛後保留應收輸入與捲動', async () => {
+  const taskAmounts = [{ id: 'i1', number: 1, title: '測試任務', amount: 5000, amount_kind: '應收' }];
+  const { page, errors } = await open(1375, { height: 550, taskAmounts, tourDone: true });
+  const main = page.locator('main.workspace');
+  const root = page.locator('#helm-invest-overlay');
+  const remountWorkspace = () => page.evaluate(() => {
+    const shell = document.querySelector('.app-shell');
+    const next = shell.cloneNode(false);
+    // Point React's host node references at the replacement so navigation can update it.
+    for (const key of Object.keys(shell)) {
+      if (key.startsWith('__reactFiber$')) {
+        const fiber = shell[key];
+        fiber.stateNode = next;
+        if (fiber.alternate) fiber.alternate.stateNode = next;
+        next[key] = fiber;
+      } else if (key.startsWith('__reactProps$')) {
+        next[key] = shell[key];
+      }
+    }
+    next.removeAttribute('data-helm-invest-open');
+    next.setAttribute('data-smoke-remounted', '');
+    // Only move the app's children. The old shell takes the investment page with it.
+    for (const child of Array.from(shell.childNodes)) {
+      if (child.id !== 'helm-invest-overlay') next.append(child);
+    }
+    shell.replaceWith(next);
+  });
+  try {
+    await openNav(page, /金銀島/);
+    await root.getByRole('button', { name: '應收', exact: true }).click();
+    const amount = root.locator('[data-hi-tcamt] input[data-f=amount]').first();
+    await amount.fill('6789');
+    const original = await root.elementHandle();
+    const scrollTop = await original.evaluate(async (el) => {
+      const content = el.querySelector('[data-hi-main]');
+      const spacer = document.createElement('div');
+      spacer.style.height = '1200px';
+      content.appendChild(spacer);
+      await new Promise((resolve) => {
+        content.addEventListener('scroll', resolve, { once: true });
+        content.scrollTop = 200;
+      });
+      return content.scrollTop;
+    });
+    assert.equal(scrollTop, 200);
+
+    await remountWorkspace();
+    await page.locator('.app-shell[data-smoke-remounted] > main.workspace + #helm-invest-overlay').waitFor();
+    await main.waitFor({ state: 'hidden' });
+    assert.ok(await original.evaluate((el) => el.isConnected));
+    assert.equal(await root.locator('[data-hi-tab].on').getAttribute('data-hi-tab'), 'recv');
+    assert.equal(await amount.inputValue(), '6789');
+    assert.equal(await root.locator('[data-hi-main]').evaluate((el) => el.scrollTop), scrollTop);
+
+    await openNav(page, /全部任務/);
+    await root.waitFor({ state: 'detached' });
+    await main.locator('.board .task-card').first().waitFor();
+
+    await remountWorkspace();
+    await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    assert.equal(await root.count(), 0);
+    assert.equal(await page.locator('[data-helm-invest-open]').count(), 0);
+    assert.ok(await main.isVisible());
+
+    await openNav(page, /金銀島/);
+    await root.locator('.hi-dash').waitFor();
+    await main.waitFor({ state: 'hidden' });
+
+    // If both nodes disappear with no replacement, clear the open state.
+    await main.evaluate(async (el) => {
+      const shell = el.parentElement;
+      el.remove();
+      shell.querySelector('#helm-invest-overlay').remove();
+      await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      shell.prepend(el);
+    });
+    await main.waitFor();
+    assert.equal(await root.count(), 0);
+    assert.equal(await page.locator('.app-shell[data-helm-invest-open]').count(), 0);
+
+    await openNav(page, /金銀島/);
+    await root.locator('.hi-dash').waitFor();
+    await main.waitFor({ state: 'hidden' });
+    assert.deepEqual(errors, []);
+  } finally { await page.close(); }
+});
+
 await test('金銀島應收分頁：既有登記唯讀，任務卡金額可編輯', async () => {
   const log = [];
   const taskAmounts = [{ id: 'i1', number: 1, title: '測試任務', status: 'todo', project_title: '測試專案', amount: 5000, amount_kind: '代墊' }];
@@ -2503,7 +2750,7 @@ await test('金銀島應收分頁：既有登記唯讀，任務卡金額可編�
     assert.ok(call, 'set-amount rpc called');
     assert.equal(call.body.p_amount, 6000);
     assert.equal(call.body.p_amount_kind, '代墊');
-    await overlay.locator('[data-hi-close]').click();
+    await openNav(page, /全部任務/);
     await badge.filter({ hasText: '代墊 6,000' }).waitFor();
     assert.deepEqual(errors, []);
   } finally { await page.close(); }
