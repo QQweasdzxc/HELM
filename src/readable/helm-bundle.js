@@ -14957,33 +14957,59 @@ window.__hsb = function (n, b) {
     c.close();
   } catch (e) {}
 };
+// RPCs use POST for reads too, so callers classify the operation separately.
+async function helmWriteRequest(isWrite, request, signal) {
+  if (!isWrite) return request(signal);
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 20000);
+  try {
+    return await request(
+      signal ? AbortSignal.any([signal, controller.signal]) : controller.signal,
+    );
+  } catch (error) {
+    if (controller.signal.aborted)
+      throw Object.assign(Error(`請求逾時，結果待確認`), { status: 0 });
+    throw error;
+  } finally {
+    clearTimeout(timer);
+  }
+}
 async function Pt(e, t) {
   if (!Tt) throw Error(`請先登入`);
   await Nt();
-  let n = Et,
-    r = await fetch(ce.url + `/rest/v1/rpc/` + e, {
-      method: `POST`,
-      headers: {
-        apikey: ce.anonKey,
-        Authorization: `Bearer ` + Tt,
-        "Content-Type": `application/json`,
-      },
-      body: JSON.stringify(t),
-      cache: `no-store`,
-      credentials: `omit`,
-      referrerPolicy: `no-referrer`,
-    });
-  if (n !== Et) throw Error(`登入已改變`);
-  if (!r.ok)
-    throw (
-      (r.status === 401 || r.status === 403) &&
-        (Mt(), window.dispatchEvent(new Event(`tf-auth-ended`))),
-      Error(`正式資料讀取未完成，未以示範資料替代`)
-    );
-  let i = await r.json();
-  if (n !== Et) throw Error(`登入已改變`);
-  window.__hsb && window.__hsb(e, t);
-  return i;
+  const isWrite =
+    e === `helm_provision_personal_workspace_v1` ||
+    (e === `helm_project_op_v1` && t.p_op !== `labels_all`) ||
+    (e === `helm_readme_chunk_op_v1` &&
+      [`chunk_put`, `chunk_finish`].includes(t.p_op)) ||
+    (e === `helm_readme_attachment_op_v1` && t.p_op === `att_put`);
+  return helmWriteRequest(isWrite, async (signal) => {
+    let n = Et,
+      r = await fetch(ce.url + `/rest/v1/rpc/` + e, {
+        method: `POST`,
+        headers: {
+          apikey: ce.anonKey,
+          Authorization: `Bearer ` + Tt,
+          "Content-Type": `application/json`,
+        },
+        body: JSON.stringify(t),
+        cache: `no-store`,
+        credentials: `omit`,
+        referrerPolicy: `no-referrer`,
+        signal,
+      });
+    if (n !== Et) throw Error(`登入已改變`);
+    if (!r.ok)
+      throw (
+        (r.status === 401 || r.status === 403) &&
+          (Mt(), window.dispatchEvent(new Event(`tf-auth-ended`))),
+        Error(`正式資料讀取未完成，未以示範資料替代`)
+      );
+    let i = await r.json();
+    if (n !== Et) throw Error(`登入已改變`);
+    window.__hsb && window.__hsb(e, t);
+    return i;
+  });
 }
 async function Ft(e) {
   (Mt(), (Tt = e));
@@ -15866,9 +15892,12 @@ async function Zt(e, t) {
     }
   } else {
     let o2;
+    const ops = __opsR();
     try {
-      o2 = await __opsR().write(n, r, a);
+      o2 = await ops.write(n, r, a);
     } catch (x) {
+      if (x?.status === 0 && r === `DELETE` && /^\/api\/tasks\/[^/]+$/.test(n))
+        ops.ld = null;
       throw x &&
         (x.status === 409 ||
           /VERSION_CONFLICT|version.?conflict/i.test(
@@ -15929,55 +15958,62 @@ var __helmOps = (() => {
     return async (n, c) => {
       if (!e.token()) throw Error("\u8ACB\u5148\u767B\u5165");
       await e.renew();
-      let l = e.gen(),
-        s;
-      try {
-        s = await fetch(e.url + "/rest/v1/rpc/" + n, {
-          method: "POST",
-          headers: {
-            apikey: e.anonKey,
-            Authorization: "Bearer " + e.token(),
-            "Content-Type": "application/json",
-          },
-          body: JSON.stringify(c),
-          cache: "no-store",
-          credentials: "omit",
-          referrerPolicy: "no-referrer",
-        });
-      } catch {
-        throw Object.assign(
-          Error("\u7DB2\u8DEF\u4E2D\u65B7\uFF0C\u7D50\u679C\u5F85\u78BA\u8A8D"),
-          { status: 0 },
-        );
-      }
-      if (l !== e.gen()) throw Error("\u767B\u5165\u5DF2\u6539\u8B8A");
-      if (!s.ok) {
-        let p = null;
+      const isWrite =
+        n !== "helm_task_reads_v1" &&
+        !(n === "helm_project_op_v1" && c.p_op === "readme_get") &&
+        !(n === "helm_readme_attachment_op_v1" && c.p_op === "att_list");
+      return helmWriteRequest(isWrite, async (signal) => {
+        let l = e.gen(),
+          s;
         try {
-          p = await s.json();
-        } catch {}
-        throw (
-          (s.status === 401 || s.status === 403) && e.onAuthEnded(),
-          Object.assign(
+          s = await fetch(e.url + "/rest/v1/rpc/" + n, {
+            method: "POST",
+            headers: {
+              apikey: e.anonKey,
+              Authorization: "Bearer " + e.token(),
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify(c),
+            cache: "no-store",
+            credentials: "omit",
+            referrerPolicy: "no-referrer",
+            signal,
+          });
+        } catch {
+          throw Object.assign(
+            Error("\u7DB2\u8DEF\u4E2D\u65B7\uFF0C\u7D50\u679C\u5F85\u78BA\u8A8D"),
+            { status: 0 },
+          );
+        }
+        if (l !== e.gen()) throw Error("\u767B\u5165\u5DF2\u6539\u8B8A");
+        if (!s.ok) {
+          let p = null;
+          try {
+            p = await s.json();
+          } catch {}
+          throw (
+            (s.status === 401 || s.status === 403) && e.onAuthEnded(),
+            Object.assign(
+              Error(
+                (p && p.message) || "\u6B63\u5F0F\u64CD\u4F5C\u672A\u5B8C\u6210",
+              ),
+              { status: s.status, pgcode: p && p.code },
+            )
+          );
+        }
+        try {
+          var __r = await s.json();
+          window.__hsb && window.__hsb(n, c);
+          return __r;
+        } catch {
+          throw Object.assign(
             Error(
-              (p && p.message) || "\u6B63\u5F0F\u64CD\u4F5C\u672A\u5B8C\u6210",
+              "\u56DE\u61C9\u7121\u6CD5\u89E3\u6790\uFF0C\u7D50\u679C\u5F85\u78BA\u8A8D",
             ),
-            { status: s.status, pgcode: p && p.code },
-          )
-        );
-      }
-      try {
-        var __r = await s.json();
-        window.__hsb && window.__hsb(n, c);
-        return __r;
-      } catch {
-        throw Object.assign(
-          Error(
-            "\u56DE\u61C9\u7121\u6CD5\u89E3\u6790\uFF0C\u7D50\u679C\u5F85\u78BA\u8A8D",
-          ),
-          { status: 0 },
-        );
-      }
+            { status: 0 },
+          );
+        }
+      });
     };
   }
   var L = (e) =>
@@ -16011,6 +16047,8 @@ var __helmOps = (() => {
       let d = await e(n, _);
       return (localStorage.removeItem(v), d);
     } catch (d) {
+      // Keep the pending request ID and let the delete dialog handle an unknown result.
+      if (c === "delete_archived" && d?.status === 0) throw d;
       throw d &&
         d.status &&
         d.status >= 400 &&
@@ -16478,24 +16516,28 @@ async function tn(e, t = {}) {
   )
     throw Error(`未核准工時來源`);
   await Nt();
-  let n = Et,
-    r = await fetch(ce.url + `/rest/v1/` + e, {
-      ...t,
-      headers: {
-        apikey: ce.anonKey,
-        Authorization: `Bearer ` + Tt,
-        "Content-Type": `application/json`,
-        ...t.headers,
-      },
-      credentials: `omit`,
-      cache: `no-store`,
-      referrerPolicy: `no-referrer`,
-    });
-  if (n !== Et) throw Error(`登入已改變`);
-  if (!r.ok) throw T(r.status, await r.json().catch(() => ({})));
-  let i = await r.json();
-  if (n !== Et) throw Error(`登入已改變`);
-  return i;
+  const isWrite = /^(POST|PATCH|DELETE)$/.test(t.method?.toUpperCase());
+  return helmWriteRequest(isWrite, async (signal) => {
+    let n = Et,
+      r = await fetch(ce.url + `/rest/v1/` + e, {
+        ...t,
+        headers: {
+          apikey: ce.anonKey,
+          Authorization: `Bearer ` + Tt,
+          "Content-Type": `application/json`,
+          ...t.headers,
+        },
+        credentials: `omit`,
+        cache: `no-store`,
+        referrerPolicy: `no-referrer`,
+        signal,
+      });
+    if (n !== Et) throw Error(`登入已改變`);
+    if (!r.ok) throw T(r.status, await r.json().catch(() => ({})));
+    let i = await r.json();
+    if (n !== Et) throw Error(`登入已改變`);
+    return i;
+  }, t.signal);
 }
 async function nn(e, t) {
   if (
@@ -16511,22 +16553,25 @@ async function nn(e, t) {
   if (!Tt || Ct?.id !== `ac5afcc7-f045-41a9-8827-eaf085a04c0d`)
     throw Error(`工時寫入尚未確認`);
   await Nt();
-  let n = Et,
-    r = await fetch(ce.url + `/rest/v1/rpc/` + e, {
-      method: `POST`,
-      headers: {
-        apikey: ce.anonKey,
-        Authorization: `Bearer ` + Tt,
-        "Content-Type": `application/json`,
-      },
-      body: JSON.stringify(t),
-      cache: `no-store`,
-      credentials: `omit`,
-      referrerPolicy: `no-referrer`,
-    });
-  if (n !== Et) throw Error(`登入已改變`);
-  if (!r.ok) throw T(r.status, await r.json().catch(() => ({})));
-  return r.json();
+  return helmWriteRequest(true, async (signal) => {
+    let n = Et,
+      r = await fetch(ce.url + `/rest/v1/rpc/` + e, {
+        method: `POST`,
+        headers: {
+          apikey: ce.anonKey,
+          Authorization: `Bearer ` + Tt,
+          "Content-Type": `application/json`,
+        },
+        body: JSON.stringify(t),
+        cache: `no-store`,
+        credentials: `omit`,
+        referrerPolicy: `no-referrer`,
+        signal,
+      });
+    if (n !== Et) throw Error(`登入已改變`);
+    if (!r.ok) throw T(r.status, await r.json().catch(() => ({})));
+    return r.json();
+  });
 }
 var rn = null,
   an = null,
@@ -67402,6 +67447,7 @@ function JR() {
     [Ge, Ke] = (0, f.useState)(null),
     [qe, Je] = (0, f.useState)(null),
     [Ye, Xe] = (0, f.useState)(null),
+    [deleteCanCancel, setDeleteCanCancel] = (0, f.useState)(false),
     [Ze, Qe] = (0, f.useState)(null),
     [$e, et] = (0, f.useState)(null),
     [nt, it] = (0, f.useState)(() => Bf(window.location.search)),
@@ -68510,11 +68556,13 @@ function JR() {
         let r = e === bR ? void 0 : e,
           [i, a] = await Promise.all([
             ta(r, t.signal),
-            __archT(r, t.signal).catch((e) => (U(Ln(e)), [])),
+            __archT(r, t.signal).catch((e) =>
+              t.keepArchiveOnError ? null : (U(Ln(e)), []),
+            ),
           ]);
         if (n !== yn.current) return;
         (B(GR(i)),
-          ae(GR(a)),
+          a !== null && ae(GR(a)),
           I((t) =>
             t.map((t) => {
               if (t.id !== e || t.source !== `jira`) return t;
@@ -69208,6 +69256,7 @@ function JR() {
     if (!qe || Ye) return;
     let e = qe;
     (U(null), Xe(e.id));
+    const cancelTimer = setTimeout(() => setDeleteCanCancel(true), 8000);
     try {
       (await ca(e),
         ae((t) => t.filter((t) => t.id !== e.id)),
@@ -69219,6 +69268,12 @@ function JR() {
           ),
         ));
     } catch (e) {
+      if (e?.status === 0) {
+        Je(null);
+        U(u(`刪除沒有回應，這張卡可能已刪除，請重新確認`, `The delete request did not respond. This card may have been deleted. Please check again.`));
+        if (Mn) Ir(Mn, { quiet: !0, keepArchiveOnError: true });
+        return;
+      }
       (U(
         e instanceof yi && e.code === `VERSION_CONFLICT`
           ? u(
@@ -69229,6 +69284,8 @@ function JR() {
       ),
         Mn && Ir(Mn, { quiet: !0 }));
     } finally {
+      clearTimeout(cancelTimer);
+      setDeleteCanCancel(false);
       Xe(null);
     }
   }
@@ -70852,7 +70909,7 @@ function JR() {
                     (0, K.jsx)(`button`, {
                       className: `button secondary`,
                       type: `button`,
-                      disabled: Ye !== null,
+                      disabled: Ye !== null && !deleteCanCancel,
                       onClick: () => Je(null),
                       children: u(`取消`, `Cancel`),
                     }),
