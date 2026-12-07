@@ -26,6 +26,10 @@ const browser = await chromium.launch({
 });
 const cors = { 'access-control-allow-origin': '*' };
 const results = [];
+const mockUser = 'ac5afcc7-f045-41a9-8827-eaf085a04c0d';
+const navV1 = 'helm.nav-order.v1';
+const navV2 = 'helm.nav-order.v2';
+const navUserKey = navV2 + ':' + mockUser;
 
 async function open(width, opts = {}) {
   const page = await browser.newPage({ serviceWorkers: 'block', viewport: { width, height: opts.height ?? 900 }, locale: opts.locale, hasTouch: opts.hasTouch ?? false });
@@ -39,10 +43,25 @@ async function open(width, opts = {}) {
     });
   }
   if (!opts.loggedOut) {
-    await page.addInitScript(() => {
-      const payload = btoa(JSON.stringify({ sub: 'ac5afcc7-f045-41a9-8827-eaf085a04c0d', session_id: 'mock-session', exp: 2147483647 }));
+    await page.addInitScript((user) => {
+      const sub = sessionStorage.getItem('mockAuthUser') ?? user;
+      const payload = btoa(JSON.stringify({ sub, session_id: 'mock-session', exp: 2147483647 }));
       localStorage.setItem('zhuge_ai_os_google_auth_session_v1', JSON.stringify({ refresh_token: 'r', access_token: `mock.${payload}.mock` }));
-    });
+    }, mockUser);
+  }
+  if (opts.nav) {
+    await page.addInitScript(({ key, legacy, scopedKey, v2 }) => {
+      if (legacy !== undefined) localStorage.setItem(key, legacy);
+      if (v2 !== undefined) localStorage.setItem(scopedKey, v2);
+      window.navStorageWrites = [];
+      for (const method of ['setItem', 'removeItem']) {
+        const original = Storage.prototype[method];
+        Storage.prototype[method] = function (name, ...args) {
+          if (this === localStorage && name.startsWith('helm.nav-order.')) window.navStorageWrites.push(name);
+          return original.call(this, name, ...args);
+        };
+      }
+    }, { key: navV1, legacy: opts.nav.legacy, scopedKey: navUserKey, v2: opts.nav.localV2 });
   }
   if (opts.theme) {
     await page.addInitScript((theme) => localStorage.setItem('helm.theme.v2', theme), opts.theme);
@@ -107,6 +126,17 @@ async function open(width, opts = {}) {
       opts.log?.push({ kind: 'vendor', auth: route.request().headers().authorization });
       return route.fulfill({ json: { rows: [{ rowNumber: 2, company: '測試公司', businessCategory: '測試分類' }] }, headers: cors });
     }
+    if (opts.nav && p.endsWith('/helm_ui_prefs')) {
+      const request = route.request(), key = url.searchParams.get('pref_key');
+      if (request.method() === 'POST') {
+        opts.nav.writes.push(request.postDataJSON());
+        return route.fulfill({ status: opts.nav.fail ? 500 : 201, headers: cors });
+      }
+      if (key === 'eq.nav-order-v2' || key === 'eq.nav-order') {
+        const value = key === 'eq.nav-order-v2' ? opts.nav.cloudV2 : opts.nav.cloudV1;
+        return route.fulfill({ json: value === undefined ? [] : [{ value }], headers: cors });
+      }
+    }
     if (opts.tourDone && p.endsWith('/helm_ui_prefs') && url.searchParams.get('pref_key') === 'eq.onboarding_v1') {
       return route.fulfill({ json: [{ value: { status: 'done' } }], headers: cors });
     }
@@ -122,7 +152,11 @@ async function open(width, opts = {}) {
       }
       return route.fulfill({ json: { request_id: body.p_request_id, issue_id: body.p_issue_id, state: 'committed', revision: 2 }, headers: cors });
     }
-    if (p.includes('/auth/v1/user')) json = { id: 'ac5afcc7-f045-41a9-8827-eaf085a04c0d', email: 'tester@example.com', user_metadata: {} };
+    if (p.includes('/auth/v1/user')) {
+      const jwt = route.request().headers().authorization?.split('.')[1];
+      const id = opts.nav && jwt ? JSON.parse(Buffer.from(jwt, 'base64url').toString()).sub : mockUser;
+      json = { id, email: 'tester@example.com', user_metadata: {} };
+    }
     else if (p.includes('helm_owner_media_read')) json = { prefix: opts.archived ? 'TQ' : 'TF', issues: opts.issues ?? [{ id: 'i1', number: 1, title: '測試任務', status: 'todo', priority: 'medium', labels: [], revision: 1, project_id: 'p1', created_at: '2026-12-01T00:00:00Z' }] };
     else if (p.includes('user_work_models')) json = opts.workModels ?? [];
     else if (p.includes('user_work_profiles')) json = opts.workProfiles ?? [];
@@ -171,6 +205,225 @@ async function test(name, fn) {
   try { await fn(); results.push([name, 'PASS']); console.log('PASS', name); }
   catch (e) { results.push([name, 'FAIL']); console.log('FAIL', name, '\n', e.message); process.exitCode = 1; }
 }
+
+const defaultNavOrder = [
+  'eyebrow', 'fn:全部任務', 'fn:工時與日曆', 'fn:ERP 庫存設備', 'fn:廠商清單', 'fn:金銀島', 'fn:捷徑', 'projects',
+];
+
+function navHandle(page, key) {
+  return page.locator(`aside.tf-nav .helm-nav-handle[data-nav-unit="${key}"]`);
+}
+
+async function visibleNavOrder(page) {
+  await navHandle(page, 'projects').waitFor();
+  return page.locator('aside.tf-nav .helm-nav-handle:visible').evaluateAll((handles) => handles.map((handle) => {
+    const row = handle.dataset.navUnit === 'projects'
+      ? handle.closest('aside').querySelector('.helm-project-search') : handle;
+    return { key: handle.dataset.navUnit, top: row.getBoundingClientRect().top };
+  }).sort((a, b) => a.top - b.top).map(({ key }) => key));
+}
+
+async function revealSidebar(page) {
+  if (!(await navHandle(page, 'eyebrow').isVisible())) {
+    await page.locator('button', { hasText: '☰' }).first().click();
+  }
+  await navHandle(page, 'eyebrow').waitFor();
+}
+
+async function dragNav(page, key, y) {
+  const box = await navHandle(page, key).boundingBox();
+  assert.ok(box, key);
+  const x = box.x + box.width - 12;
+  await page.mouse.move(x, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(x, y, { steps: 12 });
+  await page.mouse.up();
+}
+
+async function storedNav(page, key = navUserKey) {
+  return page.evaluate((name) => JSON.parse(localStorage.getItem(name)), key);
+}
+
+await test('stage116 舊側欄順序相容且載入時不寫入', async () => {
+  const cases = [
+    { expected: defaultNavOrder },
+    {
+      old: { blocks: ['P', 'F'], fn: ['捷徑', '工時與日曆', '全部任務', 'ERP 庫存設備', '廠商清單', '金銀島'] },
+      expected: ['projects', 'eyebrow', 'fn:捷徑', 'fn:工時與日曆', 'fn:全部任務', 'fn:ERP 庫存設備', 'fn:廠商清單', 'fn:金銀島'],
+    },
+    {
+      old: { blocks: ['F', 'P'], fn: ['金銀島', '捷徑', '廠商清單', '工時與日曆', '全部任務'] },
+      expected: ['eyebrow', 'fn:金銀島', 'fn:捷徑', 'fn:廠商清單', 'fn:工時與日曆', 'fn:全部任務', 'fn:ERP 庫存設備', 'projects'],
+    },
+    {
+      old: { blocks: ['P', 'F'], fn: ['已移除', '廠商清單'] }, cloud: true,
+      expected: ['projects', 'eyebrow', 'fn:廠商清單', 'fn:全部任務', 'fn:工時與日曆', 'fn:ERP 庫存設備', 'fn:金銀島', 'fn:捷徑'],
+    },
+    { legacy: '{', localV2: '{"v":2,"units":[42]}', expected: defaultNavOrder },
+    {
+      localV2: JSON.stringify({ v: 2, units: defaultNavOrder }),
+      cloudV2: { v: 2, units: ['eyebrow', 'fn:捷徑', 'projects', 'fn:已移除'] },
+      expected: ['eyebrow', 'fn:捷徑', 'fn:全部任務', 'fn:工時與日曆', 'fn:ERP 庫存設備', 'fn:廠商清單', 'fn:金銀島', 'projects'],
+    },
+  ];
+  for (const fixture of cases) {
+    const legacy = fixture.legacy ?? (fixture.cloud ? undefined : JSON.stringify(fixture.old));
+    const writes = [];
+    const { page } = await open(1375, { tourDone: true, nav: {
+      legacy, writes, localV2: fixture.localV2, cloudV1: fixture.cloud ? fixture.old : undefined, cloudV2: fixture.cloudV2,
+    } });
+    try {
+      await page.waitForFunction((expected) => {
+        const aside = document.querySelector('aside.tf-nav');
+        return expected.every((key, index) => {
+          const row = key === 'projects' ? aside?.querySelector('.helm-project-search')
+            : aside?.querySelector(`[data-nav-unit="${key}"]`)?.parentElement;
+          return row?.style.order === String(index * 100);
+        });
+      }, fixture.expected);
+      assert.deepEqual(await visibleNavOrder(page), fixture.expected);
+      assert.deepEqual(await page.evaluate(() => window.navStorageWrites), []);
+      assert.deepEqual(writes, []);
+      assert.deepEqual(await page.evaluate((keys) => keys.map((key) => localStorage.getItem(key)), [navV1, navUserKey, navV2]),
+        [legacy ?? null, fixture.localV2 ?? null, null]);
+    } finally { await page.close(); }
+  }
+});
+
+await test('stage116 跨組拖曳、專案整組移動與重新載入', async () => {
+  const legacy = JSON.stringify({ blocks: ['P', 'F'], fn: [] });
+  const writes = [];
+  const { page } = await open(1375, { tourDone: true, nav: { legacy, writes } });
+  try {
+    assert.equal((await visibleNavOrder(page))[0], 'projects');
+    const search = page.locator('aside.tf-nav > .helm-project-search');
+    const upsert = page.waitForResponse((response) => response.request().method() === 'POST' && response.url().endsWith('/helm_ui_prefs'));
+    await dragNav(page, 'fn:全部任務', (await search.boundingBox()).y + 2);
+    await upsert;
+    const expected = ['fn:全部任務', 'projects', 'eyebrow', 'fn:工時與日曆', 'fn:ERP 庫存設備', 'fn:廠商清單', 'fn:金銀島', 'fn:捷徑'];
+    assert.deepEqual(await visibleNavOrder(page), expected);
+    assert.deepEqual(await storedNav(page), { v: 2, units: expected });
+    assert.deepEqual(await page.evaluate(() => window.navStorageWrites), [navUserKey]);
+    assert.deepEqual(writes.map(({ user_id, pref_key, value }) => ({ user_id, pref_key, value })), [
+      { user_id: mockUser, pref_key: 'nav-order-v2', value: { v: 2, units: expected } },
+    ]);
+    assert.equal(await page.evaluate((key) => localStorage.getItem(key), navV1), legacy);
+    await page.reload();
+    assert.deepEqual(await visibleNavOrder(page), expected);
+    assert.equal(writes.length, 1);
+
+    const last = await navHandle(page, 'fn:捷徑').boundingBox();
+    await dragNav(page, 'projects', last.y + last.height);
+    assert.equal((await visibleNavOrder(page)).at(-1), 'projects');
+    const vendor = await navHandle(page, 'fn:廠商清單').boundingBox();
+    await dragNav(page, 'fn:捷徑', vendor.y + 2);
+    const final = ['fn:全部任務', 'eyebrow', 'fn:工時與日曆', 'fn:ERP 庫存設備', 'fn:捷徑', 'fn:廠商清單', 'fn:金銀島', 'projects'];
+    assert.deepEqual(await visibleNavOrder(page), final);
+    await page.reload();
+    assert.deepEqual(await visibleNavOrder(page), final);
+    assert.equal(writes.length, 3);
+    const voyage = await navHandle(page, 'fn:工時與日曆').boundingBox();
+    await dragNav(page, 'fn:工時與日曆', voyage.y + voyage.height / 2 + 2);
+    await page.locator('.hw-heading h1', { hasText: '航行日誌' }).waitFor();
+    assert.equal(writes.length, 3, 'a movement under the drag threshold remains a click');
+  } finally { await page.close(); }
+});
+
+await test('stage116 手機觸控拖曳不捲動或誤觸導覽', async () => {
+  const { page } = await open(390, { hasTouch: true, tourDone: true, nav: { writes: [] } });
+  try {
+    await revealSidebar(page);
+    const item = navHandle(page, 'fn:工時與日曆');
+    await item.scrollIntoViewIfNeeded();
+    const box = await item.boundingBox(), goal = await navHandle(page, 'eyebrow').boundingBox();
+    const x = Math.round(box.x + box.width - 12), y = Math.round(box.y + box.height / 2);
+    const scroll = () => page.locator('aside.tf-nav').evaluate((aside) => [scrollY, aside.scrollTop]);
+    const before = await scroll();
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
+    for (const fraction of [.25, .5, .75, 1]) {
+      const nextY = Math.round(y + (goal.y + 1 - y) * fraction);
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y: nextY }] });
+    }
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    assert.equal((await visibleNavOrder(page))[0], 'fn:工時與日曆');
+    assert.deepEqual(await scroll(), before);
+    assert.equal(await page.locator('.hw-heading h1').count(), 0);
+    assert.equal((await storedNav(page)).units[0], 'fn:工時與日曆');
+  } finally { await page.close(); }
+});
+
+await test('stage116 雲端寫入失敗時仍保留本機順序', async () => {
+  const { page } = await open(1375, { tourDone: true, nav: { writes: [], fail: true } });
+  try {
+    const eyebrow = await navHandle(page, 'eyebrow').boundingBox();
+    const failure = page.waitForResponse((response) => response.status() === 500 && response.url().endsWith('/helm_ui_prefs'));
+    await dragNav(page, 'fn:全部任務', eyebrow.y + 1);
+    await failure;
+    assert.equal((await visibleNavOrder(page))[0], 'fn:全部任務');
+    await page.reload();
+    assert.equal((await visibleNavOrder(page))[0], 'fn:全部任務');
+  } finally { await page.close(); }
+});
+
+await test('stage116 同瀏覽器不同使用者的順序彼此獨立', async () => {
+  const writes = [];
+  const { page } = await open(1375, { tourDone: true, nav: { writes } });
+  const second = 'f111a444-1111-4a11-8111-111111111112';
+  async function switchUser(user) {
+    await page.evaluate((sub) => sessionStorage.setItem('mockAuthUser', sub), user);
+    await page.reload();
+  }
+  try {
+    let eyebrow = await navHandle(page, 'eyebrow').boundingBox();
+    await dragNav(page, 'fn:全部任務', eyebrow.y + 1);
+    const firstOrder = await storedNav(page);
+    await switchUser(second);
+    assert.deepEqual(await visibleNavOrder(page), defaultNavOrder);
+    eyebrow = await navHandle(page, 'eyebrow').boundingBox();
+    await dragNav(page, 'fn:工時與日曆', eyebrow.y + 1);
+    const secondOrder = await storedNav(page, navV2 + ':' + second);
+    assert.equal(secondOrder.units[0], 'fn:工時與日曆');
+    assert.deepEqual(await storedNav(page), firstOrder);
+    assert.equal(await storedNav(page, navV2), null);
+    await switchUser(mockUser);
+    assert.deepEqual(await visibleNavOrder(page), firstOrder.units);
+    assert.deepEqual(writes.map(({ user_id }) => user_id), [mockUser, second]);
+  } finally { await page.close(); }
+});
+
+await test('stage116 六種主題的拖曳把手可見且不遮住文字與數字', async () => {
+  for (const width of [1375, 1024, 390]) {
+    for (const theme of ['native', 'tron', 'harbor', 'night', 'bridge', 'christmas']) {
+      const { page } = await open(width, { theme, hasTouch: width === 390, tourDone: true });
+      try {
+        await revealSidebar(page);
+        await page.mouse.move(0, 0);
+        const metrics = await page.locator('aside.tf-nav .helm-nav-handle:visible').evaluateAll((handles) =>
+          handles.map((handle) => {
+            const style = getComputedStyle(handle, '::after');
+            const box = handle.getBoundingClientRect();
+            const glyphLeft = box.right - parseFloat(style.right) - parseFloat(style.width);
+            const row = handle.parentElement;
+            const badge = row.querySelector(':scope > small');
+            if (badge) badge.textContent = '70';
+            const text = document.createRange();
+            text.setStartBefore(row.firstChild);
+            text.setEndBefore(handle);
+            const rightmost = Math.max(...Array.from(text.getClientRects(), (rect) => rect.right));
+            return { key: handle.dataset.navUnit, width: box.width, opacity: Number(style.opacity), gap: glyphLeft - rightmost };
+          }));
+        assert.equal(metrics.length, defaultNavOrder.length, `${width}px ${theme}`);
+        for (const item of metrics) {
+          const label = `${width}px ${theme} ${JSON.stringify(item)}`;
+          assert.equal(item.width, width === 390 ? 44 : 52, label);
+          assert.ok(item.opacity > 0, label);
+          assert.ok(item.gap >= 0, label);
+        }
+      } finally { await page.close(); }
+    }
+  }
+});
 
 const stage115Clock = '2026-12-07T12:00:00Z';
 const stage115Read = '/rpc/helm_task_reads_v1';

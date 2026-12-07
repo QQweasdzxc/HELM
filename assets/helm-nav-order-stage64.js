@@ -1,24 +1,20 @@
-/* HELM nav order (stage64). Drag handles for the sidebar function buttons and both sidebar blocks
-   (function area and the "工作專案" projects area). Visual order only (CSS flex "order").
-   Saved per device in localStorage "helm.nav-order.v1" AND synced to public.helm_ui_prefs
-   (pref_key "nav-order"): written once when a drag ends, read once when the page loads.
-   Cloud value wins when it differs; any cloud failure falls back to local only. No timers, no polling. */
+/* HELM sidebar order. CSS flex order leaves the sidebar DOM order intact.
+   Legacy preferences are read in memory. Only a changed drag writes v2. */
 (function () {
   if (window.__helmNavOrder) return; window.__helmNavOrder = 1;
-  var KEY = 'helm.nav-order.v1', ZONE = 44;
+  var KEY = 'helm.nav-order.v2', OLD_KEY = 'helm.nav-order.v1';
   var SUPA = 'https://lenpbbhwxyyfwgvjcozf.supabase.co';
   var ANON = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImxlbnBiYmh3eHl5Zndndmpjb3pmIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODAyOTM1ODksImV4cCI6MjA5NTg2OTU4OX0.TAFfLoMC8Tqr4r7nlAtsOke3YcjBIBmr5fN1a6iwSFQ';
   var css = '.tf-nav>button.helm-fn,.tf-nav>p.helm-fn-eyebrow{position:relative;}'
-    + '.tf-nav>button.helm-fn::after{content:"\\283F";position:absolute;right:12px;top:50%;transform:translateY(-50%);opacity:0;font-size:18px;line-height:1;transition:opacity .15s;}'
-    + '.tf-nav>button.helm-fn:hover::after,.tf-nav>button.helm-fn.helm-nav-dragging::after{opacity:.5;}'
-    + '.tf-nav>p.helm-fn-eyebrow::after{content:"\\283F";position:absolute;right:10px;top:50%;transform:translateY(-50%);opacity:0;font-size:17px;line-height:1;transition:opacity .15s;}'
-    + '.tf-nav>p.helm-fn-eyebrow:hover::after,.tf-nav>p.helm-fn-eyebrow.helm-nav-dragging::after{opacity:.55;}'
-    + 'details.helm-projects[data-project-group=human]>summary{position:relative;padding-right:34px;}'
-    + 'details.helm-projects[data-project-group=human]>summary::after{content:"\\283F";position:absolute;right:10px;top:50%;transform:translateY(-50%);opacity:0;font-size:17px;line-height:1;transition:opacity .15s;}'
-    + 'details.helm-projects[data-project-group=human]>summary:hover::after,details.helm-projects[data-project-group=human]>summary.helm-nav-dragging::after{opacity:.55;}'
-    + '@media (hover:none){.tf-nav>button.helm-fn::after,.tf-nav>p.helm-fn-eyebrow::after,details.helm-projects[data-project-group=human]>summary::after{opacity:.4;}}'
-    + '.tf-nav>.helm-nav-dragging,details.helm-projects>summary.helm-nav-dragging{opacity:.65;outline:2px dashed currentColor;outline-offset:-2px;}'
     + '.tf-nav>button.helm-fn{padding-right:40px;}'
+    + '.tf-nav details.helm-projects[data-project-group=human]>summary{position:relative;padding-right:34px;}'
+    + '.tf-nav .helm-nav-handle{position:absolute;inset:0 0 0 auto;width:52px;cursor:grab;touch-action:none;color:currentColor;}'
+    + '.tf-nav .helm-nav-handle::after{content:"\\283F";position:absolute;right:10px;top:50%;transform:translateY(-50%);opacity:.35;font-size:17px;line-height:1;transition:opacity .15s;}'
+    + '@media (hover:hover){.tf-nav .helm-nav-handle:hover::after{opacity:.8;}}'
+    + '@media (hover:none){.tf-nav .helm-nav-handle{width:44px;}.tf-nav .helm-nav-handle::after{opacity:.4;}}'
+    + '.tf-nav .helm-nav-dragging>.helm-nav-handle{cursor:grabbing;}'
+    + '.tf-nav .helm-nav-dragging>.helm-nav-handle::after{opacity:.8;}'
+    + '.tf-nav .helm-nav-dragging{outline:2px dashed currentColor;outline-offset:-2px;}'
     + 'details.helm-projects[data-project-group=ai]{display:none !important;}'
     + '.tf-nav .helm-project-link span,.tf-nav .helm-project-link{white-space:nowrap;}'
     + '.tf-nav .helm-project-link span{overflow:hidden;text-overflow:ellipsis;min-width:0;}'
@@ -26,37 +22,21 @@
     + '.board-column .column-empty::after{content:"按上方 + 新增任務";display:block;margin-top:6px;font-size:11px;opacity:.65;}';
   var st = document.createElement('style'); st.textContent = css; (document.head || document.documentElement).appendChild(st);
 
-  function load() { try { return JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) { return {}; } }
-  function save(o) { try { localStorage.setItem(KEY, JSON.stringify(o)); } catch (e) {} }
   function sess() {
     try {
       var s = JSON.parse(localStorage.getItem('zhuge_ai_os_google_auth_session_v1') || 'null');
       if (!s || !s.access_token) return null;
       var p = JSON.parse(atob(s.access_token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
-      if (!p.sub || !p.exp || p.exp * 1e3 <= Date.now()) return null;
+      if (typeof p.sub !== 'string' || !p.sub || !p.exp || p.exp * 1e3 <= Date.now()) return null;
       return { t: s.access_token, u: p.sub };
     } catch (e) { return null; }
   }
-  function cloudPull() {
-    var s = sess(); if (!s || !window.fetch) return;
-    fetch(SUPA + '/rest/v1/helm_ui_prefs?pref_key=eq.nav-order&select=value', { headers: { apikey: ANON, Authorization: 'Bearer ' + s.t } })
-      .then(function (r) { return r.ok ? r.json() : null; })
-      .then(function (j) {
-        var v = j && j[0] && j[0].value;
-        if (!v || typeof v !== 'object' || !Array.isArray(v.blocks) || v.blocks.length !== 2) return;
-        var cur = load();
-        if (JSON.stringify(cur.fn || []) === JSON.stringify(v.fn || []) && JSON.stringify(cur.blocks) === JSON.stringify(v.blocks)) return;
-        save({ fn: Array.isArray(v.fn) ? v.fn : [], blocks: v.blocks });
-        sched();
-      })
-      .catch(function () {});
-  }
-  function cloudPush(st2) {
-    var s = sess(); if (!s || !window.fetch) return;
+  function cloudPush(s, value) {
+    if (!s || !window.fetch) return;
     fetch(SUPA + '/rest/v1/helm_ui_prefs', {
       method: 'POST',
       headers: { apikey: ANON, Authorization: 'Bearer ' + s.t, 'Content-Type': 'application/json', Prefer: 'resolution=merge-duplicates,return=minimal' },
-      body: JSON.stringify({ user_id: s.u, pref_key: 'nav-order', value: { fn: st2.fn || [], blocks: st2.blocks }, updated_at: new Date().toISOString() })
+      body: JSON.stringify({ user_id: s.u, pref_key: 'nav-order-v2', value: value, updated_at: new Date().toISOString() })
     }).catch(function () {});
   }
   function aside() { return document.querySelector('aside.tf-nav'); }
@@ -67,101 +47,210 @@
     if (si < 0) return null;
     var eyebrow = null; for (i = 0; i < si; i++) if (kids[i].classList.contains('helm-eyebrow')) { eyebrow = kids[i]; break; }
     var btns = kids.filter(function (k, idx) { return idx < si && k.tagName === 'BUTTON'; });
-    var proj = kids.filter(function (k, idx) { return idx >= si && !k.classList.contains('helm-nav-footer'); });
+    var proj = kids.filter(function (k, idx) { return idx === si || (idx > si && k.matches('.helm-project-navigation, details.helm-projects')); });
     var brand = kids.filter(function (k) { return k.classList.contains('helm-brand'); });
     var foot = kids.filter(function (k) { return k.classList.contains('helm-nav-footer'); });
     return { eyebrow: eyebrow, btns: btns, proj: proj, brand: brand, foot: foot };
   }
-  function orderedBtns(p, saved) {
-    var fn = saved.fn || [];
-    return p.btns.slice().sort(function (x, y) {
-      var ix = fn.indexOf(label(x)), iy = fn.indexOf(label(y));
-      if (ix < 0) ix = 999 + p.btns.indexOf(x); if (iy < 0) iy = 999 + p.btns.indexOf(y);
-      return ix - iy;
+  function load(key) {
+    try { return JSON.parse(localStorage.getItem(key)); } catch (e) { return null; }
+  }
+  function validV2(value) {
+    return value && value.v === 2 && Array.isArray(value.units) && value.units.every(function (key) {
+      return typeof key === 'string';
     });
   }
-  function apply(a, state) {
-    var p = parts(a); if (!p) return null;
-    var saved = state || load(), blocks = saved.blocks && saved.blocks.length === 2 ? saved.blocks : ['F', 'P'];
-    var list = orderedBtns(p, saved), baseF = blocks.indexOf('F') * 1000 + 100, baseP = blocks.indexOf('P') * 1000 + 100;
-    p.brand.forEach(function (e) { e.style.order = '-1'; });
-    if (p.eyebrow) { p.eyebrow.style.order = String(baseF); p.eyebrow.classList.add('helm-fn-eyebrow'); }
-    list.forEach(function (b, i) { b.style.order = String(baseF + 1 + i); b.classList.add('helm-fn'); });
-    p.proj.forEach(function (e, i) { e.style.order = String(baseP + i); });
-    p.foot.forEach(function (e) { e.style.order = '5000'; });
-    return { p: p, list: list, blocks: blocks };
+  function validV1(value) {
+    return value && typeof value === 'object' && !Array.isArray(value)
+      && (value.blocks == null || (Array.isArray(value.blocks) && value.blocks.length === 2
+        && value.blocks.includes('F') && value.blocks.includes('P')))
+      && (value.fn == null || (Array.isArray(value.fn) && value.fn.every(function (name) { return typeof name === 'string'; })));
   }
-  var drag = null, suppressUntil = 0, pend = 0;
-  function sched() { if (pend) return; pend = requestAnimationFrame(function () { pend = 0; var a = aside(); if (a && !drag) apply(a); }); }
-  new MutationObserver(sched).observe(document.documentElement, { childList: true, subtree: true });
-  sched();
-  cloudPull();
 
-  function inZone(el, x) { var r = el.getBoundingClientRect(); return r.width > 0 && x >= r.right - ZONE && x <= r.right; }
-  function projSummary(t) {
-    var sm = t && t.closest ? t.closest('details.helm-projects[data-project-group=human]>summary') : null;
-    return sm;
+  var scope, drag = null, suppressUntil = 0, suppressedRow = null, pend = 0;
+  function localKey(session) { return session ? KEY + ':' + session.u : KEY; }
+  function currentScope(session) {
+    var key = localKey(session);
+    if (scope && scope.key === key) return scope;
+    var v2 = load(key);
+    if (!validV2(v2)) v2 = null;
+    var v1 = v2 ? null : load(OLD_KEY);
+    scope = { key: key, v2: v2, v1: validV1(v1) ? v1 : null, changed: false };
+    if (session && window.fetch) cloudPull(session, scope);
+    return scope;
   }
-  function hit(e) {
-    var a = aside(); if (!a || a.getBoundingClientRect().width === 0) return null;
-    var sm = projSummary(e.target);
-    if (sm && inZone(sm, e.clientX)) return { kind: 'block', el: sm };
-    var t = e.target; while (t && t.parentElement !== a) t = t.parentElement;
-    if (!t) return null;
-    if (t.classList.contains('helm-fn') && inZone(t, e.clientX)) return { kind: 'item', el: t };
-    if (t.classList.contains('helm-fn-eyebrow') && inZone(t, e.clientX)) return { kind: 'block', el: t };
-    return null;
+  async function cloudPull(session, active) {
+    async function read(prefKey) {
+      var response = await fetch(SUPA + '/rest/v1/helm_ui_prefs?pref_key=eq.' + prefKey + '&user_id=eq.' + encodeURIComponent(session.u) + '&select=value', {
+        headers: { apikey: ANON, Authorization: 'Bearer ' + session.t }
+      });
+      if (!response.ok) throw new Error('Sidebar preferences unavailable');
+      return (await response.json())[0];
+    }
+    try {
+      var row = await read('nav-order-v2');
+      if (active !== scope || active.changed || active.key !== localKey(sess())) return;
+      if (row) {
+        if (validV2(row.value) && JSON.stringify(row.value.units) !== JSON.stringify(active.v2 && active.v2.units)) {
+          active.v2 = row.value;
+          sched();
+        }
+      } else if (!active.v2) {
+        var legacy = await read('nav-order');
+        if (active !== scope || active.changed || active.key !== localKey(sess())) return;
+        if (legacy && validV1(legacy.value)) {
+          active.v1 = legacy.value;
+          sched();
+        }
+      }
+    } catch (e) {}
   }
+
+  function unitMap(p) {
+    var units = new Map();
+    if (p.eyebrow) {
+      p.eyebrow.classList.add('helm-fn-eyebrow');
+      units.set('eyebrow', { children: [p.eyebrow], row: p.eyebrow });
+    }
+    p.btns.forEach(function (button) {
+      button.classList.add('helm-fn');
+      units.set('fn:' + label(button), { children: [button], row: button });
+    });
+    var summarySelector = 'details.helm-projects[data-project-group=human] > summary';
+    var summary = p.proj.map(function (el) {
+      return el.matches('details.helm-projects[data-project-group=human]')
+        ? el.querySelector(':scope > summary') : el.querySelector(summarySelector);
+    }).find(Boolean);
+    units.set('projects', { children: p.proj, row: summary });
+    return units;
+  }
+  function orderedKeys(units, active) {
+    var fns = Array.from(units.keys()).filter(function (key) { return key.startsWith('fn:'); });
+    if (!active.v2) {
+      var legacy = active.v1;
+      var saved = legacy && legacy.fn ? legacy.fn.map(function (name) { return 'fn:' + name; }) : [];
+      var functions = ['eyebrow'].concat(saved, fns);
+      return Array.from(new Set(legacy && legacy.blocks && legacy.blocks[0] === 'P'
+        ? ['projects'].concat(functions) : functions.concat('projects'))).filter(function (key) { return units.has(key); });
+    }
+    var keys = Array.from(new Set(active.v2.units)).filter(function (key) { return units.has(key); });
+    if (units.has('eyebrow') && !keys.includes('eyebrow')) keys.unshift('eyebrow');
+    var lastFn = keys.reduce(function (last, key, i) { return key.startsWith('fn:') ? i : last; }, keys.indexOf('eyebrow'));
+    keys.splice(lastFn + 1, 0, ...fns.filter(function (key) { return !keys.includes(key); }));
+    if (!keys.includes('projects')) keys.push('projects');
+    return keys;
+  }
+  function place(units, keys) {
+    keys.forEach(function (key, index) {
+      units.get(key).children.forEach(function (el, i) { el.style.order = String(index * 100 + i); });
+    });
+  }
+  function apply(a, active) {
+    var p = parts(a);
+    if (!p) return null;
+    var units = unitMap(p), keys = orderedKeys(units, active);
+    p.brand.forEach(function (el) { el.style.order = '-1'; });
+    p.foot.forEach(function (el) { el.style.order = '5000'; });
+    units.forEach(function (unit, key) {
+      var row = unit.row;
+      if (!row) return;
+      var handle = row.querySelector(':scope > .helm-nav-handle');
+      if (handle) {
+        if (handle.dataset.navUnit !== key) handle.dataset.navUnit = key;
+        return;
+      }
+      handle = document.createElement('span');
+      handle.className = 'helm-nav-handle';
+      handle.dataset.navUnit = key;
+      handle.title = '拖曳調整順序';
+      handle.setAttribute('aria-hidden', 'true');
+      row.appendChild(handle);
+    });
+    place(units, keys);
+    return { units: units, keys: keys };
+  }
+  function sched() {
+    if (pend) return;
+    pend = requestAnimationFrame(function () {
+      pend = 0;
+      var a = aside(), active = currentScope(sess());
+      if (a && !drag) apply(a, active);
+    });
+  }
+  new MutationObserver(sched).observe(document.documentElement, { childList: true, subtree: true });
+  window.addEventListener('storage', sched);
+  sched();
+
+  function hit(e) { return e.target.closest && e.target.closest('aside.tf-nav .helm-nav-handle'); }
   document.addEventListener('touchstart', function (e) {
-    var t = e.touches[0]; if (!t) return; var h = hit({ target: e.target, clientX: t.clientX }); if (h) e.preventDefault();
+    if (hit(e)) e.preventDefault();
   }, { capture: true, passive: false });
   document.addEventListener('pointerdown', function (e) {
-    if (e.button > 0) return;
-    var h = hit(e); if (!h) return;
-    e.preventDefault(); e.stopPropagation();
-    suppressUntil = Date.now() + 600;
-    var a = aside(), s = apply(a); if (!s) return;
-    drag = { kind: h.kind, el: h.el, a: a, s: s, id: e.pointerId, moved: false, y0: e.clientY };
-    h.el.classList.add('helm-nav-dragging');
-    try { h.el.setPointerCapture(e.pointerId); } catch (x) {}
+    if (e.button !== 0 || drag) return;
+    suppressUntil = 0;
+    var handle = hit(e);
+    if (!handle) return;
+    var active = currentScope(sess());
+    var layout = apply(aside(), active);
+    if (!layout || !layout.units.has(handle.dataset.navUnit)) return;
+    e.stopPropagation();
+    drag = {
+      active: active, layout: layout, key: handle.dataset.navUnit, row: handle.parentElement,
+      id: e.pointerId, y0: e.clientY, keys: layout.keys, moved: false
+    };
+    try { handle.setPointerCapture(e.pointerId); } catch (err) {}
   }, true);
-  function blockRect(els) {
-    var t = 1e9, b = -1e9; els.forEach(function (e) { var r = e.getBoundingClientRect(); if (r.height) { t = Math.min(t, r.top); b = Math.max(b, r.bottom); } });
-    return { top: t, bottom: b, mid: (t + b) / 2 };
+  function midpoint(unit) {
+    var top = Infinity, bottom = -Infinity;
+    unit.children.forEach(function (el) {
+      var rect = el.getBoundingClientRect();
+      if (!rect.height) return;
+      top = Math.min(top, rect.top);
+      bottom = Math.max(bottom, rect.bottom);
+    });
+    return (top + bottom) / 2;
   }
   document.addEventListener('pointermove', function (e) {
     if (!drag || e.pointerId !== drag.id) return;
-    if (Math.abs(e.clientY - drag.y0) > 4) drag.moved = true;
-    if (!drag.moved) return;
+    if (!drag.moved && Math.abs(e.clientY - drag.y0) <= 4) return;
+    drag.moved = true;
+    drag.row.classList.add('helm-nav-dragging');
     e.preventDefault();
-    var s = drag.s, saved = load();
-    if (drag.kind === 'item') {
-      var others = s.list.filter(function (b) { return b !== drag.el; }), y = e.clientY, idx = 0;
-      others.forEach(function (b) { var r = b.getBoundingClientRect(); if (y > r.top + r.height / 2) idx++; });
-      others.splice(idx, 0, drag.el);
-      saved.fn = others.map(label); saved.blocks = s.blocks;
-      drag.s = apply(drag.a, saved); drag.pending = saved;
-    } else {
-      var f = [s.p.eyebrow].concat(s.list), pr = s.p.proj, rf = blockRect(f), rp = blockRect(pr), y2 = e.clientY;
-      var blocks;
-      if (drag.el === s.p.eyebrow) blocks = (y2 > rp.mid) ? ['P', 'F'] : ['F', 'P'];
-      else blocks = (y2 < rf.mid) ? ['P', 'F'] : ['F', 'P'];
-      saved.blocks = blocks; saved.fn = saved.fn || s.list.map(label);
-      drag.s = apply(drag.a, saved); drag.pending = saved;
-    }
+    var others = drag.keys.filter(function (key) { return key !== drag.key; });
+    var index = others.filter(function (key) { return e.clientY > midpoint(drag.layout.units.get(key)); }).length;
+    others.splice(index, 0, drag.key);
+    drag.keys = others;
+    place(drag.layout.units, others);
   }, true);
   function end(e) {
-    if (!drag || (e && e.pointerId !== drag.id)) return;
-    var moved = drag.moved;
-    drag.el.classList.remove('helm-nav-dragging');
-    if (drag.pending) { save(drag.pending); cloudPush(drag.pending); }
-    drag = null; suppressUntil = Date.now() + (moved ? 900 : 400); sched();
+    if (!drag || e.pointerId !== drag.id) return;
+    var finished = drag, session = sess();
+    drag = null;
+    finished.row.classList.remove('helm-nav-dragging');
+    if (finished.moved) {
+      suppressedRow = finished.row;
+      suppressUntil = Date.now() + 900;
+    }
+    if (e.type === 'pointerup' && finished.active === currentScope(session)) {
+      if (finished.keys.some(function (key, i) { return key !== finished.layout.keys[i]; })) {
+        var value = { v: 2, units: finished.keys };
+        finished.active.v2 = value;
+        finished.active.changed = true;
+        try { localStorage.setItem(finished.active.key, JSON.stringify(value)); } catch (err) {}
+        cloudPush(session, value);
+      } else if (!finished.moved && e.pointerType === 'touch') {
+        // The handle's touchstart cancels the browser's compatibility click.
+        finished.row.click();
+      }
+    }
+    sched();
   }
   document.addEventListener('pointerup', end, true);
   document.addEventListener('pointercancel', end, true);
   document.addEventListener('click', function (e) {
-    if (Date.now() >= suppressUntil) return;
-    var a = aside();
-    if ((a && a.contains(e.target)) || hit(e)) { e.preventDefault(); e.stopPropagation(); }
+    if (Date.now() < suppressUntil && suppressedRow.contains(e.target)) {
+      e.preventDefault();
+      e.stopPropagation();
+    }
   }, true);
 })();
