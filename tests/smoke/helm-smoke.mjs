@@ -159,6 +159,72 @@ async function test(name, fn) {
   catch (e) { results.push([name, 'FAIL']); console.log('FAIL', name, '\n', e.message); process.exitCode = 1; }
 }
 
+// Keep five configured columns empty to exercise the board's wider minimum size.
+const stage114PopulatedStatuses = ['todo', 'backlog', 'in_progress', 'blocked', 'in_review', 'done', 'cancelled', 'custom_1'];
+const stage114Statuses = [...stage114PopulatedStatuses, 'custom_2', 'custom_3', 'custom_4', 'custom_5', 'custom_6'];
+const stage114DisplayConfig = {
+  workspace_id: 'ws', projects: [{ id: 'p1', title: '測試專案' }],
+  statuses: stage114Statuses.map((key) => ({ key, name: key, category: { backlog: 'todo', cancelled: 'canceled' }[key] ?? key })),
+};
+const stage114Issues = stage114PopulatedStatuses.map((status, index) => ({
+  id: `stage114-${index + 1}`, number: index + 1, title: index ? `看板任務 ${index + 1}` : '測試任務',
+  status, priority: 'medium', labels: [], revision: 1, project_id: 'p1', created_at: '2026-12-01T00:00:00Z',
+}));
+
+for (const width of [1375, 390]) {
+  await test(`stage114 看板欄寬與欄距（${width}px）`, async () => {
+    const measurements = new Map();
+    for (const theme of ['native', 'tron', 'harbor', 'night', 'bridge', 'christmas']) {
+      const { page } = await open(width, {
+        height: 850, theme, locale: 'zh-TW', tourDone: true, hasTouch: width === 390,
+        displayConfig: stage114DisplayConfig, issues: stage114Issues,
+        clockTime: '2026-12-25T12:00:00Z',
+      });
+      try {
+        assert.equal(await page.locator('html').getAttribute('data-helm-theme'), theme);
+        await page.locator('.view-tabs').getByRole('button', { name: '任務看板' }).click();
+        const scroll = page.locator('.board-scroll');
+        await scroll.locator('.board-column:visible').first().waitFor();
+        const metrics = await scroll.evaluate((el) => {
+          const { left, right } = el.getBoundingClientRect();
+          const columns = [...el.querySelectorAll('.board-column')]
+            .map((column) => column.getBoundingClientRect())
+            .filter((rect) => rect.width > 0)
+            .sort((a, b) => a.x - b.x);
+          return {
+            display: getComputedStyle(el.querySelector('.board')).display,
+            widths: columns.map((rect) => rect.width),
+            pitches: columns.slice(1).map((rect, index) => rect.x - columns[index].x),
+            fullyVisible: columns.filter((rect) => rect.left >= left && rect.right <= right).length,
+            scrollWidth: el.scrollWidth,
+          };
+        });
+        console.log(`stage114 ${width}px ${theme} ${JSON.stringify(metrics)}`);
+        assert.equal(metrics.widths.length, stage114Issues.length, `${theme} populated columns`);
+        measurements.set(theme, metrics);
+      } finally { await page.close(); }
+    }
+    const native = measurements.get('native');
+    if (width === 1375) {
+      assert.ok(native.fullyVisible > 0, 'native has fully visible columns');
+      for (const [theme, metrics] of measurements) {
+        if (theme === 'native') continue;
+        assert.ok(metrics.widths.every((value) => value <= 301), `${theme} column widths: ${metrics.widths}`);
+        assert.ok(metrics.pitches.every((value) => value <= 325), `${theme} column pitches: ${metrics.pitches}`);
+        assert.equal(metrics.fullyVisible, native.fullyVisible, `${theme} fully visible columns`);
+      }
+    } else {
+      for (const [theme, metrics] of measurements) {
+        assert.equal(metrics.display, 'flex', `${theme} mobile layout`);
+        assert.ok(metrics.widths.every((value) => value === 300), `${theme} mobile widths`);
+        assert.ok(metrics.pitches.every((value) => value === 308), `${theme} mobile pitches`);
+        assert.equal(metrics.fullyVisible, 1, `${theme} mobile fully visible columns`);
+        assert.equal(metrics.scrollWidth, 2476, `${theme} mobile scroll width`);
+      }
+    }
+  });
+}
+
 for (const width of [1440, 390]) {
   await test(`載入主畫面 ${width}px`, async () => {
     const { page, errors } = await open(width);
