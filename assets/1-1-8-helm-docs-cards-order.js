@@ -46,7 +46,8 @@ var Qt=!0;function $t(){if(!Qt||!Ct)throw Error(`附件寫入尚未開放`);let 
 
 `)}`:e}var xp={type:`agent`,id:`codex-agent`,name:`Codex Agent`,avatarUrl:null};function Sp(e){return`${e.type}:${e.id}`}function Cp(e,t){return e===`codex-agent`?xp:e===`none`?{type:`user`,id:``,name:`未指派`,avatarUrl:null}:t}function wp(e,t){return e.type===`agent`?`codex-agent`:e.id===t.id?`current-user`:void 0}function Tp({tasks:e,draggedTaskId:t,draggedTaskHeight:n,isDropTarget:r}){let[i,a]=(0,f.useState)(),o=new Map(e.map((e,t)=>[e.id,t])),s=e.filter(e=>e.id!==t),c=new Map(s.map((e,t)=>[e.id,t])),l=t?o.get(t)??-1:-1,u=i?c.get(i)??s.length:s.length,d=r&&i!==void 0?u:-1,p=n+8;(0,f.useEffect)(()=>{(!r||!t)&&a(void 0)},[t,r]);function m(e,n){return Array.from(e.querySelectorAll(`[data-task-id]`)).filter(e=>e.dataset.taskId!==t).find(e=>n<e.getBoundingClientRect().top+e.offsetHeight/2)?.dataset.taskId??null}function h(){a(void 0)}function g(e){e.preventDefault(),e.dataTransfer.dropEffect=`move`,a(m(e.currentTarget,e.clientY))}function _(e){(!(e.relatedTarget instanceof Node)||!e.currentTarget.contains(e.relatedTarget))&&h()}function v(e){if(!t||e===t)return 0;let n=0,r=o.get(e)??-1,i=c.get(e)??-1;return l>=0&&r>l&&(n-=p),d>=0&&i>=d&&(n+=p),n}return{findDropBefore:m,clearDropPreview:h,updateDropPreview:g,leaveDropPreview:_,getTaskDragShift:v}}var Ep={zh:{language:`zh`,locale:`zh-TW`,text:e=>e},en:{language:`en`,locale:`en`,text:(e,t)=>t}},Dp={zh:{backlog:`待執行`,todo:`待規劃`,in_progress:`進行中`,in_review:`待驗收`,blocked:`遇到阻礙`,done:`已完成`,canceled:`已取消`,cancelled:`已取消`},en:{backlog:`Backlog`,todo:`To do`,in_progress:`In progress`,in_review:`In review`,blocked:`Blocked`,done:`Done`,canceled:`Canceled`}},Op={zh:{none:`無優先順序`,urgent:`緊急`,high:`高`,medium:`中`,low:`低`},en:{none:`No priority`,urgent:`Urgent`,high:`High`,medium:`Medium`,low:`Low`}},kp=(0,f.createContext)(`en`);function Ap(e){let t=e?.trim().replaceAll(`_`,`-`).toLowerCase()??``;return t===`zh`||t.startsWith(`zh-`)?`zh`:`en`}function jp(e){return Ep[e]}function Mp(e,t){return Dp[e][t]??zt(t)}
 const helmBoardDisplayLabels = {
-  Backlog: `待辦`, "In progress": `進行中`, Done: `已完成`,
+  Backlog: `待辦`, "To do": `待執行`, "In progress": `進行中`,
+  Blocked: `阻礙`, "In review": `驗收中`, Done: `已完成`,
   Dashboard: `儀表板`, "Issue board": `任務看板`, List: `清單`, Gantt: `甘特圖`,
 };
 function helmBoardDisplayLabel(label) {
@@ -54,7 +55,10 @@ function helmBoardDisplayLabel(label) {
 }
 function helmBoardStatusLabel(status, label) {
   if (status === `backlog` && (label === `Backlog` || label === `待執行`)) return helmBoardDisplayLabels.Backlog;
+  if (status === `todo` && label === `To do`) return helmBoardDisplayLabels["To do"];
   if (status === `in_progress` && label === `In progress`) return helmBoardDisplayLabels["In progress"];
+  if (status === `blocked` && label === `Blocked`) return helmBoardDisplayLabels.Blocked;
+  if (status === `in_review` && label === `In review`) return helmBoardDisplayLabels["In review"];
   if (status === `done` && label === `Done`) return helmBoardDisplayLabels.Done;
   return label;
 }
