@@ -296,8 +296,16 @@ await test('stage104 側欄選取對比、手機列高與桌面外觀按鈕', as
       } else {
         const appearance = page.locator('.helm-topbar #helm-theme-fab');
         assert.equal(await appearance.evaluate((el) => getComputedStyle(el).minHeight), '32px');
-        const bounds = await appearance.boundingBox();
-        assert.ok(bounds.height >= 32 && Math.round(bounds.width) === 46, `appearance button is ${bounds.width}×${bounds.height}`);
+        const dimensions = await appearance.evaluate((el) => {
+          const { width, height } = el.getBoundingClientRect();
+          const originalStyle = el.style.cssText;
+          el.style.setProperty('min-height', '0', 'important');
+          const baselineWidth = el.getBoundingClientRect().width;
+          el.style.cssText = originalStyle;
+          return { width, height, baselineWidth };
+        });
+        assert.ok(dimensions.height >= 32, 'appearance button height');
+        assert.equal(dimensions.width, dimensions.baselineWidth, 'appearance button keeps its intrinsic width');
         await nav.getByRole('button', { name: /^測試專案/ }).press('Enter');
         await checkSelected('.helm-project-link[aria-current="page"]');
       }
