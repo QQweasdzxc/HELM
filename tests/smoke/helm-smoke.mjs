@@ -539,17 +539,39 @@ await test('大副浮鈕：未登入隱藏、舵標誌風格船錨、點擊開�
     assert.equal(await chatTab.evaluate((tab) => getComputedStyle(tab).color), 'rgb(22, 139, 157)');
   } finally { await page.close(); }
 });
-await test('大副分頁：摘要預設、對話僅占位、切換無網路請求（390px）', async () => {
+await test('大副分頁：摘要招呼語時段、對話僅占位、開啟與切換無網路請求（390px）', async () => {
   const { page, errors } = await open(390);
   try {
     const fab = page.locator('#helm-ai-summary-btn');
     await page.waitForLoadState('networkidle');
-    await fab.click();
-    await page.getByText('大副', { exact: true }).waitFor();
+    const requests = [];
+    page.on('request', (request) => requests.push(request.url()));
+    const close = page.locator('[data-ai-close]');
+    const greeting = page.locator('#helm-ai-greeting[data-ai-greeting]');
+    const summary = page.locator('[data-ai-pane="summary"]');
+    for (const [hour, minute, expected] of [
+      [4, 59, '晚安，艦長'],
+      [5, 0, '早安，艦長'],
+      [10, 59, '早安，艦長'],
+      [11, 0, '午安，艦長'],
+      [16, 59, '午安，艦長'],
+      [17, 0, '晚安，艦長'],
+    ]) {
+      if (await close.isVisible()) await close.click();
+      const localTime = await page.evaluate(([h, m]) => new Date(2026, 11, 7, h, m).getTime(), [hour, minute]);
+      await page.clock.setFixedTime(localTime);
+      await fab.click();
+      assert.deepEqual(await greeting.allTextContents(), [expected], `local time ${hour}:${String(minute).padStart(2, '0')}`);
+      assert.ok(await greeting.isVisible());
+    }
+    assert.equal(await summary.locator(':scope > :first-child').getAttribute('id'), 'helm-ai-greeting');
+    assert.deepEqual(await greeting.evaluate((element) => {
+      const { fontSize, color, marginBottom } = getComputedStyle(element);
+      return [fontSize, color, marginBottom];
+    }), ['13px', 'rgb(93, 93, 95)', '10px']);
     const tabBar = page.getByRole('tablist', { name: '大副', exact: true });
     const tabs = tabBar.getByRole('tab');
     const [summaryTab, chatTab] = [tabs.nth(0), tabs.nth(1)];
-    const summary = page.locator('[data-ai-pane="summary"]');
     const chat = page.locator('[data-ai-pane="chat"]');
     const generate = summary.getByRole('button', { name: '產生摘要', exact: true });
 
@@ -559,6 +581,10 @@ await test('大副分頁：摘要預設、對話僅占位、切換無網路請�
     assert.ok(await generate.isVisible());
     assert.ok(await chat.isHidden());
     assert.ok(await tabBar.evaluate((bar) => bar.scrollWidth <= bar.clientWidth));
+    assert.ok(await tabBar.evaluate((bar) => {
+      const { left, top, right, bottom } = bar.parentElement.getBoundingClientRect();
+      return left >= 0 && top >= 0 && right <= innerWidth && bottom <= innerHeight;
+    }), 'panel fits inside the viewport');
     for (const tab of await tabs.all()) {
       assert.ok((await tab.boundingBox()).height >= 44);
     }
@@ -570,9 +596,6 @@ await test('大副分頁：摘要預設、對話僅占位、切換無網路請�
     // Preserve an unsaved value to detect a reset when the summary returns.
     const key = summary.locator('[data-ai-key]');
     await key.fill('unsaved-test-value');
-    const requests = [];
-    page.on('request', (request) => requests.push(request.url()));
-    const requestCount = requests.length;
 
     await chatTab.click();
     assert.equal(await chatTab.getAttribute('aria-selected'), 'true');
@@ -581,6 +604,7 @@ await test('大副分頁：摘要預設、對話僅占位、切換無網路請�
     assert.equal(await chat.innerText(), '即將開放');
     assert.equal(await chat.locator('input, textarea, button').count(), 0);
     assert.ok(await summary.isHidden());
+    assert.ok(await greeting.isHidden());
 
     await summaryTab.click();
     assert.equal(await summaryTab.getAttribute('aria-selected'), 'true');
@@ -595,13 +619,13 @@ await test('大副分頁：摘要預設、對話僅占位、切換無網路請�
     assert.equal(await summaryTab.getAttribute('aria-selected'), 'true');
     assert.ok(await summaryTab.evaluate((tab) => tab === document.activeElement));
     await page.waitForLoadState('networkidle');
-    assert.equal(requests.length, requestCount, requests.join('\n'));
 
     await chatTab.click();
-    await page.locator('[data-ai-close]').click();
+    await close.click();
     await fab.click();
     assert.equal(await summaryTab.getAttribute('aria-selected'), 'true');
     assert.ok(await generate.isVisible());
+    assert.deepEqual(requests, []);
     assert.deepEqual(errors, []);
   } finally { await page.close(); }
 });
