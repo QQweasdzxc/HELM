@@ -460,6 +460,16 @@ await test('stage103 看板欄位對比、桌面字級與工具按鈕', async ()
       });
       assert.match(fade[0], /linear-gradient/);
       assert.deepEqual(fade.slice(1), ['24px 100%', 'none']);
+
+      const board = page.locator('.board-scroll');
+      const top = await board.evaluate((el) => el.getBoundingClientRect().top);
+      await page.locator('.toolbar-tools .other-tasks-trigger').click();
+      const openLayout = page.locator('.issue-board-layout.has-other-tasks');
+      await openLayout.waitFor();
+      assert.equal(await board.evaluate((el) => el.getBoundingClientRect().top), top,
+        'opening Other issues keeps the board in place');
+      assert.equal(await openLayout.evaluate((el) => getComputedStyle(el, '::after').content), 'none',
+        'opening Other issues hides the edge fade');
     } finally { await page.close(); }
   }
 });
