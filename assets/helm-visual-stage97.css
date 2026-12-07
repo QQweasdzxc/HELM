@@ -412,3 +412,102 @@
     opacity: 0;
   }
 }
+
+/* stage106 voyage review */
+#helm-invest-overlay :is(.hi-close, [data-sz-add], [data-sz-card-add], [data-wl-new-list], [data-f="reload"]) {
+  min-height: 32px;
+}
+
+#helm-invest-overlay [data-hi-tab] {
+  min-height: 36px;
+}
+
+#helm-invest-overlay small.hi-dim {
+  font-size: 12px;
+}
+
+#helm-invest-overlay button:focus-visible {
+  outline: 2px solid #168b9d;
+  outline-offset: 2px;
+}
+
+body #helm-invest-overlay .hi-block small {
+  opacity: 1;
+}
+
+body #helm-invest-overlay [data-hi-tcamt] {
+  background: #fff;
+  border: 1px solid #e1e1e1;
+  border-radius: 12px;
+  color: #1b1b1b;
+}
+
+/* Override the task amount panel's inline colors. */
+#helm-invest-overlay [data-hi-tcamt] > div:first-child > div,
+#helm-invest-overlay [data-hi-tcamt] > div:has(> table),
+#helm-invest-overlay [data-hi-tcamt] :is(input:not([type="checkbox"]), select, button) {
+  background: #fff !important;
+  border: 1px solid #e1e1e1 !important;
+}
+
+html body #helm-invest-overlay [data-hi-tcamt] :is(
+  input:not([type="checkbox"]), select, label, button, thead tr, tbody td
+) {
+  color: #1b1b1b !important;
+}
+
+#helm-invest-overlay [data-hi-tcamt] :is(input:not([type="checkbox"]), select, button) {
+  border-color: #767676 !important;
+}
+
+#helm-invest-overlay [data-hi-tcamt] input::placeholder {
+  color: #555;
+  opacity: 1;
+}
+
+#helm-invest-overlay [data-hi-tcamt] input[type="checkbox"] {
+  accent-color: #0f6877;
+}
+
+#helm-invest-overlay [data-hi-tcamt] tbody td > div,
+#helm-invest-overlay [data-hi-tcamt] > div:first-child > div > div:first-child {
+  color: #555 !important;
+}
+
+#helm-invest-overlay [data-hi-tcamt] tbody tr {
+  border-top-color: #e1e1e1 !important;
+}
+
+#helm-invest-overlay [data-hi-tcamt] > div:first-child > div:nth-child(1) > div:last-child {
+  color: #0f6877 !important;
+}
+
+#helm-invest-overlay [data-hi-tcamt] [data-f="msg"],
+#helm-invest-overlay [data-hi-tcamt] > div:first-child > div:nth-child(2) > div:last-child {
+  color: #b45309 !important;
+}
+
+#helm-invest-overlay [data-hi-tcamt] > div:first-child > div:nth-child(3) > div:last-child {
+  color: #8a5a00 !important;
+}
+
+@media (max-width: 820px) {
+  #helm-invest-overlay :is(.hi-close, [data-hi-tab], [data-sz-add], [data-sz-card-add], [data-wl-new-list], [data-f="reload"]) {
+    min-height: 44px;
+  }
+
+  #helm-invest-overlay .hi-block em {
+    box-sizing: border-box;
+    min-height: 44px;
+    padding-block: 12px;
+  }
+
+  #helm-invest-overlay [data-hi-main]:has(> .sz-toolbar) > .hi-table-wrap td {
+    height: auto;
+    padding-block: 12px 10px;
+  }
+
+  #helm-invest-overlay [data-hi-main]:has(> .sz-toolbar) > .hi-table-wrap td:is(:nth-child(2), :nth-child(3), .sz-acts) {
+    white-space: nowrap;
+  }
+}

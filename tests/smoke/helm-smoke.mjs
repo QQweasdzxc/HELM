@@ -1013,6 +1013,66 @@ await test('看板金額標章：讀取失敗後重新掛載會重試', async ()
     assert.deepEqual(errors, []);
   } finally { await page.close(); }
 });
+await test('stage106 金銀島按鈕尺寸、表格文字與手機版寬度', async () => {
+  for (const width of [390, 1440]) {
+    const { page, errors } = await open(width);
+    const buttonMin = width === 390 ? 44 : 32;
+    try {
+      await openNav(page, /金銀島/);
+      const overlay = page.locator('#helm-invest-overlay');
+      async function checkMinimum(selector, property, minimum) {
+        const elements = overlay.locator(selector);
+        await elements.first().waitFor();
+        const values = await elements.evaluateAll((nodes, prop) =>
+          nodes.map((node) => parseFloat(getComputedStyle(node)[prop])), property);
+        assert.ok(values.every((value) => value >= minimum), `${width}px ${selector} ${property}: ${values}`);
+      }
+      async function checkPageWidth() {
+        if (width === 390) {
+          const [scrollWidth, innerWidth] = await page.evaluate(() =>
+            [document.documentElement.scrollWidth, window.innerWidth]);
+          assert.equal(scrollWidth, innerWidth);
+          assert.equal(innerWidth, width);
+        }
+      }
+
+      await checkMinimum('.hi-head button', 'minHeight', buttonMin);
+      await checkMinimum('[data-hi-tab]', 'minHeight', width === 390 ? 44 : 36);
+      await checkMinimum('.hi-block small', 'fontSize', 12);
+      if (width === 390) await checkMinimum('.hi-block em', 'minHeight', 44);
+
+      const firstTab = overlay.locator('[data-hi-tab="dash"]');
+      await page.keyboard.press('Tab');
+      await firstTab.focus();
+      assert.deepEqual(await firstTab.evaluate((tab) => {
+        const style = getComputedStyle(tab);
+        return [style.outlineWidth, style.outlineStyle, style.outlineColor, style.outlineOffset];
+      }), ['2px', 'solid', 'rgb(22, 139, 157)', '2px']);
+
+      await overlay.locator('[data-hi-tab="overview"]').click();
+      await checkMinimum('small.hi-dim', 'fontSize', 12);
+      await checkPageWidth();
+
+      await overlay.locator('[data-hi-tab="subs"]').click();
+      await checkMinimum('[data-sz-add], [data-sz-card-add]', 'minHeight', buttonMin);
+      await checkMinimum('.hi-table small.hi-dim', 'fontSize', 12);
+      if (width === 390) {
+        const row = overlay.locator('.hi-table tbody tr').first();
+        assert.ok((await row.boundingBox()).height <= 80, 'subscription actions fit a compact row');
+      }
+      await checkPageWidth();
+
+      await overlay.locator('[data-hi-tab="watch"]').click();
+      await checkMinimum('[data-wl-new-list]', 'minHeight', buttonMin);
+      await checkPageWidth();
+
+      await overlay.locator('[data-hi-tab="recv"]').click();
+      await checkMinimum('[data-hi-tcamt] [data-f="reload"]', 'minHeight', buttonMin);
+      await checkPageWidth();
+      assert.deepEqual(errors, []);
+    } finally { await page.close(); }
+  }
+});
 await test('金銀島總覽：三色塊著陸並可進入對應區塊', async () => {
   const { page, errors } = await open(1440);
   try {
