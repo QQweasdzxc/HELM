@@ -1,0 +1,6 @@
+name: HELM CodeQL config
+# src/readable/helm-bundle.js is a readable copy of the shipped bundle.
+# No page loads it, so it is not scanned. The same code still ships in
+# assets/1-1-8-helm-docs-cards-order.js (minified), which is also not scanned.
+paths-ignore:
+  - src/readable
