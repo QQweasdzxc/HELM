@@ -253,6 +253,17 @@ await test('stage104 側欄選取對比、手機列高與桌面外觀按鈕', as
         if (!(await nav.isVisible())) await page.locator('.tf-nav-toggle').click();
       };
       const checkSelected = async (selector) => {
+        await page.waitForFunction(async (selectedSelector) => {
+          const row = document.querySelector(selectedSelector);
+          if (!row) return false;
+
+          const background = getComputedStyle(row).backgroundColor;
+          if (background === 'transparent' || /^rgba\(.*,\s*0\)$/.test(background)) return false;
+
+          await new Promise((resolve) => setTimeout(resolve, 100));
+          return row.matches(selectedSelector) && getComputedStyle(row).backgroundColor === background;
+        }, `aside.tf-nav ${selector}`, { timeout: 3000, polling: 100 });
+
         const { ink, tint, base } = await nav.locator(selector).evaluate((el) => ({
           ink: getComputedStyle(el).color,
           tint: getComputedStyle(el).backgroundColor,
@@ -409,6 +420,29 @@ await test('stage97 手機蓋版標題與廠商卡片（390px）', async () => {
     await page.locator('[data-hv-q]').fill('測試公司');
     assert.deepEqual(await labels(), withPhone.map((label) => ['block', label]), 'labels survive filtering');
     assert.ok(await page.locator('.hv-table-wrap').evaluate((el) => el.scrollWidth <= el.clientWidth));
+  } finally { await page.close(); }
+});
+
+await test('stage105 手機側欄抽屜不被浮動按鈕遮住（390px）', async () => {
+  const { page } = await open(390);
+  try {
+    const controls = [page.locator('#helm-theme-fab'), page.locator('.helm-deco82')];
+    const toggle = page.locator('.tf-nav-toggle');
+    await toggle.click({ trial: true });
+    assert.equal(await toggle.getAttribute('aria-expanded'), 'false');
+    for (const control of controls) await control.waitFor({ state: 'visible' });
+
+    await toggle.click();
+    const lastRow = page.locator('.tf-nav').getByRole('button', { name: /捷徑/ });
+    await lastRow.scrollIntoViewIfNeeded();
+    assert.ok(await lastRow.evaluate((row) => {
+      const { left, top, width, height } = row.getBoundingClientRect();
+      return Boolean(document.elementFromPoint(left + width / 2, top + height / 2)?.closest('.tf-nav'));
+    }), 'the drawer receives taps at the center of the shortcuts row');
+    for (const control of controls) assert.equal(await control.isVisible(), false);
+
+    await lastRow.click();
+    await page.locator('.helm-shortcuts-panel').waitFor();
   } finally { await page.close(); }
 });
 
