@@ -84,6 +84,10 @@
     if (overlay) { overlay.remove(); overlay = null; }
     overlay = document.createElement('div');
     overlay.style.cssText = 'position:fixed;inset:0;z-index:9999;background:rgba(27,27,27,.35);display:flex;align-items:center;justify-content:center;padding:16px;';
+    var hour = new Date().getHours();
+    var greeting = '晚安，艦長';
+    if (hour >= 5 && hour < 11) greeting = '早安，艦長';
+    if (hour >= 11 && hour < 17) greeting = '午安，艦長';
     var tabStyle = 'min-height:44px;padding:0 12px;background:#fff;border:0;border-bottom:2px solid transparent;font:inherit;cursor:pointer;';
     overlay.innerHTML =
       '<div style="width:min(640px,96vw);max-height:88vh;overflow:auto;background:#fff;border:1px solid #e1e1e1;border-radius:16px;padding:20px 22px;color:#1b1b1b;font-family:inherit;box-shadow:0 8px 32px rgba(0,0,0,.14);">' +
@@ -96,6 +100,7 @@
           '<button type="button" id="helm-ai-tab-chat" role="tab" aria-selected="false" aria-controls="helm-ai-pane-chat" tabindex="-1" style="' + tabStyle + 'color:#5d5d5f;">對話</button>' +
         '</div>' +
         '<div data-ai-pane="summary" id="helm-ai-pane-summary" role="tabpanel" aria-labelledby="helm-ai-tab-summary">' +
+          '<div id="helm-ai-greeting" data-ai-greeting style="font-size:13px;color:#5d5d5f;margin-bottom:10px;">' + greeting + '</div>' +
           '<div data-ai-keyrow style="margin-bottom:10px;">' +
             '<input data-ai-key type="password" placeholder="貼上 Gemini API key(只存在這台裝置)" style="width:70%;background:#fff;border:1px solid #e1e1e1;color:#1b1b1b;border-radius:8px;padding:6px 10px;" /> ' +
             '<button data-ai-savekey style="background:rgba(22,139,157,.1);border:none;color:#168b9d;border-radius:8px;padding:6px 12px;cursor:pointer;">儲存 key</button>' +
