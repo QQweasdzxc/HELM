@@ -143,7 +143,7 @@
     var colOpts = COLS.map(function(c){ return '<label class="hv-col-opt"><input type="checkbox" data-hv-col="'+c.key+'"'+(c.on?' checked':'')+(c.fixed?' disabled':'')+'> '+esc(c.label)+(c.fixed?'（固定）':'')+'</label>'; }).join('');
     var head = visCols.map(function(c){ return '<th>'+esc(c.label)+'</th>'; }).join('') + '<th>操作</th>';
     var body = list.map(function(r){
-      return '<tr>' + visCols.map(function(c){ var v=String(r[c.key]==null?'':r[c.key]).trim()||'—'; return '<td><span class="hv-cell" title="'+esc(v)+'">'+esc(v)+'</span></td>'; }).join('') + '<td><button type="button" class="hv-edit" data-hv-edit="'+esc(r.rowNumber)+'">編輯</button></td></tr>';
+      return '<tr>' + visCols.map(function(c){ var v=String(r[c.key]==null?'':r[c.key]).trim()||'—'; return '<td data-label="'+esc(c.label)+'"><span class="hv-cell" title="'+esc(v)+'">'+esc(v)+'</span></td>'; }).join('') + '<td data-label="操作"><button type="button" class="hv-edit" data-hv-edit="'+esc(r.rowNumber)+'">編輯</button></td></tr>';
     }).join('');
     root.querySelector('[data-hv-main]').innerHTML =
       '<div class="hv-filters">'+
@@ -182,7 +182,7 @@
     var visCols = COLS.filter(function(c){ return c.on || c.fixed; });
     root.querySelector('.hv-table thead tr').innerHTML = visCols.map(function(c){ return '<th>'+esc(c.label)+'</th>'; }).join('') + '<th>操作</th>';
     root.querySelector('.hv-table tbody').innerHTML = list.map(function(r){
-      return '<tr>' + visCols.map(function(c){ var v=String(r[c.key]==null?'':r[c.key]).trim()||'—'; return '<td><span class="hv-cell" title="'+esc(v)+'">'+esc(v)+'</span></td>'; }).join('') + '<td><button type="button" class="hv-edit" data-hv-edit="'+esc(r.rowNumber)+'">編輯</button></td></tr>';
+      return '<tr>' + visCols.map(function(c){ var v=String(r[c.key]==null?'':r[c.key]).trim()||'—'; return '<td data-label="'+esc(c.label)+'"><span class="hv-cell" title="'+esc(v)+'">'+esc(v)+'</span></td>'; }).join('') + '<td data-label="操作"><button type="button" class="hv-edit" data-hv-edit="'+esc(r.rowNumber)+'">編輯</button></td></tr>';
     }).join('');
     root.querySelector('[data-hv-count]').textContent = list.length + ' 筆資料';
   }
