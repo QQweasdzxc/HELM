@@ -289,3 +289,87 @@
     white-space: normal;
   }
 }
+
+/* stage103 board review */
+.app-shell:not(.embedded) .workspace:has(.view-tabs > .view-tab:nth-child(4):last-child) {
+  .issue-board-layout > .board-scroll .board-column.status-backlog {
+    --board-heading-color: #5d5d5f;
+  }
+  .issue-board-layout > .board-scroll .board-column.status-todo {
+    --board-heading-color: #7138bb;
+  }
+  .issue-board-layout > .board-scroll .board-column.status-in_progress {
+    --board-heading-color: #0b6b3a;
+  }
+  .issue-board-layout > .board-scroll .board-column.status-blocked {
+    --board-heading-color: #ad282f;
+  }
+  .issue-board-layout > .board-scroll .board-column.status-in_review {
+    --board-heading-color: #2459ae;
+  }
+  .issue-board-layout > .board-scroll .board-column.status-done {
+    --board-heading-color: #4650b5;
+  }
+}
+
+:root:not([data-theme="dark"]) .app-shell:not(.embedded) .issue-board-layout > .board-scroll .column-heading h2 {
+  color: var(--board-heading-color, inherit);
+}
+
+:root[data-theme="dark"] .app-shell:not(.embedded) .workspace:has(.view-tabs > .view-tab:nth-child(4):last-child)
+  .issue-board-layout > .board-scroll .status-done .column-heading h2 {
+  color: #919af0;
+}
+
+@media (max-width: 768px) {
+  .app-shell:not(.embedded) .workspace:has(.issue-board-layout):has(.view-tabs > .view-tab:nth-child(4):last-child) {
+    .header-project-button,
+    .board-toolbar .view-tabs .view-tab {
+      min-height: 44px !important;
+    }
+    .board-toolbar .view-tabs {
+      height: auto;
+      min-height: 46px;
+      mask-image: none;
+    }
+    .board-toolbar .view-tabs .view-tab {
+      white-space: nowrap !important;
+    }
+    .issue-board-layout::after {
+      content: none;
+    }
+  }
+}
+
+@media (min-width: 641px) and (max-width: 768px) {
+  .app-shell:not(.embedded) .workspace:has(.issue-board-layout):has(.view-tabs > .view-tab:nth-child(4):last-child)
+    .board-toolbar {
+    min-height: 46px !important;
+  }
+}
+
+@media (min-width: 769px) {
+  .app-shell:not(.embedded) .workspace:has(.issue-board-layout):has(.view-tabs > .view-tab:nth-child(4):last-child) {
+    .board-toolbar .view-tabs .view-tab,
+    .board-scroll .task-card .task-identifier {
+      font-size: 12px;
+    }
+    .board-toolbar .toolbar-tools :is(.task-filter-trigger, .other-tasks-trigger, .helm-sortbtn81) {
+      min-width: 32px !important;
+      min-height: 32px !important;
+    }
+
+    /* Overlay the scrollport's grid area and leave the scrollbar exposed. */
+    .issue-board-layout:not(.has-other-tasks):has(> .board-scroll)::after {
+      content: "";
+      grid-area: 1 / 1 / 2 / span var(--main-column-count, 3);
+      justify-self: start;
+      z-index: 5;
+      width: 100%;
+      max-width: var(--main-board-max-width, 1248px);
+      margin-bottom: 12px;
+      background: linear-gradient(to right, transparent, var(--bg, #fcfcfd)) right / 24px 100% no-repeat;
+      pointer-events: none;
+    }
+  }
+}
