@@ -764,26 +764,58 @@
     return function(){ window.removeEventListener('resize', apply); if (ro) ro.disconnect(); };
   }
 
-  function mountInvest(root){
-    var main = document.querySelector('main.workspace');
-    var shell = main && main.parentElement;
-    if (!shell || !shell.matches('.app-shell')) {
+  function mountInvest(root, closeAll){
+    var workspaceSelector = '.app-shell > main.workspace';
+    var workspace = document.querySelector(workspaceSelector);
+    if (!workspace) {
       document.body.appendChild(root);
       return dockInvest(root);
     }
 
     var openAttr = 'data-helm-invest-open';
-    function restoreMount(){
-      var workspace = shell.querySelector(':scope > main.workspace');
-      if (workspace && workspace.nextElementSibling !== root) workspace.after(root);
-      if (!shell.hasAttribute(openAttr)) shell.setAttribute(openAttr, '');
+    var content = root.querySelector('[data-hi-main]');
+    var scrollTop = 0;
+    var scrollLeft = 0;
+    function rememberScroll(){
+      scrollTop = content.scrollTop;
+      scrollLeft = content.scrollLeft;
     }
-    restoreMount();
-    var observer = new MutationObserver(restoreMount);
-    observer.observe(shell, { childList: true, attributes: true, attributeFilter: [openAttr] });
+    content.addEventListener('scroll', rememberScroll);
+
+    var shell;
+    var frame = null;
+    function mount(main){
+      var currentShell = main.parentElement;
+      if (shell && shell !== currentShell) shell.removeAttribute(openAttr);
+      shell = currentShell;
+      var needsMount = main.nextElementSibling !== root;
+      if (needsMount) {
+        if (root.isConnected) rememberScroll();
+        main.after(root);
+      }
+      if (!shell.hasAttribute(openAttr)) shell.setAttribute(openAttr, '');
+      if (needsMount) content.scrollTo(scrollLeft, scrollTop);
+    }
+    mount(workspace);
+
+    var observer = new MutationObserver(function(){
+      if (frame !== null) return;
+      frame = requestAnimationFrame(function(){
+        frame = null;
+        var main = document.querySelector(workspaceSelector);
+        if (main) mount(main);
+        else if (!root.isConnected) closeAll();
+      });
+    });
+    observer.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: [openAttr] });
     return function(){
       observer.disconnect();
+      content.removeEventListener('scroll', rememberScroll);
+      if (frame !== null) cancelAnimationFrame(frame);
       shell.removeAttribute(openAttr);
+      document.querySelectorAll('.app-shell[' + openAttr + ']').forEach(function(currentShell){
+        currentShell.removeAttribute(openAttr);
+      });
     };
   }
 
@@ -844,20 +876,20 @@
   }
 
   var closeInvest = null;
+  var investRoot = null;
   window.__helmInvestOpen = function (tab) {
     ensureStyle();
     closeDrawer();
-    if (closeInvest && tab !== 'recv') return;
+    if (closeInvest && investRoot.isConnected && tab !== 'recv') return;
     if (closeInvest) closeInvest();
     var investButton = Array.prototype.find.call(document.querySelectorAll('aside.tf-nav button'), function(button){
       return button.textContent.trim() === '◈　金銀島';
     });
     if (investButton) investButton.setAttribute('data-helm-invest-current', '');
-    var root = document.createElement('div');
+    var root = investRoot = document.createElement('div');
     root.id = 'helm-invest-overlay';
     root.tabIndex = -1;
     root.innerHTML = '<div class="hi-head"><h2>金銀島 · 投資與應收</h2><span class="hi-status" data-hi-status></span></div><div class="hi-tabs"><button type="button" data-hi-tab="dash" class="on">總覽</button><button type="button" data-hi-tab="overview">投資總覽</button><button type="button" data-hi-tab="recv">應收</button><button type="button" data-hi-tab="subs">訂閱與現額</button><button type="button" data-hi-tab="watch">關注</button></div><div data-hi-main></div>';
-    var unmount = mountInvest(root);
     var closeOnNav = function(e){
       var button = e.target.closest && e.target.closest('aside.tf-nav button');
       if (button && button !== investButton) closeAll();
@@ -868,7 +900,9 @@
       if (investButton) investButton.removeAttribute('data-helm-invest-current');
       root.remove();
       closeInvest = null;
+      investRoot = null;
     };
+    var unmount = mountInvest(root, closeAll);
     document.addEventListener('click', closeOnNav, true);
     root.addEventListener('keydown', function(e){ if (e.key === 'Escape') closeAll(); });
     root.focus({ preventScroll: true });

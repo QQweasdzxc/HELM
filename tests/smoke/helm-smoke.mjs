@@ -2619,6 +2619,93 @@ await test('stage119 金銀島內建頁復原、捲動與切換', async () => {
   }
 });
 
+await test('stage119 金銀島在主工作區重掛後保留應收輸入與捲動', async () => {
+  const taskAmounts = [{ id: 'i1', number: 1, title: '測試任務', amount: 5000, amount_kind: '應收' }];
+  const { page, errors } = await open(1375, { height: 550, taskAmounts, tourDone: true });
+  const main = page.locator('main.workspace');
+  const root = page.locator('#helm-invest-overlay');
+  const remountWorkspace = () => page.evaluate(() => {
+    const shell = document.querySelector('.app-shell');
+    const next = shell.cloneNode(false);
+    // Point React's host node references at the replacement so navigation can update it.
+    for (const key of Object.keys(shell)) {
+      if (key.startsWith('__reactFiber$')) {
+        const fiber = shell[key];
+        fiber.stateNode = next;
+        if (fiber.alternate) fiber.alternate.stateNode = next;
+        next[key] = fiber;
+      } else if (key.startsWith('__reactProps$')) {
+        next[key] = shell[key];
+      }
+    }
+    next.removeAttribute('data-helm-invest-open');
+    next.setAttribute('data-smoke-remounted', '');
+    // Only move the app's children. The old shell takes the investment page with it.
+    for (const child of Array.from(shell.childNodes)) {
+      if (child.id !== 'helm-invest-overlay') next.append(child);
+    }
+    shell.replaceWith(next);
+  });
+  try {
+    await openNav(page, /金銀島/);
+    await root.getByRole('button', { name: '應收', exact: true }).click();
+    const amount = root.locator('[data-hi-tcamt] input[data-f=amount]').first();
+    await amount.fill('6789');
+    const original = await root.elementHandle();
+    const scrollTop = await original.evaluate(async (el) => {
+      const content = el.querySelector('[data-hi-main]');
+      const spacer = document.createElement('div');
+      spacer.style.height = '1200px';
+      content.appendChild(spacer);
+      await new Promise((resolve) => {
+        content.addEventListener('scroll', resolve, { once: true });
+        content.scrollTop = 200;
+      });
+      return content.scrollTop;
+    });
+    assert.equal(scrollTop, 200);
+
+    await remountWorkspace();
+    await page.locator('.app-shell[data-smoke-remounted] > main.workspace + #helm-invest-overlay').waitFor();
+    await main.waitFor({ state: 'hidden' });
+    assert.ok(await original.evaluate((el) => el.isConnected));
+    assert.equal(await root.locator('[data-hi-tab].on').getAttribute('data-hi-tab'), 'recv');
+    assert.equal(await amount.inputValue(), '6789');
+    assert.equal(await root.locator('[data-hi-main]').evaluate((el) => el.scrollTop), scrollTop);
+
+    await openNav(page, /全部任務/);
+    await root.waitFor({ state: 'detached' });
+    await main.locator('.board .task-card').first().waitFor();
+
+    await remountWorkspace();
+    await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    assert.equal(await root.count(), 0);
+    assert.equal(await page.locator('[data-helm-invest-open]').count(), 0);
+    assert.ok(await main.isVisible());
+
+    await openNav(page, /金銀島/);
+    await root.locator('.hi-dash').waitFor();
+    await main.waitFor({ state: 'hidden' });
+
+    // If both nodes disappear with no replacement, clear the open state.
+    await main.evaluate(async (el) => {
+      const shell = el.parentElement;
+      el.remove();
+      shell.querySelector('#helm-invest-overlay').remove();
+      await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      shell.prepend(el);
+    });
+    await main.waitFor();
+    assert.equal(await root.count(), 0);
+    assert.equal(await page.locator('.app-shell[data-helm-invest-open]').count(), 0);
+
+    await openNav(page, /金銀島/);
+    await root.locator('.hi-dash').waitFor();
+    await main.waitFor({ state: 'hidden' });
+    assert.deepEqual(errors, []);
+  } finally { await page.close(); }
+});
+
 await test('金銀島應收分頁：既有登記唯讀，任務卡金額可編輯', async () => {
   const log = [];
   const taskAmounts = [{ id: 'i1', number: 1, title: '測試任務', status: 'todo', project_title: '測試專案', amount: 5000, amount_kind: '代墊' }];
