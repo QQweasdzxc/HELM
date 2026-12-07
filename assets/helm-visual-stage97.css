@@ -94,8 +94,9 @@
     font-size: 14px;
   }
   .app-shell:not(.embedded) :is(.task-identifier, .project-chip, .task-property-trigger,
-    .task-property-trigger-label, .task-card-description, .task-card-created-at, .column-count, .view-tabs .view-tab, .workspace-kicker,
+    .task-property-trigger-label, .column-count, .view-tabs .view-tab, .workspace-kicker,
     .helm-mobtab82, .helm-filterbar82),
+  .app-shell:not(.embedded) .board :is(.column-heading h2, .task-card-description, .task-card-created-at),
   body #helm-invest-overlay .hi-card span,
   .tf-nav .helm-nav-settings,
   .hw-page :is(.hw-week small, .hw-week-month, .hw-heading p),
@@ -151,37 +152,37 @@
   }
 
   .app-shell:not(.embedded) .board-toolbar {
-    flex: 0 0 auto;
+    flex: 0 0 auto !important;
     flex-direction: column;
     align-items: stretch;
-    height: auto;
-    gap: 4px;
-    padding-block: 4px;
-    overflow: visible;
+    height: auto !important;
+    gap: 4px !important;
+    padding-block: 4px !important;
+    overflow: visible !important;
   }
   .app-shell:not(.embedded) .board-toolbar .toolbar-tools {
-    justify-content: flex-end;
+    justify-content: flex-end !important;
   }
   .app-shell:not(.embedded) .board-toolbar .view-tabs {
-    display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    display: grid !important;
+    grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
     height: auto;
   }
   .app-shell:not(.embedded) .board-toolbar .view-tabs:has(.view-tab:nth-child(5)) {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
   }
-  .app-shell:not(.embedded) .board-toolbar .view-tab {
+  .app-shell:not(.embedded) .board-toolbar .view-tabs .view-tab {
     min-width: 0;
-    padding-inline: 4px;
-    white-space: normal;
-    text-align: center;
+    padding: 4px !important;
+    white-space: normal !important;
+    text-align: center !important;
   }
   .app-shell:not(.embedded) :is(.header-actions, .toolbar-tools) :is(
     .project-automation-trigger, .header-create-button, .task-filter-trigger, .helm-sortbtn81),
   #helm-shortcuts-overlay .helm-shortcuts-head button,
   .hw-page .hw-week > :is([aria-label="上一週"], [aria-label="下一週"]) {
-    min-height: 44px;
-    min-width: 44px;
+    min-height: 44px !important;
+    min-width: 44px !important;
   }
   .hw-page .hw-week {
     grid-template-columns: 44px repeat(7, minmax(0, 1fr)) 44px;
