@@ -37,8 +37,8 @@
       if (waits[i]) await sleep(waits[i]);
       netErr = false;
       try {
-        r = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + MODEL + ':generateContent?key=' + encodeURIComponent(key), {
-          method:'POST', headers:{'Content-Type':'application/json'},
+        r = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + MODEL + ':generateContent', {
+          method:'POST', headers:{'Content-Type':'application/json', 'x-goog-api-key': key},
           body: JSON.stringify({contents:[{parts:[{text:prompt}]}]})
         });
         j = await r.json().catch(function(){ return null; });

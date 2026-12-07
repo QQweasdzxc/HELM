@@ -723,6 +723,43 @@ await test('大副分頁：摘要招呼語時段、對話僅占位、開啟與�
     assert.deepEqual(errors, []);
   } finally { await page.close(); }
 });
+await test('Gemini 摘要將 API key 放在請求標頭', async () => {
+  const { page } = await open(1440);
+  const key = 'smoke-only-gemini-key';
+  const summary = '測試 Gemini 摘要';
+  try {
+    await page.evaluate(({ key, summary }) => {
+      localStorage.setItem('helm.gemini_key', key);
+      window.__smokeGeminiRequests = [];
+      const fetch = window.fetch.bind(window);
+      window.fetch = (url, options) => {
+        if (new URL(url, location.href).hostname !== 'generativelanguage.googleapis.com') {
+          return fetch(url, options);
+        }
+        window.__smokeGeminiRequests.push({ url, key: new Headers(options.headers).get('x-goog-api-key') });
+        return Promise.resolve(Response.json({
+          candidates: [{ content: { parts: [{ text: summary }] } }],
+        }));
+      };
+    }, { key, summary });
+
+    await page.locator('#helm-ai-summary-btn').click();
+    await page.locator('[data-ai-result]').getByText(summary, { exact: true }).waitFor();
+    const assistantRequests = await page.evaluate(() => window.__smokeGeminiRequests.splice(0));
+    const projectSummary = await page.evaluate(() => window.__helmProjectSummaryFallback('p1'));
+    assert.equal(projectSummary, summary);
+    const projectRequests = await page.evaluate(() => window.__smokeGeminiRequests);
+
+    for (const requests of [assistantRequests, projectRequests]) {
+      assert.equal(requests.length, 1);
+      assert.ok(!requests[0].url.includes('key='), 'Gemini request URL must omit key=');
+      assert.equal(requests[0].key, key, 'Gemini request must send x-goog-api-key');
+    }
+  } finally {
+    await page.close();
+  }
+});
+
 await test('聖誕主題大副浮鈕：維持 44px 圓形、船錨清楚可見', async () => {
   const { page } = await open(390, { theme: 'christmas' });
   try {
