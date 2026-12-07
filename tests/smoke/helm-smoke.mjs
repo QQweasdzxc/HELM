@@ -1725,6 +1725,91 @@ await test('stage97 桌面看板捲軸、捷徑與總覽停靠（1440px）', asy
   } finally { await page.close(); }
 });
 
+await test('stage117 艦橋白看板欄位標題對比', async () => {
+  const statuses = [
+    { key: 'backlog', name: '待辦', category: 'todo' },
+    { key: 'todo', name: '待處理', category: 'todo' },
+    { key: 'in_progress', name: '進行中', category: 'in_progress' },
+    { key: 'done', name: '已完成', category: 'done' },
+    { key: 'cancelled', name: '已取消', category: 'canceled' },
+    { key: 'in_review', name: '審查中', category: 'in_review' },
+    { key: 'blocked', name: '受阻', category: 'blocked' },
+    { key: 'custom_1', name: '等待發票', category: 'custom_1' },
+    { key: 'custom_2', name: '採購代墊', category: 'custom_2' },
+  ];
+  const displayConfig = { ...stage114DisplayConfig, statuses };
+  const issues = statuses.map(({ key }, index) => ({
+    ...stage114Issues[0], id: `stage117-${index}`, number: index + 1, status: key,
+  }));
+
+  // Computed heading colors on main, in the status order above.
+  const mainColors = {
+    native: '93,93,95 113,56,187 11,107,58 70,80,181 27,27,27 36,89,174 173,40,47 27,27,27 27,27,27',
+    tron: '111,165,179 127,240,255 255,138,31 145,154,240 232,251,255 77,255,176 255,90,95 232,251,255 232,251,255',
+    harbor: '93,93,95 113,56,187 11,107,58 70,80,181 34,41,47 36,89,174 173,40,47 34,41,47 34,41,47',
+    night: '143,145,151 153,155,161 228,181,15 145,154,240 238,238,239 83,185,138 239,104,109 238,238,239 238,238,239',
+    christmas: '143,145,151 153,155,161 228,181,15 145,154,240 238,238,239 83,185,138 239,104,109 238,238,239 238,238,239',
+  };
+
+  for (const theme of [...Object.keys(mainColors), 'bridge']) {
+    const { page } = await open(1440, {
+      theme, displayConfig, issues, locale: 'zh-TW', tourDone: true, clockTime: '2026-12-25T12:00:00Z',
+    });
+    try {
+      assert.equal(await page.locator('html').getAttribute('data-helm-theme'), theme);
+      await page.locator('.view-tabs').getByRole('button', { name: '任務看板' }).click();
+      const headings = page.locator('.board-scroll .column-heading h2:visible');
+      await headings.first().waitFor();
+      const metrics = await headings.evaluateAll((elements) => {
+        const canvas = document.createElement('canvas');
+        canvas.width = canvas.height = 1;
+        const context = canvas.getContext('2d', { willReadFrequently: true });
+        const fill = (color) => {
+          context.fillStyle = color;
+          context.fillRect(0, 0, 1, 1);
+        };
+        const pixel = () => Array.from(context.getImageData(0, 0, 1, 1).data).slice(0, 3);
+        const luminance = (rgb) => {
+          const [r, g, b] = rgb.map((value) => value / 255)
+            .map((value) => value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4);
+          return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+        };
+        return elements.map((heading) => {
+          const layers = [];
+          for (let element = heading; element; element = element.parentElement) {
+            layers.push(getComputedStyle(element).backgroundColor);
+          }
+          fill('#fff');
+          layers.reverse().forEach(fill);
+          const background = luminance(pixel());
+          const color = getComputedStyle(heading).color;
+          fill(color);
+          const text = luminance(pixel());
+          return {
+            status: heading.id.slice('column-'.length), color, label: heading.textContent,
+            ratio: (Math.max(text, background) + 0.05) / (Math.min(text, background) + 0.05),
+          };
+        });
+      });
+      const byStatus = new Map(metrics.map((metric) => [metric.status, metric]));
+      assert.deepEqual([...byStatus.keys()].sort(), statuses.map(({ key }) => key).sort());
+      assert.equal(metrics.length, statuses.length);
+      if (theme === 'bridge') {
+        const adjustedColors = { in_progress: 'rgb(147, 94, 0)', done: 'rgb(0, 106, 166)' };
+        for (const { status, label, ratio, color } of metrics) {
+          const adjustedColor = adjustedColors[status];
+          const minimum = adjustedColor ? 4.6 : 4.5;
+          assert.ok(ratio >= minimum, `${theme} ${label} contrast is ${ratio.toFixed(2)}:1`);
+          if (adjustedColor) assert.equal(color, adjustedColor, label);
+        }
+      } else {
+        const expected = mainColors[theme].split(' ').map((rgb) => `rgb(${rgb.replaceAll(',', ', ')})`);
+        assert.deepEqual(statuses.map(({ key }) => byStatus.get(key).color), expected, theme);
+      }
+    } finally { await page.close(); }
+  }
+});
+
 await test('stage103 看板欄位對比、桌面字級與工具按鈕', async () => {
   for (const theme of ['native', 'night', 'christmas']) {
     const { page } = await open(1440, { theme });
