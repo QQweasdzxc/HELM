@@ -505,7 +505,7 @@ if(document.body)start();else document.addEventListener('DOMContentLoaded',start
     var statusBtn = $$('button', form).filter(function (b) { return /待|執行|規劃|進行|驗收|阻礙|完成|Backlog|To do|In progress|In review|Blocked|Done/i.test(b.textContent) && b.textContent.length < 30; })[0];
     var colName = statusBtn ? statusBtn.textContent.trim() : '';
     var cols = $$('.board-column'); var target = null;
-    cols.forEach(function (c) { var h = $('h2', c); if (h && colName && h.textContent.trim().toLowerCase().indexOf(colName.toLowerCase()) === 0 && !target) target = c; });
+    cols.forEach(function (c) { var h = $('h2', c); var label = h && (h.dataset.columnLabel ?? h.textContent); if (h && colName && label.trim().toLowerCase().indexOf(colName.toLowerCase()) === 0 && !target) target = c; });
     var ph = null;
     if (target) {
       var list = $('.column-list', target); var empty = $('.column-empty', list);

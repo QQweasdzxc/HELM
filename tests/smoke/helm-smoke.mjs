@@ -477,6 +477,50 @@ for (const [width, locale] of [[390, 'en-US'], [1440, 'zh-TW']]) {
   });
 }
 
+await test('建立任務時立即放進所選中文欄位', async () => {
+  const issues = ['backlog', 'in_progress', 'done'].map((status, index) => ({
+    id: `column-${status}`, number: index + 1, title: `測試任務 ${status}`,
+    status, priority: 'medium', labels: [], revision: 1, project_id: 'p1',
+    created_at: '2026-12-01T00:00:00Z',
+  }));
+  const { page, errors } = await open(1440, { issues, locale: 'en-US', tourDone: true, checkConsole: true });
+  let releaseCreate;
+  try {
+    await page.locator('.helm-project-link', { hasText: '測試專案' }).click();
+    const targetColumn = page.locator('.board-column.status-in_progress');
+    const heading = targetColumn.locator('h2#column-in_progress');
+    await heading.waitFor({ state: 'visible' });
+    assert.equal(await heading.getAttribute('data-column-label'), 'In progress');
+
+    await page.locator('.header-create-button').click();
+    const dialog = page.locator('dialog.task-dialog');
+    await dialog.waitFor({ state: 'visible' });
+    await dialog.locator('.property-status').click();
+    await dialog.getByRole('option', { name: 'In progress', exact: true }).click();
+    await dialog.locator('textarea').fill('Optimistic in-progress task');
+
+    const serverGate = new Promise((resolve) => { releaseCreate = resolve; });
+    await page.route('**/rpc/ownboard_owner_issue_create_20261126_v1', async (route) => {
+      const request = route.request().postDataJSON();
+      await serverGate;
+      return route.fulfill({
+        json: { request_id: request.p_request_id, state: 'committed', issue_id: 'a7b643b3-62fb-468d-b9bf-d8c402a76317', number: 4 },
+        headers: cors,
+      });
+    });
+    const createRequest = page.waitForRequest((request) => request.url().includes('/rpc/ownboard_owner_issue_create_20261126_v1'));
+    await dialog.getByRole('button', { name: 'Create issue', exact: true }).click();
+    await createRequest;
+    assert.equal(await targetColumn.locator('.task-card.helm-optimistic').count(), 1);
+    releaseCreate();
+    await page.waitForResponse((response) => response.url().includes('/rpc/ownboard_owner_issue_create_20261126_v1'));
+    assert.deepEqual(errors, []);
+  } finally {
+    releaseCreate?.();
+    await page.close();
+  }
+});
+
 await test('stage97 手機專案分頁與深色捷徑（390px）', async () => {
   const { page } = await open(390, { theme: 'night' });
   try {
