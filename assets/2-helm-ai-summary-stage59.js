@@ -63,7 +63,7 @@
   function setStatus(root, msg, isErr){
     var el = root.querySelector('[data-ai-status]');
     el.textContent = msg;
-    el.style.color = isErr ? '#ff8a80' : '#8adfff';
+    el.style.color = isErr ? '#c0392b' : '#5d5d5f';
   }
   async function generate(root){
     var key = localStorage.getItem(KEY_LS) || '';
@@ -83,30 +83,30 @@
   function open(){
     if (overlay) { overlay.remove(); overlay = null; }
     overlay = document.createElement('div');
-    overlay.style.cssText = 'position:fixed;inset:0;z-index:9999;background:rgba(2,10,14,.72);display:flex;align-items:center;justify-content:center;padding:16px;';
-    var tabStyle = 'min-height:44px;padding:0 12px;background:#04141c;border:0;border-bottom:2px solid transparent;font:inherit;cursor:pointer;';
+    overlay.style.cssText = 'position:fixed;inset:0;z-index:9999;background:rgba(27,27,27,.35);display:flex;align-items:center;justify-content:center;padding:16px;';
+    var tabStyle = 'min-height:44px;padding:0 12px;background:#fff;border:0;border-bottom:2px solid transparent;font:inherit;cursor:pointer;';
     overlay.innerHTML =
-      '<div style="width:min(640px,96vw);max-height:88vh;overflow:auto;background:#04141c;border:1px solid #0e3a4a;border-radius:14px;padding:20px 22px;color:#d7f4ff;font-family:inherit;box-shadow:0 0 40px rgba(0,220,255,.15);">' +
+      '<div style="width:min(640px,96vw);max-height:88vh;overflow:auto;background:#fff;border:1px solid #e1e1e1;border-radius:16px;padding:20px 22px;color:#1b1b1b;font-family:inherit;box-shadow:0 8px 32px rgba(0,0,0,.14);">' +
         '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">' +
-          '<div style="font-size:18px;color:#5ee7ff;">大副</div>' +
-          '<button data-ai-close style="background:none;border:1px solid #0e3a4a;color:#8adfff;border-radius:8px;padding:4px 12px;cursor:pointer;">✕ 關閉</button>' +
+          '<div style="font-size:18px;color:#1b1b1b;">大副</div>' +
+          '<button data-ai-close style="background:none;border:1px solid #e1e1e1;color:#5d5d5f;border-radius:8px;padding:4px 12px;cursor:pointer;">✕ 關閉</button>' +
         '</div>' +
-        '<div role="tablist" aria-label="大副" style="display:flex;gap:4px;border-bottom:1px solid #0e3a4a;margin-bottom:12px;">' +
-          '<button type="button" id="helm-ai-tab-summary" role="tab" aria-selected="true" aria-controls="helm-ai-pane-summary" style="' + tabStyle + 'color:#5ee7ff;border-bottom-color:#5ee7ff;">摘要</button>' +
-          '<button type="button" id="helm-ai-tab-chat" role="tab" aria-selected="false" aria-controls="helm-ai-pane-chat" tabindex="-1" style="' + tabStyle + 'color:#8adfff;">對話</button>' +
+        '<div role="tablist" aria-label="大副" style="display:flex;gap:4px;border-bottom:1px solid #e1e1e1;margin-bottom:12px;">' +
+          '<button type="button" id="helm-ai-tab-summary" role="tab" aria-selected="true" aria-controls="helm-ai-pane-summary" style="' + tabStyle + 'color:#168b9d;border-bottom-color:#168b9d;">摘要</button>' +
+          '<button type="button" id="helm-ai-tab-chat" role="tab" aria-selected="false" aria-controls="helm-ai-pane-chat" tabindex="-1" style="' + tabStyle + 'color:#5d5d5f;">對話</button>' +
         '</div>' +
         '<div data-ai-pane="summary" id="helm-ai-pane-summary" role="tabpanel" aria-labelledby="helm-ai-tab-summary">' +
           '<div data-ai-keyrow style="margin-bottom:10px;">' +
-            '<input data-ai-key type="password" placeholder="貼上 Gemini API key(只存在這台裝置)" style="width:70%;background:#02141b;border:1px solid #0e3a4a;color:#d7f4ff;border-radius:8px;padding:6px 10px;" /> ' +
-            '<button data-ai-savekey style="background:#0a3547;border:none;color:#5ee7ff;border-radius:8px;padding:6px 12px;cursor:pointer;">儲存 key</button>' +
+            '<input data-ai-key type="password" placeholder="貼上 Gemini API key(只存在這台裝置)" style="width:70%;background:#fff;border:1px solid #e1e1e1;color:#1b1b1b;border-radius:8px;padding:6px 10px;" /> ' +
+            '<button data-ai-savekey style="background:rgba(22,139,157,.1);border:none;color:#168b9d;border-radius:8px;padding:6px 12px;cursor:pointer;">儲存 key</button>' +
           '</div>' +
-          '<div data-ai-status style="font-size:13px;color:#8adfff;min-height:20px;margin-bottom:8px;"></div>' +
-          '<div data-ai-result style="display:none;white-space:pre-wrap;line-height:1.75;background:#02141b;border:1px solid #0e3a4a;border-radius:10px;padding:14px 16px;"></div>' +
+          '<div data-ai-status style="font-size:13px;color:#5d5d5f;min-height:20px;margin-bottom:8px;"></div>' +
+          '<div data-ai-result style="display:none;white-space:pre-wrap;line-height:1.75;background:#f6f9fa;border:1px solid #e1e1e1;color:#1b1b1b;border-radius:10px;padding:14px 16px;"></div>' +
           '<div style="margin-top:12px;text-align:right;">' +
-            '<button data-ai-go style="background:#ff9d2e;border:none;color:#1a1000;font-weight:bold;border-radius:8px;padding:8px 18px;cursor:pointer;">產生摘要</button>' +
+            '<button data-ai-go style="background:#ff9a3c;border:none;color:#1b1b1b;font-weight:bold;border-radius:8px;padding:8px 18px;cursor:pointer;">產生摘要</button>' +
           '</div>' +
         '</div>' +
-        '<div data-ai-pane="chat" id="helm-ai-pane-chat" role="tabpanel" aria-labelledby="helm-ai-tab-chat" tabindex="0" hidden style="text-align:center;color:#8adfff;padding:24px 0;">即將開放</div>' +
+        '<div data-ai-pane="chat" id="helm-ai-pane-chat" role="tabpanel" aria-labelledby="helm-ai-tab-chat" tabindex="0" hidden style="text-align:center;color:#5d5d5f;padding:24px 0;">即將開放</div>' +
       '</div>';
     document.body.appendChild(overlay);
     var tabs = overlay.querySelectorAll('[role="tab"]');
@@ -116,8 +116,8 @@
         var selected = i === index;
         tab.setAttribute('aria-selected', String(selected));
         tab.tabIndex = selected ? 0 : -1;
-        tab.style.color = selected ? '#5ee7ff' : '#8adfff';
-        tab.style.borderBottomColor = selected ? '#5ee7ff' : 'transparent';
+        tab.style.color = selected ? '#168b9d' : '#5d5d5f';
+        tab.style.borderBottomColor = selected ? '#168b9d' : 'transparent';
         panes[i].hidden = !selected;
       });
     }
@@ -164,15 +164,30 @@
     b.id = 'helm-ai-summary-btn';
     b.setAttribute('aria-label', '大副');
     b.title = '大副';
+    var anchor =
+      '<circle cx="12" cy="5" r="2.3"/>' +
+      '<line x1="12" y1="7.3" x2="12" y2="21"/>' +
+      '<line x1="8" y1="10.5" x2="16" y2="10.5"/>' +
+      '<path d="M4 14c0 4.5 3.5 7 8 7s8-2.5 8-7"/>' +
+      '<path d="M2.5 15.5L4 13.5l2 2M21.5 15.5L20 13.5l-2 2"/>';
     b.innerHTML =
-      '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
-        '<circle cx="12" cy="5" r="2.3"/>' +
-        '<line x1="12" y1="7.3" x2="12" y2="21"/>' +
-        '<line x1="8" y1="10.5" x2="16" y2="10.5"/>' +
-        '<path d="M4 14c0 4.5 3.5 7 8 7s8-2.5 8-7"/>' +
-        '<path d="M2.5 15.5L4 13.5l2 2M21.5 15.5L20 13.5l-2 2"/>' +
+      '<svg width="36" height="36" viewBox="0 0 240 240" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+        '<g stroke="#3fdcf7" stroke-width="7">' +
+          '<path d="M120 26 a94 94 0 0 1 78 40"/>' +
+          '<path d="M214 96 a94 94 0 0 1 -18 84"/>' +
+          '<path d="M186 196 a94 94 0 0 1 -96 12"/>' +
+          '<path d="M62 196 a94 94 0 0 1 -34 -70"/>' +
+          '<path d="M30 96 a94 94 0 0 1 52 -64"/>' +
+        '</g>' +
+        '<path d="M120 52 a68 68 0 1 1 -48 20" stroke="#ff9a3c" stroke-width="3.2" opacity=".9"/>' +
+        '<g transform="translate(120 122) scale(4.4) translate(-12 -12)">' +
+          '<g stroke="#ff9a3c" stroke-width="3.41" opacity=".95">' + anchor + '</g>' +
+          '<g stroke="#ffd76a" stroke-width="2.5" opacity=".95">' + anchor + '</g>' +
+          '<g stroke="#3fdcf7" stroke-width="1.59">' + anchor + '</g>' +
+          '<g stroke="#071019" stroke-width="0.59">' + anchor + '</g>' +
+        '</g>' +
       '</svg>';
-    b.style.cssText = 'position:fixed;right:18px;bottom:18px;z-index:9000;background:#0a3547;color:#5ee7ff;border:1px solid #1a5a72;box-sizing:border-box;width:44px;height:44px;border-radius:50%;padding:0;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;';
+    b.style.cssText = 'position:fixed;right:18px;bottom:18px;z-index:9000;background:#fff;color:#168b9d;border:1px solid #e1e1e1;box-shadow:0 2px 8px rgba(0,0,0,.14);box-sizing:border-box;width:44px;height:44px;border-radius:50%;padding:0;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;';
     b.onclick = open;
     document.body.appendChild(b);
   }
