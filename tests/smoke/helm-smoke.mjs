@@ -30,6 +30,7 @@ const results = [];
 async function open(width, opts = {}) {
   const page = await browser.newPage({ viewport: { width, height: opts.height ?? 900 }, locale: opts.locale, hasTouch: opts.hasTouch ?? false });
   page.setDefaultTimeout(8000);
+  if (opts.clockTime) await page.clock.install({ time: new Date(opts.clockTime) });
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
   if (opts.checkConsole) {
@@ -731,7 +732,7 @@ await test('stage109 看板標籤對比與手機點擊區（1440px／390px）', 
   };
 
   for (const width of [1440, 390]) {
-    const { page } = await open(width, { issues, locale: 'en-US', tourDone: true, hasTouch: width === 390 });
+    const { page } = await open(width, { issues, locale: 'en-US', tourDone: true, hasTouch: width === 390, clockTime: '2026-12-07T12:00:00Z' });
     try {
       const headingSizes = await page.locator('.board .column-heading h2').evaluateAll((elements) =>
         elements.map((el) => parseFloat(getComputedStyle(el).fontSize)));
@@ -889,7 +890,8 @@ await test('stage110 甘特圖手機欄寬與中文標籤（390px／1440px）', 
       const layout = await page.evaluate(() => {
         const canvas = document.querySelector('.gantt-canvas');
         const list = document.querySelector('.gantt_grid');
-        const title = document.querySelector('.gantt_task_scale .gantt_scale_line:first-child .gantt_scale_cell');
+        const title = [...document.querySelectorAll('.gantt_task_scale .gantt_scale_line:first-child .gantt_scale_cell')]
+          .find((cell) => cell.textContent.includes('December 2026'));
         const issueTitle = document.querySelector('.gantt_grid_data .gantt-grid-issue > strong');
         const dateArea = document.querySelector('.gantt_task');
         const horizontalScroller = document.querySelector('.gantt_hor_scroll');
@@ -909,7 +911,7 @@ await test('stage110 甘特圖手機欄寬與中文標籤（390px／1440px）', 
         };
       });
       measuredWidths[width] = Math.round(layout.listWidth);
-      assert.ok(layout.monthText.length > 0, 'the month title is present');
+      assert.ok(layout.monthText.includes('December 2026'), `the December 2026 month title is present: ${layout.monthText}`);
       assert.ok(layout.dayFontSize >= 12, `day number text remains at least 12px: ${layout.dayFontSize}px`);
       assert.ok(layout.dateAreaWidth > 0, 'the date area remains visible');
 
