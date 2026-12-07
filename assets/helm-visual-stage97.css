@@ -374,6 +374,7 @@
   }
 }
 
+
 /* stage104 sidebar review */
 :root:not([data-theme="dark"], [data-helm-theme="night"], [data-helm-theme="christmas"], [data-helm-theme="tron"])
   .tf-nav button[aria-current="page"] {
@@ -821,5 +822,20 @@ html body #helm-settings summary:focus-visible {
       padding-top: 8px;
       padding-bottom: 8px;
     }
+  }
+}
+
+/* costtest A-3 */
+@media (min-width: 769px) {
+  .app-shell:not(.embedded) .board .task-card .project-chip {
+    font-size: 12px !important;
+  }
+
+  .app-shell:not(.embedded) .project-automation-trigger.is-paused > span {
+    font-size: 12px !important;
+  }
+
+  .app-shell:not(.embedded) .workspace:has(.view-tabs > .view-tab:nth-child(4):last-child) .gantt_task_scale .gantt_scale_cell {
+    font-size: 12px !important;
   }
 }
