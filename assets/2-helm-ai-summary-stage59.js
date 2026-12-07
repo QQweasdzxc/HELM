@@ -84,23 +84,53 @@
     if (overlay) { overlay.remove(); overlay = null; }
     overlay = document.createElement('div');
     overlay.style.cssText = 'position:fixed;inset:0;z-index:9999;background:rgba(2,10,14,.72);display:flex;align-items:center;justify-content:center;padding:16px;';
+    var tabStyle = 'min-height:44px;padding:0 12px;background:#04141c;border:0;border-bottom:2px solid transparent;font:inherit;cursor:pointer;';
     overlay.innerHTML =
       '<div style="width:min(640px,96vw);max-height:88vh;overflow:auto;background:#04141c;border:1px solid #0e3a4a;border-radius:14px;padding:20px 22px;color:#d7f4ff;font-family:inherit;box-shadow:0 0 40px rgba(0,220,255,.15);">' +
         '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">' +
           '<div style="font-size:18px;color:#5ee7ff;">大副</div>' +
           '<button data-ai-close style="background:none;border:1px solid #0e3a4a;color:#8adfff;border-radius:8px;padding:4px 12px;cursor:pointer;">✕ 關閉</button>' +
         '</div>' +
-        '<div data-ai-keyrow style="margin-bottom:10px;">' +
-          '<input data-ai-key type="password" placeholder="貼上 Gemini API key(只存在這台裝置)" style="width:70%;background:#02141b;border:1px solid #0e3a4a;color:#d7f4ff;border-radius:8px;padding:6px 10px;" /> ' +
-          '<button data-ai-savekey style="background:#0a3547;border:none;color:#5ee7ff;border-radius:8px;padding:6px 12px;cursor:pointer;">儲存 key</button>' +
+        '<div role="tablist" aria-label="大副" style="display:flex;gap:4px;border-bottom:1px solid #0e3a4a;margin-bottom:12px;">' +
+          '<button type="button" id="helm-ai-tab-summary" role="tab" aria-selected="true" aria-controls="helm-ai-pane-summary" style="' + tabStyle + 'color:#5ee7ff;border-bottom-color:#5ee7ff;">摘要</button>' +
+          '<button type="button" id="helm-ai-tab-chat" role="tab" aria-selected="false" aria-controls="helm-ai-pane-chat" tabindex="-1" style="' + tabStyle + 'color:#8adfff;">對話</button>' +
         '</div>' +
-        '<div data-ai-status style="font-size:13px;color:#8adfff;min-height:20px;margin-bottom:8px;"></div>' +
-        '<div data-ai-result style="display:none;white-space:pre-wrap;line-height:1.75;background:#02141b;border:1px solid #0e3a4a;border-radius:10px;padding:14px 16px;"></div>' +
-        '<div style="margin-top:12px;text-align:right;">' +
-          '<button data-ai-go style="background:#ff9d2e;border:none;color:#1a1000;font-weight:bold;border-radius:8px;padding:8px 18px;cursor:pointer;">產生摘要</button>' +
+        '<div data-ai-pane="summary" id="helm-ai-pane-summary" role="tabpanel" aria-labelledby="helm-ai-tab-summary">' +
+          '<div data-ai-keyrow style="margin-bottom:10px;">' +
+            '<input data-ai-key type="password" placeholder="貼上 Gemini API key(只存在這台裝置)" style="width:70%;background:#02141b;border:1px solid #0e3a4a;color:#d7f4ff;border-radius:8px;padding:6px 10px;" /> ' +
+            '<button data-ai-savekey style="background:#0a3547;border:none;color:#5ee7ff;border-radius:8px;padding:6px 12px;cursor:pointer;">儲存 key</button>' +
+          '</div>' +
+          '<div data-ai-status style="font-size:13px;color:#8adfff;min-height:20px;margin-bottom:8px;"></div>' +
+          '<div data-ai-result style="display:none;white-space:pre-wrap;line-height:1.75;background:#02141b;border:1px solid #0e3a4a;border-radius:10px;padding:14px 16px;"></div>' +
+          '<div style="margin-top:12px;text-align:right;">' +
+            '<button data-ai-go style="background:#ff9d2e;border:none;color:#1a1000;font-weight:bold;border-radius:8px;padding:8px 18px;cursor:pointer;">產生摘要</button>' +
+          '</div>' +
         '</div>' +
+        '<div data-ai-pane="chat" id="helm-ai-pane-chat" role="tabpanel" aria-labelledby="helm-ai-tab-chat" tabindex="0" hidden style="text-align:center;color:#8adfff;padding:24px 0;">即將開放</div>' +
       '</div>';
     document.body.appendChild(overlay);
+    var tabs = overlay.querySelectorAll('[role="tab"]');
+    var panes = overlay.querySelectorAll('[data-ai-pane]');
+    function selectTab(index){
+      tabs.forEach(function(tab, i){
+        var selected = i === index;
+        tab.setAttribute('aria-selected', String(selected));
+        tab.tabIndex = selected ? 0 : -1;
+        tab.style.color = selected ? '#5ee7ff' : '#8adfff';
+        tab.style.borderBottomColor = selected ? '#5ee7ff' : 'transparent';
+        panes[i].hidden = !selected;
+      });
+    }
+    tabs.forEach(function(tab, i){
+      tab.onclick = function(){ selectTab(i); };
+      tab.onkeydown = function(e){
+        if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+        e.preventDefault();
+        var next = 1 - i;
+        selectTab(next);
+        tabs[next].focus();
+      };
+    });
     var keyInput = overlay.querySelector('[data-ai-key]');
     var saved = localStorage.getItem(KEY_LS) || '';
     if (saved) { keyInput.value = saved; overlay.querySelector('[data-ai-keyrow]').style.display = 'none'; }

@@ -468,6 +468,68 @@ await test('大副浮鈕：未登入隱藏、純船錨圖示、點擊開啟大�
     await page.getByText('大副', { exact: true }).waitFor({ state: 'visible' });
   } finally { await page.close(); }
 });
+await test('大副分頁：摘要預設、對話僅占位、切換無網路請求（390px）', async () => {
+  const { page, errors } = await open(390);
+  try {
+    const fab = page.locator('#helm-ai-summary-btn');
+    await page.waitForLoadState('networkidle');
+    await fab.click();
+    await page.getByText('大副', { exact: true }).waitFor();
+    const tabBar = page.getByRole('tablist', { name: '大副', exact: true });
+    const tabs = tabBar.getByRole('tab');
+    const [summaryTab, chatTab] = [tabs.nth(0), tabs.nth(1)];
+    const summary = page.locator('[data-ai-pane="summary"]');
+    const chat = page.locator('[data-ai-pane="chat"]');
+    const generate = summary.getByRole('button', { name: '產生摘要', exact: true });
+
+    assert.deepEqual(await tabs.allTextContents(), ['摘要', '對話']);
+    assert.equal(await summaryTab.getAttribute('aria-selected'), 'true');
+    assert.equal(await chatTab.getAttribute('aria-selected'), 'false');
+    assert.ok(await generate.isVisible());
+    assert.ok(await chat.isHidden());
+    assert.ok(await tabBar.evaluate((bar) => bar.scrollWidth <= bar.clientWidth));
+    for (const tab of await tabs.all()) {
+      assert.ok((await tab.boundingBox()).height >= 44);
+    }
+
+    // Preserve an unsaved value to detect a reset when the summary returns.
+    const key = summary.locator('[data-ai-key]');
+    await key.fill('unsaved-test-value');
+    const requests = [];
+    page.on('request', (request) => requests.push(request.url()));
+    const requestCount = requests.length;
+
+    await chatTab.click();
+    assert.equal(await chatTab.getAttribute('aria-selected'), 'true');
+    assert.equal(await summaryTab.getAttribute('aria-selected'), 'false');
+    assert.ok(await chat.isVisible());
+    assert.equal(await chat.innerText(), '即將開放');
+    assert.equal(await chat.locator('input, textarea, button').count(), 0);
+    assert.ok(await summary.isHidden());
+
+    await summaryTab.click();
+    assert.equal(await summaryTab.getAttribute('aria-selected'), 'true');
+    assert.ok(await generate.isVisible());
+    assert.ok(await chat.isHidden());
+    assert.equal(await key.inputValue(), 'unsaved-test-value');
+
+    await summaryTab.press('ArrowRight');
+    assert.equal(await chatTab.getAttribute('aria-selected'), 'true');
+    assert.ok(await chatTab.evaluate((tab) => tab === document.activeElement));
+    await chatTab.press('ArrowLeft');
+    assert.equal(await summaryTab.getAttribute('aria-selected'), 'true');
+    assert.ok(await summaryTab.evaluate((tab) => tab === document.activeElement));
+    await page.waitForLoadState('networkidle');
+    assert.equal(requests.length, requestCount, requests.join('\n'));
+
+    await chatTab.click();
+    await page.locator('[data-ai-close]').click();
+    await fab.click();
+    assert.equal(await summaryTab.getAttribute('aria-selected'), 'true');
+    assert.ok(await generate.isVisible());
+    assert.deepEqual(errors, []);
+  } finally { await page.close(); }
+});
 await test('聖誕主題大副浮鈕：維持 44px 圓形、船錨清楚可見', async () => {
   const { page } = await open(390, { theme: 'christmas' });
   try {
