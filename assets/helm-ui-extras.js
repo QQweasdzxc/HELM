@@ -28,7 +28,7 @@
       if (stub) return;
       var c = a.querySelector('.header-create-button');
       var t = document.querySelector('.view-tab');
-      var zh = t ? /[\u4e00-\u9fff]/.test(t.textContent) : /^zh/i.test(navigator.language || '');
+      var zh = t ? /[\u4e00-\u9fff]/.test(t.dataset.originalLabel ?? t.textContent) : /^zh/i.test(navigator.language || '');
       var label = zh ? '自動化' : 'Automation';
       var b = document.createElement('button');
       b.type = 'button'; b.disabled = true; b.setAttribute('data-helm-stub', '1');
