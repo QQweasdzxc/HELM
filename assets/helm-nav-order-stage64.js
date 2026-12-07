@@ -67,7 +67,7 @@
       && (value.fn == null || (Array.isArray(value.fn) && value.fn.every(function (name) { return typeof name === 'string'; })));
   }
 
-  var scope, drag = null, suppressUntil = 0, suppressedRow = null, pend = 0;
+  var scope, cloudKey, drag = null, suppressUntil = 0, suppressedRow = null, pend = 0;
   function localKey(session) { return session ? KEY + ':' + session.u : KEY; }
   function currentScope(session) {
     var key = localKey(session);
@@ -76,7 +76,11 @@
     if (!validV2(v2)) v2 = null;
     var v1 = v2 ? null : load(OLD_KEY);
     scope = { key: key, v2: v2, v1: validV1(v1) ? v1 : null, changed: false };
-    if (session && window.fetch) cloudPull(session, scope);
+    // A local change in another tab must not be replaced by a fresh cloud read.
+    if (key !== cloudKey) {
+      cloudKey = key;
+      if (session && window.fetch) cloudPull(session, scope);
+    }
     return scope;
   }
   async function cloudPull(session, active) {
@@ -178,7 +182,13 @@
     });
   }
   new MutationObserver(sched).observe(document.documentElement, { childList: true, subtree: true });
-  window.addEventListener('storage', sched);
+  window.addEventListener('storage', function (e) {
+    if (e.storageArea === localStorage && (e.key === null || e.key.startsWith(KEY))) {
+      if (drag) drag.refreshScope = true;
+      else scope = null;
+    }
+    sched();
+  });
   sched();
 
   function hit(e) { return e.target.closest && e.target.closest('aside.tf-nav .helm-nav-handle'); }
@@ -232,7 +242,7 @@
       suppressUntil = Date.now() + 900;
     }
     if (e.type === 'pointerup' && finished.active === currentScope(session)) {
-      if (finished.keys.some(function (key, i) { return key !== finished.layout.keys[i]; })) {
+      if (!finished.refreshScope && finished.keys.some(function (key, i) { return key !== finished.layout.keys[i]; })) {
         var value = { v: 2, units: finished.keys };
         finished.active.v2 = value;
         finished.active.changed = true;
@@ -243,6 +253,7 @@
         finished.row.click();
       }
     }
+    if (finished.refreshScope) scope = null;
     sched();
   }
   document.addEventListener('pointerup', end, true);

@@ -32,7 +32,7 @@ const navV2 = 'helm.nav-order.v2';
 const navUserKey = navV2 + ':' + mockUser;
 
 async function open(width, opts = {}) {
-  const page = await browser.newPage({ serviceWorkers: 'block', viewport: { width, height: opts.height ?? 900 }, locale: opts.locale, hasTouch: opts.hasTouch ?? false });
+  const page = opts.context ? await opts.context.newPage() : await browser.newPage({ serviceWorkers: 'block', viewport: { width, height: opts.height ?? 900 }, locale: opts.locale, hasTouch: opts.hasTouch ?? false });
   page.setDefaultTimeout(8000);
   if (opts.clockTime) await page.clock.install({ time: new Date(opts.clockTime) });
   const errors = [];
@@ -364,6 +364,64 @@ await test('stage116 雲端寫入失敗時仍保留本機順序', async () => {
     await page.reload();
     assert.equal((await visibleNavOrder(page))[0], 'fn:全部任務');
   } finally { await page.close(); }
+});
+
+await test('stage116 相同帳號的兩個分頁同步側欄順序', async () => {
+  const writes = [];
+  const context = await browser.newContext({ serviceWorkers: 'block', viewport: { width: 1375, height: 900 } });
+  const opts = { context, tourDone: true, nav: { writes, cloudV2: { v: 2, units: defaultNavOrder } } };
+  try {
+    const { page: a } = await open(1375, opts);
+    const { page: b } = await open(1375, opts);
+    assert.deepEqual(await visibleNavOrder(a), defaultNavOrder);
+    assert.deepEqual(await visibleNavOrder(b), defaultNavOrder);
+
+    const firstOrder = ['fn:全部任務', 'eyebrow', ...defaultNavOrder.slice(2)];
+    const upsertA = a.waitForResponse((r) => r.request().method() === 'POST' && r.url().endsWith('/helm_ui_prefs'));
+    await dragNav(a, 'fn:全部任務', (await navHandle(a, 'eyebrow').boundingBox()).y + 1);
+    await upsertA;
+    await b.waitForFunction(() =>
+      document.querySelector('[data-nav-unit="fn:全部任務"]')?.parentElement.style.order === '0',
+    );
+    assert.deepEqual(await visibleNavOrder(b), firstOrder);
+    assert.deepEqual(await b.evaluate(() => window.navStorageWrites), []);
+    assert.equal(writes.length, 1);
+
+    const expected = ['fn:全部任務', 'fn:工時與日曆', 'eyebrow', ...defaultNavOrder.slice(3)];
+    const upsertB = b.waitForResponse((r) => r.request().method() === 'POST' && r.url().endsWith('/helm_ui_prefs'));
+    await dragNav(b, 'fn:工時與日曆', (await navHandle(b, 'eyebrow').boundingBox()).y + 1);
+    await upsertB;
+    assert.deepEqual(await visibleNavOrder(b), expected);
+    assert.deepEqual(writes.map(({ value }) => value.units), [firstOrder, expected]);
+
+    const shortcut = await navHandle(b, 'fn:捷徑').boundingBox();
+    const x = shortcut.x + shortcut.width - 12;
+    await b.mouse.move(x, shortcut.y + shortcut.height / 2);
+    await b.mouse.down();
+    await b.mouse.move(x, (await navHandle(b, 'fn:全部任務').boundingBox()).y + 1);
+    assert.equal((await visibleNavOrder(b))[0], 'fn:捷徑');
+    await b.evaluate((key) => {
+      window.navStorageEvent = new Promise((done) => {
+        window.addEventListener('storage', function onStorage(event) {
+          if (event.key !== key) return;
+          window.removeEventListener('storage', onStorage);
+          done();
+        });
+      });
+    }, navUserKey);
+    await a.evaluate(({ key, units }) => localStorage.setItem(key, JSON.stringify({ v: 2, units })),
+      { key: navUserKey, units: firstOrder });
+    await b.evaluate(() => window.navStorageEvent);
+    assert.equal((await visibleNavOrder(b))[0], 'fn:捷徑');
+    await b.mouse.up();
+    await b.waitForFunction(() =>
+      document.querySelector('[data-nav-unit="fn:全部任務"]')?.parentElement.style.order === '0',
+    );
+    assert.deepEqual(await visibleNavOrder(b), firstOrder);
+    assert.deepEqual(await storedNav(b), { v: 2, units: firstOrder });
+    assert.deepEqual(await b.evaluate(() => window.navStorageWrites), [navUserKey]);
+    assert.equal(writes.length, 2);
+  } finally { await context.close(); }
 });
 
 await test('stage116 同瀏覽器不同使用者的順序彼此獨立', async () => {
