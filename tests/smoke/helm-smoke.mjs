@@ -223,9 +223,9 @@ for (const [width, height] of [[1440, 900], [1920, 990]]) {
       const { left, right, top, bottom } = layout.replay;
       assert.ok(left >= 0 && right <= layout.width && top >= 0 && bottom <= layout.height);
       assert.equal(layout.replay.height, 44);
-      assert.equal(layout.width - right, 64);
-      assert.equal(layout.height - bottom, 10);
-      assert.ok(right < layout.summary.left, 'replay clears the summary button on its left');
+      assert.ok(Math.abs(bottom - layout.summary.bottom) <= 1, 'replay and summary share a bottom edge');
+      const gap = layout.summary.left - right;
+      assert.ok(gap >= 10 && gap <= 12, 'replay sits 10–12px to the left of the summary button');
       assert.ok(right <= layout.tree.left || bottom <= layout.tree.top || top >= layout.tree.bottom,
         'replay clears the Christmas tree');
       await replay.click({ trial: true });
