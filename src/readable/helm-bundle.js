@@ -14327,7 +14327,7 @@ function __recIntentValid(v) {
   );
 }
 function __pn(e) {
-  if (!e) return (window.__helmLocalName?window.__helmLocalName():"未分類任務");
+  if (!e) return (window.__helmLocalName?window.__helmLocalName():"未指定專案");
   let p = Dt?.projects?.find?.((x) => x.id === e);
   return p?.name || `其他專案`;
 }
@@ -14675,7 +14675,7 @@ function _t(e, t) {
     }));
   r.unshift({
     id: `local`,
-    name: (window.__helmLocalName?window.__helmLocalName():"未分類任務"),
+    name: (window.__helmLocalName?window.__helmLocalName():"未指定專案"),
     workspacePath: null,
     source: `local`,
     labels: [],
@@ -16435,7 +16435,7 @@ var __helmOps = (() => {
               pid1,
             )
           )
-            throw new Error("這個專案（未分類任務）的專案文件尚未支援儲存。");
+            throw new Error("這個專案（未指定專案）的專案文件尚未支援儲存。");
           let o = await m(e.rpc, "readme_save", {
             project_id: pid1,
             content: i.content,
@@ -16978,7 +16978,7 @@ function pn({ projects: e, filter: t, selected: n, onOpen: r, visible: i }) {
                   (0, K.jsxs)(`summary`, {
                     children: [
                       e === `human`
-                        ? `工作專案`
+                        ? `專案`
                         : e === `ai`
                           ? `AI 智能工作`
                           : `分類待讀取`,
@@ -64816,7 +64816,7 @@ function BL({
                           : [
                               {
                                 value: E.projectId,
-                                label: T(`未分類`, `Unassigned`),
+                                label: T(`未指定專案`, `Unassigned`),
                                 icon: (0, K.jsx)(dL, {
                                   name: `projectFolder`,
                                   size: 14,
@@ -68151,7 +68151,7 @@ function JR() {
         Object.fromEntries(
           re.map((e) => [
             e.id,
-            e.id === yR ? (window.__helmLocalName?window.__helmLocalName():"未分類任務") : e.name,
+            e.id === yR ? (window.__helmLocalName?window.__helmLocalName():"未指定專案") : e.name,
           ]),
         ),
       [re, u],
@@ -68169,7 +68169,7 @@ function JR() {
             id: r.id,
             name:
               r.id === yR
-                ? (window.__helmLocalName?window.__helmLocalName():"未分類任務")
+                ? (window.__helmLocalName?window.__helmLocalName():"未指定專案")
                 : (e.get(r.id)?.name ?? r.name),
             issueCount: e.get(r.id)?.issueCount ?? 0,
             inCodex: !0,
@@ -68188,7 +68188,7 @@ function JR() {
         t.has(e.id) ||
           n.push({
             id: e.id,
-            name: e.id === yR ? (window.__helmLocalName?window.__helmLocalName():"未分類任務") : e.name,
+            name: e.id === yR ? (window.__helmLocalName?window.__helmLocalName():"未指定專案") : e.name,
             issueCount: e.issueCount,
             inCodex: !1,
             persisted: !0,
@@ -70094,7 +70094,7 @@ function JR() {
   let Ca = Yn
       ? u(`所有專案`, `所有專案`)
       : qn?.id === yR
-        ? (window.__helmLocalName?window.__helmLocalName():"未分類任務")
+        ? (window.__helmLocalName?window.__helmLocalName():"未指定專案")
         : (qn?.name ?? u(`任務面板`, `任務面板`)),
     wa = n
       ? { "--codex-titlebar-left-inset": `${o?.titlebarLeftInset ?? 0}px` }

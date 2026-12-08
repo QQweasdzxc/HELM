@@ -966,8 +966,8 @@ await test('stage123 未分類任務命名、清空、失敗及帳號同步', as
   const { page } = await open(1440, {
     issues: [localIssue], localName, locale: 'en-US', tourDone: true,
   });
-  const defaultName = '未分類任務';
-  const customName = '個人待辦';
+  const defaultName = '未指定專案';
+  const customName = '我的專案';
   const dialog = page.getByRole('dialog', { name: '重新命名專案' });
   const input = dialog.getByRole('textbox');
   const save = dialog.getByRole('button', { name: '儲存' });
@@ -1002,7 +1002,7 @@ await test('stage123 未分類任務命名、清空、失敗及帳號同步', as
     assert.deepEqual(localName.writes, []);
 
     await openLocalRename(page, defaultName);
-    assert.equal(await dialog.locator('small').textContent(), '留空會恢復為「未分類任務」');
+    assert.equal(await dialog.locator('small').textContent(), '留空會恢復為「未指定專案」');
     assert.equal(await input.getAttribute('aria-describedby'), 'helm-local-rename-hint');
     await input.fill('  ' + customName + '  ');
     await input.press('Enter');
@@ -1079,6 +1079,44 @@ function projectDisplayConfig() {
     statuses: [{ key: 'todo', name: '待辦', category: 'todo' }, { key: 'done', name: '完成', category: 'done' }],
   };
 }
+
+await test('stage136 側欄預設與自訂專案名稱顯示', async () => {
+  const localName = localNameMock();
+  const { page, errors } = await open(1440, {
+    issues: [localIssue], localName, locale: 'zh-TW', tourDone: true,
+  });
+  try {
+    let row = await localSidebarRow(page);
+    const groupNames = await page.locator('aside.tf-nav details[data-project-group] summary').evaluateAll((summaries) =>
+      summaries.map((summary) => summary.firstChild?.textContent?.trim()),
+    );
+    assert.ok(groupNames.includes('專案'), JSON.stringify(groupNames));
+    assert.ok(!groupNames.includes('工作專案'), JSON.stringify(groupNames));
+    const aiGroup = page.locator('aside.tf-nav details[data-project-group="ai"] summary');
+    if (await aiGroup.count()) {
+      assert.equal(await aiGroup.evaluate((summary) => summary.firstChild?.textContent?.trim()), 'AI 智能工作');
+    }
+    await row.locator('.helm-project-link').getByText('未指定專案', { exact: true }).waitFor();
+    assert.equal(await page.evaluate(() => window.__helmLocalName()), '未指定專案');
+    assert.equal(await page.evaluate((key) => localStorage.getItem(key), localNameKey), null);
+
+    await page.evaluate(([key, name]) => localStorage.setItem(key, name), [localNameKey, '我的專案']);
+    await page.reload();
+    row = await localSidebarRow(page);
+    await row.locator('.helm-project-link').getByText('我的專案', { exact: true }).waitFor();
+    assert.equal(await page.evaluate(() => window.__helmLocalName()), '我的專案');
+    assert.equal(await page.evaluate((key) => localStorage.getItem(key), localNameKey), '我的專案');
+
+    await page.evaluate((key) => localStorage.setItem(key, '未分類任務'), localNameKey);
+    await page.reload();
+    row = await localSidebarRow(page);
+    await row.locator('.helm-project-link').getByText('未指定專案', { exact: true }).waitFor();
+    assert.equal(await page.evaluate(() => window.__helmLocalName()), '未指定專案');
+    assert.equal(await page.evaluate((key) => localStorage.getItem(key), localNameKey), '未分類任務');
+    assert.deepEqual(localName.writes, []);
+    assert.deepEqual(errors, []);
+  } finally { await page.close(); }
+});
 
 async function switchProject(page, name) {
   await page.locator('.header-project-button').click();
@@ -1355,6 +1393,23 @@ await test('stage133 任務詳情頁使用繁中文案與可辨識留言標籤',
   } finally { await page.close(); }
 });
 
+await test('stage136 任務詳情專案下拉顯示未指定專案', async () => {
+  const issue = { id: 'stage136-unassigned', number: 1, title: '測試任務', status: 'todo', priority: 'medium', labels: [], revision: 1, project_id: null, created_at: '2026-12-01T00:00:00Z' };
+  const { page, errors } = await open(1440, { issues: [issue], displayConfig: projectDisplayConfig(), locale: 'zh-TW', tourDone: true });
+  try {
+    await (await localSidebarRow(page)).locator('.helm-project-link').click();
+    await page.locator('.task-card-open').click();
+    const detail = page.locator('.issue-detail');
+    await detail.waitFor();
+    const projectTrigger = detail.locator('.project-property .detail-property-trigger');
+    await projectTrigger.getByText('未指定專案', { exact: true }).waitFor();
+    await projectTrigger.click();
+    await page.getByRole('listbox', { name: '專案' }).getByRole('option', { name: '未指定專案', exact: true }).waitFor();
+    await page.keyboard.press('Escape');
+    assert.deepEqual(errors, []);
+  } finally { await page.close(); }
+});
+
 await test('stage133 檔案與文件頁使用繁中文案', async () => {
   const issue = { id: 'stage133-files', number: 1, title: '測試任務', status: 'todo', priority: 'medium', labels: [], revision: 1, project_id: firstProjectId, created_at: '2026-12-01T00:00:00Z' };
   const { page, errors } = await open(1440, { issues: [issue], displayConfig: projectDisplayConfig(), locale: 'zh-TW', tourDone: true });
@@ -1627,8 +1682,8 @@ await test('stage124 六種主題的專案設定與 44px 點擊區（1440px／39
         assert.equal(await page.locator('html').getAttribute('data-helm-theme'), theme);
         assert.match(await project.innerText(), /所有專案/);
         assert.equal(await settings.count(), 0, scenario + ' all projects');
-        for (const name of ['測試專案', '未分類任務']) {
-          if (name === '未分類任務') {
+        for (const name of ['測試專案', '未指定專案']) {
+          if (name === '未指定專案') {
             await (await localSidebarRow(page)).locator('.helm-project-link').click();
           } else {
             await switchProject(page, name);
@@ -1996,6 +2051,50 @@ async function showPermanentDelete(page) {
   await page.getByRole('button', { name: '永久刪除 TQ-122', exact: true }).click();
   return page.getByRole('alertdialog', { name: '永久刪除 TQ-122？' });
 }
+
+await test('stage136 封存卡刪除鈕手機 44px、桌面維持 24px', async () => {
+  for (const width of [1440, 390]) {
+    const { page, errors } = await open(width, {
+      archived: stage115Archived(), clockTime: stage115Clock, tourDone: true, locale: 'zh-TW',
+      hasTouch: width === 390, isMobile: width === 390,
+    });
+    try {
+      await showArchivedTasks(page);
+      const card = page.locator('.other-tasks-list.is-archived .archived-task-card');
+      const deleteButton = card.getByRole('button', { name: '永久刪除 TQ-122', exact: true });
+      await deleteButton.waitFor({ state: 'visible' });
+      const layout = await card.evaluate((element) => {
+        const rect = (selector) => {
+          const box = element.querySelector(selector).getBoundingClientRect();
+          return { left: box.left, right: box.right, top: box.top, bottom: box.bottom, width: box.width, height: box.height };
+        };
+        const footer = element.querySelector('.archived-task-footer');
+        const cardBox = element.getBoundingClientRect();
+        return {
+          card: { left: cardBox.left, right: cardBox.right, top: cardBox.top, bottom: cardBox.bottom },
+          title: rect('h3'),
+          footer: rect('.archived-task-footer'),
+          restore: rect('.archived-task-restore'),
+          remove: rect('.archived-task-delete'),
+          footerWidth: footer.clientWidth,
+          footerScrollWidth: footer.scrollWidth,
+        };
+      });
+      if (width === 390) {
+        assert.ok(layout.remove.width >= 44 && layout.remove.height >= 44, `${width}px ${JSON.stringify(layout)}`);
+      } else {
+        assert.equal(layout.remove.width, 24, `${width}px ${JSON.stringify(layout)}`);
+        assert.equal(layout.remove.height, 24, `${width}px ${JSON.stringify(layout)}`);
+      }
+      assert.ok(layout.title.bottom <= layout.footer.top, `${width}px title/footer overlap: ${JSON.stringify(layout)}`);
+      assert.ok(layout.restore.right <= layout.remove.left, `${width}px button overlap: ${JSON.stringify(layout)}`);
+      assert.ok(layout.remove.right <= layout.footer.right, `${width}px delete button escapes footer: ${JSON.stringify(layout)}`);
+      assert.ok(layout.remove.right <= layout.card.right - 8, `${width}px delete button escapes card: ${JSON.stringify(layout)}`);
+      assert.ok(layout.footerScrollWidth <= layout.footerWidth + 1, `${width}px footer overflow: ${JSON.stringify(layout)}`);
+      assert.deepEqual(errors, []);
+    } finally { await page.close(); }
+  }
+});
 
 await test('stage115 永久刪除逾時與重新同步', async () => {
   const { page } = await open(1440, {

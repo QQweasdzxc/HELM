@@ -1,6 +1,7 @@
 /* Project title settings and the account-specific local project name. */
 (function () {
-  const DEFAULT_NAME = '未分類任務';
+  const DEFAULT_NAME = '未指定專案';
+  const LEGACY_DEFAULT_NAME = '未分類任務';
   const KEY = 'helm.local-project-name:';
   const PREF = 'local-project-name';
   const ROW = 'aside.tf-nav [data-project-row="local"]';
@@ -35,7 +36,8 @@
   }
 
   window.__helmLocalName = function () {
-    return currentScope(sess()).name || DEFAULT_NAME;
+    const name = currentScope(sess()).name;
+    return !name || name === LEGACY_DEFAULT_NAME ? DEFAULT_NAME : name;
   };
 
   function cacheName(uid, name) {
@@ -135,7 +137,7 @@
       <form class="delete-dialog project-create-dialog">
         <h2 id="helm-local-rename-title">重新命名專案</h2>
         <label>專案名稱<input maxlength="120"${local ? ' aria-describedby="helm-local-rename-hint"' : ''}></label>
-        ${local ? '<small id="helm-local-rename-hint">留空會恢復為「未分類任務」</small>' : ''}
+        ${local ? '<small id="helm-local-rename-hint">留空會恢復為「未指定專案」</small>' : ''}
         <p class="project-dialog-error" role="alert" hidden></p>
         <div>
           <button class="button secondary" type="button">取消</button>
