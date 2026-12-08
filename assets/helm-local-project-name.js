@@ -110,6 +110,17 @@
     menuTrigger = null;
   }
 
+  function updateProjectName(id, name) {
+    const projectId = CSS.escape(id);
+    const row = document.querySelector('aside.tf-nav [data-project-row="' + projectId + '"]');
+    const sidebarName = row?.querySelector('.helm-project-link > span');
+    if (sidebarName) sidebarName.textContent = name;
+    row?.querySelector('.helm-project-grip')?.setAttribute('aria-label', '拖曳排序 ' + name);
+    for (const title of document.querySelectorAll(
+      SWITCHER + '[data-helm-project-id="' + projectId + '"] .header-project-button .project-name'
+    )) title.textContent = name;
+  }
+
   function openDialog(trigger, id = 'local', currentName = window.__helmLocalName()) {
     closeMenu();
     if (backdrop) return;
@@ -123,8 +134,8 @@
     backdrop.innerHTML = `
       <form class="delete-dialog project-create-dialog">
         <h2 id="helm-local-rename-title">重新命名專案</h2>
-        <label>專案名稱<input maxlength="120" aria-describedby="helm-local-rename-hint"></label>
-        <small id="helm-local-rename-hint">${local ? '留空會恢復為「未分類任務」' : '專案名稱需為 1 到 120 字'}</small>
+        <label>專案名稱<input maxlength="120"${local ? ' aria-describedby="helm-local-rename-hint"' : ''}></label>
+        ${local ? '<small id="helm-local-rename-hint">留空會恢復為「未分類任務」</small>' : ''}
         <p class="project-dialog-error" role="alert" hidden></p>
         <div>
           <button class="button secondary" type="button">取消</button>
@@ -136,6 +147,12 @@
     const error = form.querySelector('[role="alert"]');
     const [cancel, save] = form.querySelectorAll('button');
     input.value = currentName;
+
+    function updateSave() {
+      save.disabled = saving || (!local && !input.value.trim());
+    }
+    input.addEventListener('input', updateSave);
+    updateSave();
 
     function closeDialog() {
       if (saving) return;
@@ -153,12 +170,13 @@
       event.preventDefault();
       if (saving) return;
       const name = input.value.trim();
-      const session = local ? sess() : null;
+      const session = sess();
       const fail = (message = '儲存失敗，名稱未變') => {
         error.textContent = message;
         error.hidden = false;
       };
-      if (!local && (!name || name.length > 120)) {
+      if (!local && !name) return;
+      if (!local && name.length > 120) {
         fail('專案名稱需為 1 到 120 字');
         return;
       }
@@ -168,7 +186,8 @@
       }
       saving = true;
       if (local) active.saveStarted = true;
-      input.readOnly = cancel.disabled = save.disabled = true;
+      input.readOnly = cancel.disabled = true;
+      updateSave();
       error.hidden = true;
       try {
         const response = local ? await cloudPush(session, name) :
@@ -179,11 +198,27 @@
           });
         if (!response.ok) throw new Error('Project name write failed');
         if (local) cacheName(active.uid, name);
-        location.reload();
+        if (sess()?.u === session?.u) {
+          if (local && scope === active) {
+            active.name = name;
+            // The sidebar also reads the workspace snapshot when it remounts.
+            const project = window.__hp?.().find((project) => project.id === 'local');
+            if (project) project.name = name || DEFAULT_NAME;
+          }
+          updateProjectName(id, name || DEFAULT_NAME);
+          const reloadWorkspace = window.__helmReloadWorkspace;
+          if (typeof reloadWorkspace === 'function') {
+            // A background read failure does not undo the confirmed rename.
+            void Promise.resolve().then(() => reloadWorkspace({ silent: true })).catch(() => {});
+          }
+        }
+        saving = false;
+        closeDialog();
       } catch {
         fail();
-        input.readOnly = cancel.disabled = save.disabled = false;
+        input.readOnly = cancel.disabled = false;
         saving = false;
+        updateSave();
         input.focus();
       }
     });
