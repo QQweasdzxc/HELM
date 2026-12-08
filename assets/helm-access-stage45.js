@@ -172,6 +172,7 @@
       '.hc-body{flex:1;min-height:0;display:flex;gap:18px;padding:18px;max-width:1100px;width:100%;margin:0 auto;}',
       '.hc-footer{flex:none;display:flex;justify-content:center;padding:10px 18px calc(10px + env(safe-area-inset-bottom, 0px));border-top:1px solid #19e3ff88;background:#03060bcc;}',
       '.hc-footer .hc-btn2{min-height:44px;}',
+      '@media (max-width:980px){.hc-footer{padding-bottom:max(62px,calc(env(safe-area-inset-bottom, 0px) + 52px));}}',
       '.hc-nav{display:flex;flex-direction:column;gap:8px;min-width:140px;}',
       '.hc-main{flex:1;min-width:0;overflow:auto;padding-right:4px;}',
       '.hc-tab,.hc-btn2{border:1px solid #19e3ffaa;border-radius:999px;padding:8px 16px;font:inherit;cursor:pointer;background:transparent;color:#aef4ff;text-align:left;box-shadow:0 0 10px #19e3ff33;}',
@@ -240,10 +241,9 @@
         el('button', { class: 'hc-btn2', 'aria-label': '回到任務', text: '← 回到任務', onclick: closeWin }),
         el('h1', { class: 'hc-title', text: '艦長大小事' }),
         el('span', { class: 'hc-brand', text: 'TRQN · CAPTAIN DECK' })]),
-      el('div', { class: 'hc-body' }, isAdmin ? [tabs, body] : []), footer]);
+      el('div', { class: 'hc-body' }, [tabs, body]), footer]);
     document.body.appendChild(win); placeWin();
     document.addEventListener('keydown', escClose); document.addEventListener('click', navClick, true); window.addEventListener('resize', placeWin); posTimer = setInterval(placeWin, 400);
-    if (!isAdmin) return;
     var sections = [['members', '艦員名單'], ['display', '顯示'], ['jira', 'Jira'], ['auto', '自動認領']];
     var visibleSections = sections.filter(function (s) { return s[0] === 'members'; });
     visibleSections.forEach(function (s) {
@@ -336,6 +336,7 @@
   var badge = null;
   function updateBadge(n) { if (badge) { badge.textContent = n ? String(n) : ''; badge.style.display = n ? 'inline-block' : 'none'; } }
   function openCaptain() {
+    if (!isAdmin) return;
     var toggle = document.querySelector('button.tf-nav-toggle[aria-expanded="true"]');
     if (toggle && matchMedia('(max-width: 980px)').matches) toggle.click();
     openSettings('members');
@@ -343,18 +344,20 @@
   function ensureEntry() {
     var present = document.getElementById('helm-access-open');
     applyAdminOnly();
-    if (!isAdmin && !document.getElementById(LOGOUT_ID)) {
+    var logoutAction = document.getElementById(LOGOUT_ID);
+    if (logoutAction) logoutAction.style.display = isAdmin ? 'none' : '';
+    if (!isAdmin) {
       if (present) present.remove();
       badge = null;
       return;
     }
     var foot = document.querySelector('.helm-nav-footer');
-    if (!foot || (present && present.parentNode === foot && present.dataset.members === String(isAdmin))) return;
+    if (!foot || (present && present.parentNode === foot)) return;
     if (present) present.remove();
-    badge = isAdmin ? el('span', { style: 'display:none;margin-left:8px;background:#b3261e;color:#fff;border-radius:10px;padding:0 7px;font-size:12px;' }) : null;
-    var b = el('button', { id: 'helm-access-open', 'data-members': String(isAdmin), onclick: openCaptain }, ['⚙　艦長大小事', badge]);
+    badge = el('span', { style: 'display:none;margin-left:8px;background:#b3261e;color:#fff;border-radius:10px;padding:0 7px;font-size:12px;' });
+    var b = el('button', { id: 'helm-access-open', onclick: openCaptain }, ['⚙　艦長大小事', badge]);
     foot.insertBefore(b, foot.children[1] || null);
-    if (isAdmin) rpc('list_app_access_applications', {}).then(function (rows) { updateBadge(rows.filter(function (r) { return r.status === 'PENDING'; }).length); }).catch(function () {});
+    rpc('list_app_access_applications', {}).then(function (rows) { updateBadge(rows.filter(function (r) { return r.status === 'PENDING'; }).length); }).catch(function () {});
   }
   function ensureLoginHint() {
     var m = document.querySelector('main.helm-auth-brand');
