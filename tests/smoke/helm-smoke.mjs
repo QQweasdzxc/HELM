@@ -1813,7 +1813,7 @@ await test('stage112 桌面側欄可見文字至少 12px（1440px）', async () 
       return entries;
     });
 
-    for (const label of ['舵台 · 工作空間', '工作', '測試專案', '1']) {
+    for (const label of ['舵台 · 工作空間', '連動與帳號', '測試專案', '1']) {
       assert.ok(text.some((entry) => entry.label === label), `sidebar contains visible text: ${label}`);
     }
     assert.deepEqual(text.filter(({ fontSize }) => fontSize < 12), [], 'sidebar text below 12px');
