@@ -399,7 +399,7 @@ await test('stage129 背景同步直接重讀、延後忙碌更新並保留看�
       return [board.scrollLeft, column.scrollTop];
     });
     assert.ok(scroll.every((value) => value > 0), JSON.stringify(scroll));
-    await revisit('refreshed');
+    await revisit('refreshing');
     const notice = page.locator('.tf-read-notice');
     await notice.waitFor({ state: 'attached' });
     assert.equal(await notice.isVisible(), false);
@@ -422,6 +422,65 @@ await test('stage129 背景同步直接重讀、延後忙碌更新並保留看�
     refreshGate.resolve();
     await page.close();
   }
+});
+
+await test('stage129 純專案變動可同步，重讀失敗後保留指紋以便重試', async () => {
+  const issue = {
+    id: 'i1', number: 1, title: '測試任務', status: 'todo', priority: 'medium',
+    labels: [], revision: 1, project_id: 'p1', created_at: '2026-12-01T00:00:00Z',
+  };
+  const displayConfig = {
+    workspace_id: 'ws',
+    projects: [{ id: 'p1', title: '測試專案' }],
+    statuses: [{ key: 'todo', name: '待辦', category: 'todo' }],
+  };
+  const { page, errors } = await open(1440, {
+    issues: [issue], syncIssues: [issue], displayConfig,
+    locale: 'zh-TW', tourDone: true, clockTime: '2026-12-08T00:00:00Z',
+  });
+  let reloads = 0;
+  try {
+    const waitForResult = (result) =>
+      page.waitForFunction((result) => window.__helmSyncStatus().lastResult === result, result);
+    const project = (title) => page.locator('.helm-project-link').filter({ hasText: title });
+    const showTab = () => page.evaluate(() => {
+      Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'visible' });
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+
+    await page.clock.fastForward(4100);
+    await waitForResult('baseline');
+    await page.route('**/rpc/helm_owner_media_read_20261127_v1', async (route) => {
+      reloads++;
+      if (reloads === 1) return route.fulfill({ status: 500, json: {}, headers: cors });
+      return route.fallback();
+    });
+
+    displayConfig.projects.push({ id: 'p2', title: '定時偵測的空專案' });
+    await page.clock.fastForward(180100);
+    await waitForResult('refreshfail');
+    assert.equal(reloads, 1);
+    assert.equal(await project('定時偵測的空專案').count(), 0);
+    assert.equal(await page.evaluate(() => window.__helmSyncStatus().refreshes), 0);
+    await page.locator('.tf-read-notice').waitFor({ state: 'detached' });
+
+    await showTab();
+    await waitForResult('refreshed');
+    await project('定時偵測的空專案').waitFor();
+    assert.equal(reloads, 2);
+    assert.equal(issue.revision, 1);
+    await page.clock.fastForward(6300);
+    await page.waitForFunction(() => !document.documentElement.classList.contains('helm-silent-sync'));
+    await showTab();
+    await waitForResult('same');
+    assert.equal(reloads, 2);
+
+    displayConfig.projects.push({ id: 'p3', title: '切回分頁偵測的空專案' });
+    await showTab();
+    await project('切回分頁偵測的空專案').waitFor();
+    assert.equal(reloads, 3);
+    assert.deepEqual(errors, []);
+  } finally { await page.close(); }
 });
 
 await test('stage127 艦長大小事只顯示艦員名單且隱藏專案搜尋', async () => {
