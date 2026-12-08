@@ -130,6 +130,22 @@ async function open(width, opts = {}) {
         : { ok: true, vendorId: 'V-2' };
       return route.fulfill({ json, headers: cors });
     }
+    if (opts.localName && p.endsWith('/helm_ui_prefs')) {
+      const request = route.request();
+      if (request.method() === 'POST') {
+        const body = request.postDataJSON();
+        opts.localName.writes.push({ body, headers: request.headers() });
+        if (opts.localName.fail) return route.fulfill({ status: 500, headers: cors });
+        opts.localName.names.set(body.user_id, body.value.name);
+        return route.fulfill({ status: 201, headers: cors });
+      }
+      if (request.method() === 'GET' && url.searchParams.get('pref_key') === 'eq.local-project-name') {
+        const user = url.searchParams.get('user_id').slice(3);
+        opts.localName.reads.push(user);
+        const name = opts.localName.names.get(user);
+        return route.fulfill({ json: name === undefined ? [] : [{ value: { name } }], headers: cors });
+      }
+    }
     if (opts.nav && p.endsWith('/helm_ui_prefs')) {
       const request = route.request(), key = url.searchParams.get('pref_key');
       if (request.method() === 'POST') {
@@ -158,7 +174,7 @@ async function open(width, opts = {}) {
     }
     if (p.includes('/auth/v1/user')) {
       const jwt = route.request().headers().authorization?.split('.')[1];
-      const id = opts.nav && jwt ? JSON.parse(Buffer.from(jwt, 'base64url').toString()).sub : mockUser;
+      const id = (opts.nav || opts.localName) && jwt ? JSON.parse(Buffer.from(jwt, 'base64url').toString()).sub : mockUser;
       json = { id, email: 'tester@example.com', user_metadata: {} };
     }
     else if (p.includes('helm_owner_media_read')) json = { prefix: opts.archived ? 'TQ' : 'TF', issues: opts.issues ?? [{ id: 'i1', number: 1, title: '測試任務', status: 'todo', priority: 'medium', labels: [], revision: 1, project_id: 'p1', created_at: '2026-12-01T00:00:00Z' }] };
@@ -367,6 +383,201 @@ async function revealSidebar(page) {
   }
   await navHandle(page, 'fn:全部任務').waitFor();
 }
+
+const localNameKey = 'helm.local-project-name:' + mockUser;
+const localProject = '[data-project-row="local"]';
+const localIssue = {
+  id: 'i1', number: 1, title: '測試任務', status: 'todo', priority: 'medium',
+  labels: [], revision: 1, project_id: null, created_at: '2026-12-01T00:00:00Z',
+};
+
+function localNameMock() {
+  return { reads: [], writes: [], names: new Map() };
+}
+
+async function localSidebarRow(page) {
+  const toggle = page.locator('button.tf-nav-toggle');
+  if (await toggle.getAttribute('aria-expanded') !== 'true') await toggle.click();
+  const row = page.locator(localProject);
+  const group = page.locator('details[data-project-group="human"]');
+  if (await group.getAttribute('open') === null) await group.locator('summary').click();
+  await row.waitFor();
+  return row;
+}
+
+async function checkLocalName(page, name) {
+  const row = await localSidebarRow(page);
+  const project = row.locator('.helm-project-link');
+  await project.getByText(name, { exact: true }).waitFor();
+  await project.click();
+  await page.locator('.header-project-button').getByText(name, { exact: true }).waitFor();
+  await localSidebarRow(page);
+  await page.locator('aside.tf-nav').getByRole('button', { name: /全部任務/ }).click();
+  await page.locator('.board .task-card .project-chip').getByText(name, { exact: true }).waitFor();
+}
+
+async function openLocalRename(page, name) {
+  await (await localSidebarRow(page)).locator('.helm-project-link').click();
+  await page.getByRole('button', { name: '專案設定', exact: true }).click();
+  await page.getByRole('menuitem', { name: `重新命名「${name}」…`, exact: true }).click();
+}
+
+await test('stage123 未分類任務命名、清空、失敗及帳號同步', async () => {
+  const localName = localNameMock();
+  const { page } = await open(1440, {
+    issues: [localIssue], localName, locale: 'en-US', tourDone: true,
+  });
+  const defaultName = '未分類任務';
+  const customName = '個人待辦';
+  const dialog = page.getByRole('dialog', { name: '重新命名專案' });
+  const input = dialog.getByRole('textbox');
+  const save = dialog.getByRole('button', { name: '儲存' });
+  const cache = () => page.evaluate((key) => localStorage.getItem(key), localNameKey);
+
+  try {
+    await checkLocalName(page, defaultName);
+    assert.deepEqual(localName.reads, [mockUser]);
+    assert.deepEqual(localName.writes, []);
+    assert.equal(await cache(), null);
+    const row = await localSidebarRow(page);
+    await row.locator('.helm-project-link').click({ button: 'right' });
+    const rename = page.getByRole('menuitem', { name: '重新命名', exact: true });
+    await rename.waitFor();
+    assert.equal(await rename.locator('..').getByRole('menuitem').count(), 1);
+    const switcher = page.locator('.header-project-button');
+    await switcher.click();
+    await rename.waitFor({ state: 'hidden' });
+    await switcher.click();
+    await localSidebarRow(page);
+    await row.locator('.helm-project-link').click({ button: 'right' });
+    await rename.click();
+    assert.equal(await input.inputValue(), defaultName);
+    assert.equal(await input.getAttribute('maxlength'), '120');
+    await input.press('Escape');
+    await dialog.waitFor({ state: 'hidden' });
+    assert.deepEqual(localName.writes, []);
+
+    await openLocalRename(page, defaultName);
+    await input.fill('  ' + customName + '  ');
+    await Promise.all([page.waitForEvent('load'), input.press('Enter')]);
+    const { body, headers } = localName.writes[0];
+    assert.equal(localName.writes.length, 1);
+    assert.deepEqual({ user_id: body.user_id, pref_key: body.pref_key, value: body.value },
+      { user_id: mockUser, pref_key: 'local-project-name', value: { name: customName } });
+    assert.equal(headers.prefer, 'resolution=merge-duplicates,return=minimal');
+    assert.match(headers.authorization, /^Bearer mock\./);
+    assert.equal(await cache(), customName);
+    await checkLocalName(page, customName);
+
+    localName.fail = true;
+    await openLocalRename(page, customName);
+    await input.fill('不應套用的名稱');
+    await save.click();
+    await dialog.getByRole('alert').getByText('儲存失敗，名稱未變', { exact: true }).waitFor();
+    assert.equal(localName.writes.length, 2);
+    assert.equal(await cache(), customName);
+    assert.equal(await page.evaluate(() => window.__helmLocalName()), customName);
+    assert.equal(await row.locator('.helm-project-link > span').textContent(), customName);
+
+    localName.fail = false;
+    await input.fill('   ');
+    await Promise.all([page.waitForEvent('load'), save.click()]);
+    assert.equal(localName.writes.length, 3);
+    assert.deepEqual(localName.writes[2].body.value, { name: '' });
+    assert.equal(await cache(), null);
+    await checkLocalName(page, defaultName);
+
+    const otherUser = '37009b8f-b5e1-4219-911c-882fa1568ea7';
+    localName.names.set(otherUser, '另一個帳號的任務');
+    await page.evaluate((uid) => sessionStorage.setItem('mockAuthUser', uid), otherUser);
+    const cloudName = localName.names.get(otherUser);
+    let navigations = 0;
+    page.on('request', (request) => {
+      if (request.isNavigationRequest() && request.frame() === page.mainFrame()) navigations++;
+    });
+    await page.reload();
+    await page.waitForFunction(([key, expected]) => localStorage.getItem(key) === expected,
+      ['helm.local-project-name:' + otherUser, cloudName]);
+    await checkLocalName(page, defaultName);
+    assert.equal(await page.evaluate(() => window.__helmLocalName()), defaultName);
+    assert.deepEqual(localName.reads.filter((uid) => uid === otherUser), [otherUser]);
+    assert.equal(navigations, 1, 'only the explicit reload navigates');
+    assert.equal(localName.writes.length, 3);
+    await page.reload();
+    await checkLocalName(page, cloudName);
+    assert.equal(localName.reads.filter((uid) => uid === otherUser).length, 2);
+    assert.equal(await cache(), null);
+    assert.equal(localName.writes.length, 3);
+  } finally { await page.close(); }
+});
+
+await test('stage123 六種主題的專案設定與 44px 點擊區（1440px／390px）', async () => {
+  for (const width of [1440, 390]) {
+    for (const theme of ['native', 'tron', 'harbor', 'night', 'bridge', 'christmas']) {
+      const localName = localNameMock();
+      const { page } = await open(width, { localName, theme, hasTouch: width === 390, tourDone: true });
+      const scenario = `${width}px ${theme}`;
+      const project = page.locator('.header-project-button');
+      const settings = page.getByRole('button', { name: '專案設定', exact: true });
+      const menu = page.getByRole('menu', { name: '專案設定', exact: true });
+      try {
+        assert.equal(await page.locator('html').getAttribute('data-helm-theme'), theme);
+        assert.match(await project.innerText(), /所有專案/);
+        assert.equal(await settings.count(), 0, scenario + ' all projects');
+        await project.click();
+        await page.locator('.header-project-menu').getByText('測試專案', { exact: true }).click();
+        await project.getByText('測試專案', { exact: true }).waitFor();
+        await settings.waitFor({ state: 'detached' });
+
+        await (await localSidebarRow(page)).locator('.helm-project-link').click();
+        await settings.waitFor();
+        assert.equal(await settings.count(), 1, scenario + ' local settings count');
+        assert.equal(await settings.getAttribute('title'), '專案設定');
+        assert.equal(await settings.textContent(), '⋯');
+        const target = await settings.evaluate((button) => {
+          const box = button.getBoundingClientRect();
+          const x = box.x + box.width / 2, y = box.y + box.height / 2;
+          const hit = [[-20, 0], [20, 0], [0, -20], [0, 20]].every(([dx, dy]) =>
+            document.elementFromPoint(x + dx, y + dy) === button);
+          const area = getComputedStyle(button, '::after');
+          return { width: box.width, height: box.height, x, y, hit, opacity: getComputedStyle(button).opacity,
+            hitWidth: parseFloat(area.width), hitHeight: parseFloat(area.height) };
+        });
+        assert.ok(target.width <= 32 && target.height <= 28, `${scenario} ${JSON.stringify(target)}`);
+        assert.ok(target.hit && target.hitWidth >= 44 && target.hitHeight >= 44, `${scenario} ${JSON.stringify(target)}`);
+        assert.equal(target.opacity, '0.6', scenario + ' opacity');
+
+        if (width === 390) await page.touchscreen.tap(target.x + 20, target.y);
+        else await page.mouse.click(target.x + 20, target.y);
+        await menu.waitFor();
+        assert.equal(await project.getAttribute('aria-expanded'), 'false', scenario + ' project switcher stays closed');
+        assert.ok(await settings.evaluate((button) => document.activeElement === button), scenario + ' focus after open');
+        assert.equal(await menu.getByRole('menuitem').count(), 1);
+        const rename = menu.getByRole('menuitem', { name: '重新命名「未分類任務」…', exact: true });
+        await rename.waitFor();
+        await page.keyboard.press('Escape');
+        await menu.waitFor({ state: 'hidden' });
+        assert.ok(await settings.evaluate((button) => document.activeElement === button), scenario + ' focus after Escape');
+
+        await settings.click();
+        await page.mouse.click(width - 3, 880);
+        await menu.waitFor({ state: 'hidden' });
+        assert.ok(await settings.evaluate((button) => document.activeElement === button), scenario + ' focus after outside click');
+        await settings.click();
+        await rename.click();
+        const dialog = page.getByRole('dialog', { name: '重新命名專案' });
+        await dialog.waitFor();
+        await dialog.getByRole('button', { name: '取消' }).click();
+        assert.ok(await settings.evaluate((button) => document.activeElement === button), scenario + ' focus after dialog cancel');
+        assert.deepEqual(localName.writes, [], scenario);
+
+        await project.click();
+        await page.locator('.header-project-menu').getByText('所有專案', { exact: true }).click();
+        await settings.waitFor({ state: 'detached' });
+      } finally { await page.close(); }
+    }
+  }
+});
 
 async function dragNav(page, key, y) {
   const box = await navHandle(page, key).boundingBox();
@@ -1684,7 +1895,9 @@ await test('stage113 主檢視中文標籤與工具列寬度（390px／1440px）
           const expected = statuses.map(([, , label]) => label);
           assert.deepEqual(await page.locator('.issue-list-group-header strong').allTextContents(), expected);
           await filter.click();
-          // ArrowRight opens the submenu even if a pointer hover opened it first.
+          // Wait for the filter's initial focus before moving it to the status category.
+          await page.waitForFunction(() =>
+            document.activeElement?.matches('.task-filter-menu input[data-filter-level="root"]'));
           await page.getByRole('menuitem', { name: '狀態', exact: true }).press('ArrowRight');
           const submenu = page.locator('.task-filter-submenu');
           await submenu.getByText('已取消', { exact: true }).waitFor();
