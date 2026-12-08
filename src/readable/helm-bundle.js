@@ -32543,6 +32543,17 @@ function sh({ settings: e, onChange: t, onReset: n }) {
     [h, g] = (0, f.useState)(null),
     [_, v] = (0, f.useState)(0),
     [y, b] = (0, f.useState)(null);
+  const navAutohide = window.__helmNavAutohide;
+  const [autohide, setAutohide] = (0, f.useState)(() =>
+    navAutohide?.getSnapshot?.(),
+  );
+  (0, f.useEffect)(() => {
+    if (!navAutohide?.subscribe) return;
+    const update = () => setAutohide(navAutohide.getSnapshot());
+    const unsubscribe = navAutohide.subscribe(update);
+    update();
+    return unsubscribe;
+  }, [navAutohide]);
   ((0, f.useLayoutEffect)(() => {
     if (!c || !a.current || !o.current) return;
     let e = a.current.getBoundingClientRect(),
@@ -32713,6 +32724,43 @@ function sh({ settings: e, onChange: t, onReset: n }) {
                   }),
                 ],
               }),
+              autohide &&
+                (0, K.jsxs)("div", {
+                  className: "project-automation-switch",
+                  children: [
+                    (0, K.jsx)("span", {
+                      children: i("側欄自動隱藏", "Sidebar auto-hide"),
+                    }),
+                    (0, K.jsx)("button", {
+                      type: "button",
+                      className:
+                        "board-setting-switch" +
+                        (autohide.enabled ? " is-on" : ""),
+                      role: "switch",
+                      "aria-label": i("側欄自動隱藏", "Sidebar auto-hide"),
+                      "aria-checked": autohide.enabled,
+                      disabled: autohide.status !== "ready",
+                      onClick: () => navAutohide.setEnabled(!autohide.enabled),
+                      children: (0, K.jsx)("span", { "aria-hidden": "true" }),
+                    }),
+                  ],
+                }),
+              autohide?.status === "error" &&
+                (0, K.jsx)("p", {
+                  role: "status",
+                  children: i(
+                    "無法讀取側欄設定，請重新整理",
+                    "Could not load the sidebar setting. Please refresh.",
+                  ),
+                }),
+              autohide?.saveFailed &&
+                (0, K.jsx)("p", {
+                  role: "status",
+                  children: i(
+                    "側欄設定儲存失敗",
+                    "Could not save the sidebar setting.",
+                  ),
+                }),
               (0, K.jsxs)(`button`, {
                 className: `display-settings-more`,
                 type: `button`,
@@ -71507,6 +71555,7 @@ function YR() {
                   }),
                   (0, K.jsxs)(`label`, {
                     className: `helm-project-search`,
+                    style: { display: "none" },
                     children: [
                       (0, K.jsx)(`span`, {
                         className: `sr-only`,

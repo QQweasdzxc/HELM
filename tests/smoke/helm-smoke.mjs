@@ -164,6 +164,25 @@ async function open(width, opts = {}) {
         : { ok: true, vendorId: 'V-2' };
       return route.fulfill({ json, headers: cors });
     }
+    if (p.endsWith('/helm_ui_prefs')) {
+      const request = route.request();
+      const autohide = opts.autohide;
+      if (request.method() === 'GET' && url.searchParams.get('pref_key') === 'eq.nav-autohide') {
+        autohide?.reads.push(url.searchParams.get('user_id'));
+        if (autohide?.hold) await autohide.hold.promise;
+        if (autohide?.readFails) return route.fulfill({ status: 500, headers: cors });
+        return route.fulfill({ json: autohide?.enabled === undefined ? [] : [{ value: { enabled: autohide.enabled } }], headers: cors });
+      }
+      if (request.method() === 'POST') {
+        const body = request.postDataJSON();
+        if (body?.pref_key === 'nav-autohide') {
+          autohide?.writes.push(body);
+          if (autohide?.writeFails) return route.fulfill({ status: 500, headers: cors });
+          if (autohide) autohide.enabled = body.value.enabled;
+          return route.fulfill({ status: 201, headers: cors });
+        }
+      }
+    }
     if (opts.localName && p.endsWith('/helm_ui_prefs')) {
       const request = route.request();
       if (request.method() === 'POST') {
@@ -289,6 +308,128 @@ async function test(name, fn) {
   catch (e) { results.push([name, 'FAIL']); console.log('FAIL', name, '\n', e.message); process.exitCode = 1; }
 }
 
+await test('stage127 艦長大小事只顯示艦員名單且隱藏專案搜尋', async () => {
+  for (const width of [1440, 390]) {
+    const { page, errors } = await open(width, {
+      locale: 'zh-TW', tourDone: true, path: '/?gate_test=ADMIN',
+      hasTouch: width === 390, isMobile: width === 390,
+    });
+    try {
+      await revealSidebar(page);
+      const nav = page.locator('aside.tf-nav');
+      assert.equal(await nav.getByPlaceholder('搜尋專案…').isVisible(), false);
+      assert.ok(await nav.locator('.helm-projects summary').first().isVisible());
+      await page.locator('#helm-access-open').click();
+      const panel = page.locator('#helm-captain-page');
+      assert.deepEqual(await panel.getByRole('tab', { includeHidden: true }).allTextContents(), ['艦員名單']);
+      assert.equal(await panel.getByRole('tab', { name: '艦員名單' }).getAttribute('aria-current'), 'true');
+      await panel.getByRole('heading', { name: '艦員名單' }).waitFor();
+      if (width === 390) await page.locator('button.tf-nav-toggle').click();
+      await panel.getByRole('button', { name: '回到任務' }).click();
+      await panel.waitFor({ state: 'detached' });
+      assert.deepEqual(errors, []);
+    } finally { await page.close(); }
+  }
+});
+
+await test('stage127 顯示設定的側欄自動隱藏可即時開關並由雲端重新載入', async () => {
+  const mock = { reads: [], writes: [], hold: Promise.withResolvers() };
+  const { page, errors } = await open(1440, {
+    locale: 'zh-TW', tourDone: true, clockTime: '2026-12-08T00:00:00Z', autohide: mock,
+  });
+  try {
+    const toggle = page.locator('button.tf-nav-toggle');
+    const expanded = () => toggle.getAttribute('aria-expanded');
+    const settings = page.locator('.board-card-display-trigger');
+    const dialog = page.getByRole('dialog', { name: '顯示設定', exact: true });
+    const autohide = dialog.getByRole('switch', { name: '側欄自動隱藏', exact: true });
+    const leave = async () => {
+      await page.mouse.move(100, 150);
+      await page.mouse.move(1200, 100);
+    };
+    await leave();
+    await settings.click();
+    assert.equal(await autohide.getAttribute('aria-checked'), 'true');
+    assert.ok(await autohide.isDisabled());
+    await autohide.evaluate((button) => button.click());
+    assert.deepEqual(mock.writes, []);
+    mock.hold.resolve();
+    await dialog.locator('[role="switch"][aria-label="側欄自動隱藏"]:enabled').waitFor();
+    assert.deepEqual(mock.reads, ['eq.' + mockUser]);
+    assert.deepEqual(mock.writes, []);
+    for (const label of ['顯示封面', '顯示正文', '顯示建立時間']) {
+      assert.ok(await dialog.getByRole('switch', { name: label }).isVisible());
+    }
+    await autohide.click();
+    assert.equal(await autohide.getAttribute('aria-checked'), 'false');
+    await dialog.locator('[role="switch"][aria-label="側欄自動隱藏"]:enabled').waitFor();
+    assert.deepEqual(mock.writes.map(({ user_id, pref_key, value }) => ({ user_id, pref_key, value })), [
+      { user_id: mockUser, pref_key: 'nav-autohide', value: { enabled: false } },
+    ]);
+    assert.equal(await page.evaluate(() => localStorage.getItem('helm.nav-autohide.v1')), null);
+    await page.keyboard.press('Escape');
+    await page.clock.fastForward(15100);
+    assert.equal(await expanded(), 'true');
+
+    await toggle.click();
+    assert.equal(await expanded(), 'false');
+    await toggle.click();
+    assert.equal(await expanded(), 'true');
+    await leave();
+    await page.clock.fastForward(15100);
+    assert.equal(await expanded(), 'true');
+
+    mock.writeFails = true;
+    await settings.click();
+    await autohide.click();
+    await dialog.getByText('側欄設定儲存失敗').waitFor();
+    assert.equal(await autohide.getAttribute('aria-checked'), 'false');
+    assert.equal(mock.enabled, false);
+    mock.writeFails = false;
+
+    await page.reload();
+    await settings.click();
+    await dialog.locator('[role="switch"][aria-label="側欄自動隱藏"]:enabled').waitFor();
+    assert.deepEqual(mock.reads, ['eq.' + mockUser, 'eq.' + mockUser]);
+    assert.equal(mock.writes.length, 2);
+    assert.equal(await autohide.getAttribute('aria-checked'), 'false');
+    await autohide.click();
+    assert.equal(await autohide.getAttribute('aria-checked'), 'true');
+    await dialog.locator('[role="switch"][aria-label="側欄自動隱藏"]:enabled').waitFor();
+    assert.deepEqual(mock.writes.map(({ value }) => value.enabled), [false, true, true]);
+    await page.keyboard.press('Escape');
+    await page.clock.fastForward(15100);
+    assert.equal(await expanded(), 'false');
+    assert.deepEqual(errors, []);
+  } finally {
+    mock.hold.resolve();
+    await page.close();
+  }
+});
+
+await test('stage127 側欄設定讀取失敗時預設開啟且不寫入', async () => {
+  const mock = { reads: [], writes: [], readFails: true };
+  const { page, errors } = await open(1440, {
+    locale: 'zh-TW', tourDone: true, clockTime: '2026-12-08T00:00:00Z', autohide: mock,
+  });
+  try {
+    await page.mouse.move(100, 150);
+    await page.locator('.board-card-display-trigger').click();
+    const dialog = page.getByRole('dialog', { name: '顯示設定', exact: true });
+    const autohide = dialog.getByRole('switch', { name: '側欄自動隱藏' });
+    await dialog.getByText('無法讀取側欄設定，請重新整理').waitFor();
+    assert.equal(await autohide.getAttribute('aria-checked'), 'true');
+    assert.ok(await autohide.isDisabled());
+    await autohide.evaluate((button) => button.click());
+    await page.keyboard.press('Escape');
+    await page.clock.fastForward(15100);
+    assert.equal(await page.locator('button.tf-nav-toggle').getAttribute('aria-expanded'), 'false');
+    assert.deepEqual(mock.reads, ['eq.' + mockUser]);
+    assert.deepEqual(mock.writes, []);
+    assert.deepEqual(errors, []);
+  } finally { await page.close(); }
+});
+
 await test('sidebar autohide follows desktop mouse exits and protects active interactions', async () => {
   const { page, errors } = await open(1375, { tourDone: true, clockTime: '2026-12-08T00:00:00Z' });
   try {
@@ -298,6 +439,7 @@ await test('sidebar autohide follows desktop mouse exits and protects active int
     const leave = () => page.mouse.move(1200, 100);
     const enter = () => page.mouse.move(100, 150);
 
+    await page.waitForFunction(() => window.__helmNavAutohide.getSnapshot().status === 'ready');
     assert.equal(await expanded(), 'true');
     await page.clock.fastForward(60000);
     assert.equal(await expanded(), 'true');
@@ -307,7 +449,7 @@ await test('sidebar autohide follows desktop mouse exits and protects active int
     await page.clock.fastForward(14000);
     assert.equal(await expanded(), 'true');
     await page.clock.fastForward(1050);
-    assert.equal(await expanded(), 'false');
+    assert.equal(await expanded(), 'false', 'sidebar closes after 15 seconds outside');
     await toggle.click();
     assert.equal(await expanded(), 'true');
 
@@ -325,19 +467,18 @@ await test('sidebar autohide follows desktop mouse exits and protects active int
     assert.equal(await expanded(), 'true');
     await row.evaluate((el) => el.classList.remove('helm-nav-dragging'));
 
-    const search = nav.locator('.helm-project-search input');
-    await search.focus();
+    await row.focus();
     await page.clock.fastForward(15100);
     assert.equal(await expanded(), 'true');
-    assert.ok(await search.evaluate((el) => document.activeElement === el));
+    assert.ok(await row.evaluate((el) => document.activeElement === el));
 
-    await search.blur();
+    await row.blur();
     await page.mouse.down();
     await page.clock.fastForward(15100);
     assert.equal(await expanded(), 'true');
     await page.mouse.up();
     await page.clock.fastForward(15100);
-    assert.equal(await expanded(), 'false');
+    assert.equal(await expanded(), 'false', 'sidebar closes after pointer and focus interactions end');
     assert.deepEqual(errors, []);
   } finally {
     await page.close();
@@ -410,7 +551,7 @@ async function visibleNavOrder(page) {
   await navHandle(page, 'projects').waitFor();
   return page.locator('aside.tf-nav .helm-nav-handle:visible').evaluateAll((handles) => handles.map((handle) => {
     const row = handle.dataset.navUnit === 'projects'
-      ? handle.closest('aside').querySelector('.helm-project-search') : handle;
+      ? handle.parentElement : handle;
     return { key: handle.dataset.navUnit, top: row.getBoundingClientRect().top };
   }).sort((a, b) => a.top - b.top).map(({ key }) => key));
 }
@@ -833,9 +974,9 @@ await test('stage116 跨組拖曳、專案整組移動與重新載入', async ()
   const { page } = await open(1375, { tourDone: true, nav: { legacy, writes } });
   try {
     assert.equal((await visibleNavOrder(page))[0], 'projects');
-    const search = page.locator('aside.tf-nav > .helm-project-search');
+    const projectHandle = navHandle(page, 'projects');
     const upsert = page.waitForResponse((response) => response.request().method() === 'POST' && response.url().endsWith('/helm_ui_prefs'));
-    await dragNav(page, 'fn:全部任務', (await search.boundingBox()).y + 2);
+    await dragNav(page, 'fn:全部任務', (await projectHandle.boundingBox()).y + 2);
     await upsert;
     const expected = ['fn:全部任務', 'projects', 'fn:工時與日曆', 'fn:ERP 庫存設備', 'fn:廠商清單', 'fn:金銀島', 'fn:捷徑'];
     assert.deepEqual(await visibleNavOrder(page), expected);
@@ -1015,18 +1156,18 @@ await test('stage116 六種主題的拖曳把手可見且不遮住文字與數�
         const layout = await nav.evaluate((aside) => {
           const brand = aside.querySelector(':scope > .helm-brand');
           const firstRow = aside.querySelector(':scope > button.helm-fn[style*="order: 0"]');
-          const search = aside.querySelector(':scope > .helm-project-search');
+          const projects = aside.querySelector('[data-nav-unit="projects"]').parentElement;
           const firstBox = firstRow.getBoundingClientRect();
           return {
             topGap: firstBox.top - brand.getBoundingClientRect().bottom,
             expectedGap: parseFloat(getComputedStyle(brand).marginBottom)
               + parseFloat(getComputedStyle(firstRow).marginTop) + (parseFloat(getComputedStyle(aside).rowGap) || 0),
-            searchGap: search.getBoundingClientRect().top - firstBox.bottom,
+            projectGap: projects.getBoundingClientRect().top - firstBox.bottom,
           };
         });
         assert.ok(layout.topGap >= -1 && Math.abs(layout.topGap - layout.expectedGap) <= 1,
           `${width}px ${theme} ${JSON.stringify(layout)}`);
-        assert.ok(layout.searchGap >= -1, `${width}px ${theme} ${JSON.stringify(layout)}`);
+        assert.ok(layout.projectGap >= -1, `${width}px ${theme} ${JSON.stringify(layout)}`);
         const metrics = await page.locator('aside.tf-nav .helm-nav-handle:visible').evaluateAll((handles) =>
           handles.map((handle) => {
             const style = getComputedStyle(handle, '::after');
