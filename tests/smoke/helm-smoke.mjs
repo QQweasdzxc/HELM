@@ -1042,6 +1042,126 @@ async function switchProject(page, name) {
   await page.locator('.header-project-menu').getByText(name, { exact: true }).click();
 }
 
+async function collectedUiCopy(root) {
+  return root.evaluate((element) => {
+    const values = [element.innerText];
+    for (const node of element.querySelectorAll('*')) {
+      values.push(node.getAttribute('aria-label'), node.getAttribute('placeholder'), node.getAttribute('title'), node.getAttribute('data-placeholder'));
+    }
+    return values.filter(Boolean).join('\n');
+  });
+}
+
+function assertNoStage133English(copy, phrases) {
+  for (const phrase of phrases) assert.ok(!copy.includes(phrase), `unexpected English copy: ${phrase}`);
+}
+
+const stage133DialogEnglish = ['New issue', 'Issue title', 'Add description…', 'No priority', 'Create issue', 'Create more', 'Expand editor', 'Close editor'];
+const stage133DetailEnglish = ['Leave a comment…', 'Comment', 'Set parent issue', 'Add labels…', 'New sub-issue', 'Not connected', 'Does not repeat'];
+
+await test('stage133 新增任務對話框使用繁中文案', async () => {
+  const issue = { id: 'stage133-issue', number: 1, title: '測試任務', status: 'todo', priority: 'medium', labels: [], revision: 1, project_id: firstProjectId, created_at: '2026-12-01T00:00:00Z' };
+  const { page, errors } = await open(1440, { issues: [issue], displayConfig: projectDisplayConfig(), locale: 'zh-TW', tourDone: true });
+  try {
+    await page.locator('.helm-project-link', { hasText: '測試專案' }).click();
+    await page.locator('.header-create-button').click();
+    const dialog = page.locator('dialog.task-dialog[open]');
+    await dialog.waitFor();
+    assert.equal(await dialog.locator('#task-dialog-title').innerText(), '新增任務');
+    const title = dialog.locator('.composer-title textarea');
+    assert.equal(await title.getAttribute('placeholder'), '任務標題');
+    assert.equal(await dialog.getByRole('textbox', { name: '任務標題', exact: true }).count(), 1);
+    assert.equal(await dialog.locator('.inline-media-description').getAttribute('data-placeholder'), '新增描述…');
+    assert.match(await dialog.locator('.property-priority').innerText(), /無優先級/);
+    assert.equal(await dialog.locator('.property-development').innerText(), '分支 / worktree');
+    assert.equal(await dialog.locator('.dialog-expand').getAttribute('aria-label'), '展開編輯器');
+    assert.equal(await dialog.locator('.dialog-close').getAttribute('aria-label'), '關閉編輯器');
+    assert.equal((await dialog.locator('.create-more-control').innerText()).trim(), '連續建立');
+    await dialog.getByRole('button', { name: '建立任務', exact: true }).waitFor();
+    assertNoStage133English(await collectedUiCopy(dialog), stage133DialogEnglish);
+    assert.deepEqual(errors, []);
+  } finally { await page.close(); }
+});
+
+await test('stage133 任務詳情頁使用繁中文案與可辨識留言標籤', async () => {
+  const issue = { id: 'stage133-detail', number: 1, title: '測試任務', status: 'todo', priority: 'medium', labels: [], revision: 1, project_id: firstProjectId, created_at: '2026-12-01T00:00:00Z' };
+  const { page, errors } = await open(1440, { issues: [issue], displayConfig: projectDisplayConfig(), locale: 'zh-TW', tourDone: true });
+  try {
+    await page.locator('.helm-project-link', { hasText: '測試專案' }).click();
+    await page.locator('.task-card-open').click();
+    const detail = page.locator('.issue-detail');
+    await detail.waitFor();
+    assert.equal(await detail.locator('.comment-inline-media').getAttribute('data-placeholder'), '留言…');
+    assert.equal(await detail.locator('.comment-inline-media').getAttribute('aria-label'), '留言輸入框');
+    assert.equal(await detail.locator('[aria-label="留言輸入框"]').count(), 1);
+    await detail.getByRole('button', { name: '送出留言', exact: true }).waitFor();
+    assert.equal(await detail.locator('.issue-parent-link').getByRole('button').getAttribute('aria-label'), '設定父任務');
+    assert.equal((await detail.locator('.issue-sub-issue-create').innerText()).trim(), '新增子任務');
+    assert.equal(await detail.locator('.development-property').getByText('未連接', { exact: true }).count(), 1);
+    assert.equal(await detail.getByText('不重複', { exact: true }).count(), 1);
+    await detail.locator('.detail-label-trigger').click();
+    const labels = detail.locator('.label-popover input');
+    await labels.waitFor();
+    assert.equal(await labels.getAttribute('placeholder'), '新增標籤…');
+    assertNoStage133English(await collectedUiCopy(detail), stage133DetailEnglish);
+    assert.deepEqual(errors, []);
+  } finally { await page.close(); }
+});
+
+await test('stage133 檔案與文件頁使用繁中文案', async () => {
+  const issue = { id: 'stage133-files', number: 1, title: '測試任務', status: 'todo', priority: 'medium', labels: [], revision: 1, project_id: firstProjectId, created_at: '2026-12-01T00:00:00Z' };
+  const { page, errors } = await open(1440, { issues: [issue], displayConfig: projectDisplayConfig(), locale: 'zh-TW', tourDone: true });
+  try {
+    await page.locator('.helm-project-link', { hasText: '測試專案' }).click();
+    await page.locator('.view-tab', { hasText: '專案檔案' }).click();
+    const files = page.locator('.project-readme-container.hpf');
+    const search = files.locator('.hpf-search');
+    await search.waitFor();
+    assert.equal(await search.getAttribute('placeholder'), '搜尋檔案或任務…');
+    assert.equal(await search.getAttribute('aria-label'), '搜尋專案檔案');
+    assertNoStage133English(await collectedUiCopy(files), ['Search files or tasks…']);
+
+    await page.route(`**/api/projects/${firstProjectId}/readme`, (route) => route.fulfill({
+      json: { readme: { projectId: firstProjectId, content: '', version: 1, createdAt: null, updatedAt: null } },
+    }));
+    await page.locator('.view-tab', { hasText: '專案文件' }).click();
+    const docs = page.locator('.project-readme-container');
+    const readme = docs.locator('.issue-description-read');
+    await readme.waitFor();
+    assert.equal((await readme.innerText()).trim(), '新增筆記…');
+    await readme.click();
+    const editor = docs.locator('.inline-media-composer');
+    await editor.waitFor();
+    assert.equal(await editor.getAttribute('data-placeholder'), '新增筆記…');
+    assertNoStage133English(await collectedUiCopy(docs), ['Add notes…']);
+    assert.deepEqual(errors, []);
+  } finally { await page.close(); }
+});
+
+await test('stage133 欄位選單失去頁面脈絡時顯示提示', async () => {
+  const issue = { id: 'stage133-board', number: 1, title: '測試任務', status: 'todo', priority: 'medium', labels: [], revision: 1, project_id: firstProjectId, created_at: '2026-12-01T00:00:00Z' };
+  const { page, errors } = await open(1440, { issues: [issue], displayConfig: projectDisplayConfig(), locale: 'zh-TW', tourDone: true });
+  try {
+    await page.locator('.helm-project-link', { hasText: '測試專案' }).click();
+    const button = page.locator('.helm-col-menu-btn').first();
+    await button.waitFor();
+    await button.click();
+    await page.locator('.helm-col-menu').waitFor();
+    await page.locator('.board-toolbar').click();
+    await page.locator('.helm-col-menu').waitFor({ state: 'detached' });
+
+    await page.locator('.helm-project-link[aria-current="page"]').evaluate((link) => link.removeAttribute('aria-current'));
+    const alertEvent = page.waitForEvent('dialog');
+    const click = button.click();
+    const alert = await alertEvent;
+    assert.equal(alert.type(), 'alert');
+    assert.equal(alert.message(), '此頁面不支援欄位設定。');
+    await alert.accept();
+    await click;
+    assert.deepEqual(errors, []);
+  } finally { await page.close(); }
+});
+
 await test('stage131 隱藏自動化按鈕、中文日期提示與指定暫停中徽章', async () => {
   const projectId = '11111111-1111-4111-8111-111111111111';
   const issues = [{
@@ -2049,7 +2169,9 @@ await test('stage104 側欄選取對比、手機列高與桌面外觀按鈕', as
       await showNav();
       await nav.getByRole('button', { name: /全部任務/ }).and(nav.locator('.helm-fn')).waitFor();
       await checkSelected('.helm-fn[aria-current="page"]');
-      const office = nav.getByRole('link', { name: /辦公室/ });
+      const office = nav.locator('.helm-nav-footer a[href*="pixel-office-3d"]');
+      assert.equal(await office.count(), 1);
+      assert.equal(await office.isVisible(), false);
       assert.equal(await office.evaluate(fontSize), mobile ? '14px' : '12px');
 
       const footerLabel = nav.locator('.helm-nav-footer .helm-eyebrow', { hasText: /^連動與帳號$/ });
