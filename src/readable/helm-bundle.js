@@ -32543,6 +32543,15 @@ function sh({ settings: e, onChange: t, onReset: n }) {
     [h, g] = (0, f.useState)(null),
     [_, v] = (0, f.useState)(0),
     [y, b] = (0, f.useState)(null);
+  const navAutohide = window.__helmNavAutohide;
+  const [autohideEnabled, setAutohideEnabled] = (0, f.useState)(
+    () => navAutohide?.isEnabled?.() ?? true,
+  );
+  function toggleAutohide() {
+    const next = !autohideEnabled;
+    navAutohide.setEnabled(next);
+    setAutohideEnabled(next);
+  }
   ((0, f.useLayoutEffect)(() => {
     if (!c || !a.current || !o.current) return;
     let e = a.current.getBoundingClientRect(),
@@ -32713,6 +32722,26 @@ function sh({ settings: e, onChange: t, onReset: n }) {
                   }),
                 ],
               }),
+              navAutohide?.setEnabled &&
+                (0, K.jsxs)("div", {
+                  className: "project-automation-switch",
+                  children: [
+                    (0, K.jsx)("span", {
+                      children: i("側欄自動隱藏", "Sidebar auto-hide"),
+                    }),
+                    (0, K.jsx)("button", {
+                      type: "button",
+                      className:
+                        "board-setting-switch" +
+                        (autohideEnabled ? " is-on" : ""),
+                      role: "switch",
+                      "aria-label": i("側欄自動隱藏", "Sidebar auto-hide"),
+                      "aria-checked": autohideEnabled,
+                      onClick: toggleAutohide,
+                      children: (0, K.jsx)("span", { "aria-hidden": "true" }),
+                    }),
+                  ],
+                }),
               (0, K.jsxs)(`button`, {
                 className: `display-settings-more`,
                 type: `button`,
@@ -71507,6 +71536,7 @@ function YR() {
                   }),
                   (0, K.jsxs)(`label`, {
                     className: `helm-project-search`,
+                    style: { display: "none" },
                     children: [
                       (0, K.jsx)(`span`, {
                         className: `sr-only`,

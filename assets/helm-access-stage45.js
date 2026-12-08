@@ -233,7 +233,8 @@
     document.body.appendChild(win); placeWin();
     document.addEventListener('keydown', escClose); document.addEventListener('click', navClick, true); window.addEventListener('resize', placeWin); posTimer = setInterval(placeWin, 400);
     var sections = [['members', '艦員名單'], ['display', '顯示'], ['jira', 'Jira'], ['auto', '自動認領']];
-    sections.forEach(function (s) {
+    var visibleSections = sections.filter(function (s) { return s[0] === 'members'; });
+    visibleSections.forEach(function (s) {
       tabs.appendChild(el('button', { 'data-tab': s[0], class: 'hc-tab', role: 'tab', text: s[1], onclick: function () { show(s[0]); } }));
     });
     function show(k) {
@@ -248,7 +249,7 @@
       body.appendChild(el('button', { class: 'hc-btn', text: '開啟' + m[0], onclick: function () { if (!clickExisting(m[2])) note.textContent = '請先回到任務頁面，再從這裡開啟。'; } }));
       body.appendChild(note);
     }
-    show(startTab || 'members');
+    show(visibleSections.some(function (s) { return s[0] === startTab; }) ? startTab : visibleSections[0][0]);
   }
 
   var nickMap = {};

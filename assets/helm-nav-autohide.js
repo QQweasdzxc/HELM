@@ -1,11 +1,12 @@
 (() => {
   'use strict';
   if (window.__helmNavAutohide) return;
-  window.__helmNavAutohide = true;
 
   const navSelector = 'aside.tf-nav';
   const toggleSelector = 'button.tf-nav-toggle';
   const delay = 15000;
+  const preferenceKey = 'helm.nav-autohide.v1';
+  let enabled = true;
   let timer;
   let mousePosition;
   let mouseButtons = 0;
@@ -14,6 +15,30 @@
   const desktop = (aside) => aside && window.innerWidth > 980 &&
     getComputedStyle(aside).position !== 'fixed';
 
+  function isEnabled() {
+    try {
+      enabled = localStorage.getItem(preferenceKey) !== 'off';
+    } catch {}
+    return enabled;
+  }
+
+  function setEnabled(value) {
+    enabled = value;
+    try {
+      localStorage.setItem(preferenceKey, value ? 'on' : 'off');
+    } catch {}
+    if (!value) {
+      cancel();
+      return;
+    }
+    const aside = document.querySelector(navSelector);
+    if (desktop(aside) && mousePosition &&
+        document.querySelector(toggleSelector)?.getAttribute('aria-expanded') === 'true' &&
+        navOf(document.elementFromPoint(...mousePosition)) !== aside) arm();
+  }
+
+  window.__helmNavAutohide = { isEnabled, setEnabled };
+
   function cancel() {
     clearTimeout(timer);
     timer = undefined;
@@ -21,11 +46,12 @@
 
   function arm() {
     cancel();
+    if (!isEnabled()) return;
     timer = setTimeout(() => {
       timer = undefined;
       const aside = document.querySelector(navSelector);
       const toggle = document.querySelector(toggleSelector);
-      if (!desktop(aside) || toggle?.getAttribute('aria-expanded') !== 'true') return;
+      if (!isEnabled() || !desktop(aside) || toggle?.getAttribute('aria-expanded') !== 'true') return;
       if (mousePosition && navOf(document.elementFromPoint(...mousePosition)) === aside) return;
 
       // The project context menu can sit outside the sidebar.
