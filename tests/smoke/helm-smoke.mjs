@@ -847,6 +847,10 @@ await test('stage123 未分類任務命名、清空、失敗及帳號同步', as
   const input = dialog.getByRole('textbox');
   const save = dialog.getByRole('button', { name: '儲存' });
   const cache = () => page.evaluate((key) => localStorage.getItem(key), localNameKey);
+  let navigations = 0;
+  page.on('request', (request) => {
+    if (request.isNavigationRequest() && request.frame() === page.mainFrame()) navigations++;
+  });
 
   try {
     await checkLocalName(page, defaultName);
@@ -872,8 +876,14 @@ await test('stage123 未分類任務命名、清空、失敗及帳號同步', as
     assert.deepEqual(localName.writes, []);
 
     await openLocalRename(page, defaultName);
+    assert.equal(await dialog.locator('small').textContent(), '留空會恢復為「未分類任務」');
+    assert.equal(await input.getAttribute('aria-describedby'), 'helm-local-rename-hint');
     await input.fill('  ' + customName + '  ');
-    await Promise.all([page.waitForEvent('load'), input.press('Enter')]);
+    await input.press('Enter');
+    await dialog.waitFor({ state: 'detached' });
+    await switcher.getByText(customName, { exact: true }).waitFor();
+    await row.locator('.helm-project-link').getByText(customName, { exact: true }).waitFor();
+    assert.equal(navigations, 0);
     const { body, headers } = localName.writes[0];
     assert.equal(localName.writes.length, 1);
     assert.deepEqual({ user_id: body.user_id, pref_key: body.pref_key, value: body.value },
@@ -895,7 +905,12 @@ await test('stage123 未分類任務命名、清空、失敗及帳號同步', as
 
     localName.fail = false;
     await input.fill('   ');
-    await Promise.all([page.waitForEvent('load'), save.click()]);
+    assert.ok(await save.isEnabled());
+    await save.click();
+    await dialog.waitFor({ state: 'detached' });
+    await switcher.getByText(defaultName, { exact: true }).waitFor();
+    await row.locator('.helm-project-link').getByText(defaultName, { exact: true }).waitFor();
+    assert.equal(navigations, 0);
     assert.equal(localName.writes.length, 3);
     assert.deepEqual(localName.writes[2].body.value, { name: '' });
     assert.equal(await cache(), null);
@@ -905,10 +920,6 @@ await test('stage123 未分類任務命名、清空、失敗及帳號同步', as
     localName.names.set(otherUser, '另一個帳號的任務');
     await page.evaluate((uid) => sessionStorage.setItem('mockAuthUser', uid), otherUser);
     const cloudName = localName.names.get(otherUser);
-    let navigations = 0;
-    page.on('request', (request) => {
-      if (request.isNavigationRequest() && request.frame() === page.mainFrame()) navigations++;
-    });
     await page.reload();
     await page.waitForFunction(([key, expected]) => localStorage.getItem(key) === expected,
       ['helm.local-project-name:' + otherUser, cloudName]);
@@ -960,6 +971,10 @@ await test('stage124 專案頁切換、名稱驗證與模擬改名請求', async
   const input = dialog.getByRole('textbox');
   const save = dialog.getByRole('button', { name: '儲存' });
   const patches = [];
+  let navigations = 0;
+  page.on('request', (request) => {
+    if (request.isNavigationRequest() && request.frame() === page.mainFrame()) navigations++;
+  });
   await page.exposeFunction('recordProjectPatch', (request) => patches.push(request));
   await page.evaluate(() => {
     const fetchCurrent = window.fetch;
@@ -993,8 +1008,15 @@ await test('stage124 專案頁切換、名稱驗證與模擬改名請求', async
     await page.waitForURL((url) => url.searchParams.get('project') === secondProjectId);
     await beginRename('第二專案');
     assert.equal(await input.getAttribute('maxlength'), '120');
-    assert.equal(await dialog.locator('small').textContent(), '專案名稱需為 1 到 120 字');
+    assert.equal(await dialog.locator('small').count(), 0);
+    assert.equal(await input.getAttribute('aria-describedby'), null);
     await input.fill('   ');
+    assert.ok(await save.isDisabled());
+    await input.press('Enter');
+    assert.equal(await dialog.getByRole('alert').count(), 0);
+    await input.fill('有效名稱');
+    assert.ok(await save.isEnabled());
+    await input.evaluate((element) => { element.value = '長'.repeat(121); });
     await save.click();
     await dialog.getByRole('alert').getByText('專案名稱需為 1 到 120 字', { exact: true }).waitFor();
     assert.deepEqual(patches, []);
@@ -1012,8 +1034,12 @@ await test('stage124 專案頁切換、名稱驗證與模擬改名請求', async
 
     projectRename.fail = false;
     await input.fill('  新專案名稱  ');
-    await Promise.all([page.waitForEvent('load'), save.click()]);
+    await save.click();
+    await dialog.waitFor({ state: 'detached' });
     await title.getByText('新專案名稱', { exact: true }).waitFor();
+    await page.locator(`[data-project-row="${secondProjectId}"] .helm-project-link`)
+      .getByText('新專案名稱', { exact: true }).waitFor({ state: 'attached' });
+    assert.equal(navigations, 0);
     assert.deepEqual(patches, [
       expectedPatch(secondProjectId, '失敗名稱'), expectedPatch(secondProjectId, '新專案名稱'),
     ]);
