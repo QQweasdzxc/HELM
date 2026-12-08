@@ -492,8 +492,8 @@ await test('stage123 未分類任務命名、清空、失敗及帳號同步', as
     await page.evaluate((uid) => sessionStorage.setItem('mockAuthUser', uid), otherUser);
     const cloudName = localName.names.get(otherUser);
     let navigations = 0;
-    page.on('framenavigated', (frame) => {
-      if (frame === page.mainFrame()) navigations++;
+    page.on('request', (request) => {
+      if (request.isNavigationRequest() && request.frame() === page.mainFrame()) navigations++;
     });
     await page.reload();
     await page.waitForFunction(([key, expected]) => localStorage.getItem(key) === expected,
