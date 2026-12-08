@@ -209,27 +209,6 @@
     grid-template-columns: 44px repeat(7, minmax(0, 1fr)) 44px;
   }
 
-  body #helm-vendor-overlay > .hv-head {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    gap: 4px 12px;
-  }
-  body #helm-vendor-overlay [data-hv-back] {
-    grid-area: 1 / 1;
-    justify-self: start;
-  }
-  body #helm-vendor-overlay [data-hv-close] {
-    grid-area: 1 / 2;
-    justify-self: end;
-  }
-  body #helm-vendor-overlay > .hv-head h2 {
-    grid-area: 2 / 1 / 3 / -1;
-    white-space: nowrap;
-  }
-  body #helm-vendor-overlay [data-hv-status] {
-    grid-area: 3 / 1 / 4 / -1;
-  }
-
   body #helm-vendor-overlay .hv-table-wrap {
     border: 0;
   }
@@ -377,7 +356,7 @@
 
 /* stage104 sidebar review */
 :root:not([data-theme="dark"], [data-helm-theme="night"], [data-helm-theme="christmas"], [data-helm-theme="tron"])
-  .tf-nav button:is([aria-current="page"], [data-helm-invest-current]) {
+  .tf-nav button:is([aria-current="page"], [data-helm-invest-current], [data-helm-vendor-current]) {
   color: #0f6877;
 }
 
@@ -414,37 +393,37 @@
   }
 }
 
-.tf-nav button[data-helm-invest-current] {
+.tf-nav button:is([data-helm-invest-current], [data-helm-vendor-current]) {
   background: var(--accent-soft);
   color: var(--accent);
   font-weight: 650;
 }
 
-body:has(#helm-invest-overlay) .tf-nav button[aria-current="page"]:not([data-helm-invest-current]) {
+body:has(:is(#helm-invest-overlay, #helm-vendor-overlay)) .tf-nav button[aria-current="page"]:not([data-helm-invest-current], [data-helm-vendor-current]) {
   background: transparent;
   color: inherit;
   font-weight: inherit;
 }
 
-body:has(#helm-invest-overlay) .tf-nav button[aria-current="page"]:not([data-helm-invest-current]):hover {
+body:has(:is(#helm-invest-overlay, #helm-vendor-overlay)) .tf-nav button[aria-current="page"]:not([data-helm-invest-current], [data-helm-vendor-current]):hover {
   background: var(--surface-hover);
 }
 
 @media (max-width: 980px) {
   /* Keep the drawer above the fixed fallback. */
-  body:has(> #helm-invest-overlay) #root:has(.tf-nav-toggle[aria-expanded="true"]) {
+  body:has(> :is(#helm-invest-overlay, #helm-vendor-overlay)) #root:has(.tf-nav-toggle[aria-expanded="true"]) {
     z-index: auto;
   }
 
-  body:has(> #helm-invest-overlay) .tf-sb-root:has(.tf-nav-toggle[aria-expanded="true"]) > .helm-backdrop {
+  body:has(> :is(#helm-invest-overlay, #helm-vendor-overlay)) .tf-sb-root:has(.tf-nav-toggle[aria-expanded="true"]) > .helm-backdrop {
     z-index: 90001;
   }
 
-  body:has(> #helm-invest-overlay) .tf-sb-root:has(.tf-nav-toggle[aria-expanded="true"]) > aside.tf-nav {
+  body:has(> :is(#helm-invest-overlay, #helm-vendor-overlay)) .tf-sb-root:has(.tf-nav-toggle[aria-expanded="true"]) > aside.tf-nav {
     z-index: 90002;
   }
 
-  body:has(> #helm-invest-overlay) .helm-topbar:has(.tf-nav-toggle[aria-expanded="true"]) {
+  body:has(> :is(#helm-invest-overlay, #helm-vendor-overlay)) .helm-topbar:has(.tf-nav-toggle[aria-expanded="true"]) {
     z-index: 90003;
   }
 }
@@ -470,6 +449,30 @@ html:not([data-helm-theme="tron"], [data-helm-skin="native"]) .app-shell > #helm
     background: var(--accent-soft);
     border-color: var(--accent);
     color: var(--accent);
+  }
+}
+
+html:not([data-helm-theme="tron"], [data-helm-skin="native"]) .app-shell > #helm-vendor-overlay {
+  background: var(--bg, #fcfcfd);
+  color: var(--text-primary, #1b1b1b);
+
+  & :is(.hv-head, .hv-table-wrap, .hv-table td, .hv-table tr) {
+    border-color: var(--border);
+  }
+
+  & .hv-head h2 {
+    color: var(--text-primary);
+  }
+
+  & :is(.hv-table th, .hv-filters input[type="search"], .hv-filters select, .hv-filters button,
+    .hv-cols summary, .hv-cols-menu, .hv-edit) {
+    background: var(--surface);
+    border-color: var(--border);
+    color: var(--text-primary);
+  }
+
+  & :is(.hv-table tr:hover td, .hv-edit:hover) {
+    background: var(--surface-hover);
   }
 }
 

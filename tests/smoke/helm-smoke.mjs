@@ -123,8 +123,12 @@ async function open(width, opts = {}) {
       return route.fulfill({ json: {}, headers: cors });
     }
     if (p.includes('gas-vendor-bridge')) {
-      opts.log?.push({ kind: 'vendor', auth: route.request().headers().authorization });
-      return route.fulfill({ json: { rows: [{ rowNumber: 2, company: '測試公司', businessCategory: '測試分類' }] }, headers: cors });
+      const body = route.request().postDataJSON();
+      opts.log?.push({ kind: 'vendor', auth: route.request().headers().authorization, body });
+      const json = body.action === 'read'
+        ? { rows: opts.vendorRows ?? [{ rowNumber: 2, company: '測試公司', businessCategory: '測試分類' }] }
+        : { ok: true, vendorId: 'V-2' };
+      return route.fulfill({ json, headers: cors });
     }
     if (opts.nav && p.endsWith('/helm_ui_prefs')) {
       const request = route.request(), key = url.searchParams.get('pref_key');
@@ -198,6 +202,31 @@ async function openNav(page, name) {
 async function goVoyage(page) {
   await openNav(page, /航行日誌/);
   await page.locator('.hw-heading h1', { hasText: '航行日誌' }).waitFor();
+}
+
+async function remountWorkspace(page, section) {
+  await page.evaluate((section) => {
+    const shell = document.querySelector('.app-shell');
+    const next = shell.cloneNode(false);
+    // Point React's host node references at the replacement so navigation can update it.
+    for (const key of Object.keys(shell)) {
+      if (key.startsWith('__reactFiber$')) {
+        const fiber = shell[key];
+        fiber.stateNode = next;
+        if (fiber.alternate) fiber.alternate.stateNode = next;
+        next[key] = fiber;
+      } else if (key.startsWith('__reactProps$')) {
+        next[key] = shell[key];
+      }
+    }
+    next.removeAttribute('data-helm-' + section + '-open');
+    next.setAttribute('data-smoke-remounted', '');
+    // Leave the inline page in the old shell so the app must attach it again.
+    for (const child of Array.from(shell.childNodes)) {
+      if (child.id !== 'helm-' + section + '-overlay') next.append(child);
+    }
+    shell.replaceWith(next);
+  }, section);
 }
 
 async function test(name, fn) {
@@ -1013,7 +1042,7 @@ await test('stage97 手機看板的觸控區與底部留白（390px）', async (
   } finally { await page.close(); }
 });
 
-await test('stage97 手機蓋版標題與廠商卡片（390px）', async () => {
+await test('stage120 手機廠商清單標題與卡片（390px）', async () => {
   const { page } = await open(390);
   try {
     const header = '#helm-vendor-overlay .hv-head';
@@ -1023,22 +1052,18 @@ await test('stage97 手機蓋版標題與廠商卡片（390px）', async () => {
     const layout = await title.evaluate((el) => {
       const range = document.createRange();
       range.selectNodeContents(el);
-      const [back, , status, close] = el.parentElement.children;
       return {
-        lines: range.getClientRects().length, textRight: range.getBoundingClientRect().right,
-        titleTop: el.getBoundingClientRect().top, titleBottom: el.getBoundingClientRect().bottom,
-        back: back.getBoundingClientRect().toJSON(), close: close.getBoundingClientRect().toJSON(),
-        statusTop: status.getBoundingClientRect().top,
+        lines: range.getClientRects().length,
+        title: range.getBoundingClientRect().toJSON(),
+        status: el.parentElement.querySelector('[data-hv-status]').getBoundingClientRect().toJSON(),
+        head: el.parentElement.getBoundingClientRect().toJSON(),
       };
     });
     assert.equal(layout.lines, 1);
-    assert.ok(layout.textRight <= 390);
-    assert.equal(layout.back.top, layout.close.top);
-    assert.ok(layout.back.right < layout.close.left);
-    assert.ok(layout.titleTop >= layout.back.bottom && layout.statusTop >= layout.titleBottom);
-    await page.locator(header).getByRole('button', { name: /關閉/ }).click();
+    assert.ok(layout.title.right <= 390);
+    assert.ok(layout.title.right <= layout.status.left || layout.title.bottom <= layout.status.top);
+    assert.equal(layout.head.bottom, await page.locator('[data-hv-main]').evaluate((el) => el.getBoundingClientRect().top));
 
-    await openNav(page, /廠商清單/);
     const card = page.locator('.hv-table tbody tr').first();
     await card.waitFor();
     const labels = () => card.locator('td').evaluateAll((cells) => cells.map((cell) => {
@@ -1933,7 +1958,6 @@ await test('廠商清單 Apple HIG：說明文字 ≥12px、手機版點擊區 �
      await page.locator('#helm-vendor-overlay .hv-note').waitFor();
      await page.locator('#helm-vendor-overlay .hv-edit').first().waitFor();
      const targets = [
-       ['#helm-vendor-overlay .hv-head .hv-close', 0],
        ['#helm-vendor-overlay .hv-filters input[type=search]', 0],
        ['#helm-vendor-overlay .hv-filters select', 0],
        ['#helm-vendor-overlay .hv-filters button', 0],
@@ -2406,31 +2430,200 @@ await test('金銀島總覽：訂閱服務讀取失敗時顯示暫時無法取�
     assert.deepEqual(errors, []);
   } finally { await page.close(); }
 });
-await test('蓋版停靠：桌面保留頂欄與左側導航', async () => {
-  {
-    const { page, errors } = await open(1440);
+await test('stage120 廠商清單桌面與手機導航、切換及 Esc', async () => {
+  for (const width of [1375, 390]) {
+    const mobile = width === 390;
+    const { page, errors } = await open(width, { hasTouch: mobile, isMobile: mobile, tourDone: true });
     try {
-      await openNav(page, /廠商清單/);
-      await page.locator('#helm-vendor-overlay').waitFor();
-      const r = await page.evaluate(() => {
-        const o = document.getElementById('helm-vendor-overlay').getBoundingClientRect();
-        const nav = document.querySelector('aside.tf-nav').getBoundingClientRect();
-        const tb = document.querySelector('.helm-topbar').getBoundingClientRect();
-        return { oLeft: o.left, oTop: o.top, navRight: nav.right, navVisible: nav.width > 0, tbBottom: tb.bottom };
+      const root = page.locator('#helm-vendor-overlay');
+      const invest = page.locator('#helm-invest-overlay');
+      const main = page.locator('main.workspace');
+      const nav = page.locator('aside.tf-nav');
+      const toggle = page.locator('.helm-topbar .tf-nav-toggle');
+      const vendorButton = nav.getByRole('button', { name: /廠商清單/ });
+      const tasks = nav.getByRole('button', { name: /全部任務/ });
+      const navStyle = (button) => button.evaluate((el) => {
+        const style = getComputedStyle(el);
+        return [style.backgroundColor, style.color, style.fontWeight];
       });
-      assert.ok(r.navVisible, 'sidebar visible');
-      assert.ok(Math.abs(r.oLeft - r.navRight) <= 2, 'overlay left ' + r.oLeft + ' vs nav right ' + r.navRight);
-      assert.ok(Math.abs(r.oTop - r.tbBottom) <= 2, 'overlay top ' + r.oTop + ' vs topbar bottom ' + r.tbBottom);
-      await openNav(page, /金銀島/);
-      await page.locator('#helm-vendor-overlay').waitFor({ state: 'hidden' });
-      await page.locator('#helm-invest-overlay').waitFor();
-      const l = await page.evaluate(() => document.getElementById('helm-invest-overlay').getBoundingClientRect().left);
-      assert.ok(l > 0, 'invest overlay docked, left ' + l);
+
+      if (mobile) await toggle.tap();
+      await tasks.evaluate((el) => Promise.all(el.getAnimations().map((animation) => animation.finished)));
+      const selectedStyle = await navStyle(tasks);
+      await vendorButton.click();
+      await root.locator('.hv-note').waitFor();
+      await main.waitFor({ state: 'hidden' });
+      assert.equal(await root.locator('[data-hv-back], [data-hv-close]').count(), 0);
+      const layout = await root.evaluate((el) => {
+        const box = (node) => node.getBoundingClientRect().toJSON();
+        return {
+          inline: el.parentElement.matches('.app-shell[data-helm-vendor-open]')
+            && el.previousElementSibling.matches('main.workspace')
+            && getComputedStyle(el).position !== 'fixed',
+          root: box(el), nav: box(document.querySelector('aside.tf-nav')),
+          topbar: box(document.querySelector('.helm-topbar')),
+          title: box(el.querySelector('.hv-head h2')), status: box(el.querySelector('[data-hv-status]')),
+        };
+      });
+      assert.ok(layout.inline);
+      assert.ok(Math.abs(layout.root.top - layout.topbar.bottom) <= 1);
+      assert.ok(Math.abs(layout.root.left - (mobile ? 0 : layout.nav.right)) <= 1);
+      assert.ok(layout.title.right <= layout.status.left || layout.title.bottom <= layout.status.top);
+      assert.ok(layout.status.right <= width);
+      if (mobile) {
+        assert.ok(await page.locator('.helm-topbar').isVisible());
+        assert.ok(await toggle.isVisible());
+        assert.equal(await toggle.getAttribute('aria-expanded'), 'false');
+        await toggle.tap();
+        const backdrop = page.locator('button.helm-backdrop');
+        await backdrop.waitFor();
+        assert.ok(await backdrop.evaluate((el) => {
+          const { right, bottom } = el.getBoundingClientRect();
+          return document.elementFromPoint(right - 4, bottom - 4) === el;
+        }));
+      } else {
+        assert.ok(await nav.isVisible());
+        await page.mouse.move(width - 20, 80);
+      }
+      assert.equal(await vendorButton.getAttribute('data-helm-vendor-current'), '');
+      await vendorButton.evaluate((el) => Promise.all(el.getAnimations().map((animation) => animation.finished)));
+      assert.deepEqual(await navStyle(vendorButton), selectedStyle);
+      assert.notDeepEqual(await navStyle(tasks), selectedStyle);
+      const original = await root.elementHandle();
+      await vendorButton.click();
+      assert.ok(await original.evaluate((el) => el.isConnected));
+      assert.equal(await root.count(), 1);
+
+      await openNav(page, /全部任務/);
+      await root.waitFor({ state: 'detached' });
+      await main.locator('.board .task-card').first().waitFor();
+      assert.equal(await nav.locator('[data-helm-vendor-current]').count(), 0);
+      await openNav(page, /廠商清單/);
       await goVoyage(page);
-      await page.locator('#helm-invest-overlay').waitFor({ state: 'hidden' });
+      await root.waitFor({ state: 'detached' });
+
+      await openNav(page, /廠商清單/);
+      await openNav(page, /金銀島/);
+      await invest.waitFor();
+      assert.equal(await root.count(), 0);
+      await openNav(page, /廠商清單/);
+      await root.waitFor();
+      assert.equal(await invest.count(), 0);
+      await page.evaluate(() => window.__helmInvestOpen('recv'));
+      await invest.locator('[data-hi-tab="recv"].on').waitFor();
+      assert.equal(await root.count(), 0);
+      await page.evaluate(() => window.__helmVendorOpen());
+      await root.waitFor();
+      assert.equal(await invest.count(), 0);
+      await page.keyboard.press('Escape');
+      await root.waitFor({ state: 'detached' });
+      assert.equal(await page.locator('[data-helm-vendor-open]').count(), 0);
       assert.deepEqual(errors, []);
     } finally { await page.close(); }
   }
+});
+
+await test('stage120 廠商清單重掛保留搜尋、捲動與同一頁面', async () => {
+  const vendorRows = Array.from({ length: 60 }, (_, i) => ({
+    rowNumber: i + 2, vendorName: '測試廠商 ' + i, company: '測試公司', businessCategory: '採購',
+  }));
+  const { page, errors } = await open(1375, { height: 550, vendorRows, tourDone: true });
+  try {
+    const root = page.locator('#helm-vendor-overlay');
+    await openNav(page, /廠商清單/);
+    const search = root.locator('[data-hv-q]');
+    await search.fill('測試廠商');
+    const original = await root.elementHandle();
+    const table = root.locator('.hv-table-wrap');
+    const scrollTop = await table.evaluate(async (el) => {
+      await new Promise((resolve) => {
+        el.addEventListener('scroll', resolve, { once: true });
+        el.scrollTop = 200;
+      });
+      return el.scrollTop;
+    });
+    assert.equal(scrollTop, 200);
+    assert.equal(await table.evaluate((el) => Math.round(
+      el.querySelector('th').getBoundingClientRect().top - el.getBoundingClientRect().top)), 1);
+    await remountWorkspace(page, 'vendor');
+    await page.locator('.app-shell[data-smoke-remounted][data-helm-vendor-open] > main.workspace + #helm-vendor-overlay').waitFor();
+    await page.locator('main.workspace').waitFor({ state: 'hidden' });
+    assert.ok(await original.evaluate((el) => el.isConnected));
+    assert.equal(await search.inputValue(), '測試廠商');
+    assert.equal(await table.evaluate((el) => el.scrollTop), scrollTop);
+    await openNav(page, /全部任務/);
+    await root.waitFor({ state: 'detached' });
+    await openNav(page, /廠商清單/);
+    await root.locator('.hv-note').waitFor();
+    assert.equal(await root.count(), 1);
+    assert.deepEqual(errors, []);
+  } finally { await page.close(); }
+});
+
+await test('stage120 廠商清單搜尋、篩選、欄位與新增編輯寫回', async () => {
+  const log = [];
+  const vendorRows = [
+    { rowNumber: 2, vendorId: 'V-2', vendorName: '電腦行', company: '甲公司', businessCategory: '採購', products: '筆電' },
+    { rowNumber: 3, vendorId: 'V-3', vendorName: '清潔行', company: '乙公司', businessCategory: '總務', products: '清潔' },
+  ];
+  const { page, errors } = await open(1375, { vendorRows, log, tourDone: true });
+  try {
+    await openNav(page, /廠商清單/);
+    const root = page.locator('#helm-vendor-overlay');
+    const rows = root.locator('tbody tr');
+    const search = root.locator('[data-hv-q]');
+    await search.fill('清潔');
+    assert.equal(await rows.count(), 1);
+    assert.match(await rows.first().innerText(), /清潔行/);
+    await search.clear();
+    for (const [selector, value] of [['[data-hv-company]', '甲公司'], ['[data-hv-category]', '採購']]) {
+      const filter = root.locator(selector);
+      await filter.selectOption(value);
+      assert.equal(await rows.count(), 1);
+      assert.match(await rows.first().innerText(), /電腦行/);
+      await filter.selectOption('');
+    }
+    const product = root.locator('[data-hv-product]');
+    await product.fill('筆電');
+    assert.equal(await rows.count(), 1);
+    await product.clear();
+    await root.locator('.hv-cols summary').click();
+    const phone = root.locator('[data-hv-col="phone"]');
+    await phone.check();
+    assert.ok((await root.locator('thead th').allTextContents()).includes('電話'));
+    await root.locator('.hv-cols summary').click();
+    await phone.uncheck();
+
+    const form = page.locator('#hv-form-wrap');
+    await root.locator('[data-hv-add]').click();
+    assert.equal(await form.evaluate((el) => getComputedStyle(el).position), 'fixed');
+    await form.locator('[data-hvf="vendorName"]').fill('新廠商');
+    await form.locator('[data-hvf="businessCategory"]').selectOption('採購');
+    await Promise.all([
+      page.waitForResponse((response) => response.url().includes('gas-vendor-bridge')
+        && response.request().postDataJSON().action === 'read'),
+      form.locator('[data-hvf-save]').click(),
+    ]);
+    await form.waitFor({ state: 'detached' });
+    await root.locator('[data-hv-edit="2"]').click();
+    const name = form.locator('[data-hvf="vendorName"]');
+    assert.equal(await name.inputValue(), '電腦行');
+    await name.fill('電腦商');
+    await Promise.all([
+      page.waitForResponse((response) => response.url().includes('gas-vendor-bridge')
+        && response.request().postDataJSON().action === 'read'),
+      form.locator('[data-hvf-save]').click(),
+    ]);
+    await form.waitFor({ state: 'detached' });
+    const requests = log.filter((entry) => entry.kind === 'vendor');
+    assert.deepEqual(requests.filter(({ body }) => body.action !== 'read').map(({ body }) => body), [
+      { action: 'create', vendor: { vendorName: '新廠商', businessCategory: '採購' } },
+      { action: 'update', vendorId: 'V-2', patch: { vendorName: '電腦商' } },
+    ]);
+    assert.deepEqual(requests.map(({ body }) => body.action), ['read', 'create', 'read', 'update', 'read']);
+    assert.ok(requests.every(({ auth }) => auth.startsWith('Bearer ')));
+    assert.deepEqual(errors, []);
+  } finally { await page.close(); }
 });
 
 await test('stage118 金銀島與側欄並存（六種主題，1375px／390px）', async () => {
@@ -2624,28 +2817,6 @@ await test('stage119 金銀島在主工作區重掛後保留應收輸入與捲�
   const { page, errors } = await open(1375, { height: 550, taskAmounts, tourDone: true });
   const main = page.locator('main.workspace');
   const root = page.locator('#helm-invest-overlay');
-  const remountWorkspace = () => page.evaluate(() => {
-    const shell = document.querySelector('.app-shell');
-    const next = shell.cloneNode(false);
-    // Point React's host node references at the replacement so navigation can update it.
-    for (const key of Object.keys(shell)) {
-      if (key.startsWith('__reactFiber$')) {
-        const fiber = shell[key];
-        fiber.stateNode = next;
-        if (fiber.alternate) fiber.alternate.stateNode = next;
-        next[key] = fiber;
-      } else if (key.startsWith('__reactProps$')) {
-        next[key] = shell[key];
-      }
-    }
-    next.removeAttribute('data-helm-invest-open');
-    next.setAttribute('data-smoke-remounted', '');
-    // Only move the app's children. The old shell takes the investment page with it.
-    for (const child of Array.from(shell.childNodes)) {
-      if (child.id !== 'helm-invest-overlay') next.append(child);
-    }
-    shell.replaceWith(next);
-  });
   try {
     await openNav(page, /金銀島/);
     await root.getByRole('button', { name: '應收', exact: true }).click();
@@ -2665,7 +2836,7 @@ await test('stage119 金銀島在主工作區重掛後保留應收輸入與捲�
     });
     assert.equal(scrollTop, 200);
 
-    await remountWorkspace();
+    await remountWorkspace(page, 'invest');
     await page.locator('.app-shell[data-smoke-remounted] > main.workspace + #helm-invest-overlay').waitFor();
     await main.waitFor({ state: 'hidden' });
     assert.ok(await original.evaluate((el) => el.isConnected));
@@ -2677,7 +2848,7 @@ await test('stage119 金銀島在主工作區重掛後保留應收輸入與捲�
     await root.waitFor({ state: 'detached' });
     await main.locator('.board .task-card').first().waitFor();
 
-    await remountWorkspace();
+    await remountWorkspace(page, 'invest');
     await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
     assert.equal(await root.count(), 0);
     assert.equal(await page.locator('[data-helm-invest-open]').count(), 0);

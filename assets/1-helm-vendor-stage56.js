@@ -204,12 +204,13 @@
     var st = document.createElement('style');
     st.id = 'helm-vendor-style';
     st.textContent = ''
-      + '#helm-vendor-overlay{position:fixed;inset:0;z-index:90000;background:#04121a;color:#cfeef7;display:flex;flex-direction:column;font-family:inherit}'
-      + '#helm-vendor-overlay .hv-head{display:flex;align-items:center;gap:12px;padding:12px 18px;border-bottom:1px solid rgba(63,217,255,.35)}'
+      + '#helm-vendor-overlay{background:#04121a;color:#cfeef7;display:flex;flex-direction:column;font-family:inherit}'
+      + 'body > #helm-vendor-overlay{position:fixed;inset:0;z-index:90000}'
+      + '.app-shell[data-helm-vendor-open] > main.workspace{display:none}'
+      + '.app-shell > #helm-vendor-overlay{position:relative;flex:1;min-width:0;min-height:0;overflow:auto}'
+      + '#helm-vendor-overlay .hv-head{display:flex;flex-wrap:wrap;flex-shrink:0;align-items:center;column-gap:12px;padding:12px 18px;border-bottom:1px solid rgba(63,217,255,.35)}'
       + '#helm-vendor-overlay .hv-head h2{margin:0;font-size:18px;color:#3fd9ff;flex:1}'
-      + '#helm-vendor-overlay .hv-status{font-size:12px;opacity:.75}'
-      + '#helm-vendor-overlay .hv-close{background:none;border:1px solid rgba(63,217,255,.5);color:#bfefff;border-radius:6px;padding:6px 14px;cursor:pointer;font-size:14px}'
-      + '#helm-vendor-overlay .hv-close:hover{background:rgba(63,217,255,.12)}'
+      + '#helm-vendor-overlay .hv-status{min-width:0;overflow-wrap:anywhere;font-size:12px;opacity:.75}'
       + '#helm-vendor-overlay [data-hv-main]{flex:1;display:flex;flex-direction:column;min-height:0;padding:12px 18px}'
       + '#helm-vendor-overlay .hv-filters{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:8px}'
       + '#helm-vendor-overlay .hv-filters input[type=search],#helm-vendor-overlay .hv-filters select{background:#0b2230;border:1px solid rgba(63,217,255,.35);color:#cfeef7;border-radius:6px;padding:7px 10px;font-size:13px}'
@@ -221,7 +222,7 @@
       + '#helm-vendor-overlay .hv-col-opt{font-size:12px;white-space:nowrap}'
       + '#helm-vendor-overlay .hv-meta{display:flex;gap:14px;align-items:baseline;margin-bottom:8px;font-size:13px}'
       + '#helm-vendor-overlay .hv-note{font-size:12px;opacity:.6}'
-      + '#helm-vendor-overlay .hv-table-wrap{flex:1;overflow:auto;border:1px solid rgba(63,217,255,.25);border-radius:8px}'
+      + '#helm-vendor-overlay .hv-table-wrap{flex:1;min-height:0;overflow:auto;border:1px solid rgba(63,217,255,.25);border-radius:8px}'
       + '#helm-vendor-overlay .hv-table{border-collapse:collapse;width:100%;font-size:13px}'
       + '#helm-vendor-overlay .hv-table th{position:sticky;top:0;background:#0b2230;color:#3fd9ff;text-align:left;padding:8px 10px;border-bottom:1px solid rgba(63,217,255,.35);white-space:nowrap}'
       + '#helm-vendor-overlay .hv-table td{padding:7px 10px;border-bottom:1px solid rgba(63,217,255,.12);max-width:260px}'
@@ -241,7 +242,6 @@
       + '#hv-form-wrap .hv-fstatus{font-size:12px;color:#ff9d5c;flex:1}'
       + '#hv-form-wrap .hv-fnote{margin-top:10px;font-size:12px;opacity:.6}'
       + '@media (max-width:760px){'
-      + '#helm-vendor-overlay .hv-close{min-height:44px;display:inline-flex;align-items:center;box-sizing:border-box}'
       + '#helm-vendor-overlay .hv-filters input[type=search],#helm-vendor-overlay .hv-filters select{min-height:44px;box-sizing:border-box}'
       + '#helm-vendor-overlay .hv-filters button{min-height:44px;display:inline-flex;align-items:center;box-sizing:border-box}'
       + '#helm-vendor-overlay .hv-cols summary{min-height:44px;display:inline-flex;align-items:center;box-sizing:border-box}'
@@ -252,48 +252,150 @@
     (document.head||document.documentElement).appendChild(st);
   }
 
-  /* stage93: dock the overlay next to the top bar and left navigation on desktop (>=901px). Mobile keeps full-screen. */
   function dockOverlay(root){
+    var topbar = document.querySelector('.helm-topbar');
+    var nav = document.querySelector('aside.tf-nav');
     var apply = function(){
-      var top = 0, left = 0;
-      if (window.innerWidth >= 901) {
-        var tb = document.querySelector('.helm-topbar');
-        var nav = document.querySelector('aside.tf-nav');
-        var nr = nav ? nav.getBoundingClientRect() : null;
-        var navOn = !!(nav && nr && nr.width > 0 && nr.left >= 0 && nr.right > 0 && getComputedStyle(nav).display !== 'none');
-        if (navOn) left = Math.round(nr.right);
-        top = tb ? Math.round(tb.getBoundingClientRect().bottom) : 48;
+      var top = topbar ? Math.round(topbar.getBoundingClientRect().bottom) : 48;
+      var left = 0;
+      if (nav && getComputedStyle(nav).position !== 'fixed') {
+        left = Math.round(nav.getBoundingClientRect().right);
       }
-      root.style.top = top + 'px'; root.style.left = left + 'px'; root.style.right = '0'; root.style.bottom = '0';
+      root.style.top = top + 'px';
+      root.style.left = left + 'px';
     };
     apply();
     window.addEventListener('resize', apply);
-    var ro = null, navEl = document.querySelector('aside.tf-nav');
-    if (window.ResizeObserver && navEl) { ro = new ResizeObserver(apply); ro.observe(navEl); }
+    var ro = window.ResizeObserver ? new ResizeObserver(apply) : null;
+    if (ro && nav) ro.observe(nav);
+    if (ro && topbar) ro.observe(topbar);
     return function(){ window.removeEventListener('resize', apply); if (ro) ro.disconnect(); };
   }
 
+  var openAttr = 'data-helm-vendor-open';
+  var currentAttr = 'data-helm-vendor-current';
+  function isVendorButton(button){
+    return button.textContent.trim() === '▩　廠商清單';
+  }
+
+  function mountVendor(root, closeAll){
+    var workspaceSelector = '.app-shell > main.workspace';
+    var workspace = document.querySelector(workspaceSelector);
+    var undock;
+    if (!workspace) {
+      document.body.appendChild(root);
+      undock = dockOverlay(root);
+    }
+
+    var shell, vendorButton, frame = null;
+    var tableScrollTop = 0, tableScrollLeft = 0, pageScrollTop = 0;
+    function rememberScroll(e){
+      if (e.target === root) pageScrollTop = root.scrollTop;
+      else if (e.target.matches('.hv-table-wrap')) {
+        tableScrollTop = e.target.scrollTop;
+        tableScrollLeft = e.target.scrollLeft;
+      }
+    }
+    root.addEventListener('scroll', rememberScroll, true);
+
+    function mount(main){
+      if (main) {
+        if (undock) {
+          undock();
+          undock = null;
+          root.style.removeProperty('top');
+          root.style.removeProperty('left');
+        }
+        var currentShell = main.parentElement;
+        if (shell && shell !== currentShell) shell.removeAttribute(openAttr);
+        shell = currentShell;
+        var needsMount = main.nextElementSibling !== root;
+        if (needsMount) main.after(root);
+        if (!shell.hasAttribute(openAttr)) shell.setAttribute(openAttr, '');
+        if (needsMount) {
+          root.scrollTop = pageScrollTop;
+          var table = root.querySelector('.hv-table-wrap');
+          if (table) table.scrollTo(tableScrollLeft, tableScrollTop);
+          if (document.activeElement === document.body) root.focus({ preventScroll: true });
+        }
+      }
+      var button = Array.prototype.find.call(document.querySelectorAll('aside.tf-nav button'), isVendorButton);
+      if (vendorButton && vendorButton !== button) vendorButton.removeAttribute(currentAttr);
+      vendorButton = button;
+      if (vendorButton && !vendorButton.hasAttribute(currentAttr)) vendorButton.setAttribute(currentAttr, '');
+    }
+    mount(workspace);
+
+    var observer = new MutationObserver(function(){
+      if (frame !== null) return;
+      frame = requestAnimationFrame(function(){
+        frame = null;
+        var main = document.querySelector(workspaceSelector);
+        if (main || root.isConnected) mount(main);
+        else closeAll();
+      });
+    });
+    observer.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: [openAttr, currentAttr] });
+    return function(){
+      observer.disconnect();
+      root.removeEventListener('scroll', rememberScroll, true);
+      if (frame !== null) cancelAnimationFrame(frame);
+      if (undock) undock();
+      if (shell) shell.removeAttribute(openAttr);
+      document.querySelectorAll('.app-shell[' + openAttr + ']').forEach(function(currentShell){
+        currentShell.removeAttribute(openAttr);
+      });
+      if (vendorButton) vendorButton.removeAttribute(currentAttr);
+    };
+  }
+
+  function closeDrawer(){
+    var backdrop = document.querySelector('button.helm-backdrop');
+    if (backdrop && backdrop.getBoundingClientRect().width > 0) backdrop.click();
+  }
+
   var closeVendor = null;
+  var vendorRoot = null;
   window.__helmVendorOpen = function () {
     ensureStyle();
+    closeDrawer();
+    if (closeVendor && vendorRoot.isConnected) return;
     if (closeVendor) closeVendor();
-    var root = document.createElement('div');
+
+    var investRoot = document.getElementById('helm-invest-overlay');
+    if (investRoot) investRoot.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+
+    var root = vendorRoot = document.createElement('div');
     root.id = 'helm-vendor-overlay';
-    root.innerHTML = '<div class="hv-head"><button type="button" class="hv-close" data-hv-back>← 返回</button><h2>廠商清單</h2><span class="hv-status" data-hv-status></span><button type="button" class="hv-close" data-hv-close>✕ 關閉</button></div><div data-hv-main></div>';
-    document.body.appendChild(root);
-    var undock = dockOverlay(root);
-    var closeOnNav = function(e){
-      if (window.innerWidth >= 901 && e.target.closest && e.target.closest('aside.tf-nav')) closeAll();
-    };
+    root.tabIndex = -1;
+    root.innerHTML = '<div class="hv-head"><h2>廠商清單</h2><span class="hv-status" data-hv-status></span></div><div data-hv-main></div>';
+
+    function closeOnNav(e){
+      var item = e.target.closest && e.target.closest('aside.tf-nav :is(button, a)');
+      if (item && !isVendorButton(item)) closeAll();
+    }
+    function closeOnEscape(e){
+      if (e.key === 'Escape' && !document.getElementById('hv-form-wrap')) closeAll();
+    }
+    var openInvest = window.__helmInvestOpen;
+    // Also handle 金銀島 entry points outside the sidebar.
+    function openInvestFromVendor(){
+      if (closeVendor === closeAll) closeAll();
+      return openInvest.apply(this, arguments);
+    }
     var closeAll = closeVendor = function(){
       document.removeEventListener('click', closeOnNav, true);
-      undock();
+      if (window.__helmInvestOpen === openInvestFromVendor) window.__helmInvestOpen = openInvest;
+      unmount();
       root.remove();
       closeVendor = null;
+      vendorRoot = null;
     };
+    var unmount = mountVendor(root, closeAll);
+    if (typeof openInvest === 'function') window.__helmInvestOpen = openInvestFromVendor;
     document.addEventListener('click', closeOnNav, true);
-    root.querySelector('[data-hv-close]').addEventListener('click', closeAll);
-    root.querySelector('[data-hv-back]').addEventListener('click', closeAll);
+    root.addEventListener('keydown', closeOnEscape);
+    root.focus({ preventScroll: true });
     root.addEventListener('click', function(e){
       var b = e.target && e.target.closest ? e.target.closest('[data-hv-edit]') : null;
       if (!b) return;
@@ -302,7 +404,6 @@
       rows.forEach(function(x){ if (Number(x.rowNumber) === rn) row = x; });
       if (row) openForm(root, 'edit', row);
     });
-    root.addEventListener('keydown', function(e){ if (e.key === 'Escape') closeAll(); });
     load(root);
   };
 })();

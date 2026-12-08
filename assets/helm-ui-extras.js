@@ -437,7 +437,7 @@ if(document.body)start();else document.addEventListener('DOMContentLoaded',start
   window.addEventListener('keydown', function (e) {
     if (e.key !== 'Escape' && e.keyCode !== 27) return;
     if (!navOpen83()) return;
-    if ((e.target.closest && e.target.closest('#helm-invest-overlay')) || layerOpen83() || detailOpen83()) {
+    if ((e.target.closest && e.target.closest('#helm-invest-overlay, #helm-vendor-overlay')) || layerOpen83() || detailOpen83()) {
       needRestore83 = true;
       return;
     }
