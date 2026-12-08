@@ -147,6 +147,27 @@ async function open(width, opts = {}) {
       const payload = Buffer.from(JSON.stringify({ sub: 'ac5afcc7-f045-41a9-8827-eaf085a04c0d', session_id: 'mock-session', exp: 2147483647 })).toString('base64');
       return route.fulfill({ json: { access_token: `mock.${payload}.fresh`, refresh_token: 'MAIN2', expires_in: 3600, token_type: 'bearer', user: { id: 'ac5afcc7-f045-41a9-8827-eaf085a04c0d' } }, headers: cors });
     }
+    if (opts.taskCreate && p.endsWith('/rpc/ownboard_owner_issue_create_20261126_v1')) {
+      const body = route.request().postDataJSON();
+      const taskCreate = opts.taskCreate;
+      const issue = {
+        id: taskCreate.id,
+        number: taskCreate.number ?? 2,
+        title: body.p_body.title,
+        description: body.p_body.description,
+        status: body.p_body.status,
+        priority: body.p_body.priority,
+        labels: [],
+        revision: 1,
+        project_id: body.p_body.project_id,
+        created_at: '2026-12-08T00:00:00Z',
+      };
+      taskCreate.createCalls.push(body);
+      taskCreate.issue = issue;
+      opts.issues ??= [];
+      opts.issues.push(issue);
+      return route.fulfill({ json: { request_id: body.p_request_id, issue_id: issue.id, number: issue.number, state: 'committed', revision: 1 }, headers: cors });
+    }
     if (p.includes('helm_issue_set_amount_v1')) {
       opts.log?.push({ kind: 'tcset', body: route.request().postDataJSON() });
       if (opts.failFirstTaskSave && opts.log.filter((x) => x.kind === 'tcset').length === 1) {
@@ -160,6 +181,18 @@ async function open(width, opts = {}) {
         const { p_issue_id, p_amount, p_amount_kind } = route.request().postDataJSON();
         const row = opts.taskAmounts.find(({ id }) => id === p_issue_id);
         if (row) Object.assign(row, { amount: p_amount, amount_kind: p_amount_kind });
+        else if (opts.taskCreate?.issue?.id === p_issue_id) {
+          opts.taskAmounts.push({
+            id: p_issue_id,
+            number: opts.taskCreate.issue.number,
+            title: opts.taskCreate.issue.title,
+            status: opts.taskCreate.issue.status,
+            project_title: '測試專案',
+            amount: p_amount,
+            amount_kind: p_amount_kind,
+            currency: 'TWD',
+          });
+        }
       }
       return route.fulfill({ json: {}, headers: cors });
     }
@@ -251,7 +284,14 @@ async function open(width, opts = {}) {
     else if (opts.syncIssues && p.endsWith('/rpc/ownboard_owner_issue_read_20261126_v1')) json = { issues: opts.syncIssues };
     else if (p.includes('helm_owner_media_read')) {
       const body = route.request().postDataJSON();
-      if (opts.titleEdit && body?.p_issue_id === opts.titleEdit.issue.id) {
+      if (opts.taskCreate?.issue && body?.p_issue_id === opts.taskCreate.issue.id) {
+        json = {
+          media_contract: 'helm-owner-media-20261127-v1',
+          issue: { ...opts.taskCreate.issue },
+          attachments: [], actors: { members: [], agents: [] }, labels: [],
+          property_definitions: [], label_catalog: [], property_members: [], comments: [], activity: [],
+        };
+      } else if (opts.titleEdit && body?.p_issue_id === opts.titleEdit.issue.id) {
         let issue = { ...opts.titleEdit.issue };
         if (opts.titleEdit.committed) {
           opts.titleEdit.readsAfterCommit++;
@@ -1058,6 +1098,27 @@ function assertNoStage133English(copy, phrases) {
 
 const stage133DialogEnglish = ['New issue', 'Issue title', 'Add description…', 'No priority', 'Create issue', 'Create more', 'Expand editor', 'Close editor'];
 const stage133DetailEnglish = ['Leave a comment…', 'Comment', 'Set parent issue', 'Add labels…', 'New sub-issue', 'Not connected', 'Does not repeat'];
+const stage134DialogEnglish = ['Amount', 'Amount type', 'Receivable', 'Payable', 'Advance'];
+
+function stage134TaskOptions(id, extra = {}) {
+  return {
+    issues: [{ id: 'stage134-existing', number: 1, title: '測試任務', status: 'todo', priority: 'medium', labels: [], revision: 1, project_id: firstProjectId, created_at: '2026-12-01T00:00:00Z' }],
+    taskCreate: { id, createCalls: [] },
+    taskAmounts: [],
+    displayConfig: projectDisplayConfig(),
+    locale: 'zh-TW',
+    tourDone: true,
+    ...extra,
+  };
+}
+
+async function openStage134Composer(page) {
+  await page.locator('.helm-project-link', { hasText: '測試專案' }).click();
+  await page.locator('.header-create-button').click();
+  const dialog = page.locator('dialog.task-dialog[open]');
+  await dialog.waitFor();
+  return dialog;
+}
 
 await test('stage133 新增任務對話框使用繁中文案', async () => {
   const issue = { id: 'stage133-issue', number: 1, title: '測試任務', status: 'todo', priority: 'medium', labels: [], revision: 1, project_id: firstProjectId, created_at: '2026-12-01T00:00:00Z' };
@@ -1079,6 +1140,189 @@ await test('stage133 新增任務對話框使用繁中文案', async () => {
     assert.equal((await dialog.locator('.create-more-control').innerText()).trim(), '連續建立');
     await dialog.getByRole('button', { name: '建立任務', exact: true }).waitFor();
     assertNoStage133English(await collectedUiCopy(dialog), stage133DialogEnglish);
+    assert.deepEqual(errors, []);
+  } finally { await page.close(); }
+});
+
+await test('stage134 更多屬性提供金額與三種金額類型', async () => {
+  const { page, errors } = await open(1440, stage134TaskOptions('13400000-0000-4000-8000-000000000001'));
+  try {
+    const dialog = await openStage134Composer(page);
+    await dialog.getByRole('button', { name: '更多屬性', exact: true }).click();
+    const more = dialog.locator('.more-popover');
+    await more.getByRole('menuitem', { name: '金額' }).click();
+    const amountPopover = dialog.locator('.amount-popover');
+    await amountPopover.waitFor();
+    assert.equal(await amountPopover.getByRole('spinbutton', { name: '金額' }).getAttribute('step'), 'any');
+    assert.deepEqual(await amountPopover.getByLabel('金額類型').locator('option').allTextContents(), ['—', '應收', '應付', '代墊']);
+    assertNoStage133English(await collectedUiCopy(dialog), stage134DialogEnglish);
+    assert.deepEqual(errors, []);
+  } finally { await page.close(); }
+});
+
+await test('stage134 金額與類型必須成對，非數字也會阻擋建立', async () => {
+  const options = stage134TaskOptions('13400000-0000-4000-8000-000000000002', { log: [] });
+  const { page, errors } = await open(1440, options);
+  try {
+    const dialog = await openStage134Composer(page);
+    await dialog.getByRole('button', { name: '更多屬性', exact: true }).click();
+    await dialog.locator('.more-popover').getByRole('menuitem', { name: '金額' }).click();
+    const amount = dialog.locator('.amount-popover').getByRole('spinbutton', { name: '金額' });
+    const kind = dialog.locator('.amount-popover').getByLabel('金額類型');
+    const create = dialog.getByRole('button', { name: '建立任務', exact: true });
+
+    await dialog.locator('.composer-title textarea').fill('金額驗證任務');
+    await amount.fill('650');
+    await create.click();
+    await dialog.getByRole('alert').getByText('金額和類型要一起填，或一起清空。', { exact: true }).waitFor();
+    assert.equal(options.taskCreate.createCalls.length, 0);
+    assert.equal(options.log.filter(({ kind: entryKind }) => entryKind === 'tcset').length, 0);
+
+    await dialog.getByRole('button', { name: '更多屬性', exact: true }).click();
+    await dialog.locator('.more-popover').getByRole('menuitem', { name: '金額' }).click();
+    await amount.fill('');
+    await kind.selectOption('應收');
+    await create.click();
+    await dialog.getByRole('alert').getByText('金額和類型要一起填，或一起清空。', { exact: true }).waitFor();
+    assert.equal(options.taskCreate.createCalls.length, 0);
+
+    await dialog.getByRole('button', { name: '更多屬性', exact: true }).click();
+    await dialog.locator('.more-popover').getByRole('menuitem', { name: '金額' }).click();
+    await amount.evaluate((input) => {
+      Object.defineProperty(input, 'validity', { configurable: true, get: () => ({ badInput: true }) });
+    });
+    await kind.selectOption('');
+    await create.click();
+    await dialog.getByRole('alert').getByText('金額要是數字。', { exact: true }).waitFor();
+    assert.equal(options.taskCreate.createCalls.length, 0);
+    assert.equal(options.log.filter(({ kind: entryKind }) => entryKind === 'tcset').length, 0);
+    assert.deepEqual(errors, []);
+  } finally { await page.close(); }
+});
+
+await test('stage134 建立任務後寫入金額，連續建立欄位清空並更新徽章', async () => {
+  const log = [];
+  const options = stage134TaskOptions('13400000-0000-4000-8000-000000000003', { log, waitForBoardAmounts: true });
+  const { page, errors } = await open(1440, options);
+  try {
+    const dialog = await openStage134Composer(page);
+    await dialog.getByRole('button', { name: '更多屬性', exact: true }).click();
+    await dialog.locator('.more-popover').getByRole('menuitem', { name: '金額' }).click();
+    const amount = dialog.locator('.amount-popover').getByRole('spinbutton', { name: '金額' });
+    const kind = dialog.locator('.amount-popover').getByLabel('金額類型');
+    await dialog.locator('.composer-title textarea').fill('新建應收任務');
+    await amount.fill('4500');
+    await kind.selectOption('應收');
+    await dialog.locator('.create-more-control [role="switch"]').click();
+    assert.equal(await dialog.locator('.create-more-control [role="switch"]').getAttribute('aria-checked'), 'true');
+
+    await dialog.getByRole('button', { name: '建立任務', exact: true }).click();
+    await page.locator('.helm-issue-amount-badge[data-kind="應收"]').waitFor();
+    assert.equal(options.taskCreate.createCalls.length, 1);
+    assert.equal(options.taskCreate.createCalls[0].p_body.title, '新建應收任務');
+    assert.equal(Object.hasOwn(options.taskCreate.createCalls[0].p_body, 'amount'), false);
+    assert.deepEqual(log.filter(({ kind: entryKind }) => entryKind === 'tcset').map(({ body }) => body), [
+      { p_issue_id: options.taskCreate.id, p_amount: 4500, p_amount_kind: '應收' },
+    ]);
+    await dialog.getByRole('button', { name: '更多屬性', exact: true }).click();
+    await dialog.locator('.more-popover').getByRole('menuitem', { name: '金額' }).click();
+    assert.equal(await amount.inputValue(), '');
+    assert.equal(await kind.inputValue(), '');
+    assert.equal(await page.locator('.helm-issue-amount-badge[data-kind="應收"]').count(), 1);
+    assert.equal(await page.evaluate(() => Object.values(localStorage).some((value) => value.includes('4500'))), false);
+    assert.equal(await page.evaluate(() => location.href.includes('4500')), false);
+    assert.deepEqual(errors, []);
+  } finally { await page.close(); }
+});
+
+await test('stage134 關閉重開保留金額草稿，建立 RPC 使用還原值', async () => {
+  const log = [];
+  const amountValue = '5678.25';
+  const amountKind = '代墊';
+  const options = stage134TaskOptions('13400000-0000-4000-8000-000000000006', { log });
+  const { page, errors } = await open(1440, options);
+  const consoleMessages = [];
+  page.on('console', (message) => consoleMessages.push(message.text()));
+  try {
+    await page.evaluate(() => {
+      const originalSetItem = Storage.prototype.setItem;
+      window.stage134JournalWrites = [];
+      Storage.prototype.setItem = function (key, value) {
+        if (this === localStorage && key.startsWith('trqn_helm_task_pending_20261126_v1:')) {
+          window.stage134JournalWrites.push(String(value));
+        }
+        return originalSetItem.call(this, key, value);
+      };
+    });
+
+    let dialog = await openStage134Composer(page);
+    await dialog.getByRole('button', { name: '更多屬性', exact: true }).click();
+    await dialog.locator('.more-popover').getByRole('menuitem', { name: '金額' }).click();
+    await dialog.locator('.composer-title textarea').fill('重開後保留金額的任務');
+    await dialog.locator('.amount-popover').getByRole('spinbutton', { name: '金額' }).fill(amountValue);
+    await dialog.locator('.amount-popover').getByLabel('金額類型').selectOption(amountKind);
+
+    await dialog.getByRole('button', { name: '關閉編輯器', exact: true }).click();
+    await dialog.waitFor({ state: 'detached' });
+
+    await page.locator('.header-create-button').click();
+    dialog = page.locator('dialog.task-dialog[open]');
+    await dialog.waitFor();
+    assert.equal(await dialog.locator('.composer-title textarea').inputValue(), '重開後保留金額的任務');
+    await dialog.getByRole('button', { name: '更多屬性', exact: true }).click();
+    await dialog.locator('.more-popover').getByRole('menuitem', { name: '金額' }).click();
+    const amount = dialog.locator('.amount-popover').getByRole('spinbutton', { name: '金額' });
+    const kind = dialog.locator('.amount-popover').getByLabel('金額類型');
+    assert.equal(await amount.inputValue(), amountValue);
+    assert.equal(await kind.inputValue(), amountKind);
+
+    await dialog.getByRole('button', { name: '建立任務', exact: true }).click();
+    await dialog.waitFor({ state: 'detached' });
+    assert.equal(options.taskCreate.createCalls.length, 1);
+    assert.deepEqual(log.filter(({ kind: entryKind }) => entryKind === 'tcset').map(({ body }) => body), [
+      { p_issue_id: options.taskCreate.id, p_amount: Number(amountValue), p_amount_kind: amountKind },
+    ]);
+
+    const journalWrites = await page.evaluate(() => window.stage134JournalWrites);
+    assert.ok(journalWrites.length > 0, 'expected the create confirmation journal to be written');
+    assert.ok(journalWrites.every((value) => !value.includes(amountValue) && !value.includes(amountKind)));
+    assert.ok(consoleMessages.every((message) => !message.includes(amountValue) && !message.includes(amountKind)));
+    assert.deepEqual(errors, []);
+  } finally { await page.close(); }
+});
+
+await test('stage134 金額寫入失敗提示補填、不重建且不出現待確認橫幅', async () => {
+  const log = [];
+  const options = stage134TaskOptions('13400000-0000-4000-8000-000000000004', { log, failFirstTaskSave: true });
+  const { page, errors } = await open(1440, options);
+  try {
+    const dialog = await openStage134Composer(page);
+    await dialog.getByRole('button', { name: '更多屬性', exact: true }).click();
+    await dialog.locator('.more-popover').getByRole('menuitem', { name: '金額' }).click();
+    await dialog.locator('.composer-title textarea').fill('金額寫入失敗任務');
+    await dialog.locator('.amount-popover').getByRole('spinbutton', { name: '金額' }).fill('890');
+    await dialog.locator('.amount-popover').getByLabel('金額類型').selectOption('應付');
+    await dialog.getByRole('button', { name: '建立任務', exact: true }).click();
+
+    await page.getByText('任務已建立，金額未儲存，請到任務詳情頁補填。', { exact: true }).waitFor();
+    assert.equal(options.taskCreate.createCalls.length, 1);
+    assert.equal(log.filter(({ kind: entryKind }) => entryKind === 'tcset').length, 1);
+    assert.equal(await page.getByText(/^上次儲存結果待確認/).count(), 0);
+    assert.deepEqual(errors, []);
+  } finally { await page.close(); }
+});
+
+await test('stage134 未填金額時不呼叫金額 RPC', async () => {
+  const log = [];
+  const options = stage134TaskOptions('13400000-0000-4000-8000-000000000005', { log });
+  const { page, errors } = await open(1440, options);
+  try {
+    const dialog = await openStage134Composer(page);
+    await dialog.locator('.composer-title textarea').fill('未填金額的新任務');
+    await dialog.getByRole('button', { name: '建立任務', exact: true }).click();
+    await page.locator('dialog.task-dialog[open]').waitFor({ state: 'detached' });
+    assert.equal(options.taskCreate.createCalls.length, 1);
+    assert.equal(log.filter(({ kind: entryKind }) => entryKind === 'tcset').length, 0);
     assert.deepEqual(errors, []);
   } finally { await page.close(); }
 });
