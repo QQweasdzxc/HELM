@@ -150,7 +150,7 @@
   function openColMenu(sec, btn) {
     closeMenu();
     var key = colKey(sec), pid = currentProjectId();
-    if (!key || !pid) return;
+    if (!key || !pid) { try { alert('此頁面不支援欄位設定。'); } catch (e) {} return; }
     btn.classList.add('is-open');
     var menu = document.createElement('div'); menu.className = 'helm-col-menu';
     var isSys = !!SYS[key];

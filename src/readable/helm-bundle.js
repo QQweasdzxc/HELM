@@ -30344,7 +30344,7 @@ var Ep = {
   },
   Op = {
     zh: {
-      none: `無優先順序`,
+      none: `無優先級`,
       urgent: `緊急`,
       high: `高`,
       medium: `中`,
@@ -60293,7 +60293,7 @@ function HelmProjFiles({ project: e, tasks: t, onOpenTask: i }) {
                 t: tk,
                 up:
                   mem.get(a.uploader_id) ||
-                  (a.uploader_type === `agent` ? `Agent` : ``),
+                  (a.uploader_type === `agent` ? `代理` : ``),
               });
             }
           } catch {
@@ -60413,7 +60413,7 @@ function HelmProjFiles({ project: e, tasks: t, onOpenTask: i }) {
         h(`input`, {
           className: `hpf-search`,
           type: `search`,
-          placeholder: o(`搜尋檔名或任務…`, `Search files or tasks…`),
+          placeholder: o(`搜尋檔案或任務…`, `Search files or tasks…`),
           value: q,
           onChange: (x) => setQ(x.target.value),
           "aria-label": o(`搜尋專案檔案`, `Search project files`),
@@ -60680,7 +60680,7 @@ function QI({
                   projectId: e.id,
                   surface: `issue-description`,
                 },
-                placeholder: o(`新增說明...`, `Add notes...`),
+                placeholder: o(`新增筆記…`, `Add notes...`),
                 ariaLabel: o(`專案文件`, `Project Docs`),
                 disabled: b,
                 onChange: y,
@@ -60705,7 +60705,7 @@ function QI({
               },
               children: O
                 ? (0, K.jsx)(kb, { value: O, referenceTasks: n, onOpenTask: i })
-                : o(`新增說明...`, `Add notes...`),
+                : o(`新增筆記…`, `Add notes...`),
             }),
       ],
     }),
@@ -62898,7 +62898,7 @@ function wL({
                 children: [
                   (0, K.jsx)(_m, { color: `currentColor`, size: 13 }),
                   (0, K.jsx)(`span`, {
-                    children: o(`新建子任務`, `New sub-issue`),
+                    children: o(`新增子任務`, `New sub-issue`),
                   }),
                 ],
               }),
@@ -64542,8 +64542,8 @@ function BL({
                             projectId: E.projectId,
                             surface: `comment`,
                           },
-                          placeholder: T(`留下留言…`, `Leave a comment…`),
-                          ariaLabel: T(`留下留言`, `Leave a comment`),
+                          placeholder: T(`留言…`, `Leave a comment…`),
+                          ariaLabel: T(`留言輸入框`, `Leave a comment`),
                           allowAttachments: Qt,
                           onChange: fe,
                           onError: ue,
@@ -64619,7 +64619,7 @@ function BL({
                                     me,
                                   children: me
                                     ? T(`釋出中…`, `Posting…`)
-                                    : T(`留言`, `Comment`),
+                                    : T(`送出留言`, `Comment`),
                                 }),
                               ],
                             }),
@@ -64933,7 +64933,7 @@ function BL({
                           value: ``,
                           label: o
                             ? T(`正在掃描 Git…`, `Scanning Git…`)
-                            : T(`尚未接入`, `Not connected`),
+                            : T(`未連接`, `Not connected`),
                           icon: (0, K.jsx)(mm, {
                             color: `currentColor`,
                             size: 14,
@@ -65443,7 +65443,7 @@ function JL({
               className: `dialog-context`,
               children: (0, K.jsx)(`strong`, {
                 id: `task-dialog-title`,
-                children: _(`新建任務`, `New issue`),
+                children: _(`新增任務`, `New issue`),
               }),
             }),
             (0, K.jsxs)(`div`, {
@@ -65478,7 +65478,7 @@ function JL({
               children: [
                 (0, K.jsx)(`span`, {
                   className: `sr-only`,
-                  children: _(`標題`, `Title`),
+                  children: _(`任務標題`, `Title`),
                 }),
                 (0, K.jsx)(`textarea`, {
                   ref: x,
@@ -65618,7 +65618,7 @@ function JL({
                       value: ``,
                       label: u
                         ? _(`正在掃描 Git…`, `Scanning Git…`)
-                        : _(`分支 / Worktree`, `Branch / worktree`),
+                        : _(`分支 / worktree`, `Branch / worktree`),
                       icon: (0, K.jsx)(mm, { color: `currentColor`, size: 14 }),
                     },
                     ...Se.map((e) => ({
@@ -66066,7 +66066,7 @@ function JL({
                       className: `create-more-control`,
                       children: [
                         (0, K.jsx)(`span`, {
-                          children: _(`建立更多`, `Create more`),
+                          children: _(`連續建立`, `Create more`),
                         }),
                         (0, K.jsx)(`button`, {
                           type: `button`,
@@ -71650,6 +71650,7 @@ function YR() {
                       }),
                       (0, K.jsx)(`a`, {
                         href: `https://qqweasdzxc.github.io/zhuge-ai-os/labs/pixel-office-3d/index.html?source=tf`,
+                        style: { display: "none" },
                         children: `◇　辦公室`,
                       }),
                       (0, K.jsx)(`button`, {
