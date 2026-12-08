@@ -41,25 +41,31 @@
   // Mounted cards share the latest read, whether it came from the board or the 應收 tab.
   var boardAmounts = new Map();
   var boardAmountRequest;
+  var boardAmountStatus = 'loading';
   var boardAmountListeners = new Set();
 
-  function publishBoardAmounts(rows){
-    boardAmounts = new Map((Array.isArray(rows) ? rows : []).map(function(row){
-      return [String(row.id), Object.assign({}, row)];
-    }));
+  function publishBoardAmountStatus(status){
+    boardAmountStatus = status;
     boardAmountListeners.forEach(function(listener){ listener(); });
   }
 
   function readBoardAmounts(syncTable){
-    var request = boardAmountRequest = rpc('helm_issue_amounts_v1', {});
+    var request = boardAmountRequest = rpc('helm_issue_amounts_v1', {}).then(function(rows){
+      if (!Array.isArray(rows)) throw new Error('讀取失敗');
+      return rows;
+    });
+    publishBoardAmountStatus('loading');
     request.then(function(rows){
       if (request !== boardAmountRequest) return;
-      publishBoardAmounts(rows);
+      boardAmounts = new Map(rows.map(function(row){
+        return [String(row.id), Object.assign({}, row)];
+      }));
+      publishBoardAmountStatus('ready');
       if (syncTable) syncTaskAmountTable(rows);
     }, function(){
       if (request !== boardAmountRequest) return;
       boardAmountRequest = null;
-      publishBoardAmounts([]);
+      publishBoardAmountStatus('error');
     });
     return request;
   }
@@ -70,13 +76,16 @@
 
   window.__helmBoardAmounts = {
     get: function(id){ return boardAmounts.get(String(id)); },
+    status: function(){ return boardAmountStatus; },
     clear: function(){
       boardAmountRequest = null;
-      publishBoardAmounts([]);
+      boardAmounts.clear();
+      publishBoardAmountStatus('loading');
     },
     refresh: function(){
       boardAmountRequest = null;
       if (boardAmountListeners.size || investRoot?.querySelector('[data-hi-tcamt]')) readBoardAmounts(true);
+      else publishBoardAmountStatus('loading');
     },
     subscribe: function(listener){
       boardAmountListeners.add(listener);
