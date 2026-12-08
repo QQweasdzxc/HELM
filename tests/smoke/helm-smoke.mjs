@@ -439,6 +439,7 @@ await test('sidebar autohide follows desktop mouse exits and protects active int
     const leave = () => page.mouse.move(1200, 100);
     const enter = () => page.mouse.move(100, 150);
 
+    await page.waitForFunction(() => window.__helmNavAutohide.getSnapshot().status === 'ready');
     assert.equal(await expanded(), 'true');
     await page.clock.fastForward(60000);
     assert.equal(await expanded(), 'true');
