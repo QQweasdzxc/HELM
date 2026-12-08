@@ -2775,7 +2775,7 @@ await test('看板金額標章：共用讀取、手機版單行、開啟應收�
       assert.equal(await cards.and(page.locator(`[data-task-id="${id}"]`)).locator('.helm-issue-amount-badge').count(), 0);
     }
     assert.equal(await cards.locator('[data-kind="應付"]').innerText(), '應付 USD 2,500.5');
-    assert.equal(await cards.locator('[data-kind="代墊"]').innerText(), '代墊 500');
+    assert.equal(await cards.locator('[data-task-id="i6"] [data-kind="應收"]').innerText(), '應收 500');
     assert.equal(log.filter((entry) => entry.kind === 'taskAmounts').length, 1);
 
     await badge.scrollIntoViewIfNeeded();
@@ -2820,13 +2820,13 @@ await test('看板金額標章：應收分頁讀取後同步金額', async () =>
   const { page, errors } = await open(1440, { taskAmounts });
   try {
     const badge = page.locator('.board [data-task-id="i1"] .helm-issue-amount-badge');
-    await badge.filter({ hasText: '代墊 5,000' }).waitFor();
+    await badge.filter({ hasText: '應收 5,000' }).waitFor();
     taskAmounts[0].amount = 6100;
     await badge.click();
     const overlay = page.locator('#helm-invest-overlay');
     await overlay.locator('[data-hi-tcamt] input[data-f=amount][value="6100"]').waitFor();
     await openNav(page, /全部任務/);
-    await badge.filter({ hasText: '代墊 6,100' }).waitFor();
+    await badge.filter({ hasText: '應收 6,100' }).waitFor();
     assert.deepEqual(errors, []);
   } finally { await page.close(); }
 });
@@ -2837,7 +2837,7 @@ await test('看板金額標章：重新讀取期間保留標章，完成後更�
   const responseGate = Promise.withResolvers();
   try {
     const badge = page.locator('.board [data-task-id="i1"] .helm-issue-amount-badge');
-    await badge.filter({ hasText: '代墊 5,000' }).waitFor();
+    await badge.filter({ hasText: '應收 5,000' }).waitFor();
     taskAmounts[0].amount = 6200;
     const rpc = '**/rpc/helm_issue_amounts_v1';
     await page.route(rpc, async (route) => {
@@ -2847,9 +2847,9 @@ await test('看板金額標章：重新讀取期間保留標章，完成後更�
     const refresh = page.waitForRequest(rpc);
     await openNav(page, /重新讀取/);
     await refresh;
-    await badge.filter({ hasText: '代墊 5,000' }).waitFor();
+    await badge.filter({ hasText: '應收 5,000' }).waitFor();
     responseGate.resolve();
-    await badge.filter({ hasText: '代墊 6,200' }).waitFor();
+    await badge.filter({ hasText: '應收 6,200' }).waitFor();
     assert.equal(log.filter((entry) => entry.kind === 'taskAmounts').length, 2);
     assert.deepEqual(errors, []);
   } finally {
@@ -2867,7 +2867,7 @@ await test('看板金額標章：讀取失敗後重新掛載會重試', async ()
     await page.locator('.board').waitFor({ state: 'detached' });
     options.failTaskAmounts = false;
     await page.locator('.view-tabs').getByRole('button', { name: /任務看板|Issue board/ }).click();
-    await badge.filter({ hasText: '代墊 5,000' }).waitFor();
+    await badge.filter({ hasText: '應收 5,000' }).waitFor();
     assert.equal(options.log.filter((entry) => entry.kind === 'taskAmounts').length, 2);
     assert.deepEqual(errors, []);
   } finally { await page.close(); }
@@ -3452,7 +3452,7 @@ await test('stage125 詳情金額讀取中與失敗均禁止儲存', async () =>
     await page.evaluate(() => window.__helmBoardAmounts.refresh());
     await detail.locator('.helm-detail-amount-actions button:enabled').waitFor();
     assert.equal(await amount.inputValue(), '5000');
-    assert.equal(await kind.inputValue(), '代墊');
+    assert.equal(await kind.inputValue(), '應收');
 
     options.failTaskAmounts = true;
     await page.evaluate(() => window.__helmBoardAmounts.refresh());
@@ -3493,7 +3493,7 @@ await test('stage125 詳情金額驗證、明確儲存及共用資料同步', as
   try {
     const writes = () => log.filter(({ kind }) => kind === 'tcset').map(({ body }) => body);
     const badge = page.locator('.board [data-task-id="i1"] .helm-issue-amount-badge');
-    await badge.filter({ hasText: '代墊 5,000' }).waitFor();
+    await badge.filter({ hasText: '應收 5,000' }).waitFor();
     const reads = () => log.filter(({ kind }) => kind === 'taskAmounts').length;
     const readsBeforeDetail = reads();
     await page.evaluate(() => window.__helmBoardAmounts.clear());
@@ -3507,7 +3507,7 @@ await test('stage125 詳情金額驗證、明確儲存及共用資料同步', as
       page.waitForFunction(({ selector, value }) => document.querySelector(selector)?.value === value, { selector, value });
     await waitForValue('.helm-detail-amount-row input', '5000');
     assert.equal(reads(), readsBeforeDetail + 1);
-    assert.equal(await kind.inputValue(), '代墊');
+    assert.equal(await kind.inputValue(), '應收');
     assert.deepEqual(writes(), []);
 
     await amount.fill('');
@@ -3555,7 +3555,7 @@ await test('stage125 詳情金額驗證、明確儲存及共用資料同步', as
     await page.evaluate(() => window.__helmBoardAmounts.refresh());
     await waitForValue('#helm-invest-overlay [data-hi-tcamt] input[data-f=amount]', '88');
     await waitForValue('.helm-detail-amount-row input', '88');
-    assert.equal(await tableKind.inputValue(), '代墊');
+    assert.equal(await tableKind.inputValue(), '應收');
 
     await tableAmount.fill('742.5');
     await tableKind.selectOption('應收');
@@ -3606,11 +3606,61 @@ await test('stage125 390px 手機六種主題的詳情金額屬性', async () =>
         assert.ok(width >= 44 && height >= 44 && x >= 0 && x + width <= 390, theme);
       }
       await rows.locator('input').fill('0.5');
-      await rows.locator('select').selectOption('代墊');
+      await rows.locator('select').selectOption('應收');
       assert.equal(log.filter(({ kind }) => kind === 'tcset').length, 0, theme);
       assert.deepEqual(errors, [], theme);
     } finally { await page.close(); }
   }
+});
+
+await test('stage126 舊代墊顯示與加總併入應收，按儲存才更新類型', async () => {
+  const log = [];
+  const legacy = { id: 'i1', number: 1, title: '測試任務', amount: 1498, amount_kind: '代墊' };
+  const taskAmounts = [
+    legacy,
+    { id: 'i2', number: 2, title: '應收任務', amount: 502, amount_kind: '應收' },
+    { id: 'i3', number: 3, title: '應付任務', amount: 300, amount_kind: '應付' },
+  ];
+  const { page, errors } = await open(1440, { locale: 'zh-TW', tourDone: true, log, taskAmounts });
+  try {
+    const writes = () => log.filter(({ kind }) => kind === 'tcset').map(({ body }) => body);
+    const badge = page.locator('.board [data-task-id="i1"] .helm-issue-amount-badge');
+    await badge.filter({ hasText: /^應收 1,498$/ }).waitFor();
+    assert.equal(await badge.getAttribute('data-kind'), '應收');
+
+    await page.locator('.task-card-open').click();
+    const detail = page.locator('.issue-detail');
+    const kind = detail.getByRole('combobox', { name: '金額類型' });
+    const save = detail.getByRole('button', { name: '儲存', exact: true });
+    const expectedOptions = ['', '應收', '應付'];
+    const optionValues = (select) => select.evaluate((node) => Array.from(node.options, (option) => option.value));
+    await detail.locator('.helm-detail-amount-actions button:enabled').waitFor();
+    assert.equal(await kind.inputValue(), '應收');
+    assert.deepEqual(await optionValues(kind), expectedOptions);
+
+    await openNav(page, /金銀島/);
+    const overlay = page.locator('#helm-invest-overlay');
+    await overlay.locator('.hi-b-recv').getByText(/任務卡應收合計 2,000/).waitFor();
+    await overlay.locator('[data-hi-tab="recv"]').click();
+    const table = overlay.locator('[data-hi-tcamt]');
+    const tableKind = table.locator('tr[data-id="i1"] select[data-f=kind]');
+    const totals = table.locator(':scope > div:first-child > div');
+    await tableKind.waitFor();
+    assert.equal(await tableKind.inputValue(), '應收');
+    assert.deepEqual(await optionValues(tableKind), expectedOptions);
+    assert.deepEqual(await totals.allTextContents(), ['應收合計2,000', '應付合計300']);
+    assert.equal(legacy.amount_kind, '代墊');
+    assert.equal(await page.evaluate(() => window.__helmBoardAmounts.get('i1').amount_kind), '代墊');
+    assert.deepEqual(writes(), []);
+
+    await openNav(page, /全部任務/);
+    await page.locator('.task-card-open').click();
+    await save.click();
+    await detail.locator('.helm-detail-amount-actions').getByText('已儲存').waitFor();
+    assert.deepEqual(writes(), [{ p_issue_id: 'i1', p_amount: 1498, p_amount_kind: '應收' }]);
+    assert.equal(legacy.amount_kind, '應收');
+    assert.deepEqual(errors, []);
+  } finally { await page.close(); }
 });
 
 await test('金銀島應收分頁：既有登記唯讀，任務卡金額可編輯', async () => {
@@ -3619,7 +3669,7 @@ await test('金銀島應收分頁：既有登記唯讀，任務卡金額可編�
   const { page, errors } = await open(1440, { log, failFirstTaskSave: true, taskAmounts });
   try {
     const badge = page.locator('.board [data-task-id="i1"] .helm-issue-amount-badge');
-    await badge.filter({ hasText: '代墊 5,000' }).waitFor();
+    await badge.filter({ hasText: '應收 5,000' }).waitFor();
     const navText = await page.locator('aside.tf-nav').innerText();
     assert.doesNotMatch(navText, /應收/);
     await openNav(page, /金銀島/);
@@ -3633,7 +3683,7 @@ await test('金銀島應收分頁：既有登記唯讀，任務卡金額可編�
     await overlay.getByRole('heading', { name: /^任務卡金額/ }).waitFor();
     const tc = overlay.locator('[data-hi-tcamt]');
     await tc.getByText(/測試任務/).waitFor();
-    assert.match(await tc.innerText(), /應收合計.*應付合計.*代墊合計/s);
+    assert.match(await tc.innerText(), /應收合計.*應付合計/s);
     assert.ok(await tc.getByPlaceholder('搜尋 TQ 代號、標題或專案').isVisible());
     assert.ok(await tc.getByLabel('只看有金額').isChecked());
     const amount = tc.locator('input[data-f=amount]').first();
@@ -3646,19 +3696,19 @@ await test('金銀島應收分頁：既有登記唯讀，任務卡金額可編�
     assert.equal(await amount.inputValue(), '6000');
     assert.equal(await kind.inputValue(), '');
     assert.equal(log.some((x) => x.kind === 'tcset'), false);
-    await kind.selectOption('代墊');
+    await kind.selectOption('應收');
     await save.click();
     await tc.getByText(/HTTP 500/).waitFor();
     assert.equal(await amount.inputValue(), '6000');
-    assert.equal(await kind.inputValue(), '代墊');
+    assert.equal(await kind.inputValue(), '應收');
     await save.click();
     await tc.getByText('6,000', { exact: true }).waitFor();
     const call = log.find((x) => x.kind === 'tcset');
     assert.ok(call, 'set-amount rpc called');
     assert.equal(call.body.p_amount, 6000);
-    assert.equal(call.body.p_amount_kind, '代墊');
+    assert.equal(call.body.p_amount_kind, '應收');
     await openNav(page, /全部任務/);
-    await badge.filter({ hasText: '代墊 6,000' }).waitFor();
+    await badge.filter({ hasText: '應收 6,000' }).waitFor();
     assert.deepEqual(errors, []);
   } finally { await page.close(); }
 });
