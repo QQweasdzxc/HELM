@@ -31976,7 +31976,7 @@ function HelmIssueDetailAmount({ issueId, text }) {
   (0, f.useLayoutEffect)(() => {
     if (status !== "ready" || dirty.current) return;
     amountInput.current.value = row?.amount ?? "";
-    kindInput.current.value = row?.amount_kind ?? "";
+    kindInput.current.value = store.displayKind(row?.amount_kind) ?? "";
   }, [row, status]);
 
   function edit() {
@@ -32065,10 +32065,6 @@ function HelmIssueDetailAmount({ issueId, text }) {
                 value: "應付",
                 children: text("應付", "Payable"),
               }),
-              (0, K.jsx)("option", {
-                value: "代墊",
-                children: text("代墊", "Advance"),
-              }),
             ],
           }),
         ],
@@ -32100,8 +32096,9 @@ function HelmIssueAmountBadge({ issueId }) {
   const amount = Number(row?.amount);
   if (!Number.isFinite(amount) || amount === 0) return null;
 
+  const kind = amounts.displayKind(row.amount_kind);
   const label = [
-    row.amount_kind,
+    kind,
     row.currency,
     amount.toLocaleString("zh-TW", { maximumFractionDigits: 20 }),
   ]
@@ -32110,7 +32107,7 @@ function HelmIssueAmountBadge({ issueId }) {
   return (0, K.jsx)("button", {
     type: "button",
     className: "helm-issue-amount-badge",
-    "data-kind": row.amount_kind,
+    "data-kind": kind,
     "aria-label": label + "，開啟金銀島應收",
     title: label,
     onClick: (event) => {
