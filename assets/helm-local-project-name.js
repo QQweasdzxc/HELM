@@ -45,14 +45,28 @@
     } catch {}
   }
 
+  async function readPreference(session, key) {
+    const response = await fetch(SUPA + '/rest/v1/helm_ui_prefs?pref_key=eq.' + encodeURIComponent(key) + '&user_id=eq.' + encodeURIComponent(session.u) + '&select=value', {
+      headers: { apikey: ANON, Authorization: 'Bearer ' + session.t }
+    });
+    if (!response.ok) throw new Error('Could not read UI preference');
+    return (await response.json())[0]?.value;
+  }
+
+  function writePreference(session, key, value) {
+    return fetch(SUPA + '/rest/v1/helm_ui_prefs', {
+      method: 'POST',
+      headers: { apikey: ANON, Authorization: 'Bearer ' + session.t, 'Content-Type': 'application/json', Prefer: 'resolution=merge-duplicates,return=minimal' },
+      body: JSON.stringify({ user_id: session.u, pref_key: key, value, updated_at: new Date().toISOString() })
+    });
+  }
+
+  window.__helmUiPrefs = { session: sess, read: readPreference, write: writePreference };
+
   async function cloudPull(session, active) {
     try {
-      const response = await fetch(SUPA + '/rest/v1/helm_ui_prefs?pref_key=eq.' + PREF + '&user_id=eq.' + encodeURIComponent(session.u) + '&select=value', {
-        headers: { apikey: ANON, Authorization: 'Bearer ' + session.t }
-      });
-      if (!response.ok) return;
       // A late read must not overwrite a newer save in the cache.
-      const remote = (await response.json())[0]?.value?.name;
+      const remote = (await readPreference(session, PREF))?.name;
       if (typeof remote !== 'string' || active !== scope || active.saveStarted || sess()?.u !== active.uid) return;
       const name = remote.trim();
       if (name.length > 120 || name === active.name) return;
@@ -61,11 +75,7 @@
   }
 
   function cloudPush(session, name) {
-    return fetch(SUPA + '/rest/v1/helm_ui_prefs', {
-      method: 'POST',
-      headers: { apikey: ANON, Authorization: 'Bearer ' + session.t, 'Content-Type': 'application/json', Prefer: 'resolution=merge-duplicates,return=minimal' },
-      body: JSON.stringify({ user_id: session.u, pref_key: PREF, value: { name }, updated_at: new Date().toISOString() })
-    });
+    return writePreference(session, PREF, { name });
   }
 
   const style = document.createElement('style');

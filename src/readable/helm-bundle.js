@@ -32544,14 +32544,16 @@ function sh({ settings: e, onChange: t, onReset: n }) {
     [_, v] = (0, f.useState)(0),
     [y, b] = (0, f.useState)(null);
   const navAutohide = window.__helmNavAutohide;
-  const [autohideEnabled, setAutohideEnabled] = (0, f.useState)(
-    () => navAutohide?.isEnabled?.() ?? true,
+  const [autohide, setAutohide] = (0, f.useState)(() =>
+    navAutohide?.getSnapshot?.(),
   );
-  function toggleAutohide() {
-    const next = !autohideEnabled;
-    navAutohide.setEnabled(next);
-    setAutohideEnabled(next);
-  }
+  (0, f.useEffect)(() => {
+    if (!navAutohide?.subscribe) return;
+    const update = () => setAutohide(navAutohide.getSnapshot());
+    const unsubscribe = navAutohide.subscribe(update);
+    update();
+    return unsubscribe;
+  }, [navAutohide]);
   ((0, f.useLayoutEffect)(() => {
     if (!c || !a.current || !o.current) return;
     let e = a.current.getBoundingClientRect(),
@@ -32722,7 +32724,7 @@ function sh({ settings: e, onChange: t, onReset: n }) {
                   }),
                 ],
               }),
-              navAutohide?.setEnabled &&
+              autohide &&
                 (0, K.jsxs)("div", {
                   className: "project-automation-switch",
                   children: [
@@ -32733,14 +32735,31 @@ function sh({ settings: e, onChange: t, onReset: n }) {
                       type: "button",
                       className:
                         "board-setting-switch" +
-                        (autohideEnabled ? " is-on" : ""),
+                        (autohide.enabled ? " is-on" : ""),
                       role: "switch",
                       "aria-label": i("側欄自動隱藏", "Sidebar auto-hide"),
-                      "aria-checked": autohideEnabled,
-                      onClick: toggleAutohide,
+                      "aria-checked": autohide.enabled,
+                      disabled: autohide.status !== "ready",
+                      onClick: () => navAutohide.setEnabled(!autohide.enabled),
                       children: (0, K.jsx)("span", { "aria-hidden": "true" }),
                     }),
                   ],
+                }),
+              autohide?.status === "error" &&
+                (0, K.jsx)("p", {
+                  role: "status",
+                  children: i(
+                    "無法讀取側欄設定，請重新整理",
+                    "Could not load the sidebar setting. Please refresh.",
+                  ),
+                }),
+              autohide?.saveFailed &&
+                (0, K.jsx)("p", {
+                  role: "status",
+                  children: i(
+                    "側欄設定儲存失敗",
+                    "Could not save the sidebar setting.",
+                  ),
                 }),
               (0, K.jsxs)(`button`, {
                 className: `display-settings-more`,
