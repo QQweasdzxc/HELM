@@ -36,26 +36,36 @@
     if (!r.ok) { var t = await r.text(); throw new Error('操作失敗（HTTP ' + r.status + '）' + t.slice(0,120)); }
     return r.json();
   }
+  window.__helmInvestRpc = rpc;
+
   // Mounted cards share the latest read, whether it came from the board or the 應收 tab.
   var boardAmounts = new Map();
   var boardAmountRequest;
+  var boardAmountStatus = 'loading';
   var boardAmountListeners = new Set();
 
-  function publishBoardAmounts(rows){
-    boardAmounts = new Map((Array.isArray(rows) ? rows : []).map(function(row){
-      return [String(row.id), Object.assign({}, row)];
-    }));
+  function publishBoardAmountStatus(status){
+    boardAmountStatus = status;
     boardAmountListeners.forEach(function(listener){ listener(); });
   }
 
-  function readBoardAmounts(){
-    var request = boardAmountRequest = rpc('helm_issue_amounts_v1', {});
+  function readBoardAmounts(syncTable){
+    var request = boardAmountRequest = rpc('helm_issue_amounts_v1', {}).then(function(rows){
+      if (!Array.isArray(rows)) throw new Error('讀取失敗');
+      return rows;
+    });
+    publishBoardAmountStatus('loading');
     request.then(function(rows){
-      if (request === boardAmountRequest) publishBoardAmounts(rows);
+      if (request !== boardAmountRequest) return;
+      boardAmounts = new Map(rows.map(function(row){
+        return [String(row.id), Object.assign({}, row)];
+      }));
+      publishBoardAmountStatus('ready');
+      if (syncTable) syncTaskAmountTable(rows);
     }, function(){
       if (request !== boardAmountRequest) return;
       boardAmountRequest = null;
-      publishBoardAmounts([]);
+      publishBoardAmountStatus('error');
     });
     return request;
   }
@@ -66,13 +76,16 @@
 
   window.__helmBoardAmounts = {
     get: function(id){ return boardAmounts.get(String(id)); },
+    status: function(){ return boardAmountStatus; },
     clear: function(){
       boardAmountRequest = null;
-      publishBoardAmounts([]);
+      boardAmounts.clear();
+      publishBoardAmountStatus('loading');
     },
     refresh: function(){
       boardAmountRequest = null;
-      if (boardAmountListeners.size) loadBoardAmounts();
+      if (boardAmountListeners.size || investRoot?.querySelector('[data-hi-tcamt]')) readBoardAmounts(true);
+      else publishBoardAmountStatus('loading');
     },
     subscribe: function(listener){
       boardAmountListeners.add(listener);
@@ -300,6 +313,38 @@
       TC.msg = e.message || '讀取失敗';
     }
     tcPaint(root);
+  }
+  function syncTaskAmountTable(rows){
+    var root = investRoot;
+    var box = root?.querySelector('[data-hi-tcamt]');
+    if (!box || !Array.isArray(rows) || !box.querySelector('table')) return;
+    var previous = new Map(TC.tasks.map(function(row){ return [String(row.id), row]; }));
+    if (rows.length === previous.size && rows.every(function(row){
+      var old = previous.get(String(row.id));
+      return old && old.amount === row.amount && old.amount_kind === row.amount_kind;
+    })) return;
+
+    // Carry over edits in other rows while painting the updated saved values and totals.
+    var drafts = new Map();
+    box.querySelectorAll('tr[data-id]').forEach(function(tr){
+      var id = tr.dataset.id;
+      var old = previous.get(id);
+      var amount = tr.querySelector('[data-f=amount]').value;
+      var kind = tr.querySelector('[data-f=kind]').value;
+      if (old && (amount !== String(old.amount ?? '') || kind !== (old.amount_kind ?? ''))) {
+        drafts.set(id, {amount: amount, kind: kind});
+      }
+    });
+    var scroll = box.querySelector('table').parentElement.scrollTop;
+    TC.tasks = rows;
+    tcPaint(root);
+    box.querySelector('table').parentElement.scrollTop = scroll;
+    box.querySelectorAll('tr[data-id]').forEach(function(tr){
+      var draft = drafts.get(tr.dataset.id);
+      if (!draft) return;
+      tr.querySelector('[data-f=amount]').value = draft.amount;
+      tr.querySelector('[data-f=kind]').value = draft.kind;
+    });
   }
   function tcRow(x){
     var label = 'TQ-' + (x.number == null ? '?' : x.number) + ' · ' + (x.title || '(無標題)');

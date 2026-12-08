@@ -145,6 +145,10 @@ async function open(width, opts = {}) {
       if (opts.failFirstTaskSave && opts.log.filter((x) => x.kind === 'tcset').length === 1) {
         return route.fulfill({ status: 500, json: {}, headers: cors });
       }
+      if (opts.holdTaskSave) {
+        opts.holdTaskSave.started.resolve();
+        await opts.holdTaskSave.release.promise;
+      }
       if (opts.taskAmounts) {
         const { p_issue_id, p_amount, p_amount_kind } = route.request().postDataJSON();
         const row = opts.taskAmounts.find(({ id }) => id === p_issue_id);
@@ -224,6 +228,10 @@ async function open(width, opts = {}) {
     else if (p.includes('stock-quotes')) json = { rows: [] };
     else if (p.includes('helm_issue_amounts_v1')) {
       opts.log?.push({ kind: 'taskAmounts' });
+      if (opts.holdTaskAmountRead) {
+        opts.holdTaskAmountRead.started.resolve();
+        await opts.holdTaskAmountRead.release.promise;
+      }
       if (opts.failTaskAmounts) return route.fulfill({ status: 500, json: {}, headers: cors });
       json = opts.taskAmounts ?? [{ id: 'i1', number: 1, title: '測試任務', status: 'todo', project_title: '測試專案', amount: 5000, amount_kind: '代墊' }];
     }
@@ -3409,6 +3417,200 @@ await test('stage119 金銀島在主工作區重掛後保留應收輸入與捲�
     await main.waitFor({ state: 'hidden' });
     assert.deepEqual(errors, []);
   } finally { await page.close(); }
+});
+
+await test('stage125 詳情金額讀取中與失敗均禁止儲存', async () => {
+  const holdTaskAmountRead = { started: Promise.withResolvers(), release: Promise.withResolvers() };
+  const options = {
+    locale: 'zh-TW', tourDone: true, holdTaskAmountRead, failTaskAmounts: true, log: [],
+    taskAmounts: [{ id: 'i1', number: 1, title: '測試任務', amount: 5000, amount_kind: '代墊' }],
+  };
+  const { page, errors } = await open(1440, options);
+  try {
+    await holdTaskAmountRead.started.promise;
+    await page.locator('.task-card-open').click();
+    const detail = page.locator('.issue-detail');
+    const amount = detail.getByRole('spinbutton', { name: '金額', exact: true });
+    const kind = detail.getByRole('combobox', { name: '金額類型', exact: true });
+    const save = detail.getByRole('button', { name: '儲存', exact: true });
+    const feedback = detail.locator('.helm-detail-amount-actions');
+
+    async function assertEditingBlocked(message) {
+      await feedback.getByText(message, { exact: true }).waitFor();
+      assert.ok(await amount.isDisabled());
+      assert.ok(await kind.isDisabled());
+      assert.ok(await save.isDisabled());
+      await save.evaluate((button) => button.click());
+      assert.equal(options.log.filter(({ kind }) => kind === 'tcset').length, 0);
+    }
+
+    await assertEditingBlocked('載入中…');
+    holdTaskAmountRead.release.resolve();
+    await assertEditingBlocked('金額讀取失敗，請重新整理');
+
+    options.failTaskAmounts = false;
+    await page.evaluate(() => window.__helmBoardAmounts.refresh());
+    await detail.locator('.helm-detail-amount-actions button:enabled').waitFor();
+    assert.equal(await amount.inputValue(), '5000');
+    assert.equal(await kind.inputValue(), '代墊');
+
+    options.failTaskAmounts = true;
+    await page.evaluate(() => window.__helmBoardAmounts.refresh());
+    await assertEditingBlocked('金額讀取失敗，請重新整理');
+    assert.equal(await amount.inputValue(), '5000');
+    assert.equal(await page.evaluate(() => window.__helmBoardAmounts.get('i1').amount), 5000);
+
+    options.failTaskAmounts = false;
+    options.taskAmounts = {};
+    const invalidResponse = page.waitForResponse((response) => response.url().endsWith('/rpc/helm_issue_amounts_v1'));
+    await page.evaluate(() => window.__helmBoardAmounts.refresh());
+    await (await invalidResponse).finished();
+    await assertEditingBlocked('金額讀取失敗，請重新整理');
+
+    // A successful empty result enables editing even though the row lookup is undefined.
+    options.taskAmounts = [];
+    await page.evaluate(() => window.__helmBoardAmounts.refresh());
+    await detail.locator('.helm-detail-amount-actions button:enabled').waitFor();
+    assert.ok(await amount.isEnabled());
+    assert.ok(await kind.isEnabled());
+    assert.equal(await amount.inputValue(), '');
+    assert.equal(await kind.inputValue(), '');
+    assert.equal(options.log.filter(({ kind }) => kind === 'tcset').length, 0);
+    assert.deepEqual(errors, []);
+  } finally {
+    holdTaskAmountRead.release.resolve();
+    await page.close();
+  }
+});
+
+await test('stage125 詳情金額驗證、明確儲存及共用資料同步', async () => {
+  const log = [];
+  const taskAmounts = [{ id: 'i1', number: 1, title: '測試任務', amount: 5000, amount_kind: '代墊' }];
+  const holdTaskSave = { started: Promise.withResolvers(), release: Promise.withResolvers() };
+  const { page, errors } = await open(1440, {
+    locale: 'zh-TW', tourDone: true, log, failFirstTaskSave: true, taskAmounts, holdTaskSave,
+  });
+  try {
+    const writes = () => log.filter(({ kind }) => kind === 'tcset').map(({ body }) => body);
+    const badge = page.locator('.board [data-task-id="i1"] .helm-issue-amount-badge');
+    await badge.filter({ hasText: '代墊 5,000' }).waitFor();
+    const reads = () => log.filter(({ kind }) => kind === 'taskAmounts').length;
+    const readsBeforeDetail = reads();
+    await page.evaluate(() => window.__helmBoardAmounts.clear());
+    await page.locator('.task-card-open').click();
+    const detail = page.locator('.issue-detail');
+    const amount = detail.getByRole('spinbutton', { name: '金額', exact: true });
+    const kind = detail.getByRole('combobox', { name: '金額類型', exact: true, includeHidden: true });
+    const save = detail.getByRole('button', { name: '儲存', exact: true });
+    const feedback = detail.locator('.helm-detail-amount-actions');
+    const waitForValue = (selector, value) =>
+      page.waitForFunction(({ selector, value }) => document.querySelector(selector)?.value === value, { selector, value });
+    await waitForValue('.helm-detail-amount-row input', '5000');
+    assert.equal(reads(), readsBeforeDetail + 1);
+    assert.equal(await kind.inputValue(), '代墊');
+    assert.deepEqual(writes(), []);
+
+    await amount.fill('');
+    await amount.press('e');
+    await save.click();
+    await feedback.getByText('金額要是數字。').waitFor();
+    assert.deepEqual(writes(), []);
+    await amount.fill('1234.56');
+    await kind.selectOption('');
+    await save.click();
+    await feedback.getByText('金額和類型要一起填，或一起清空。').waitFor();
+    assert.deepEqual(writes(), []);
+
+    await kind.selectOption('應付');
+    await kind.press('Tab');
+    assert.deepEqual(writes(), []);
+    const expected = { p_issue_id: 'i1', p_amount: 1234.56, p_amount_kind: '應付' };
+    await save.click();
+    await feedback.getByText(/HTTP 500/).waitFor();
+    assert.deepEqual(writes(), [expected]);
+    assert.equal(await amount.inputValue(), '1234.56');
+    assert.equal(await kind.inputValue(), '應付');
+    assert.equal(taskAmounts[0].amount, 5000);
+
+    await save.click();
+    await holdTaskSave.started.promise;
+    await feedback.getByText('儲存中…').waitFor();
+    assert.ok(await save.isDisabled());
+    holdTaskSave.release.resolve();
+    await feedback.getByText('已儲存').waitFor();
+    assert.deepEqual(writes(), [expected, expected]);
+    await openNav(page, /全部任務/);
+    await badge.filter({ hasText: '應付 1,234.56' }).waitFor();
+    await page.locator('.task-card-open').click();
+
+    // Keep the detail mounted while opening the existing table so both can observe a refresh.
+    await page.evaluate(() => window.__helmInvestOpen('recv'));
+    const tableRow = page.locator('#helm-invest-overlay [data-hi-tcamt] tr[data-id="i1"]');
+    const tableAmount = tableRow.locator('input[data-f=amount]');
+    const tableKind = tableRow.locator('select[data-f=kind]');
+    await waitForValue('#helm-invest-overlay [data-hi-tcamt] input[data-f=amount]', '1234.56');
+    assert.equal(await tableKind.inputValue(), '應付');
+
+    Object.assign(taskAmounts[0], { amount: 88, amount_kind: '代墊' });
+    await page.evaluate(() => window.__helmBoardAmounts.refresh());
+    await waitForValue('#helm-invest-overlay [data-hi-tcamt] input[data-f=amount]', '88');
+    await waitForValue('.helm-detail-amount-row input', '88');
+    assert.equal(await tableKind.inputValue(), '代墊');
+
+    await tableAmount.fill('742.5');
+    await tableKind.selectOption('應收');
+    await tableRow.locator('button[data-f=save]').click();
+    await waitForValue('.helm-detail-amount-row input', '742.5');
+    assert.equal(await kind.inputValue(), '應收');
+    await openNav(page, /全部任務/);
+    await badge.filter({ hasText: '應收 742.5' }).waitFor();
+
+    await page.locator('.task-card-open').click();
+    await amount.fill('');
+    await kind.selectOption('');
+    await save.click();
+    await feedback.getByText('已儲存').waitFor();
+    assert.deepEqual(writes(), [
+      expected, expected,
+      { p_issue_id: 'i1', p_amount: 742.5, p_amount_kind: '應收' },
+      { p_issue_id: 'i1', p_amount: null, p_amount_kind: null },
+    ]);
+    await openNav(page, /全部任務/);
+    await badge.waitFor({ state: 'detached' });
+    await page.locator('.task-card-open').click();
+    assert.equal(await amount.inputValue(), '');
+    assert.equal(await kind.inputValue(), '');
+    assert.equal(writes().length, 4);
+    assert.deepEqual(errors, []);
+  } finally {
+    holdTaskSave.release.resolve();
+    await page.close();
+  }
+});
+
+await test('stage125 390px 手機六種主題的詳情金額屬性', async () => {
+  for (const theme of ['native', 'tron', 'harbor', 'night', 'bridge', 'christmas']) {
+    const log = [];
+    const { page, errors } = await open(390, { theme, hasTouch: true, isMobile: true, locale: 'zh-TW', tourDone: true, taskAmounts: [], log });
+    try {
+      await page.locator('.task-card-open').click();
+      const detail = page.locator('.issue-detail');
+      const rows = detail.locator('.helm-detail-amount-row');
+      assert.deepEqual(await rows.locator('.detail-property-label').allTextContents(), ['金額', '金額類型']);
+      assert.equal(await rows.locator('input').inputValue(), '', theme);
+      assert.equal(await page.locator('html').getAttribute('data-helm-theme'), theme);
+      const controls = detail.locator('.helm-detail-amount-row :is(input,select), .helm-detail-amount-actions button');
+      for (const control of await controls.all()) {
+        await control.scrollIntoViewIfNeeded();
+        const { x, width, height } = await control.boundingBox();
+        assert.ok(width >= 44 && height >= 44 && x >= 0 && x + width <= 390, theme);
+      }
+      await rows.locator('input').fill('0.5');
+      await rows.locator('select').selectOption('代墊');
+      assert.equal(log.filter(({ kind }) => kind === 'tcset').length, 0, theme);
+      assert.deepEqual(errors, [], theme);
+    } finally { await page.close(); }
+  }
 });
 
 await test('金銀島應收分頁：既有登記唯讀，任務卡金額可編輯', async () => {
