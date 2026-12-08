@@ -22547,6 +22547,22 @@ async function __Rn(e, t) {
     })
   ).project;
 }
+// Route project title PATCH requests from the header settings through the app API.
+const helmFetch = window.fetch.bind(window);
+window.fetch = async function (input, init) {
+  if (
+    init?.method === "PATCH" &&
+    typeof input === "string" &&
+    /^\/api\/projects\/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(input)
+  ) {
+    try {
+      return Response.json(await J(input, init));
+    } catch {
+      return new Response(null, { status: 500 });
+    }
+  }
+  return helmFetch(input, init);
+};
 async function $i(e, t, n, r, i) {
   let a = new URLSearchParams();
   (t && a.set(`codexProjectId`, t),
@@ -69772,6 +69788,7 @@ function JR() {
                         className: `header-project-switcher`,
                         "data-project-switcher": !0,
                         "data-helm-local-project": !Yn && qn?.id === yR ? "" : void 0,
+                        "data-helm-project-id": Yn ? void 0 : qn?.id,
                         children: [
                           (0, K.jsxs)(`button`, {
                             className: `header-project-button`,
