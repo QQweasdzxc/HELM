@@ -133,6 +133,9 @@ async function open(width, opts = {}) {
       if (opts.archived) opts.archived.length = 0;
       return route.fulfill({ json: {}, headers: cors });
     }
+    if (opts.captain !== undefined && p.endsWith('/rpc/resolve_creator_capability')) {
+      return route.fulfill({ json: { is_creator: opts.captain }, headers: cors });
+    }
     if (p === '/auth/v1/logout') {
       opts.log?.push({ kind: 'logout', method: route.request().method(), scope: url.searchParams.get('scope') });
       return route.fulfill({ status: 204, headers: cors });
@@ -336,30 +339,48 @@ await test('stage127 艦長大小事只顯示艦員名單且隱藏專案搜尋',
   }
 });
 
-await test('stage127b 艦長大小事底部的登出入口保留既有登出流程', async () => {
-  for (const width of [1440, 390]) {
+await test('stage128 艦長與成員各自的登出入口在桌面與手機可操作', async () => {
+  for (const width of [1440, 390, 320]) {
     for (const admin of [true, false]) {
       const log = [];
       const { page, errors } = await open(width, {
         locale: 'zh-TW', tourDone: true, height: 640, log,
-        path: admin ? '/?gate_test=ADMIN' : '/?gate_test=MEMBER',
-        hasTouch: width === 390, isMobile: width === 390,
+        captain: admin, hasTouch: width < 768, isMobile: width < 768,
       });
       try {
         await revealSidebar(page);
         const label = '登出並清空畫面';
-        assert.equal(await page.locator('aside.tf-nav').getByText(label, { exact: true }).count(), 0);
-        await page.locator('#helm-access-open').click();
+        const nav = page.locator('aside.tf-nav');
+        const entry = page.locator('#helm-access-open');
         const panel = page.locator('#helm-captain-page');
-        const logout = panel.locator('footer').getByRole('button', { name: label, exact: true });
-        await logout.waitFor();
-        assert.equal(await panel.getByRole('tab', { name: '艦員名單' }).count(), admin ? 1 : 0);
-        const initial = await logout.boundingBox();
-        assert.ok(initial.height >= 44 && initial.x >= 0 && initial.x + initial.width <= width);
-        assert.ok(initial.y >= 0 && initial.y + initial.height <= 640);
+        const logout = (admin ? panel.locator('footer') : nav).getByRole('button', { name: label, exact: true });
         if (admin) {
+          await entry.waitFor();
+          assert.equal(await nav.getByRole('button', { name: label, exact: true }).count(), 0);
+          await entry.click();
+          assert.equal(await panel.getByRole('tab', { name: '艦員名單' }).count(), 1);
+          const initial = await logout.boundingBox();
+          assert.ok(initial.height >= 44 && initial.x >= 0 && initial.x + initial.width <= width);
+          assert.ok(initial.y >= 0 && initial.y + initial.height <= 640);
           await panel.locator('.hc-main').evaluate((main) => { main.scrollTop = main.scrollHeight; });
           assert.deepEqual(await logout.boundingBox(), initial);
+          if (width < 768) {
+            assert.deepEqual(await logout.evaluate((button) => {
+              const b = button.getBoundingClientRect();
+              return [...document.querySelectorAll('.helm-tour-replay, #helm-theme-fab')]
+                .filter((control) => control.checkVisibility({ visibilityProperty: true }))
+                .filter((control) => {
+                  const r = control.getBoundingClientRect();
+                  return r.left < b.right && r.right > b.left && r.top < b.bottom && r.bottom > b.top;
+                })
+                .map((control) => control.textContent.trim());
+            }), []);
+          }
+        } else {
+          assert.equal(await entry.count(), 0);
+          assert.equal(await panel.count(), 0);
+          assert.equal(await nav.locator('.helm-nav-footer > button:last-child').textContent(), label);
+          await logout.waitFor();
         }
 
         assert.deepEqual(log.filter(({ kind }) => kind === 'logout'), []);
