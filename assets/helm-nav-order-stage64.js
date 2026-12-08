@@ -5,7 +5,7 @@
   var KEY = 'helm.nav-order.v2', OLD_KEY = 'helm.nav-order.v1';
   var SUPA = 'https://lenpbbhwxyyfwgvjcozf.supabase.co';
   var ANON = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImxlbnBiYmh3eHl5Zndndmpjb3pmIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODAyOTM1ODksImV4cCI6MjA5NTg2OTU4OX0.TAFfLoMC8Tqr4r7nlAtsOke3YcjBIBmr5fN1a6iwSFQ';
-  var css = '.tf-nav>button.helm-fn,.tf-nav>p.helm-fn-eyebrow{position:relative;}'
+  var css = '.tf-nav>button.helm-fn{position:relative;}'
     + '.tf-nav>button.helm-fn{padding-right:40px;}'
     + '.tf-nav details.helm-projects[data-project-group=human]>summary{position:relative;padding-right:34px;}'
     + '.tf-nav .helm-nav-handle{position:absolute;inset:0 0 0 auto;width:52px;cursor:grab;touch-action:none;color:currentColor;}'
@@ -45,12 +45,11 @@
     var kids = [].slice.call(a.children), si = -1, i;
     for (i = 0; i < kids.length; i++) if (kids[i].classList.contains('helm-project-search')) { si = i; break; }
     if (si < 0) return null;
-    var eyebrow = null; for (i = 0; i < si; i++) if (kids[i].classList.contains('helm-eyebrow')) { eyebrow = kids[i]; break; }
     var btns = kids.filter(function (k, idx) { return idx < si && k.tagName === 'BUTTON'; });
     var proj = kids.filter(function (k, idx) { return idx === si || (idx > si && k.matches('.helm-project-navigation, details.helm-projects')); });
     var brand = kids.filter(function (k) { return k.classList.contains('helm-brand'); });
     var foot = kids.filter(function (k) { return k.classList.contains('helm-nav-footer'); });
-    return { eyebrow: eyebrow, btns: btns, proj: proj, brand: brand, foot: foot };
+    return { btns: btns, proj: proj, brand: brand, foot: foot };
   }
   function load(key) {
     try { return JSON.parse(localStorage.getItem(key)); } catch (e) { return null; }
@@ -112,10 +111,6 @@
 
   function unitMap(p) {
     var units = new Map();
-    if (p.eyebrow) {
-      p.eyebrow.classList.add('helm-fn-eyebrow');
-      units.set('eyebrow', { children: [p.eyebrow], row: p.eyebrow });
-    }
     p.btns.forEach(function (button) {
       button.classList.add('helm-fn');
       units.set('fn:' + label(button), { children: [button], row: button });
@@ -133,13 +128,12 @@
     if (!active.v2) {
       var legacy = active.v1;
       var saved = legacy && legacy.fn ? legacy.fn.map(function (name) { return 'fn:' + name; }) : [];
-      var functions = ['eyebrow'].concat(saved, fns);
+      var functions = saved.concat(fns);
       return Array.from(new Set(legacy && legacy.blocks && legacy.blocks[0] === 'P'
         ? ['projects'].concat(functions) : functions.concat('projects'))).filter(function (key) { return units.has(key); });
     }
     var keys = Array.from(new Set(active.v2.units)).filter(function (key) { return units.has(key); });
-    if (units.has('eyebrow') && !keys.includes('eyebrow')) keys.unshift('eyebrow');
-    var lastFn = keys.reduce(function (last, key, i) { return key.startsWith('fn:') ? i : last; }, keys.indexOf('eyebrow'));
+    var lastFn = keys.reduce(function (last, key, i) { return key.startsWith('fn:') ? i : last; }, -1);
     keys.splice(lastFn + 1, 0, ...fns.filter(function (key) { return !keys.includes(key); }));
     if (!keys.includes('projects')) keys.push('projects');
     return keys;
