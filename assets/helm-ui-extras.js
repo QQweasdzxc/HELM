@@ -626,7 +626,6 @@ if(document.body)start();else document.addEventListener('DOMContentLoaded',start
     [/[\(（]\s*來源未提供變更前後值\s*[\)）]/g, ''],
     [/來源未提供變更前後值/g, ''],
     [/changed\s+(\S+)\s+from\s+(.+?)\s+to\s+(.+)$/gi, '變更了 $1：$2 → $3'],
-    [/source_event/gi, '日期'],
     [/\bNot set\b/g, '未設定'],
     [/變更了 project/g, '變更了 專案'],
     [/變更了 status/g, '變更了 狀態'],

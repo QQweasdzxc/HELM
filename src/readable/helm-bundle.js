@@ -14463,18 +14463,19 @@ async function mt(e, t, n, r, __rec = null) {
       );
       if (o !== r.generation() || (await ht(t, s, r, i), o !== r.generation()))
         throw Error(`登入已改變`);
-      return (
-        localStorage.removeItem(i),
-        t.state === `terminal_rejected`
-          ? {
-              ...t,
-              userMessage:
-                t.reason_code === `40001`
-                  ? `原任務已改變，請重新讀取後再操作`
-                  : `此次操作不符合原任務流程，未儲存`,
-            }
-          : t
-      );
+      localStorage.removeItem(i);
+      try {
+        await r.reload();
+      } catch {}
+      return t.state === `terminal_rejected`
+        ? {
+            ...t,
+            userMessage:
+              t.reason_code === `40001`
+                ? `原任務已改變，請重新讀取後再操作`
+                : `此次操作不符合原任務流程，未儲存`,
+          }
+        : t;
     } catch {
       throw Error(
         `操作結果待確認。保留請求識別，請按「確認上次儲存結果」，勿重新送出。`,
@@ -14484,26 +14485,52 @@ async function mt(e, t, n, r, __rec = null) {
 }
 async function ht(e, t, n, __key) {
   if (e.state !== `committed`) return;
-  let r = await n.read(e.issue_id);
-  if (r?.issue?.id !== e.issue_id) throw Error(`任務尚未讀回`);
-  if (e.revision && r.issue.revision < e.revision) throw Error(`版本尚未讀回`);
-  if (e.issue_revision && r.issue.revision < e.issue_revision)
-    throw Error(`留言版本尚未讀回`);
-  if (
-    t.operation === `comment` &&
-    !r.comments?.some((t) => t.id === e.comment_id)
-  )
-    throw Error(`留言尚未讀回`);
-  if (t.operation === `create` && r.issue.number !== e.number)
-    throw Error(`新任務編號不符`);
-  if (
-    t.operation === `create` &&
-    t.expectedLabels?.some((id) => !(r.labels || []).some((l) => l.id === id))
-  )
-    throw Error(`所選標籤尚未確認，請確認上次儲存結果，勿重建任務`);
+  const delays = [100, 200, 400, 800],
+    deadline = Date.now() + 4000;
+  let r, lastError;
+  for (let attempt = 0; attempt < 5; attempt++) {
+    let remaining = deadline - Date.now();
+    if (remaining <= 0) break;
+    let timer;
+    try {
+      r = await Promise.race([
+        n.read(e.issue_id),
+        new Promise((_, reject) => {
+          timer = setTimeout(() => reject(Error(`任務尚未讀回`)), remaining);
+        }),
+      ]);
+      if (r?.issue?.id !== e.issue_id) throw Error(`任務尚未讀回`);
+      if (e.revision && r.issue.revision < e.revision)
+        throw Error(`版本尚未讀回`);
+      if (e.issue_revision && r.issue.revision < e.issue_revision)
+        throw Error(`留言版本尚未讀回`);
+      if (
+        t.operation === `comment` &&
+        !r.comments?.some((t) => t.id === e.comment_id)
+      )
+        throw Error(`留言尚未讀回`);
+      if (t.operation === `create` && r.issue.number !== e.number)
+        throw Error(`新任務編號不符`);
+      if (
+        t.operation === `create` &&
+        t.expectedLabels?.some((id) => !(r.labels || []).some((l) => l.id === id))
+      )
+        throw Error(`所選標籤尚未確認，請確認上次儲存結果，勿重建任務`);
+      lastError = null;
+      break;
+    } catch (error) {
+      lastError = error;
+      if (attempt === 4) break;
+      let delay = Math.min(delays[attempt], deadline - Date.now());
+      if (delay <= 0) break;
+      await new Promise((resolve) => setTimeout(resolve, delay));
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+  if (lastError || !r) throw lastError || Error(`任務尚未讀回`);
   if (t.operation === `create` && t.recurrenceIntent)
     await __recComplete(e, t, n, __key);
-  await n.reload();
 }
 async function __recComplete(receipt, journal, api, key) {
   let intent = journal.recurrenceIntent,
@@ -14609,8 +14636,13 @@ async function gt(e) {
         }),
         r,
       );
-    if ((await ht(a, r, e, t), i !== e.generation())) throw Error(`登入已改變`);
-    return (localStorage.removeItem(t), a);
+    await ht(a, r, e, t);
+    if (i !== e.generation()) throw Error(`登入已改變`);
+    localStorage.removeItem(t);
+    try {
+      await e.reload();
+    } catch {}
+    return a;
   });
 }
 function _t(e, t) {
@@ -15250,10 +15282,20 @@ async function Vt(e, t) {
                   description_updated: `description`,
                   status_changed: `status`,
                   title_updated: `title`,
+                  title_changed: `title`,
+                  issue_title_updated: `title`,
+                  issue_title_changed: `title`,
                   priority_changed: `priority`,
                   assignee_changed: `assignee`,
                   project_changed: `projectId`,
-                }[t.action] || `source_event`,
+                }[t.action] ||
+                (String(t.action || ``).toLowerCase().includes(`title`) ||
+                [`title`, `issue_title`].includes(
+                  String(r.field ?? r.field_name ?? r.property ?? ``).toLowerCase(),
+                ) ||
+                (i && r.to === e.issue.title && r.from !== r.to)
+                  ? `title`
+                  : `欄位`),
               before: i
                 ? t.action === `project_changed`
                   ? __pn(r.from)
