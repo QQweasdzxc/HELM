@@ -13,7 +13,8 @@
   /* 全外觀共用(不限原生):頂欄不顯示節慶鈕與字樣;看板隱藏沒有卡片的狀態欄(有卡片自動出現)。只限頂欄與看板。 */
   var cs = document.createElement('style'); cs.id = 'helm-common-ui';
   cs.textContent = 'html .helm-topbar .helm-deco82, html .helm-topbar > span{display:none !important}'
-    + 'html .board .board-column:has(> .column-list > .column-empty){display:none !important}';
+    + 'html .board .board-column:has(> .column-list > .column-empty){display:none !important}'
+    + '.project-automation-trigger{display:none !important}';
   document.documentElement.appendChild(cs);
   /* 全頁面一致:「全部專案」頁補一顆與單一專案頁相同的灰色停用「自動化」鈕(不可點、無功能;單一專案頁已有原生鈕時不加)。 */
   (function(){
@@ -789,7 +790,7 @@ if(document.body)start();else document.addEventListener('DOMContentLoaded',start
     $$('button,[role=menuitem],[role=button],a').forEach(function (b) {
       if (b.__paused81) return;
       var t = (b.textContent || '').trim();
-      var hit = /自動化|Automation/i.test(t) || t === '🎁' || /在新對話開啟/.test(t) || /Codex 工作流|交給 Codex|前往任務討論/.test(t);
+      var hit = /自動化|Automation/i.test(t) || t === '🎁' || /在新對話開啟/.test(t);
       if (!hit) return;
       var off = b.disabled || b.getAttribute('aria-disabled') === 'true' || /\b(disabled|is-disabled|opacity-50|cursor-not-allowed)\b/.test(b.className || '') || getComputedStyle(b).pointerEvents === 'none' || /在新對話開啟|Codex|自動化|Automation|前往任務討論/i.test(t);
       if (!off) return;
@@ -810,19 +811,6 @@ if(document.body)start();else document.addEventListener('DOMContentLoaded',start
       var h = 0; for (var i = 0; i < nm.length; i++) h = (h * 31 + nm.charCodeAt(i)) >>> 0;
       a.style.background = AVA_COLORS[h % AVA_COLORS.length];
       if (nm && a.children.length === 0 && !a.textContent.trim()) { a.textContent = nm.charAt(0); a.classList.add('helm-ava81'); }
-    });
-  }
-
-  /* ---- 6 日期輸入旁加繁中提示 ---- */
-  function dateZh() {
-    $$('input[type=date]').forEach(function (d) {
-      if (!d.offsetParent) return;
-      var sp = d.parentElement.querySelector('.helm-datezh81');
-      if (!d.value) { if (sp) sp.remove(); return; }
-      var m = d.value.match(/^(\d{4})-(\d{2})-(\d{2})$/); if (!m) return;
-      if (!sp) { sp = document.createElement('span'); sp.className = 'helm-datezh81'; sp.style.cssText = 'margin-left:8px;font-size:12px;color:#9fb6c3;'; d.parentElement.appendChild(sp); }
-      var txt = m[1] + ' 年 ' + (+m[2]) + ' 月 ' + (+m[3]) + ' 日';
-      if (sp.textContent !== txt) sp.textContent = txt;
     });
   }
 
@@ -864,7 +852,7 @@ if(document.body)start();else document.addEventListener('DOMContentLoaded',start
       });
     });
   }
-  function tick81() { fixText(); actFrame(); skelPass(); mergeSubtask(); sortBtn(); searchBar(); emptyDedup(); sidebarGuard(); blockedToast(); pausedBadges(); avatars(); foldSuggestions(); dateZh(); if (sbState.bar) sbRefresh(); }
+  function tick81() { fixText(); actFrame(); skelPass(); mergeSubtask(); sortBtn(); searchBar(); emptyDedup(); sidebarGuard(); blockedToast(); pausedBadges(); avatars(); foldSuggestions(); if (sbState.bar) sbRefresh(); }
   var mo = new MutationObserver(function () { clearTimeout(t); t = setTimeout(tick81, 300); });
   function start() { mo.observe(document.body, { childList: true, subtree: true }); tick81(); }
   if (document.body) start(); else document.addEventListener('DOMContentLoaded', start);

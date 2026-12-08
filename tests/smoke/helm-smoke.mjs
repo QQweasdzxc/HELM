@@ -979,6 +979,66 @@ async function switchProject(page, name) {
   await page.locator('.header-project-menu').getByText(name, { exact: true }).click();
 }
 
+await test('stage131 隱藏自動化按鈕、中文日期提示與指定暫停中徽章', async () => {
+  const projectId = '11111111-1111-4111-8111-111111111111';
+  const issues = [{
+    id: 'i1', number: 1, title: '測試任務', project_id: projectId,
+    status: 'todo', priority: 'medium', labels: [], revision: 1,
+    start_date: '2026-12-01', due_date: '2026-12-08', created_at: '2026-12-01T00:00:00Z',
+  }];
+  const displayConfig = {
+    workspace_id: 'ws', projects: [{ id: projectId, title: '測試專案' }],
+    statuses: [{ key: 'todo', name: '待辦', category: 'todo' }],
+  };
+  const hiddenBadges = ['前往任務討論', '交給 Codex', 'Codex 工作流'];
+  const retainedBadges = ['自動化', 'Automation', '🎁', '在新對話開啟'];
+
+  for (const width of [390, 1440]) {
+    const { page } = await open(width, { issues, displayConfig, tourDone: true, locale: 'zh-TW' });
+    try {
+      await page.locator('.board').waitFor();
+      const automation = page.locator('.project-automation-trigger');
+      const stub = automation.and(page.locator('[data-helm-stub]'));
+      await stub.waitFor({ state: 'attached' });
+      assert.equal(await stub.evaluate((button) => getComputedStyle(button).display), 'none');
+      assert.ok(await stub.isDisabled());
+
+      await switchProject(page, '測試專案');
+      const native = automation.and(page.locator(':not([data-helm-stub])'));
+      await native.waitFor({ state: 'attached' });
+      assert.equal(await native.evaluate((button) => getComputedStyle(button).display), 'none');
+
+      await page.locator('.task-card-open').click();
+      const detail = page.locator('.issue-detail');
+      const dates = detail.locator('input[type="date"]');
+      await dates.first().waitFor();
+      assert.deepEqual(await dates.evaluateAll((inputs) => inputs.map((input) => input.value)),
+        ['2026-12-01', '2026-12-08']);
+
+      // Cover all labels even when their integrations are unavailable in the mocked account.
+      await page.evaluate((labels) => {
+        const fixture = document.createElement('div');
+        fixture.id = 'stage131-badge-fixture';
+        for (const label of labels) {
+          const button = document.createElement('button');
+          button.disabled = true;
+          button.textContent = label;
+          fixture.appendChild(button);
+        }
+        document.body.appendChild(fixture);
+      }, [...hiddenBadges, ...retainedBadges]);
+      const fixture = page.locator('#stage131-badge-fixture');
+      await fixture.locator('.helm-paused81').first().waitFor({ state: 'attached' });
+      assert.deepEqual(await fixture.locator('.helm-paused81').allTextContents(), retainedBadges);
+      for (const label of hiddenBadges) {
+        const item = fixture.getByRole('button', { name: label, exact: true });
+        assert.ok(await item.isDisabled());
+      }
+      assert.equal(await detail.locator('.helm-datezh81').count(), 0);
+    } finally { await page.close(); }
+  }
+});
+
 await test('stage124 專案頁切換、名稱驗證與模擬改名請求', async () => {
   const projectRename = { writes: [], fail: false };
   const localName = localNameMock();
@@ -2006,7 +2066,7 @@ await test('stage97 手機看板的觸控區與底部留白（390px）', async (
     assert.ok(layout.lastCard.top >= layout.list.top && layout.lastCard.bottom <= layout.list.bottom);
     assert.ok(layout.lastCard.bottom < Math.min(layout.buttons[0].top, layout.summary.top), 'last card clears floating controls');
 
-    for (const selector of ['.project-automation-trigger', '.header-create-button',
+    for (const selector of ['.header-create-button',
       '.toolbar-tools .task-filter-trigger', '.helm-sortbtn81']) {
       for (const control of await page.locator(selector).all()) {
         const box = await control.boundingBox();
@@ -2440,10 +2500,6 @@ await test('stage113 主檢視中文標籤與工具列寬度（390px／1440px）
       const tabs = page.locator('.view-tabs');
       const assertLabels = async () => {
         assert.doesNotMatch(await page.locator('body').innerText(), english);
-        const automation = page.locator('.project-automation-trigger');
-        assert.ok(await automation.isVisible());
-        // The existing mobile control displays only its icon.
-        if (width === 1440 && locale === 'en-US') assert.equal((await automation.innerText()).trim(), 'Automation');
       };
       const assertFits = async (selector) => {
         const controls = page.locator(selector);
