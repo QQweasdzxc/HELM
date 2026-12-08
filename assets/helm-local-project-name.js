@@ -1,12 +1,13 @@
-/* Account-specific name for the built-in local project. */
+/* Project title settings and the account-specific local project name. */
 (function () {
   const DEFAULT_NAME = '未分類任務';
   const KEY = 'helm.local-project-name:';
   const PREF = 'local-project-name';
   const ROW = 'aside.tf-nav [data-project-row="local"]';
   const SWITCHER = '.header-project-switcher';
-  const LOCAL_SWITCHER = SWITCHER + '[data-helm-local-project]';
   const SETTINGS = '.helm-local-settings';
+  const PROJECT_ID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+  const BUILTIN_PAGE = '[data-helm-invest-open], [data-helm-vendor-open]';
   const SUPA = 'https://lenpbbhwxyyfwgvjcozf.supabase.co';
   const ANON = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImxlbnBiYmh3eHl5Zndndmpjb3pmIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODAyOTM1ODksImV4cCI6MjA5NTg2OTU4OX0.TAFfLoMC8Tqr4r7nlAtsOke3YcjBIBmr5fN1a6iwSFQ';
 
@@ -28,7 +29,7 @@
     if (uid) {
       try { name = localStorage.getItem(KEY + uid) || ''; } catch {}
     }
-    scope = { uid, name, saving: false, saveStarted: false };
+    scope = { uid, name, saveStarted: false };
     if (uid) void cloudPull(session, scope);
     return scope;
   }
@@ -69,14 +70,14 @@
 
   const style = document.createElement('style');
   style.textContent = `
-    ${LOCAL_SWITCHER} { display: flex; align-items: center; gap: 10px; padding-right: 10px; }
-    ${LOCAL_SWITCHER} > ${SETTINGS} {
+    ${SWITCHER}:has(> ${SETTINGS}) { display: flex; align-items: center; gap: 10px; padding-right: 10px; }
+    ${SWITCHER} > ${SETTINGS} {
       position: relative; flex: none; width: 24px; height: 20px;
       min-width: 0; min-height: 0; box-sizing: border-box;
       background: none; border: 0; color: inherit; opacity: .6;
       font-size: 16px; line-height: 1; padding: 2px 4px; border-radius: 6px; cursor: pointer;
     }
-    ${LOCAL_SWITCHER} > ${SETTINGS}:hover { background: rgba(127,163,178,.18); }
+    ${SWITCHER} > ${SETTINGS}:hover { background: rgba(127,163,178,.18); }
     ${SETTINGS}::after {
       content: ""; position: absolute; left: 50%; top: 50%;
       width: 44px; height: 44px; transform: translate(-50%, -50%);
@@ -99,9 +100,12 @@
     menuTrigger = null;
   }
 
-  function openDialog(trigger) {
+  function openDialog(trigger, id = 'local', currentName = window.__helmLocalName()) {
     closeMenu();
     if (backdrop) return;
+    const local = id === 'local';
+    const active = local ? scope : null;
+    let saving = false;
     backdrop = document.createElement('dialog');
     backdrop.id = 'helm-local-rename-backdrop';
     backdrop.setAttribute('aria-labelledby', 'helm-local-rename-title');
@@ -110,7 +114,7 @@
       <form class="delete-dialog project-create-dialog">
         <h2 id="helm-local-rename-title">重新命名專案</h2>
         <label>專案名稱<input maxlength="120" aria-describedby="helm-local-rename-hint"></label>
-        <small id="helm-local-rename-hint">留空會恢復為「未分類任務」</small>
+        <small id="helm-local-rename-hint">${local ? '留空會恢復為「未分類任務」' : '專案名稱需為 1 到 120 字'}</small>
         <p class="project-dialog-error" role="alert" hidden></p>
         <div>
           <button class="button secondary" type="button">取消</button>
@@ -121,11 +125,10 @@
     const input = form.querySelector('input');
     const error = form.querySelector('[role="alert"]');
     const [cancel, save] = form.querySelectorAll('button');
-    input.value = window.__helmLocalName();
-    const active = scope;
+    input.value = currentName;
 
     function closeDialog() {
-      if (active.saving) return;
+      if (saving) return;
       backdrop.close();
       backdrop.remove();
       backdrop = null;
@@ -138,29 +141,39 @@
     });
     form.addEventListener('submit', async (event) => {
       event.preventDefault();
-      if (active.saving) return;
+      if (saving) return;
       const name = input.value.trim();
-      const session = sess();
-      const fail = () => {
-        error.textContent = '儲存失敗，名稱未變';
+      const session = local ? sess() : null;
+      const fail = (message = '儲存失敗，名稱未變') => {
+        error.textContent = message;
         error.hidden = false;
       };
-      if (name.length > 120 || !session || session.u !== active.uid) {
+      if (!local && (!name || name.length > 120)) {
+        fail('專案名稱需為 1 到 120 字');
+        return;
+      }
+      if (local && (name.length > 120 || !session || session.u !== active.uid)) {
         fail();
         return;
       }
-      active.saveStarted = active.saving = true;
+      saving = true;
+      if (local) active.saveStarted = true;
       input.readOnly = cancel.disabled = save.disabled = true;
       error.hidden = true;
       try {
-        const response = await cloudPush(session, name);
-        if (!response.ok) throw new Error('Preference write failed');
-        cacheName(active.uid, name);
+        const response = local ? await cloudPush(session, name) :
+          await fetch('/api/projects/' + encodeURIComponent(id), {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ name })
+          });
+        if (!response.ok) throw new Error('Project name write failed');
+        if (local) cacheName(active.uid, name);
         location.reload();
       } catch {
         fail();
         input.readOnly = cancel.disabled = save.disabled = false;
-        active.saving = false;
+        saving = false;
         input.focus();
       }
     });
@@ -201,7 +214,7 @@
     menu.style.top = Math.max(0, Math.min(event.clientY, innerHeight - menu.offsetHeight)) + 'px';
     action.focus();
   }, true);
-  function openSettings(button) {
+  function openSettings(button, id, name) {
     button.focus({ preventScroll: true });
     const wasOpen = menuTrigger === button;
     closeMenu(false);
@@ -216,8 +229,8 @@
     const action = document.createElement('button');
     action.type = 'button';
     action.setAttribute('role', 'menuitem');
-    action.textContent = '重新命名「' + window.__helmLocalName() + '」…';
-    action.addEventListener('click', () => openDialog(button));
+    action.textContent = '重新命名「' + name + '」…';
+    action.addEventListener('click', () => openDialog(button, id, name));
     menu.appendChild(action);
     document.body.appendChild(menu);
     const box = button.getBoundingClientRect();
@@ -242,18 +255,29 @@
     }
   }, true);
 
+  function projectId(switcher) {
+    if (switcher.closest(BUILTIN_PAGE)) return null;
+    const id = new URLSearchParams(location.search).get('project');
+    if (id === 'local' && switcher.hasAttribute('data-helm-local-project')) return id;
+    return PROJECT_ID.test(id) && switcher.dataset.helmProjectId === id ? id : null;
+  }
+
   function syncSettings() {
-    if (menuTrigger?.matches(SETTINGS) && (!menuTrigger.isConnected || !menuTrigger.closest(LOCAL_SWITCHER))) closeMenu(false);
+    if (menuTrigger?.matches(SETTINGS) && !menuTrigger.isConnected) closeMenu(false);
     for (const switcher of document.querySelectorAll(SWITCHER)) {
+      const id = projectId(switcher);
       const button = switcher.querySelector(':scope > ' + SETTINGS);
-      if (!switcher.matches(LOCAL_SWITCHER)) {
-        button?.remove();
+      if (button && button.dataset.projectId !== id) {
+        if (menuTrigger === button) closeMenu(false);
+        button.remove();
+      } else if (button) {
         continue;
       }
-      if (button) continue;
+      if (!id) continue;
       const settings = document.createElement('button');
       settings.type = 'button';
       settings.className = 'helm-local-settings';
+      settings.dataset.projectId = id;
       settings.textContent = '⋯';
       settings.title = '專案設定';
       settings.setAttribute('aria-label', '專案設定');
@@ -261,15 +285,18 @@
       settings.setAttribute('aria-expanded', 'false');
       settings.addEventListener('click', (event) => {
         event.stopPropagation();
-        openSettings(settings);
+        if (projectId(switcher) !== id) return;
+        const name = switcher.querySelector('.header-project-button .project-name').textContent;
+        openSettings(settings, id, name);
       });
       switcher.appendChild(settings);
     }
   }
 
   new MutationObserver(syncSettings).observe(document.documentElement, {
-    childList: true, subtree: true, attributes: true, attributeFilter: ['data-helm-local-project']
+    childList: true, subtree: true, attributes: true, attributeFilter: ['data-helm-local-project', 'data-helm-project-id', 'data-helm-invest-open', 'data-helm-vendor-open']
   });
+  window.addEventListener('popstate', syncSettings);
   window.__helmLocalName();
   syncSettings();
 })();
