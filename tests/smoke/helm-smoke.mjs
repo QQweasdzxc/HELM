@@ -235,6 +235,115 @@ async function test(name, fn) {
   catch (e) { results.push([name, 'FAIL']); console.log('FAIL', name, '\n', e.message); process.exitCode = 1; }
 }
 
+await test('sidebar autohide follows desktop mouse exits and protects active interactions', async () => {
+  const { page, errors } = await open(1375, { tourDone: true, clockTime: '2026-12-08T00:00:00Z' });
+  try {
+    const nav = page.locator('aside.tf-nav');
+    const toggle = page.locator('button.tf-nav-toggle');
+    const expanded = () => toggle.getAttribute('aria-expanded');
+    const leave = () => page.mouse.move(1200, 100);
+    const enter = () => page.mouse.move(100, 150);
+
+    assert.equal(await expanded(), 'true');
+    await page.clock.fastForward(60000);
+    assert.equal(await expanded(), 'true');
+
+    await enter();
+    await leave();
+    await page.clock.fastForward(14000);
+    assert.equal(await expanded(), 'true');
+    await page.clock.fastForward(1050);
+    assert.equal(await expanded(), 'false');
+    await toggle.click();
+    assert.equal(await expanded(), 'true');
+
+    await enter();
+    await leave();
+    await page.clock.fastForward(10000);
+    await enter();
+    await page.clock.fastForward(6000);
+    assert.equal(await expanded(), 'true');
+
+    const row = nav.getByRole('button', { name: /全部任務/ });
+    await row.evaluate((el) => el.classList.add('helm-nav-dragging'));
+    await leave();
+    await page.clock.fastForward(15100);
+    assert.equal(await expanded(), 'true');
+    await row.evaluate((el) => el.classList.remove('helm-nav-dragging'));
+
+    const search = nav.locator('.helm-project-search input');
+    await search.focus();
+    await page.clock.fastForward(15100);
+    assert.equal(await expanded(), 'true');
+    assert.ok(await search.evaluate((el) => document.activeElement === el));
+
+    await search.blur();
+    await page.mouse.down();
+    await page.clock.fastForward(15100);
+    assert.equal(await expanded(), 'true');
+    await page.mouse.up();
+    await page.clock.fastForward(15100);
+    assert.equal(await expanded(), 'false');
+    assert.deepEqual(errors, []);
+  } finally {
+    await page.close();
+  }
+});
+
+await test('sidebar autohide leaves the mobile drawer open after a mouse exit', async () => {
+  const { page, errors } = await open(390, {
+    hasTouch: true, isMobile: true, tourDone: true, clockTime: '2026-12-08T00:00:00Z',
+  });
+  try {
+    const toggle = page.locator('button.tf-nav-toggle');
+    const nav = page.locator('aside.tf-nav');
+    await toggle.tap();
+    assert.equal(await toggle.getAttribute('aria-expanded'), 'true');
+    assert.equal(await nav.evaluate((el) => getComputedStyle(el).position), 'fixed');
+    await page.mouse.move(100, 150);
+    await page.mouse.move(389, 100);
+    await page.clock.fastForward(20000);
+    assert.equal(await toggle.getAttribute('aria-expanded'), 'true');
+    await toggle.tap();
+    assert.equal(await toggle.getAttribute('aria-expanded'), 'false');
+    assert.deepEqual(errors, []);
+  } finally {
+    await page.close();
+  }
+});
+
+await test('sidebar autohide gives both inline pages the full workspace width', async () => {
+  const { page, errors } = await open(1375, { tourDone: true, clockTime: '2026-12-08T00:00:00Z' });
+  try {
+    const toggle = page.locator('button.tf-nav-toggle');
+    const nav = page.locator('aside.tf-nav');
+    for (const [name, id, ready] of [
+      [/金銀島/, 'helm-invest-overlay', '[data-hi-tab="dash"]'],
+      [/廠商清單/, 'helm-vendor-overlay', '.hv-note'],
+    ]) {
+      await nav.getByRole('button', { name }).click();
+      const inlinePage = page.locator(`main.workspace + #${id}`);
+      await inlinePage.locator(ready).waitFor();
+      const docked = await inlinePage.boundingBox();
+      assert.ok(docked.x > 0);
+      await inlinePage.evaluate(() => document.activeElement.blur());
+      await page.mouse.move(1200, 100);
+      await page.clock.fastForward(15100);
+      assert.equal(await toggle.getAttribute('aria-expanded'), 'false');
+      const full = await inlinePage.boundingBox();
+      assert.ok(full && Math.abs(full.x) <= 1 && Math.abs(full.width - 1375) <= 1);
+      await toggle.click();
+      assert.equal(await toggle.getAttribute('aria-expanded'), 'true');
+      const reopened = await inlinePage.boundingBox();
+      assert.ok(reopened && Math.abs(reopened.x - docked.x) <= 1);
+      assert.ok(await inlinePage.locator(ready).isVisible());
+    }
+    assert.deepEqual(errors, []);
+  } finally {
+    await page.close();
+  }
+});
+
 const defaultNavOrder = [
   'eyebrow', 'fn:全部任務', 'fn:工時與日曆', 'fn:ERP 庫存設備', 'fn:廠商清單', 'fn:金銀島', 'fn:捷徑', 'projects',
 ];
