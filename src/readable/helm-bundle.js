@@ -65198,8 +65198,10 @@ function JL({
     [re] = (0, f.useState)(o?.startDate ?? ``),
     [I, L] = (0, f.useState)(o?.dueDate ?? ``),
     [R, z] = (0, f.useState)(o?.recurrence ?? null),
-    [amountValue, setAmountValue] = (0, f.useState)(``),
-    [amountKindValue, setAmountKindValue] = (0, f.useState)(``),
+    [amountValue, setAmountValue] = (0, f.useState)(o?.amount ?? ``),
+    [amountKindValue, setAmountKindValue] = (0, f.useState)(
+      o?.amountKind ?? ``,
+    ),
     [amountInvalid, setAmountInvalid] = (0, f.useState)(!1),
     [B, ie] = (0, f.useState)(o?.relations.parentId ?? null),
     [ae, oe] = (0, f.useState)(o?.relations.relatedIds ?? []),
@@ -65443,6 +65445,8 @@ function JL({
       startDate: re,
       dueDate: I,
       recurrence: R,
+      amount: amountValue,
+      amountKind: amountKindValue,
       relations: { parentId: B, relatedIds: ae, subIssueIds: V },
     });
   }
