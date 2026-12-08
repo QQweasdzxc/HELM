@@ -71226,6 +71226,23 @@ function YR() {
     [_, v] = (0, f.useState)(
       `正式資料只在本人登入及權限檢查後讀取。尚未登入，沒有預載資料。`,
     );
+  const reloadWorkspace = (0, f.useCallback)(() => {
+    v(`正在更新正式資料…`);
+    return It()
+      .then(() => {
+        m((e) => e + 1);
+        v(``);
+      })
+      .catch((e) => v(String(e)));
+  }, []);
+  (0, f.useEffect)(() => {
+    if (!u) return;
+    window.__helmReloadWorkspace = reloadWorkspace;
+    return () => {
+      if (window.__helmReloadWorkspace === reloadWorkspace)
+        delete window.__helmReloadWorkspace;
+    };
+  }, [u, reloadWorkspace]);
   ((0, f.useEffect)(() => {
     let e = !0,
       t = () => {
@@ -71332,11 +71349,11 @@ function YR() {
         document.visibilityState === "visible" &&
           (clearTimeout(tm), (tm = setTimeout(() => run(0), 700)));
       };
-      document.addEventListener("visibilitychange", vis);
-      let iv = setInterval(() => {
-        document.visibilityState === "visible" &&
-          (clearTimeout(tm), (tm = setTimeout(() => run(0), 700)));
-      }, 3e5);
+      let iv;
+      if (!window.__helmSync72) {
+        document.addEventListener("visibilitychange", vis);
+        iv = setInterval(vis, 3e5);
+      }
       return () => {
         clearTimeout(tm);
         clearInterval(iv);
@@ -71588,14 +71605,8 @@ function YR() {
                         children: `◇　辦公室`,
                       }),
                       (0, K.jsx)(`button`, {
-                        onClick: () => {
-                          (v(`正在更新正式資料…`),
-                            It()
-                              .then(() => {
-                                (m((e) => e + 1), v(``));
-                              })
-                              .catch((e) => v(String(e))));
-                        },
+                        style: { display: "none" },
+                        onClick: reloadWorkspace,
                         children: `↻　重新讀取`,
                       }),
                       (0, K.jsx)(`button`, {
@@ -71865,10 +71876,7 @@ var helmRepairBinding = installHelmRepair({
         (/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) || a.isContentEditable)
       )
         return;
-      const b = [...document.querySelectorAll(".helm-nav-footer button")].find(
-        (x) => x.textContent.includes("重新讀取"),
-      );
-      if (b) b.click();
+      window.__helmReloadWorkspace?.();
     } catch {}
   }, 45000);
 })();

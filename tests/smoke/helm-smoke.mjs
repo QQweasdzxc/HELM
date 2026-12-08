@@ -237,6 +237,7 @@ async function open(width, opts = {}) {
       const id = (opts.nav || opts.localName) && jwt ? JSON.parse(Buffer.from(jwt, 'base64url').toString()).sub : mockUser;
       json = { id, email: 'tester@example.com', user_metadata: {} };
     }
+    else if (opts.syncIssues && p.endsWith('/rpc/ownboard_owner_issue_read_20261126_v1')) json = { issues: opts.syncIssues };
     else if (p.includes('helm_owner_media_read')) json = { prefix: opts.archived ? 'TQ' : 'TF', issues: opts.issues ?? [{ id: 'i1', number: 1, title: '測試任務', status: 'todo', priority: 'medium', labels: [], revision: 1, project_id: 'p1', created_at: '2026-12-01T00:00:00Z' }] };
     else if (p.includes('user_work_models')) json = opts.workModels ?? [];
     else if (p.includes('user_work_profiles')) json = opts.workProfiles ?? [];
@@ -314,6 +315,114 @@ async function test(name, fn) {
   try { await fn(); results.push([name, 'PASS']); console.log('PASS', name); }
   catch (e) { results.push([name, 'FAIL']); console.log('FAIL', name, '\n', e.message); process.exitCode = 1; }
 }
+
+await test('stage129 背景同步直接重讀、延後忙碌更新並保留看板捲動', async () => {
+  const issues = Array.from({ length: 18 }, (_, i) => ({
+    id: 'sync-' + i, number: i + 1, title: i === 0 ? '測試任務' : '同步任務 ' + i,
+    status: i === 17 ? 'in_progress' : 'todo', priority: 'medium', labels: [], revision: 1, project_id: 'p1',
+    created_at: '2026-12-01T00:00:00Z',
+  }));
+  const { page, errors } = await open(390, {
+    issues, syncIssues: issues, tourDone: true, locale: 'zh-TW',
+    hasTouch: true, isMobile: true, height: 640, clockTime: '2026-12-08T00:00:00Z',
+  });
+  const refreshGate = Promise.withResolvers();
+  const mediaRead = '**/rpc/helm_owner_media_read_20261127_v1';
+  let reloads = 0;
+  try {
+    const manual = page.locator('.helm-nav-footer button', { hasText: /重新讀取/ });
+    assert.equal(await manual.count(), 1);
+    assert.equal(await manual.isVisible(), false);
+    await manual.evaluate((button) => {
+      // Background sync must work even when the old control is entirely unavailable.
+      button.textContent = '';
+      button.click = () => { throw new Error('Background sync used the sidebar button'); };
+    });
+    await page.route(mediaRead, async (route) => {
+      reloads++;
+      await refreshGate.promise;
+      await route.fallback();
+    });
+
+    const state = () => page.evaluate(() => window.__helmSyncStatus());
+    const waitForResult = (result) =>
+      page.waitForFunction((result) => window.__helmSyncStatus().lastResult === result, result);
+    const visibility = (visible) => page.evaluate((visible) => {
+      Object.defineProperty(document, 'visibilityState', { configurable: true, value: visible ? 'visible' : 'hidden' });
+      document.dispatchEvent(new Event('visibilitychange'));
+    }, visible);
+    const revisit = async (result) => {
+      const checks = (await state()).checks;
+      await visibility(false);
+      await visibility(true);
+      await page.waitForFunction((checks) => window.__helmSyncStatus().checks > checks, checks);
+      await waitForResult(result);
+    };
+
+    await page.clock.fastForward(4100);
+    await waitForResult('baseline');
+    await visibility(false);
+    const baselineChecks = (await state()).checks;
+    await page.clock.fastForward(180100);
+    assert.equal((await state()).checks, baselineChecks);
+    await visibility(true);
+    await waitForResult('same');
+    assert.equal((await state()).checks, baselineChecks + 1);
+    assert.equal(reloads, 0);
+
+    issues[0] = { ...issues[0], title: '同步後的任務', revision: 2 };
+    for (const kind of ['input', 'dialog', 'drag']) {
+      await page.evaluate((kind) => {
+        if (kind === 'drag') {
+          document.querySelector('.task-card').classList.add('is-dragging');
+          return;
+        }
+        const blocker = document.createElement(kind === 'input' ? 'input' : 'div');
+        blocker.id = 'sync-blocker';
+        if (kind === 'dialog') blocker.setAttribute('role', 'dialog');
+        document.body.append(blocker);
+        if (kind === 'input') blocker.focus();
+      }, kind);
+      await revisit('changed-busy');
+      assert.equal(reloads, 0, kind);
+      await page.evaluate(() => {
+        document.querySelector('#sync-blocker')?.remove();
+        document.querySelector('.task-card.is-dragging')?.classList.remove('is-dragging');
+      });
+    }
+
+    const scroll = await page.evaluate(() => {
+      const board = document.querySelector('.board-scroll');
+      const column = document.querySelector('.board-column.status-todo .column-list');
+      board.scrollLeft = 120;
+      column.scrollTop = 140;
+      return [board.scrollLeft, column.scrollTop];
+    });
+    assert.ok(scroll.every((value) => value > 0), JSON.stringify(scroll));
+    await revisit('refreshed');
+    const notice = page.locator('.tf-read-notice');
+    await notice.waitFor({ state: 'attached' });
+    assert.equal(await notice.isVisible(), false);
+
+    refreshGate.resolve();
+    await page.getByText('同步後的任務', { exact: true }).waitFor({ state: 'attached' });
+    await page.clock.fastForward(6100);
+    await page.waitForFunction(() => !document.documentElement.classList.contains('helm-silent-sync'));
+    const restored = await page.evaluate(() => [
+      document.querySelector('.board-scroll').scrollLeft,
+      document.querySelector('.board-column.status-todo .column-list').scrollTop,
+    ]);
+    assert.deepEqual(restored, scroll);
+    assert.equal(reloads, 1);
+    assert.equal((await state()).refreshes, 1);
+    await revisit('same');
+    assert.equal(reloads, 1);
+    assert.deepEqual(errors, []);
+  } finally {
+    refreshGate.resolve();
+    await page.close();
+  }
+});
 
 await test('stage127 艦長大小事只顯示艦員名單且隱藏專案搜尋', async () => {
   for (const width of [1440, 390]) {
@@ -3054,7 +3163,7 @@ await test('看板金額標章：重新讀取期間保留標章，完成後更�
       await route.fallback();
     });
     const refresh = page.waitForRequest(rpc);
-    await openNav(page, /重新讀取/);
+    await page.locator('.helm-nav-footer button', { hasText: /重新讀取/ }).evaluate((button) => button.click());
     await refresh;
     await badge.filter({ hasText: '應收 5,000' }).waitFor();
     responseGate.resolve();
