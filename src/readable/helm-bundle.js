@@ -71598,18 +71598,21 @@ function YR() {
                         },
                         children: `↻　重新讀取`,
                       }),
-                      (0, K.jsx)(`button`, {
-                        onClick: () => {
-                          (d(!1),
-                            g(!1),
-                            m((e) => e + 1),
-                            Lt().catch((e) => v(String(e))));
-                        },
-                        children: `登出並清空畫面`,
-                      }),
                     ],
                   }),
                 ],
+              }),
+              (0, K.jsx)(`button`, {
+                id: "helm-captain-logout-action",
+                hidden: true,
+                type: "button",
+                onClick: () => {
+                  (d(!1),
+                    g(!1),
+                    m((e) => e + 1),
+                    Lt().catch((e) => v(String(e))));
+                },
+                children: `登出並清空畫面`,
               }),
               (0, K.jsxs)(`section`, {
                 className: `tf-board`,

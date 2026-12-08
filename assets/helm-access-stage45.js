@@ -158,6 +158,7 @@
 
   /* ---------- admin: 艦長大小事 full page ---------- */
   var win = null;
+  var LOGOUT_ID = 'helm-captain-logout-action';
   var CSS_ID = 'helm-captain-css';
   function ensureCss() {
     if (document.getElementById(CSS_ID)) return;
@@ -169,6 +170,8 @@
       '.hc-brand{font:12px/1.4 ui-monospace,Menlo,monospace;letter-spacing:.16em;color:#19e3ff;}',
       '.hc-title{flex:1;margin:0;font-size:20px;font-weight:700;color:#fff;text-shadow:0 0 10px #19e3ff99;}',
       '.hc-body{flex:1;min-height:0;display:flex;gap:18px;padding:18px;max-width:1100px;width:100%;margin:0 auto;}',
+      '.hc-footer{flex:none;display:flex;justify-content:center;padding:10px 18px calc(10px + env(safe-area-inset-bottom, 0px));border-top:1px solid #19e3ff88;background:#03060bcc;}',
+      '.hc-footer .hc-btn2{min-height:44px;}',
       '.hc-nav{display:flex;flex-direction:column;gap:8px;min-width:140px;}',
       '.hc-main{flex:1;min-width:0;overflow:auto;padding-right:4px;}',
       '.hc-tab,.hc-btn2{border:1px solid #19e3ffaa;border-radius:999px;padding:8px 16px;font:inherit;cursor:pointer;background:transparent;color:#aef4ff;text-align:left;box-shadow:0 0 10px #19e3ff33;}',
@@ -224,14 +227,23 @@
     closeWin(); ensureCss();
     var body = el('div', { class: 'hc-main' });
     var tabs = el('div', { class: 'hc-nav', role: 'tablist' });
+    var logoutAction = document.getElementById(LOGOUT_ID);
+    var footer = logoutAction && el('footer', { class: 'hc-footer' }, [
+      el('button', { class: 'hc-btn2', type: 'button', text: logoutAction.textContent, onclick: function () {
+        var action = document.getElementById(LOGOUT_ID);
+        closeWin();
+        if (action) action.click();
+      } })
+    ]);
     win = el('div', { id: 'helm-captain-page', role: 'main', 'aria-label': '艦長大小事' }, [
       el('div', { class: 'hc-top' }, [
         el('button', { class: 'hc-btn2', 'aria-label': '回到任務', text: '← 回到任務', onclick: closeWin }),
         el('h1', { class: 'hc-title', text: '艦長大小事' }),
         el('span', { class: 'hc-brand', text: 'TRQN · CAPTAIN DECK' })]),
-      el('div', { class: 'hc-body' }, [tabs, body])]);
+      el('div', { class: 'hc-body' }, isAdmin ? [tabs, body] : []), footer]);
     document.body.appendChild(win); placeWin();
     document.addEventListener('keydown', escClose); document.addEventListener('click', navClick, true); window.addEventListener('resize', placeWin); posTimer = setInterval(placeWin, 400);
+    if (!isAdmin) return;
     var sections = [['members', '艦員名單'], ['display', '顯示'], ['jira', 'Jira'], ['auto', '自動認領']];
     var visibleSections = sections.filter(function (s) { return s[0] === 'members'; });
     visibleSections.forEach(function (s) {
@@ -320,20 +332,29 @@
     load();
   }
 
-  /* ---------- admin entry in the sidebar ---------- */
+  /* ---------- captain entry in the sidebar ---------- */
   var badge = null;
   function updateBadge(n) { if (badge) { badge.textContent = n ? String(n) : ''; badge.style.display = n ? 'inline-block' : 'none'; } }
+  function openCaptain() {
+    var toggle = document.querySelector('button.tf-nav-toggle[aria-expanded="true"]');
+    if (toggle && matchMedia('(max-width: 980px)').matches) toggle.click();
+    openSettings('members');
+  }
   function ensureEntry() {
     var present = document.getElementById('helm-access-open');
     applyAdminOnly();
-    if (!isAdmin) { if (present) present.remove(); badge = null; return; }
-    if (present) return;
+    if (!isAdmin && !document.getElementById(LOGOUT_ID)) {
+      if (present) present.remove();
+      badge = null;
+      return;
+    }
     var foot = document.querySelector('.helm-nav-footer');
-    if (!foot) return;
-    badge = el('span', { style: 'display:none;margin-left:8px;background:#b3261e;color:#fff;border-radius:10px;padding:0 7px;font-size:12px;' });
-    var b = el('button', { id: 'helm-access-open', onclick: function () { openSettings('members'); } }, ['⚙　艦長大小事', badge]);
+    if (!foot || (present && present.parentNode === foot && present.dataset.members === String(isAdmin))) return;
+    if (present) present.remove();
+    badge = isAdmin ? el('span', { style: 'display:none;margin-left:8px;background:#b3261e;color:#fff;border-radius:10px;padding:0 7px;font-size:12px;' }) : null;
+    var b = el('button', { id: 'helm-access-open', 'data-members': String(isAdmin), onclick: openCaptain }, ['⚙　艦長大小事', badge]);
     foot.insertBefore(b, foot.children[1] || null);
-    rpc('list_app_access_applications', {}).then(function (rows) { updateBadge(rows.filter(function (r) { return r.status === 'PENDING'; }).length); }).catch(function () {});
+    if (isAdmin) rpc('list_app_access_applications', {}).then(function (rows) { updateBadge(rows.filter(function (r) { return r.status === 'PENDING'; }).length); }).catch(function () {});
   }
   function ensureLoginHint() {
     var m = document.querySelector('main.helm-auth-brand');
@@ -384,7 +405,7 @@
   /* ---------- test mode ---------- */
   if (mode) {
     window.addEventListener('DOMContentLoaded', function () {
-      if (mode === 'ADMIN') { isAdmin = true; lastToken = 'mock'; var t = setInterval(function () { ensureEntry(); if (document.getElementById('helm-access-open')) clearInterval(t); }, 300); if (!document.querySelector('.helm-nav-footer')) { var fl = el('button', { id: 'helm-access-open', style: 'position:fixed;left:12px;bottom:12px;z-index:2147481000;' + BTN, onclick: function () { openSettings('members'); } }, ['⚙　艦長大小事（測試）']); document.body.appendChild(fl); } }
+      if (mode === 'ADMIN') { isAdmin = true; lastToken = 'mock'; var t = setInterval(function () { ensureEntry(); if (document.getElementById('helm-access-open')) clearInterval(t); }, 300); if (!document.querySelector('.helm-nav-footer')) { var fl = el('button', { id: 'helm-access-open', style: 'position:fixed;left:12px;bottom:12px;z-index:2147481000;' + BTN, onclick: openCaptain }, ['⚙　艦長大小事（測試）']); document.body.appendChild(fl); } }
       else if (mode === 'MEMBER') { /* normal non-admin member view */ }
       else showHeld({ status: mockState.status, email: 'zz-test@example.test', review_note: '測試用留言', access_disabled: mode === 'DISABLED' }, 'mock');
     });
