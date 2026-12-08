@@ -31948,6 +31948,150 @@ function eh({
     },
   });
 }
+function HelmIssueDetailAmount({ issueId, text }) {
+  const store = window.__helmBoardAmounts;
+  // Subscribing starts the existing load when the board has not loaded the store yet.
+  const row = (0, f.useSyncExternalStore)(store.subscribe, () =>
+    store.get(issueId),
+  );
+  const status = (0, f.useSyncExternalStore)(store.subscribe, store.status);
+  const amountInput = (0, f.useRef)(null);
+  const kindInput = (0, f.useRef)(null);
+  const dirty = (0, f.useRef)(false);
+  const [saving, setSaving] = (0, f.useState)(false);
+  const [message, setMessage] = (0, f.useState)("");
+  const disabled = saving || status !== "ready";
+  const readMessage =
+    status === "error"
+      ? text(
+          "金額讀取失敗，請重新整理",
+          "Could not load the amount. Please refresh.",
+        )
+      : status === "loading"
+        ? text("載入中…", "Loading…")
+        : "";
+  const amountLabel = text("金額", "Amount");
+  const kindLabel = text("金額類型", "Amount type");
+
+  (0, f.useLayoutEffect)(() => {
+    if (status !== "ready" || dirty.current) return;
+    amountInput.current.value = row?.amount ?? "";
+    kindInput.current.value = row?.amount_kind ?? "";
+  }, [row, status]);
+
+  function edit() {
+    dirty.current = true;
+    setMessage("");
+  }
+
+  async function save() {
+    if (disabled || store.status() !== "ready") return;
+    const input = amountInput.current;
+    const raw = input.value.trim();
+    const amount = raw === "" ? null : Number(raw);
+    const kind = kindInput.current.value || null;
+    if (
+      input.validity.badInput ||
+      (amount !== null && !Number.isFinite(amount))
+    ) {
+      setMessage(text("金額要是數字。", "Enter a number for the amount."));
+      return;
+    }
+    if ((amount === null) !== (kind === null)) {
+      setMessage(
+        text(
+          "金額和類型要一起填，或一起清空。",
+          "Fill in both amount and type, or clear both.",
+        ),
+      );
+      return;
+    }
+    setSaving(true);
+    setMessage(text("儲存中…", "Saving…"));
+    try {
+      await window.__helmInvestRpc("helm_issue_set_amount_v1", {
+        p_issue_id: issueId,
+        p_amount: amount,
+        p_amount_kind: kind,
+      });
+      dirty.current = false;
+      store.refresh();
+      setMessage(text("已儲存", "Saved"));
+    } catch (error) {
+      setMessage(error.message || text("儲存失敗", "Save failed"));
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (0, K.jsxs)(K.Fragment, {
+    children: [
+      (0, K.jsxs)("label", {
+        className: "detail-property-row helm-detail-amount-row",
+        children: [
+          (0, K.jsx)("span", {
+            className: "detail-property-label",
+            children: amountLabel,
+          }),
+          (0, K.jsx)("input", {
+            ref: amountInput,
+            type: "number",
+            step: "any",
+            placeholder: amountLabel,
+            disabled,
+            onInput: edit,
+          }),
+        ],
+      }),
+      (0, K.jsxs)("label", {
+        className: "detail-property-row helm-detail-amount-row",
+        children: [
+          (0, K.jsx)("span", {
+            className: "detail-property-label",
+            children: kindLabel,
+          }),
+          (0, K.jsxs)("select", {
+            ref: kindInput,
+            "aria-label": kindLabel,
+            disabled,
+            onChange: edit,
+            children: [
+              (0, K.jsx)("option", { value: "", children: "—" }),
+              (0, K.jsx)("option", {
+                value: "應收",
+                children: text("應收", "Receivable"),
+              }),
+              (0, K.jsx)("option", {
+                value: "應付",
+                children: text("應付", "Payable"),
+              }),
+              (0, K.jsx)("option", {
+                value: "代墊",
+                children: text("代墊", "Advance"),
+              }),
+            ],
+          }),
+        ],
+      }),
+      (0, K.jsxs)("div", {
+        className: "helm-detail-amount-actions",
+        children: [
+          (0, K.jsx)("button", {
+            className: "button secondary",
+            type: "button",
+            disabled,
+            onClick: save,
+            children: text("儲存", "Save"),
+          }),
+          (0, K.jsx)("span", {
+            role: "status",
+            children: readMessage || message,
+          }),
+        ],
+      }),
+    ],
+  });
+}
 function HelmIssueAmountBadge({ issueId }) {
   const amounts = window.__helmBoardAmounts;
   const row = (0, f.useSyncExternalStore)(amounts.subscribe, () =>
@@ -64814,6 +64958,12 @@ function BL({
                     }),
                   ],
                 }),
+                window.__helmBoardAmounts &&
+                  (0, K.jsx)(
+                    HelmIssueDetailAmount,
+                    { issueId: E.id, text: T },
+                    E.id,
+                  ),
                 (0, K.jsx)(__RelSide, {
                   task: E,
                   tasks: t,
