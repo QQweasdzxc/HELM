@@ -71226,14 +71226,20 @@ function YR() {
     [_, v] = (0, f.useState)(
       `正式資料只在本人登入及權限檢查後讀取。尚未登入，沒有預載資料。`,
     );
-  const reloadWorkspace = (0, f.useCallback)(() => {
-    v(`正在更新正式資料…`);
+  const reloadWorkspace = (0, f.useCallback)(({ silent = false } = {}) => {
+    const notice = `正在更新正式資料…`;
+    v(notice);
     return It()
       .then(() => {
         m((e) => e + 1);
         v(``);
+        return true;
       })
-      .catch((e) => v(String(e)));
+      .catch((error) => {
+        if (silent) v((current) => (current === notice ? `` : current));
+        else v(String(error));
+        return false;
+      });
   }, []);
   (0, f.useEffect)(() => {
     if (!u) return;

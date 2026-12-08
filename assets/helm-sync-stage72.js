@@ -1,5 +1,5 @@
 /* HELM stage72 v2: 靜默背景同步（2026-12-03 本人反映：同步太頻繁、會刷屏）。
-   作法：背景定期用 RPC 拉一次任務清單只算指紋（revision 雜湊），沒變 → 完全不做任何事；
+   作法：背景定期用 RPC 拉一次任務清單並讀取既有顯示設定，計算任務修訂號與專案指紋，沒變 → 完全不做任何事；
    有變 → 呼叫 App 與手動重讀共用的函式，期間隱藏「正在更新正式資料…」
    提示條並保留捲動位置。打字中 / 對話框或選單開著 / 拖曳中 → 延後；分頁隱藏 → 暫停。
    間隔調整：改下面 INTERVAL_MIN（分鐘）即可；或在主控台執行
@@ -7,7 +7,7 @@
    另：搶先設 window.__helmPoll 防止主 bundle 內藏的舊 45 秒迴圈重複啟動。
    */
 (function () {
-  if (window.__helmSync72) return; window.__helmSync72 = 3;
+  if (window.__helmSync72) return; window.__helmSync72 = 4;
   window.__helmPoll = 1; /* 封掉 bundle 內藏 45 秒舊迴圈（其啟動前檢查此旗標） */
 
   var INTERVAL_MIN = 3; /* ← 輪詢間隔（分鐘），只改這一行 */
@@ -35,23 +35,26 @@
       return s.access_token;
     } catch (e) { return null; }
   }
-  function readIssues() {
-    var t = sess(); if (!t || !window.fetch) return Promise.resolve(null);
-    return fetch(SUPA + '/rest/v1/rpc/ownboard_owner_issue_read_20261126_v1', {
+  function readRpc(token, name, body) {
+    return fetch(SUPA + '/rest/v1/rpc/' + name, {
       method: 'POST',
-      headers: { apikey: ANON, Authorization: 'Bearer ' + t, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ p_issue_id: null })
+      headers: { apikey: ANON, Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+      body: JSON.stringify(body)
     }).then(function (r) { return r.ok ? r.json() : null; })
       .catch(function () { return null; });
   }
-  function fingerprint(j) {
-    var list = (j && j.issues) || [];
-    var parts = [];
-    for (var i = 0; i < list.length; i++) {
-      parts.push(list[i].id + ':' + (list[i].revision == null ? '?' : list[i].revision));
-    }
-    parts.sort();
-    return parts.length + '|' + parts.join(',');
+
+  function fingerprint(issues, config) {
+    var issueRevisions = issues.map(function (issue) {
+      return JSON.stringify([issue.id, issue.revision, issue.project_id ?? config.issue_projects?.[issue.id]]);
+    }).sort();
+    var projectVersions = config.projects.map(function (project) {
+      return JSON.stringify([project.id, project.title, project.lead_type, project.created_at, project.updated_at]);
+    }).sort();
+    var preferences = (config.preferences || []).map(function (preference) {
+      return JSON.stringify(preference);
+    }).sort();
+    return JSON.stringify([config.workspace_id, issueRevisions, projectVersions, config.statuses, preferences]);
   }
 
   function busy() {
@@ -90,22 +93,36 @@
   var last = 0, sig = null, sigInit = false, refreshing = false;
   var stat = { checks: 0, changes: 0, refreshes: 0, skips: 0, lastAt: null, lastResult: 'init' };
 
-  function quietRefresh(reload) {
+  function quietRefresh(reload, nextSig) {
     refreshing = true;
     var saved = saveScroll();
     document.documentElement.classList.add('helm-silent-sync');
     var settled = false;
-    reload().finally(function () { settled = true; });
     var n = 0;
     var iv = setInterval(function () {
       restoreScroll(saved);
-      if (++n >= 12 && settled) {
-        clearInterval(iv);
-        document.documentElement.classList.remove('helm-silent-sync');
-        refreshing = false;
-      }
+      if (++n >= 12 && settled) finish();
     }, 500);
-    return 'refreshed';
+    function finish() {
+      clearInterval(iv);
+      document.documentElement.classList.remove('helm-silent-sync');
+      refreshing = false;
+    }
+    function fail() {
+      stat.lastResult = 'refreshfail';
+      finish();
+    }
+    stat.lastResult = 'refreshing';
+    return Promise.resolve().then(function () {
+      return reload({ silent: true });
+    }).then(function (success) {
+      if (!success) return fail();
+      sig = nextSig;
+      stat.refreshes++;
+      stat.lastAt = new Date().toISOString();
+      stat.lastResult = 'refreshed';
+      settled = true;
+    }, fail);
   }
 
   function tick(reason) {
@@ -113,24 +130,26 @@
     if (document.visibilityState !== 'visible') return (stat.lastResult = 'hidden');
     if (reason !== 'visible' && now - last < MINGAP) return (stat.lastResult = 'gap');
     last = now;
-    var p = readIssues();
-    if (!p) return (stat.lastResult = 'nosession');
+    var token = sess();
+    if (!token || !window.fetch) return (stat.lastResult = 'nosession');
     stat.checks++;
-    return p.then(function (j) {
+    return Promise.all([
+      readRpc(token, 'ownboard_owner_issue_read_20261126_v1', { p_issue_id: null }),
+      readRpc(token, 'ownboard_owner_display_config_20261126_v1', {})
+    ]).then(function (results) {
       if (document.visibilityState !== 'visible') return (stat.lastResult = 'hidden');
-      if (!j) return (stat.lastResult = 'readfail');
-      var s = fingerprint(j);
+      var issues = results[0]?.issues;
+      var config = results[1];
+      if (!Array.isArray(issues) || !Array.isArray(config?.projects) || !Array.isArray(config?.statuses)) return (stat.lastResult = 'readfail');
+      var s = fingerprint(issues, config);
       if (!sigInit) { sig = s; sigInit = true; return (stat.lastResult = 'baseline'); }
       if (s === sig) { stat.skips++; return (stat.lastResult = 'same'); }
       if (busy()) { stat.lastResult = 'changed-busy'; return 'busy'; } /* sig 不更新，下次 tick 重試 */
       if (refreshing) return (stat.lastResult = 'inflight');
       var reload = window.__helmReloadWorkspace;
       if (typeof reload !== 'function') return (stat.lastResult = 'nohook');
-      sig = s;
       stat.changes++;
-      stat.refreshes++;
-      stat.lastAt = new Date().toISOString();
-      return (stat.lastResult = quietRefresh(reload));
+      return quietRefresh(reload, s);
     });
   }
 
