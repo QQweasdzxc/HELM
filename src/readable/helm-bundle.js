@@ -31954,19 +31954,30 @@ function HelmIssueDetailAmount({ issueId, text }) {
   const row = (0, f.useSyncExternalStore)(store.subscribe, () =>
     store.get(issueId),
   );
+  const status = (0, f.useSyncExternalStore)(store.subscribe, store.status);
   const amountInput = (0, f.useRef)(null);
   const kindInput = (0, f.useRef)(null);
   const dirty = (0, f.useRef)(false);
   const [saving, setSaving] = (0, f.useState)(false);
   const [message, setMessage] = (0, f.useState)("");
+  const disabled = saving || status !== "ready";
+  const readMessage =
+    status === "error"
+      ? text(
+          "金額讀取失敗，請重新整理",
+          "Could not load the amount. Please refresh.",
+        )
+      : status === "loading"
+        ? text("載入中…", "Loading…")
+        : "";
   const amountLabel = text("金額", "Amount");
   const kindLabel = text("金額類型", "Amount type");
 
   (0, f.useLayoutEffect)(() => {
-    if (dirty.current) return;
+    if (status !== "ready" || dirty.current) return;
     amountInput.current.value = row?.amount ?? "";
     kindInput.current.value = row?.amount_kind ?? "";
-  }, [row]);
+  }, [row, status]);
 
   function edit() {
     dirty.current = true;
@@ -31974,7 +31985,7 @@ function HelmIssueDetailAmount({ issueId, text }) {
   }
 
   async function save() {
-    if (saving) return;
+    if (disabled || store.status() !== "ready") return;
     const input = amountInput.current;
     const raw = input.value.trim();
     const amount = raw === "" ? null : Number(raw);
@@ -32027,7 +32038,7 @@ function HelmIssueDetailAmount({ issueId, text }) {
             type: "number",
             step: "any",
             placeholder: amountLabel,
-            disabled: saving,
+            disabled,
             onInput: edit,
           }),
         ],
@@ -32042,7 +32053,7 @@ function HelmIssueDetailAmount({ issueId, text }) {
           (0, K.jsxs)("select", {
             ref: kindInput,
             "aria-label": kindLabel,
-            disabled: saving,
+            disabled,
             onChange: edit,
             children: [
               (0, K.jsx)("option", { value: "", children: "—" }),
@@ -32068,11 +32079,14 @@ function HelmIssueDetailAmount({ issueId, text }) {
           (0, K.jsx)("button", {
             className: "button secondary",
             type: "button",
-            disabled: saving,
+            disabled,
             onClick: save,
             children: text("儲存", "Save"),
           }),
-          (0, K.jsx)("span", { role: "status", children: message }),
+          (0, K.jsx)("span", {
+            role: "status",
+            children: readMessage || message,
+          }),
         ],
       }),
     ],
