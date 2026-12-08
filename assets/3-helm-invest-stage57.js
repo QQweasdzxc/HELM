@@ -893,17 +893,14 @@
     var main = root.querySelector('[data-hi-main]');
     status.textContent = '讀取中…';
     main.innerHTML = '<p class="hi-status">讀取中…</p>';
-    var pos = [], recv = [], subs = [], err = '', subsError = '';
+    var pos = [], subs = [], err = '', subsError = '';
     try { pos = await q('investment_current_positions_view?select=symbol,name,market,quantity,invested_cost,realized_pnl,currency,position_status'); } catch (e) { err = e.message; }
-    try { recv = await q('investment_receivables?select=amount,currency,status'); } catch (e) { err = err || e.message; }
     try { subs = await q('investment_subscriptions?select=id,active,next_renewal_on'); } catch (e) { subsError = '訂閱服務：' + e.message; }
     var cur = pos.filter(function(p){ return p.position_status === 'current' && Number(p.quantity) > 0; });
     var sum = {}; cur.forEach(function(p){ var c = p.currency || '?'; sum[c] = (sum[c]||0) + Number(p.invested_cost||0); });
     var realized = {}; pos.forEach(function(p){ var c = p.currency || '?'; realized[c] = (realized[c]||0) + Number(p.realized_pnl||0); });
-    var pend = recv.filter(function(r){ return !COLL[String(r.status||'').toLowerCase()] && !COLL[r.status]; });
-    var pendSum = {}; pend.forEach(function(r){ var c = r.currency || 'TWD'; pendSum[c] = (pendSum[c]||0) + Number(r.amount||0); });
-    var tcRecv = 0, tcError = '';
-    try { var tcList = await rpc('helm_issue_amounts_v1', {}); tcList.forEach(function(x){ if (x.amount != null && displayKind(x.amount_kind) === '應收') tcRecv += Number(x.amount); }); } catch (e) { tcError = '任務卡應收合計：' + e.message; }
+    var tcRecvCount = 0, tcRecv = 0, tcError = '';
+    try { var tcList = await rpc('helm_issue_amounts_v1', {}); tcList.forEach(function(x){ var amount = Number(x.amount); if (x.amount != null && amount > 0 && displayKind(x.amount_kind) === '應收') { tcRecvCount++; tcRecv += amount; } }); } catch (e) { tcError = '任務卡應收合計：' + e.message; }
     var act = subs.filter(function(x){ return x.active; });
     var expired = act.filter(function(x){ return daysUntil(x.next_renewal_on) < 0; }).length;
     var soon = act.filter(function(x){ var d = daysUntil(x.next_renewal_on); return d >= 0 && d <= 30; }).length;
@@ -914,7 +911,7 @@
       '<div class="hi-note">金銀島總覽 · 點色塊進入對應區塊</div>' +
       '<div class="hi-dash">' +
         '<button type="button" class="hi-block hi-b-invest" data-hi-go="invest"><small>投資</small><b>' + cur.length + ' 檔在手</b><span>投入成本 ' + esc(moneyByCurrency(sum)) + '<br>已實現損益 ' + esc(moneyByCurrency(realized)) + '</span><em>查看持股 ›</em></button>' +
-        '<button type="button" class="hi-block hi-b-recv" data-hi-go="recv"><small>應收款</small><b>' + pend.length + ' 筆待收</b><span>既有登記 ' + esc(moneyByCurrency(pendSum)) + '<br>任務卡應收合計 ' + (tcError ? '暫時無法取得' : esc(fmt(tcRecv,0))) + '</span><em>查看待收 ›</em></button>' +
+        '<button type="button" class="hi-block hi-b-recv" data-hi-go="recv"><small>應收款</small><b>' + (tcError ? '暫時無法取得' : tcRecvCount + ' 筆待收') + '</b><span>應收合計 ' + (tcError ? '暫時無法取得' : esc(fmt(tcRecv,0))) + '</span><em>查看待收 ›</em></button>' +
         '<button type="button" class="hi-block hi-b-subs" data-hi-go="subs"><small>訂閱服務</small>' + subsSummary + '<em>查看訂閱 ›</em></button>' +
       '</div>';
     status.textContent = [err, subsError, tcError].filter(Boolean).join(' · ') || ('已更新 · ' + new Date().toLocaleTimeString('zh-TW', {hour:'2-digit', minute:'2-digit'}));
