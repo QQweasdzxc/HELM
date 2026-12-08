@@ -65187,6 +65187,7 @@ function JL({
     S = (0, f.useRef)(null),
     C = (0, f.useRef)(!1),
     w = (0, f.useRef)(null),
+    amountInput = (0, f.useRef)(null),
     [T, E] = (0, f.useState)(o?.title ?? ``),
     [D, O] = (0, f.useState)(() => o?.descriptionSegments ?? ip()),
     [ee, te] = (0, f.useState)(a),
@@ -65197,6 +65198,11 @@ function JL({
     [re] = (0, f.useState)(o?.startDate ?? ``),
     [I, L] = (0, f.useState)(o?.dueDate ?? ``),
     [R, z] = (0, f.useState)(o?.recurrence ?? null),
+    [amountValue, setAmountValue] = (0, f.useState)(o?.amount ?? ``),
+    [amountKindValue, setAmountKindValue] = (0, f.useState)(
+      o?.amountKind ?? ``,
+    ),
+    [amountInvalid, setAmountInvalid] = (0, f.useState)(!1),
     [B, ie] = (0, f.useState)(o?.relations.parentId ?? null),
     [ae, oe] = (0, f.useState)(o?.relations.relatedIds ?? []),
     [V, se] = (0, f.useState)(o?.relations.subIssueIds ?? []),
@@ -65257,9 +65263,17 @@ function JL({
     [],
   ),
     (0, f.useEffect)(() => {
-      if (le !== `more` && le !== `due` && le !== `recurrence`) return;
+      if (
+        le !== `more` &&
+        le !== `due` &&
+        le !== `recurrence` &&
+        le !== `amount`
+      )
+        return;
       let e = (e) => {
-        y.current?.contains(e.target) || ue(null);
+        if (y.current?.contains(e.target)) return;
+        amountInput.current?.validity.badInput && setAmountInvalid(!0);
+        ue(null);
       };
       return (
         document.addEventListener(`pointerdown`, e),
@@ -65340,6 +65354,25 @@ function JL({
       ]);
       return;
     }
+    const rawAmount = amountValue.trim();
+    const amount = rawAmount === `` ? null : Number(rawAmount);
+    const amountKind = amountKindValue || null;
+    if (
+      amountInvalid ||
+      amountInput.current?.validity.badInput ||
+      (amount !== null && !Number.isFinite(amount))
+    ) {
+      ye([`金額要是數字。`, `Enter a number for the amount.`]);
+      amountInput.current?.focus();
+      return;
+    }
+    if ((amount === null) !== (amountKind === null)) {
+      ye([
+        `金額和類型要一起填，或一起清空。`,
+        `Fill in both amount and type, or clear both.`,
+      ]);
+      return;
+    }
     (_e(!0), ye(null));
     try {
       (await m(
@@ -65359,6 +65392,8 @@ function JL({
         {
           keepOpen: H,
           relations: { parentId: B, relatedIds: ae, subIssueIds: V },
+          amount,
+          amountKind,
         },
       ),
         H &&
@@ -65368,6 +65403,9 @@ function JL({
           fe(null),
           xe(null),
           w.current && (w.current.value = ``),
+          setAmountValue(``),
+          setAmountKindValue(``),
+          setAmountInvalid(!1),
           requestAnimationFrame(() => x.current?.focus())));
     } catch (e) {
       ye(
@@ -65407,6 +65445,8 @@ function JL({
       startDate: re,
       dueDate: I,
       recurrence: R,
+      amount: amountValue,
+      amountKind: amountKindValue,
       relations: { parentId: B, relatedIds: ae, subIssueIds: V },
     });
   }
@@ -65749,6 +65789,25 @@ function JL({
                             ],
                           }),
                           (0, K.jsxs)(`button`, {
+                            className: le === `amount` ? `is-open` : void 0,
+                            type: `button`,
+                            role: `menuitem`,
+                            "aria-haspopup": `dialog`,
+                            "aria-expanded": le === `amount`,
+                            onClick: () => ue(`amount`),
+                            children: [
+                              (0, K.jsx)(`span`, { children: `＄` }),
+                              (0, K.jsx)(`strong`, {
+                                children: _(`金額`, `Amount`),
+                              }),
+                              (0, K.jsx)(`b`, {
+                                children: (0, K.jsx)(q, {
+                                  name: `chevronRight`,
+                                }),
+                              }),
+                            ],
+                          }),
+                          (0, K.jsxs)(`button`, {
                             type: `button`,
                             onClick: () => ue(`recurrence`),
                             children: [
@@ -66018,6 +66077,68 @@ function JL({
                               },
                               children: _(`清除重複`, `Clear recurrence`),
                             }),
+                        ],
+                      }),
+                    le === `amount` &&
+                      (0, K.jsxs)(`div`, {
+                        className: `composer-popover recurrence-popover amount-popover`,
+                        role: `group`,
+                        "aria-label": _(`金額`, `Amount`),
+                        children: [
+                          (0, K.jsxs)(`label`, {
+                            children: [
+                              (0, K.jsx)(`span`, {
+                                children: _(`金額`, `Amount`),
+                              }),
+                              (0, K.jsx)(`input`, {
+                                ref: amountInput,
+                                type: `number`,
+                                step: `any`,
+                                placeholder: _(`金額`, `Amount`),
+                                value: amountValue,
+                                onChange: (e) => {
+                                  (setAmountValue(e.target.value),
+                                    setAmountInvalid(
+                                      e.currentTarget.validity.badInput,
+                                    ),
+                                    ye(null));
+                                },
+                              }),
+                            ],
+                          }),
+                          (0, K.jsxs)(`label`, {
+                            children: [
+                              (0, K.jsx)(`span`, {
+                                children: _(`金額類型`, `Amount type`),
+                              }),
+                              (0, K.jsxs)(`select`, {
+                                "aria-label": _(`金額類型`, `Amount type`),
+                                value: amountKindValue,
+                                onChange: (e) => {
+                                  (setAmountKindValue(e.target.value),
+                                    ye(null));
+                                },
+                                children: [
+                                  (0, K.jsx)(`option`, {
+                                    value: ``,
+                                    children: `—`,
+                                  }),
+                                  (0, K.jsx)(`option`, {
+                                    value: `應收`,
+                                    children: _(`應收`, `Receivable`),
+                                  }),
+                                  (0, K.jsx)(`option`, {
+                                    value: `應付`,
+                                    children: _(`應付`, `Payable`),
+                                  }),
+                                  (0, K.jsx)(`option`, {
+                                    value: `代墊`,
+                                    children: _(`代墊`, `Advance`),
+                                  }),
+                                ],
+                              }),
+                            ],
+                          }),
                         ],
                       }),
                   ],
@@ -69164,6 +69285,19 @@ function JR() {
         ``,
       ),
     });
+    let amountSaveFailed = !1;
+    if (r?.amount !== null && r?.amount !== void 0 && r?.amountKind) {
+      try {
+        await window.__helmInvestRpc(`helm_issue_set_amount_v1`, {
+          p_issue_id: a.id,
+          p_amount: r.amount,
+          p_amount_kind: r.amountKind,
+        });
+        window.__helmBoardAmounts?.refresh?.();
+      } catch {
+        amountSaveFailed = !0;
+      }
+    }
     I((e) =>
       e.map((e) => (e.id === i ? { ...e, issueCount: e.issueCount + 1 } : e)),
     );
@@ -69227,13 +69361,17 @@ function JR() {
       ...(d ? [{ zh: `關係`, en: `relations` }] : []),
       ...(o ? [{ zh: `正文或媒體`, en: `description or media` }] : []),
     ];
-    ((!r?.keepOpen || f.length > 0) && Qe(null),
+    ((!r?.keepOpen || f.length > 0 || amountSaveFailed) && Qe(null),
       f.length > 0 &&
         U(
           u(
             `${a.identifier} 已建立，但以下內容寫入失敗：${f.map((e) => e.zh).join(`、`)}。`,
             `${a.identifier} was created, but these follow-up writes failed: ${f.map((e) => e.en).join(`, `)}.`,
           ),
+        ),
+      amountSaveFailed &&
+        U(
+          `任務已建立，金額未儲存，請到任務詳情頁補填。`,
         ));
   }
   async function bi(e, t, n = null, r = !1) {
