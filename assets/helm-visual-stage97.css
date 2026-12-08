@@ -360,6 +360,9 @@
   color: #0f6877;
 }
 
+aside.tf-nav > p.helm-eyebrow {
+  display: none !important;
+}
 .tf-nav .helm-nav-footer a[href*="/pixel-office-3d/"] {
   font-size: 12px;
 }
