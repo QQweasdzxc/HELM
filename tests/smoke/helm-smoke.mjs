@@ -312,7 +312,10 @@ async function open(width, opts = {}) {
     ];
     else if (p.includes('display_config')) json = opts.displayConfig ?? { workspace_id: 'ws', projects: [{ id: 'p1', title: '測試專案' }], statuses: [{ key: 'todo', name: '待辦', category: 'todo' }, { key: 'done', name: '完成', category: 'done' }] };
     else if (p.includes('investment_current_positions_view')) json = [{ symbol: '2330', name: '台積電', market: 'TWSE', asset_type: 'stock', quantity: 100, avg_cost: 500, invested_cost: 50000, realized_pnl: 1200, currency: 'TWD', position_status: 'current' }];
-    else if (p.includes('investment_receivables')) json = [{ amount: 12000, currency: 'TWD', counterparty: '測試對象', reason: '代墊測試', occurred_on: '2026-12-01', status: 'pending', task_ref: null, note: '' }];
+    else if (p.includes('investment_receivables')) {
+      opts.log?.push({ kind: 'legacyReceivables' });
+      json = [{ amount: 12000, currency: 'TWD', counterparty: '測試對象', reason: '代墊測試', occurred_on: '2026-12-01', status: 'pending', task_ref: null, note: '' }];
+    }
     else if (p.includes('investment_subscriptions') && opts.failSubscriptions) return route.fulfill({ status: 500, json: {}, headers: cors });
     else if (p.includes('investment_subscriptions')) json = [{ id: 's1', name: '測試訂閱', category: '', amount: 390, currency: 'TWD', cycle: 'monthly', next_renewal_on: '2026-12-20', active: true, pay_method: 'cash', gift_card_id: null, owner: '我', note: '' }];
     else if (p.includes('investment_gift_card')) json = [];
@@ -4560,7 +4563,7 @@ await test('stage126 舊代墊顯示與加總併入應收，按儲存才更新�
 
     await openNav(page, /金銀島/);
     const overlay = page.locator('#helm-invest-overlay');
-    await overlay.locator('.hi-b-recv').getByText(/任務卡應收合計 2,000/).waitFor();
+    await overlay.locator('.hi-b-recv').getByText(/應收合計 2,000/).waitFor();
     await overlay.locator('[data-hi-tab="recv"]').click();
     const table = overlay.locator('[data-hi-tcamt]');
     const tableKind = table.locator('tr[data-id="i1"] select[data-f=kind]');
@@ -4632,13 +4635,44 @@ await test('金銀島應收分頁：既有登記唯讀，任務卡金額可編�
     assert.deepEqual(errors, []);
   } finally { await page.close(); }
 });
-await test('金銀島總覽：任務卡應收合計讀取失敗時顯示暫時無法取得', async () => {
+await test('金銀島總覽：待收卡只計算任務卡正數應收', async () => {
+  const log = [];
+  const taskAmounts = [
+    { id: 'recv-1', number: 1, title: '應收任務', status: 'todo', project_title: '測試專案', amount: 10000, amount_kind: '應收' },
+    { id: 'advance-1', number: 2, title: '代墊任務', status: 'todo', project_title: '測試專案', amount: 6209, amount_kind: '代墊' },
+    { id: 'recv-zero', number: 3, title: '零元應收', status: 'todo', project_title: '測試專案', amount: 0, amount_kind: '應收' },
+    { id: 'payable-1', number: 4, title: '應付任務', status: 'todo', project_title: '測試專案', amount: 500, amount_kind: '應付' },
+    { id: 'recv-null', number: 5, title: '未填金額', status: 'todo', project_title: '測試專案', amount: null, amount_kind: '應收' },
+  ];
+  const { page, errors } = await open(1440, { log, taskAmounts });
+  try {
+    await openNav(page, /金銀島/);
+    const overlay = page.locator('#helm-invest-overlay');
+    const recv = overlay.locator('.hi-b-recv');
+    await recv.getByText('2 筆待收', { exact: true }).waitFor();
+    await recv.getByText('應收合計 16,209', { exact: true }).waitFor();
+    assert.doesNotMatch(await recv.innerText(), /既有登記/);
+    assert.equal(log.some((entry) => entry.kind === 'legacyReceivables'), false);
+    assert.ok(await overlay.locator('.hi-b-invest').isVisible());
+    assert.ok(await overlay.locator('.hi-b-subs').isVisible());
+    await recv.getByText('查看待收 ›', { exact: true }).click();
+    await overlay.locator('[data-hi-tab="recv"].on').waitFor();
+    await overlay.getByRole('heading', { name: '既有應收登記（金銀島舊資料 · 唯讀）' }).waitFor();
+    assert.equal(log.some((entry) => entry.kind === 'legacyReceivables'), true);
+    assert.deepEqual(errors, []);
+  } finally { await page.close(); }
+});
+await test('金銀島總覽：任務卡應收讀取失敗時大字與合計顯示暫時無法取得', async () => {
   const { page, errors } = await open(1440, { failTaskAmounts: true });
   try {
     await openNav(page, /金銀島/);
     const recv = page.locator('#helm-invest-overlay .hi-b-recv');
-    assert.match(await recv.innerText(), /任務卡應收合計 暫時無法取得/);
+    assert.equal(await recv.locator('b').innerText(), '暫時無法取得');
+    assert.equal(await recv.locator('span').innerText(), '應收合計 暫時無法取得');
+    assert.doesNotMatch(await recv.innerText(), /既有登記|0 筆待收/);
     assert.match(await page.locator('[data-hi-status]').innerText(), /任務卡應收合計.*HTTP 500/);
+    assert.ok(await page.locator('#helm-invest-overlay .hi-b-invest').isVisible());
+    assert.ok(await page.locator('#helm-invest-overlay .hi-b-subs').isVisible());
     assert.deepEqual(errors, []);
   } finally { await page.close(); }
 });
