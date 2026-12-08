@@ -164,6 +164,25 @@ async function open(width, opts = {}) {
         : { ok: true, vendorId: 'V-2' };
       return route.fulfill({ json, headers: cors });
     }
+    if (p.endsWith('/helm_ui_prefs')) {
+      const request = route.request();
+      const autohide = opts.autohide;
+      if (request.method() === 'GET' && url.searchParams.get('pref_key') === 'eq.nav-autohide') {
+        autohide?.reads.push(url.searchParams.get('user_id'));
+        if (autohide?.hold) await autohide.hold.promise;
+        if (autohide?.readFails) return route.fulfill({ status: 500, headers: cors });
+        return route.fulfill({ json: autohide?.enabled === undefined ? [] : [{ value: { enabled: autohide.enabled } }], headers: cors });
+      }
+      if (request.method() === 'POST') {
+        const body = request.postDataJSON();
+        if (body?.pref_key === 'nav-autohide') {
+          autohide?.writes.push(body);
+          if (autohide?.writeFails) return route.fulfill({ status: 500, headers: cors });
+          if (autohide) autohide.enabled = body.value.enabled;
+          return route.fulfill({ status: 201, headers: cors });
+        }
+      }
+    }
     if (opts.localName && p.endsWith('/helm_ui_prefs')) {
       const request = route.request();
       if (request.method() === 'POST') {
@@ -313,10 +332,10 @@ await test('stage127 艦長大小事只顯示艦員名單且隱藏專案搜尋',
   }
 });
 
-await test('stage127 顯示設定的側欄自動隱藏可即時開關並在重新整理後保留', async () => {
-  const key = 'helm.nav-autohide.v1';
+await test('stage127 顯示設定的側欄自動隱藏可即時開關並由雲端重新載入', async () => {
+  const mock = { reads: [], writes: [], hold: Promise.withResolvers() };
   const { page, errors } = await open(1440, {
-    locale: 'zh-TW', tourDone: true, clockTime: '2026-12-08T00:00:00Z',
+    locale: 'zh-TW', tourDone: true, clockTime: '2026-12-08T00:00:00Z', autohide: mock,
   });
   try {
     const toggle = page.locator('button.tf-nav-toggle');
@@ -331,12 +350,23 @@ await test('stage127 顯示設定的側欄自動隱藏可即時開關並在重�
     await leave();
     await settings.click();
     assert.equal(await autohide.getAttribute('aria-checked'), 'true');
+    assert.ok(await autohide.isDisabled());
+    await autohide.evaluate((button) => button.click());
+    assert.deepEqual(mock.writes, []);
+    mock.hold.resolve();
+    await dialog.locator('[role="switch"][aria-label="側欄自動隱藏"]:enabled').waitFor();
+    assert.deepEqual(mock.reads, ['eq.' + mockUser]);
+    assert.deepEqual(mock.writes, []);
     for (const label of ['顯示封面', '顯示正文', '顯示建立時間']) {
       assert.ok(await dialog.getByRole('switch', { name: label }).isVisible());
     }
     await autohide.click();
     assert.equal(await autohide.getAttribute('aria-checked'), 'false');
-    assert.equal(await page.evaluate((key) => localStorage.getItem(key), key), 'off');
+    await dialog.locator('[role="switch"][aria-label="側欄自動隱藏"]:enabled').waitFor();
+    assert.deepEqual(mock.writes.map(({ user_id, pref_key, value }) => ({ user_id, pref_key, value })), [
+      { user_id: mockUser, pref_key: 'nav-autohide', value: { enabled: false } },
+    ]);
+    assert.equal(await page.evaluate(() => localStorage.getItem('helm.nav-autohide.v1')), null);
     await page.keyboard.press('Escape');
     await page.clock.fastForward(15100);
     assert.equal(await expanded(), 'true');
@@ -349,14 +379,53 @@ await test('stage127 顯示設定的側欄自動隱藏可即時開關並在重�
     await page.clock.fastForward(15100);
     assert.equal(await expanded(), 'true');
 
+    mock.writeFails = true;
+    await settings.click();
+    await autohide.click();
+    await dialog.getByText('側欄設定儲存失敗').waitFor();
+    assert.equal(await autohide.getAttribute('aria-checked'), 'false');
+    assert.equal(mock.enabled, false);
+    mock.writeFails = false;
+
     await page.reload();
     await settings.click();
+    await dialog.locator('[role="switch"][aria-label="側欄自動隱藏"]:enabled').waitFor();
+    assert.deepEqual(mock.reads, ['eq.' + mockUser, 'eq.' + mockUser]);
+    assert.equal(mock.writes.length, 2);
     assert.equal(await autohide.getAttribute('aria-checked'), 'false');
     await autohide.click();
     assert.equal(await autohide.getAttribute('aria-checked'), 'true');
+    await dialog.locator('[role="switch"][aria-label="側欄自動隱藏"]:enabled').waitFor();
+    assert.deepEqual(mock.writes.map(({ value }) => value.enabled), [false, true, true]);
     await page.keyboard.press('Escape');
     await page.clock.fastForward(15100);
     assert.equal(await expanded(), 'false');
+    assert.deepEqual(errors, []);
+  } finally {
+    mock.hold.resolve();
+    await page.close();
+  }
+});
+
+await test('stage127 側欄設定讀取失敗時預設開啟且不寫入', async () => {
+  const mock = { reads: [], writes: [], readFails: true };
+  const { page, errors } = await open(1440, {
+    locale: 'zh-TW', tourDone: true, clockTime: '2026-12-08T00:00:00Z', autohide: mock,
+  });
+  try {
+    await page.mouse.move(100, 150);
+    await page.locator('.board-card-display-trigger').click();
+    const dialog = page.getByRole('dialog', { name: '顯示設定', exact: true });
+    const autohide = dialog.getByRole('switch', { name: '側欄自動隱藏' });
+    await dialog.getByText('無法讀取側欄設定，請重新整理').waitFor();
+    assert.equal(await autohide.getAttribute('aria-checked'), 'true');
+    assert.ok(await autohide.isDisabled());
+    await autohide.evaluate((button) => button.click());
+    await page.keyboard.press('Escape');
+    await page.clock.fastForward(15100);
+    assert.equal(await page.locator('button.tf-nav-toggle').getAttribute('aria-expanded'), 'false');
+    assert.deepEqual(mock.reads, ['eq.' + mockUser]);
+    assert.deepEqual(mock.writes, []);
     assert.deepEqual(errors, []);
   } finally { await page.close(); }
 });
