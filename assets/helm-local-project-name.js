@@ -4,6 +4,9 @@
   const KEY = 'helm.local-project-name:';
   const PREF = 'local-project-name';
   const ROW = 'aside.tf-nav [data-project-row="local"]';
+  const SWITCHER = '.header-project-switcher';
+  const LOCAL_SWITCHER = SWITCHER + '[data-helm-local-project]';
+  const SETTINGS = '.helm-local-settings';
   const SUPA = 'https://lenpbbhwxyyfwgvjcozf.supabase.co';
   const ANON = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImxlbnBiYmh3eHl5Zndndmpjb3pmIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODAyOTM1ODksImV4cCI6MjA5NTg2OTU4OX0.TAFfLoMC8Tqr4r7nlAtsOke3YcjBIBmr5fN1a6iwSFQ';
 
@@ -34,11 +37,10 @@
     return currentScope(sess()).name || DEFAULT_NAME;
   };
 
-  function cacheName(active, name) {
-    active.name = name;
+  function cacheName(uid, name) {
     try {
-      if (name) localStorage.setItem(KEY + active.uid, name);
-      else localStorage.removeItem(KEY + active.uid);
+      if (name) localStorage.setItem(KEY + uid, name);
+      else localStorage.removeItem(KEY + uid);
     } catch {}
   }
 
@@ -48,16 +50,12 @@
         headers: { apikey: ANON, Authorization: 'Bearer ' + session.t }
       });
       if (!response.ok) return;
-      // A read started before a save must never overwrite the visible name.
+      // A late read must not overwrite a newer save in the cache.
       const remote = (await response.json())[0]?.value?.name;
       if (typeof remote !== 'string' || active !== scope || active.saveStarted || sess()?.u !== active.uid) return;
       const name = remote.trim();
       if (name.length > 120 || name === active.name) return;
-      cacheName(active, name);
-      const flag = KEY + active.uid + ':reloaded';
-      if (sessionStorage.getItem(flag)) return;
-      sessionStorage.setItem(flag, '1');
-      location.reload();
+      cacheName(active.uid, name);
     } catch {}
   }
 
@@ -69,21 +67,22 @@
     });
   }
 
-  // Share the row's columns with the project link without nesting buttons.
   const style = document.createElement('style');
   style.textContent = `
-    ${ROW} { display: grid; grid-template-columns: minmax(0, 1fr) 44px auto; }
-    ${ROW} > .helm-project-link {
-      display: grid; grid-template-columns: subgrid; grid-area: 1 / 1 / 2 / 4;
-      column-gap: 0; min-height: 44px;
+    ${LOCAL_SWITCHER} { display: flex; align-items: center; gap: 10px; padding-right: 10px; }
+    ${LOCAL_SWITCHER} > ${SETTINGS} {
+      position: relative; flex: none; width: 24px; height: 20px;
+      min-width: 0; min-height: 0; box-sizing: border-box;
+      background: none; border: 0; color: inherit; opacity: .6;
+      font-size: 16px; line-height: 1; padding: 2px 4px; border-radius: 6px; cursor: pointer;
     }
-    ${ROW} > .helm-project-link > small { grid-column: 3; }
-    ${ROW} > .helm-local-rename {
-      grid-area: 1 / 2; z-index: 1; box-sizing: border-box;
-      width: 44px; height: 44px; min-width: 44px; min-height: 44px;
-      padding: 0; border: 0; background: transparent; color: #168b9d;
-      display: grid; place-items: center; cursor: pointer; opacity: 1;
+    ${LOCAL_SWITCHER} > ${SETTINGS}:hover { background: rgba(127,163,178,.18); }
+    ${SETTINGS}::after {
+      content: ""; position: absolute; left: 50%; top: 50%;
+      width: 44px; height: 44px; transform: translate(-50%, -50%);
     }
+    #helm-local-settings-menu { position: fixed; right: auto; max-width: calc(100vw - 16px); }
+    #helm-local-settings-menu button { overflow-wrap: anywhere; }
     #helm-local-rename-menu { z-index: 2100; }
     #helm-local-rename-backdrop { margin: 0; border: 0; max-width: none; max-height: none; width: auto; height: auto; }
     #helm-local-rename-backdrop::backdrop { background: transparent; }
@@ -91,10 +90,13 @@
   `;
   document.head.appendChild(style);
 
-  let menu, backdrop;
-  function closeMenu() {
+  let menu, menuTrigger, backdrop;
+  function closeMenu(restoreFocus = true) {
     menu?.remove();
     menu = null;
+    if (menuTrigger?.matches(SETTINGS)) menuTrigger.setAttribute('aria-expanded', 'false');
+    if (restoreFocus) menuTrigger?.focus({ preventScroll: true });
+    menuTrigger = null;
   }
 
   function openDialog(trigger) {
@@ -127,7 +129,7 @@
       backdrop.close();
       backdrop.remove();
       backdrop = null;
-      trigger?.focus();
+      trigger?.focus({ preventScroll: true });
     }
 
     cancel.addEventListener('click', closeDialog);
@@ -153,7 +155,7 @@
       try {
         const response = await cloudPush(session, name);
         if (!response.ok) throw new Error('Preference write failed');
-        cacheName(active, name);
+        cacheName(active.uid, name);
         location.reload();
       } catch {
         fail();
@@ -190,7 +192,8 @@
     menu.className = 'task-context-menu project-context-menu';
     menu.setAttribute('role', 'menu');
     menu.innerHTML = '<button class="context-menu-item" type="button" role="menuitem"><span class="context-menu-label">重新命名</span></button>';
-    const trigger = row.querySelector('.helm-local-rename');
+    const trigger = row.querySelector('.helm-project-link');
+    menuTrigger = trigger;
     const action = menu.querySelector('button');
     action.addEventListener('click', () => openDialog(trigger));
     document.body.appendChild(menu);
@@ -198,35 +201,75 @@
     menu.style.top = Math.max(0, Math.min(event.clientY, innerHeight - menu.offsetHeight)) + 'px';
     action.focus();
   }, true);
-  document.addEventListener('pointerdown', (event) => {
-    if (menu && !menu.contains(event.target)) closeMenu();
-  }, true);
-  document.addEventListener('keydown', (event) => {
-    if (event.key === 'Escape') closeMenu();
-  });
+  function openSettings(button) {
+    button.focus({ preventScroll: true });
+    const wasOpen = menuTrigger === button;
+    closeMenu(false);
+    if (wasOpen) return;
+    menuTrigger = button;
+    button.setAttribute('aria-expanded', 'true');
+    menu = document.createElement('div');
+    menu.id = 'helm-local-settings-menu';
+    menu.className = 'helm-col-menu';
+    menu.setAttribute('role', 'menu');
+    menu.setAttribute('aria-label', '專案設定');
+    const action = document.createElement('button');
+    action.type = 'button';
+    action.setAttribute('role', 'menuitem');
+    action.textContent = '重新命名「' + window.__helmLocalName() + '」…';
+    action.addEventListener('click', () => openDialog(button));
+    menu.appendChild(action);
+    document.body.appendChild(menu);
+    const box = button.getBoundingClientRect();
+    menu.style.left = Math.max(8, Math.min(box.right - menu.offsetWidth, innerWidth - menu.offsetWidth - 8)) + 'px';
+    menu.style.top = Math.min(box.bottom + 12, innerHeight - menu.offsetHeight - 8) + 'px';
+  }
 
-  function addButtons() {
-    const name = window.__helmLocalName();
-    const label = '重新命名 ' + name;
-    for (const row of document.querySelectorAll(ROW)) {
-      let button = row.querySelector(':scope > .helm-local-rename');
-      if (!button) {
-        button = document.createElement('button');
-        button.type = 'button';
-        button.className = 'helm-local-rename';
-        button.textContent = '✎';
-        button.addEventListener('pointerdown', (event) => event.stopPropagation());
-        button.addEventListener('click', (event) => {
-          event.stopPropagation();
-          openDialog(button);
-        });
-        row.appendChild(button);
+  document.addEventListener('click', (event) => {
+    if (!menu || menu.contains(event.target) || (menuTrigger?.matches(SETTINGS) && menuTrigger.contains(event.target))) return;
+    closeMenu(menuTrigger?.matches(SETTINGS));
+  }, true);
+  window.addEventListener('keydown', (event) => {
+    if (!menu) return;
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      closeMenu();
+    } else if (event.target === menuTrigger && menuTrigger.matches(SETTINGS) &&
+      (event.key === 'ArrowDown' || (event.key === 'Tab' && !event.shiftKey))) {
+      event.preventDefault();
+      menu.querySelector('button').focus();
+    }
+  }, true);
+
+  function syncSettings() {
+    if (menuTrigger?.matches(SETTINGS) && (!menuTrigger.isConnected || !menuTrigger.closest(LOCAL_SWITCHER))) closeMenu(false);
+    for (const switcher of document.querySelectorAll(SWITCHER)) {
+      const button = switcher.querySelector(':scope > ' + SETTINGS);
+      if (!switcher.matches(LOCAL_SWITCHER)) {
+        button?.remove();
+        continue;
       }
-      if (button.getAttribute('aria-label') !== label) button.setAttribute('aria-label', label);
+      if (button) continue;
+      const settings = document.createElement('button');
+      settings.type = 'button';
+      settings.className = 'helm-local-settings';
+      settings.textContent = '⋯';
+      settings.title = '專案設定';
+      settings.setAttribute('aria-label', '專案設定');
+      settings.setAttribute('aria-haspopup', 'menu');
+      settings.setAttribute('aria-expanded', 'false');
+      settings.addEventListener('click', (event) => {
+        event.stopPropagation();
+        openSettings(settings);
+      });
+      switcher.appendChild(settings);
     }
   }
 
-  new MutationObserver(addButtons).observe(document.documentElement, { childList: true, subtree: true });
-  window.addEventListener('storage', addButtons);
-  addButtons();
+  new MutationObserver(syncSettings).observe(document.documentElement, {
+    childList: true, subtree: true, attributes: true, attributeFilter: ['data-helm-local-project']
+  });
+  window.__helmLocalName();
+  syncSettings();
 })();

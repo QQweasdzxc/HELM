@@ -69771,6 +69771,7 @@ function JR() {
                       (0, K.jsxs)(`div`, {
                         className: `header-project-switcher`,
                         "data-project-switcher": !0,
+                        "data-helm-local-project": !Yn && qn?.id === yR ? "" : void 0,
                         children: [
                           (0, K.jsxs)(`button`, {
                             className: `header-project-button`,
