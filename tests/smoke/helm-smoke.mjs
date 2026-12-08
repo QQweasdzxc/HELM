@@ -133,6 +133,10 @@ async function open(width, opts = {}) {
       if (opts.archived) opts.archived.length = 0;
       return route.fulfill({ json: {}, headers: cors });
     }
+    if (p === '/auth/v1/logout') {
+      opts.log?.push({ kind: 'logout', method: route.request().method(), scope: url.searchParams.get('scope') });
+      return route.fulfill({ status: 204, headers: cors });
+    }
     if (p.includes('/auth/v1/token')) {
       const body = route.request().postDataJSON();
       opts.log?.push({ kind: 'refresh', token: body.refresh_token });
@@ -324,11 +328,53 @@ await test('stage127 艦長大小事只顯示艦員名單且隱藏專案搜尋',
       assert.deepEqual(await panel.getByRole('tab', { includeHidden: true }).allTextContents(), ['艦員名單']);
       assert.equal(await panel.getByRole('tab', { name: '艦員名單' }).getAttribute('aria-current'), 'true');
       await panel.getByRole('heading', { name: '艦員名單' }).waitFor();
-      if (width === 390) await page.locator('button.tf-nav-toggle').click();
+      if (width === 390) assert.equal(await page.locator('button.tf-nav-toggle').getAttribute('aria-expanded'), 'false');
       await panel.getByRole('button', { name: '回到任務' }).click();
       await panel.waitFor({ state: 'detached' });
       assert.deepEqual(errors, []);
     } finally { await page.close(); }
+  }
+});
+
+await test('stage127b 艦長大小事底部的登出入口保留既有登出流程', async () => {
+  for (const width of [1440, 390]) {
+    for (const admin of [true, false]) {
+      const log = [];
+      const { page, errors } = await open(width, {
+        locale: 'zh-TW', tourDone: true, height: 640, log,
+        path: admin ? '/?gate_test=ADMIN' : '/?gate_test=MEMBER',
+        hasTouch: width === 390, isMobile: width === 390,
+      });
+      try {
+        await revealSidebar(page);
+        const label = '登出並清空畫面';
+        assert.equal(await page.locator('aside.tf-nav').getByText(label, { exact: true }).count(), 0);
+        await page.locator('#helm-access-open').click();
+        const panel = page.locator('#helm-captain-page');
+        const logout = panel.locator('footer').getByRole('button', { name: label, exact: true });
+        await logout.waitFor();
+        assert.equal(await panel.getByRole('tab', { name: '艦員名單' }).count(), admin ? 1 : 0);
+        const initial = await logout.boundingBox();
+        assert.ok(initial.height >= 44 && initial.x >= 0 && initial.x + initial.width <= width);
+        assert.ok(initial.y >= 0 && initial.y + initial.height <= 640);
+        if (admin) {
+          await panel.locator('.hc-main').evaluate((main) => { main.scrollTop = main.scrollHeight; });
+          assert.deepEqual(await logout.boundingBox(), initial);
+        }
+
+        assert.deepEqual(log.filter(({ kind }) => kind === 'logout'), []);
+        await Promise.all([
+          logout.click(),
+          page.waitForResponse((res) => new URL(res.url()).pathname === '/auth/v1/logout'),
+        ]);
+        await panel.waitFor({ state: 'detached' });
+        await page.getByRole('button', { name: '使用 Google 登入' }).waitFor();
+        assert.equal(await page.getByText('測試任務', { exact: true }).count(), 0);
+        assert.equal(await page.evaluate(() => localStorage.getItem('zhuge_ai_os_google_auth_session_v1')), null);
+        assert.deepEqual(log.filter(({ kind }) => kind === 'logout'), [{ kind: 'logout', method: 'POST', scope: 'local' }]);
+        assert.deepEqual(errors, []);
+      } finally { await page.close(); }
+    }
   }
 });
 
