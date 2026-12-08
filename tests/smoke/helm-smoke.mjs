@@ -2775,7 +2775,8 @@ await test('看板金額標章：共用讀取、手機版單行、開啟應收�
       assert.equal(await cards.and(page.locator(`[data-task-id="${id}"]`)).locator('.helm-issue-amount-badge').count(), 0);
     }
     assert.equal(await cards.locator('[data-kind="應付"]').innerText(), '應付 USD 2,500.5');
-    assert.equal(await cards.locator('[data-task-id="i6"] [data-kind="應收"]').innerText(), '應收 500');
+    const legacyBadge = cards.and(page.locator('[data-task-id="i6"]')).locator('[data-kind="應收"]');
+    assert.equal(await legacyBadge.innerText(), '應收 500');
     assert.equal(log.filter((entry) => entry.kind === 'taskAmounts').length, 1);
 
     await badge.scrollIntoViewIfNeeded();
