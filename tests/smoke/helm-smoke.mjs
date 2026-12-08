@@ -232,13 +232,37 @@ async function open(width, opts = {}) {
       }
       return route.fulfill({ json: { request_id: body.p_request_id, issue_id: body.p_issue_id, state: 'committed', revision: 2 }, headers: cors });
     }
+    if (opts.titleEdit && p.endsWith('/rpc/ownboard_owner_issue_basic_update_20261126_v1')) {
+      const body = route.request().postDataJSON();
+      if (body.p_patch?.title !== undefined) {
+        opts.titleEdit.writes.push(body);
+        opts.titleEdit.committed = true;
+        opts.titleEdit.issue = { ...opts.titleEdit.issue, title: body.p_patch.title, revision: body.p_expected_revision + 1 };
+        const issue = opts.syncIssues?.find(({ id }) => id === body.p_issue_id);
+        if (issue) Object.assign(issue, { title: body.p_patch.title, revision: body.p_expected_revision + 1 });
+        return route.fulfill({ json: { request_id: body.p_request_id, issue_id: body.p_issue_id, state: 'committed', revision: body.p_expected_revision + 1 }, headers: cors });
+      }
+    }
     if (p.includes('/auth/v1/user')) {
       const jwt = route.request().headers().authorization?.split('.')[1];
       const id = (opts.nav || opts.localName) && jwt ? JSON.parse(Buffer.from(jwt, 'base64url').toString()).sub : mockUser;
       json = { id, email: 'tester@example.com', user_metadata: {} };
     }
     else if (opts.syncIssues && p.endsWith('/rpc/ownboard_owner_issue_read_20261126_v1')) json = { issues: opts.syncIssues };
-    else if (p.includes('helm_owner_media_read')) json = { prefix: opts.archived ? 'TQ' : 'TF', issues: opts.issues ?? [{ id: 'i1', number: 1, title: '測試任務', status: 'todo', priority: 'medium', labels: [], revision: 1, project_id: 'p1', created_at: '2026-12-01T00:00:00Z' }] };
+    else if (p.includes('helm_owner_media_read')) {
+      const body = route.request().postDataJSON();
+      if (opts.titleEdit && body?.p_issue_id === opts.titleEdit.issue.id) {
+        let issue = { ...opts.titleEdit.issue };
+        if (opts.titleEdit.committed) {
+          opts.titleEdit.readsAfterCommit++;
+          if (opts.titleEdit.readsAfterCommit === 1) issue = { ...issue, title: opts.titleEdit.initialTitle, revision: 1 };
+        }
+        json = {
+          media_contract: 'helm-owner-media-20261127-v1', issue, attachments: [], actors: { members: [], agents: [] },
+          labels: [], property_definitions: [], label_catalog: [], property_members: [], comments: [], activity: opts.titleEdit.activity ?? [],
+        };
+      } else json = { prefix: opts.archived ? 'TQ' : 'TF', issues: opts.issues ?? [{ id: 'i1', number: 1, title: '測試任務', status: 'todo', priority: 'medium', labels: [], revision: 1, project_id: 'p1', created_at: '2026-12-01T00:00:00Z' }] };
+    }
     else if (p.includes('user_work_models')) json = opts.workModels ?? [];
     else if (p.includes('user_work_profiles')) json = opts.workProfiles ?? [];
     else if (p.includes('knowledge_recommendation_candidates')) json = opts.knowledgeCandidates ?? [];
@@ -315,6 +339,45 @@ async function test(name, fn) {
   try { await fn(); results.push([name, 'PASS']); console.log('PASS', name); }
   catch (e) { results.push([name, 'FAIL']); console.log('FAIL', name, '\n', e.message); process.exitCode = 1; }
 }
+
+await test('stage132 標題改名回讀落後時重試並顯示正確活動標籤', async () => {
+  const issueId = '00000000-0000-4000-8000-000000000132';
+  const issue = { id: issueId, number: 1, title: '測試任務改名', status: 'todo', priority: 'medium', labels: [], revision: 1, project_id: 'p1', created_at: '2026-12-01T00:00:00Z' };
+  const issues = [issue];
+  const titleEdit = {
+    issue: { ...issue }, initialTitle: issue.title, committed: false, readsAfterCommit: 0, writes: [],
+    activity: [{
+      id: 'stage132-title-activity', issue_id: issueId, actor_type: 'user', actor_id: mockUser,
+      action: 'issue_updated', details: { from: '測試任務', to: '測試任務改名' }, created_at: '2026-12-08T00:00:00Z',
+    }],
+  };
+  const { page, errors } = await open(1440, { issues, syncIssues: issues, titleEdit, locale: 'zh-TW', tourDone: true });
+  try {
+    await page.locator('.task-card-open').first().click();
+    const detail = page.locator('.issue-detail');
+    const title = detail.locator('.issue-title-input');
+    await title.waitFor();
+    const activity = detail.locator('article.activity-entry.activity-change').first();
+    await activity.waitFor();
+    const activityText = await activity.innerText();
+    assert.match(activityText, /標題/);
+    assert.doesNotMatch(activityText, /日期|source_event/);
+
+    const updateRpc = page.waitForResponse((response) => response.url().includes('/rpc/ownboard_owner_issue_basic_update_20261126_v1'));
+    await title.fill('改名後標題');
+    await title.press('Enter');
+    assert.equal((await updateRpc).status(), 200);
+    await page.waitForFunction((expected) => document.querySelector('.issue-title-input')?.value === expected, '改名後標題');
+    await page.waitForFunction(() => !Object.keys(localStorage).some((key) => key.startsWith('trqn_helm_task_pending_20261126_v1:') && localStorage.getItem(key)));
+
+    assert.equal(titleEdit.writes.length, 1, 'Enter followed by blur submits the title once');
+    assert.ok(titleEdit.readsAfterCommit >= 2, 'a stale first read is retried before confirmation is shown');
+    assert.equal(await page.locator('.tf-read-notice').filter({ hasText: '上次儲存結果待確認' }).count(), 0);
+    assert.deepEqual(errors, []);
+    const extras = await readFile(resolve(repo, 'assets/helm-ui-extras.js'), 'utf8');
+    assert.doesNotMatch(extras, /source_event.{0,40}日期/);
+  } finally { await page.close(); }
+});
 
 await test('stage129 背景同步直接重讀、延後忙碌更新並保留看板捲動', async () => {
   const issues = Array.from({ length: 18 }, (_, i) => ({
