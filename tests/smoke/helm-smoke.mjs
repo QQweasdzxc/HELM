@@ -836,6 +836,25 @@ async function openLocalRename(page, name) {
   await page.getByRole('menuitem', { name: `重新命名「${name}」…`, exact: true }).click();
 }
 
+async function spyOnWorkspaceReload(page) {
+  await page.waitForFunction(() => typeof window.__helmReloadWorkspace === 'function');
+  await page.evaluate(() => {
+    const reload = window.__helmReloadWorkspace;
+    window.renameReloadCalls = [];
+    window.__helmReloadWorkspace = async (options) => {
+      const result = await reload(options);
+      window.renameReloadCalls.push({ options, result });
+      return result;
+    };
+  });
+  return async (count) => {
+    if (count) await page.waitForFunction((count) => window.renameReloadCalls.length >= count, count);
+    assert.deepEqual(await page.evaluate(() => window.renameReloadCalls), Array.from(
+      { length: count }, () => ({ options: { silent: true }, result: true }),
+    ));
+  };
+}
+
 await test('stage123 未分類任務命名、清空、失敗及帳號同步', async () => {
   const localName = localNameMock();
   const { page } = await open(1440, {
@@ -853,6 +872,7 @@ await test('stage123 未分類任務命名、清空、失敗及帳號同步', as
   });
 
   try {
+    const checkReloads = await spyOnWorkspaceReload(page);
     await checkLocalName(page, defaultName);
     assert.deepEqual(localName.reads, [mockUser]);
     assert.deepEqual(localName.writes, []);
@@ -883,6 +903,7 @@ await test('stage123 未分類任務命名、清空、失敗及帳號同步', as
     await dialog.waitFor({ state: 'detached' });
     await switcher.getByText(customName, { exact: true }).waitFor();
     await row.locator('.helm-project-link').getByText(customName, { exact: true }).waitFor();
+    await checkReloads(1);
     assert.equal(navigations, 0);
     const { body, headers } = localName.writes[0];
     assert.equal(localName.writes.length, 1);
@@ -899,6 +920,7 @@ await test('stage123 未分類任務命名、清空、失敗及帳號同步', as
     await save.click();
     await dialog.getByRole('alert').getByText('儲存失敗，名稱未變', { exact: true }).waitFor();
     assert.equal(localName.writes.length, 2);
+    await checkReloads(1);
     assert.equal(await cache(), customName);
     assert.equal(await page.evaluate(() => window.__helmLocalName()), customName);
     assert.equal(await row.locator('.helm-project-link > span').textContent(), customName);
@@ -910,6 +932,7 @@ await test('stage123 未分類任務命名、清空、失敗及帳號同步', as
     await dialog.waitFor({ state: 'detached' });
     await switcher.getByText(defaultName, { exact: true }).waitFor();
     await row.locator('.helm-project-link').getByText(defaultName, { exact: true }).waitFor();
+    await checkReloads(2);
     assert.equal(navigations, 0);
     assert.equal(localName.writes.length, 3);
     assert.deepEqual(localName.writes[2].body.value, { name: '' });
@@ -999,6 +1022,7 @@ await test('stage124 專案頁切換、名稱驗證與模擬改名請求', async
     body: { name },
   });
   try {
+    const checkReloads = await spyOnWorkspaceReload(page);
     await settings.waitFor();
     assert.equal(await settings.count(), 1);
     assert.equal(await title.textContent(), '測試專案');
@@ -1027,6 +1051,7 @@ await test('stage124 專案頁切換、名稱驗證與模擬改名請求', async
     await save.click();
     await dialog.getByRole('alert').getByText('儲存失敗，名稱未變', { exact: true }).waitFor();
     assert.equal(await title.textContent(), '第二專案');
+    await checkReloads(0);
     assert.deepEqual(patches, [expectedPatch(secondProjectId, '失敗名稱')]);
     assert.deepEqual(projectRename.writes, [
       { rpc: 'helm_project_op_v1', project_id: secondProjectId, title: '失敗名稱' },
@@ -1039,6 +1064,13 @@ await test('stage124 專案頁切換、名稱驗證與模擬改名請求', async
     await title.getByText('新專案名稱', { exact: true }).waitFor();
     await page.locator(`[data-project-row="${secondProjectId}"] .helm-project-link`)
       .getByText('新專案名稱', { exact: true }).waitFor({ state: 'attached' });
+    await checkReloads(1);
+    const switcher = page.locator('.header-project-button');
+    const switcherMenu = page.locator('.header-project-menu');
+    await switcher.click();
+    await switcherMenu.getByText('新專案名稱', { exact: true }).waitFor();
+    assert.equal(await switcherMenu.getByText('第二專案', { exact: true }).count(), 0);
+    await switcher.click();
     assert.equal(navigations, 0);
     assert.deepEqual(patches, [
       expectedPatch(secondProjectId, '失敗名稱'), expectedPatch(secondProjectId, '新專案名稱'),

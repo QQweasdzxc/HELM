@@ -206,6 +206,11 @@
             if (project) project.name = name || DEFAULT_NAME;
           }
           updateProjectName(id, name || DEFAULT_NAME);
+          const reloadWorkspace = window.__helmReloadWorkspace;
+          if (typeof reloadWorkspace === 'function') {
+            // A background read failure does not undo the confirmed rename.
+            void Promise.resolve().then(() => reloadWorkspace({ silent: true })).catch(() => {});
+          }
         }
         saving = false;
         closeDialog();
