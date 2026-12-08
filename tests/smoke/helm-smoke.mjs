@@ -237,6 +237,7 @@ async function open(width, opts = {}) {
       const id = (opts.nav || opts.localName) && jwt ? JSON.parse(Buffer.from(jwt, 'base64url').toString()).sub : mockUser;
       json = { id, email: 'tester@example.com', user_metadata: {} };
     }
+    else if (opts.syncIssues && p.endsWith('/rpc/ownboard_owner_issue_read_20261126_v1')) json = { issues: opts.syncIssues };
     else if (p.includes('helm_owner_media_read')) json = { prefix: opts.archived ? 'TQ' : 'TF', issues: opts.issues ?? [{ id: 'i1', number: 1, title: '測試任務', status: 'todo', priority: 'medium', labels: [], revision: 1, project_id: 'p1', created_at: '2026-12-01T00:00:00Z' }] };
     else if (p.includes('user_work_models')) json = opts.workModels ?? [];
     else if (p.includes('user_work_profiles')) json = opts.workProfiles ?? [];
@@ -314,6 +315,173 @@ async function test(name, fn) {
   try { await fn(); results.push([name, 'PASS']); console.log('PASS', name); }
   catch (e) { results.push([name, 'FAIL']); console.log('FAIL', name, '\n', e.message); process.exitCode = 1; }
 }
+
+await test('stage129 背景同步直接重讀、延後忙碌更新並保留看板捲動', async () => {
+  const issues = Array.from({ length: 18 }, (_, i) => ({
+    id: 'sync-' + i, number: i + 1, title: i === 0 ? '測試任務' : '同步任務 ' + i,
+    status: i === 17 ? 'in_progress' : 'todo', priority: 'medium', labels: [], revision: 1, project_id: 'p1',
+    created_at: '2026-12-01T00:00:00Z',
+  }));
+  const { page, errors } = await open(390, {
+    issues, syncIssues: issues, tourDone: true, locale: 'zh-TW',
+    hasTouch: true, isMobile: true, height: 640, clockTime: '2026-12-08T00:00:00Z',
+  });
+  const refreshGate = Promise.withResolvers();
+  const mediaRead = '**/rpc/helm_owner_media_read_20261127_v1';
+  let reloads = 0;
+  try {
+    const manual = page.locator('.helm-nav-footer button', { hasText: /重新讀取/ });
+    assert.equal(await manual.count(), 1);
+    assert.equal(await manual.isVisible(), false);
+    await manual.evaluate((button) => {
+      // Background sync must work even when the old control is entirely unavailable.
+      button.textContent = '';
+      button.click = () => { throw new Error('Background sync used the sidebar button'); };
+    });
+    await page.route(mediaRead, async (route) => {
+      reloads++;
+      await refreshGate.promise;
+      await route.fallback();
+    });
+
+    const state = () => page.evaluate(() => window.__helmSyncStatus());
+    const waitForResult = (result) =>
+      page.waitForFunction((result) => window.__helmSyncStatus().lastResult === result, result);
+    const visibility = (visible) => page.evaluate((visible) => {
+      Object.defineProperty(document, 'visibilityState', { configurable: true, value: visible ? 'visible' : 'hidden' });
+      document.dispatchEvent(new Event('visibilitychange'));
+    }, visible);
+    const revisit = async (result) => {
+      const checks = (await state()).checks;
+      await visibility(false);
+      await visibility(true);
+      await page.waitForFunction((checks) => window.__helmSyncStatus().checks > checks, checks);
+      await waitForResult(result);
+    };
+
+    await page.clock.fastForward(4100);
+    await waitForResult('baseline');
+    await visibility(false);
+    const baselineChecks = (await state()).checks;
+    await page.clock.fastForward(180100);
+    assert.equal((await state()).checks, baselineChecks);
+    await visibility(true);
+    await waitForResult('same');
+    assert.equal((await state()).checks, baselineChecks + 1);
+    assert.equal(reloads, 0);
+
+    issues[0] = { ...issues[0], title: '同步後的任務', revision: 2 };
+    for (const kind of ['input', 'dialog', 'drag']) {
+      await page.evaluate((kind) => {
+        if (kind === 'drag') {
+          document.querySelector('.task-card').classList.add('is-dragging');
+          return;
+        }
+        const blocker = document.createElement(kind === 'input' ? 'input' : 'div');
+        blocker.id = 'sync-blocker';
+        if (kind === 'dialog') blocker.setAttribute('role', 'dialog');
+        document.body.append(blocker);
+        if (kind === 'input') blocker.focus();
+      }, kind);
+      await revisit('changed-busy');
+      assert.equal(reloads, 0, kind);
+      await page.evaluate(() => {
+        document.querySelector('#sync-blocker')?.remove();
+        document.querySelector('.task-card.is-dragging')?.classList.remove('is-dragging');
+      });
+    }
+
+    const scroll = await page.evaluate(() => {
+      const board = document.querySelector('.board-scroll');
+      const column = document.querySelector('.board-column.status-todo .column-list');
+      board.scrollLeft = 120;
+      column.scrollTop = 140;
+      return [board.scrollLeft, column.scrollTop];
+    });
+    assert.ok(scroll.every((value) => value > 0), JSON.stringify(scroll));
+    await revisit('refreshing');
+    const notice = page.locator('.tf-read-notice');
+    await notice.waitFor({ state: 'attached' });
+    assert.equal(await notice.isVisible(), false);
+
+    refreshGate.resolve();
+    await page.getByText('同步後的任務', { exact: true }).waitFor({ state: 'attached' });
+    await page.clock.fastForward(6100);
+    await page.waitForFunction(() => !document.documentElement.classList.contains('helm-silent-sync'));
+    const restored = await page.evaluate(() => [
+      document.querySelector('.board-scroll').scrollLeft,
+      document.querySelector('.board-column.status-todo .column-list').scrollTop,
+    ]);
+    assert.deepEqual(restored, scroll);
+    assert.equal(reloads, 1);
+    assert.equal((await state()).refreshes, 1);
+    await revisit('same');
+    assert.equal(reloads, 1);
+    assert.deepEqual(errors, []);
+  } finally {
+    refreshGate.resolve();
+    await page.close();
+  }
+});
+
+await test('stage129 純專案變動可同步，重讀失敗後保留指紋以便重試', async () => {
+  const issue = {
+    id: 'i1', number: 1, title: '測試任務', status: 'todo', priority: 'medium',
+    labels: [], revision: 1, project_id: 'p1', created_at: '2026-12-01T00:00:00Z',
+  };
+  const displayConfig = {
+    workspace_id: 'ws',
+    projects: [{ id: 'p1', title: '測試專案' }],
+    statuses: [{ key: 'todo', name: '待辦', category: 'todo' }],
+  };
+  const { page, errors } = await open(1440, {
+    issues: [issue], syncIssues: [issue], displayConfig,
+    locale: 'zh-TW', tourDone: true, clockTime: '2026-12-08T00:00:00Z',
+  });
+  let reloads = 0;
+  try {
+    const waitForResult = (result) =>
+      page.waitForFunction((result) => window.__helmSyncStatus().lastResult === result, result);
+    const project = (title) => page.locator('.helm-project-link').filter({ hasText: title });
+    const showTab = () => page.evaluate(() => {
+      Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'visible' });
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+
+    await page.clock.fastForward(4100);
+    await waitForResult('baseline');
+    await page.route('**/rpc/helm_owner_media_read_20261127_v1', async (route) => {
+      reloads++;
+      if (reloads === 1) return route.fulfill({ status: 500, json: {}, headers: cors });
+      return route.fallback();
+    });
+
+    displayConfig.projects.push({ id: 'p2', title: '定時偵測的空專案' });
+    await page.clock.fastForward(180100);
+    await waitForResult('refreshfail');
+    assert.equal(reloads, 1);
+    assert.equal(await project('定時偵測的空專案').count(), 0);
+    assert.equal(await page.evaluate(() => window.__helmSyncStatus().refreshes), 0);
+    await page.locator('.tf-read-notice').waitFor({ state: 'detached' });
+
+    await showTab();
+    await waitForResult('refreshed');
+    await project('定時偵測的空專案').waitFor();
+    assert.equal(reloads, 2);
+    assert.equal(issue.revision, 1);
+    await page.clock.fastForward(6300);
+    await page.waitForFunction(() => !document.documentElement.classList.contains('helm-silent-sync'));
+    await showTab();
+    await waitForResult('same');
+    assert.equal(reloads, 2);
+
+    displayConfig.projects.push({ id: 'p3', title: '切回分頁偵測的空專案' });
+    await showTab();
+    await project('切回分頁偵測的空專案').waitFor();
+    assert.equal(reloads, 3);
+    assert.deepEqual(errors, []);
+  } finally { await page.close(); }
+});
 
 await test('stage127 艦長大小事只顯示艦員名單且隱藏專案搜尋', async () => {
   for (const width of [1440, 390]) {
@@ -3054,7 +3222,7 @@ await test('看板金額標章：重新讀取期間保留標章，完成後更�
       await route.fallback();
     });
     const refresh = page.waitForRequest(rpc);
-    await openNav(page, /重新讀取/);
+    await page.locator('.helm-nav-footer button', { hasText: /重新讀取/ }).evaluate((button) => button.click());
     await refresh;
     await badge.filter({ hasText: '應收 5,000' }).waitFor();
     responseGate.resolve();

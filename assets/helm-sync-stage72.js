@@ -1,13 +1,13 @@
 /* HELM stage72 v2: 靜默背景同步（2026-12-03 本人反映：同步太頻繁、會刷屏）。
-   作法：背景定期用 RPC 拉一次任務清單只算指紋（revision 雜湊），沒變 → 完全不做任何事；
-   有變 → 才代點 App 自帶「↻ 重新讀取」（與手動同路徑），期間隱藏「正在更新正式資料…」
+   作法：背景定期用 RPC 拉一次任務清單並讀取既有顯示設定，計算任務修訂號與專案指紋，沒變 → 完全不做任何事；
+   有變 → 呼叫 App 與手動重讀共用的函式，期間隱藏「正在更新正式資料…」
    提示條並保留捲動位置。打字中 / 對話框或選單開著 / 拖曳中 → 延後；分頁隱藏 → 暫停。
    間隔調整：改下面 INTERVAL_MIN（分鐘）即可；或在主控台執行
    localStorage.setItem('helm_sync_interval_min','5') 後重新整理，免改程式。
    另：搶先設 window.__helmPoll 防止主 bundle 內藏的舊 45 秒迴圈重複啟動。
-   回滾 = index.html 把本檔 ?v=2 改回 ?v=1（舊檔內容在 git 歷史）。 */
+   */
 (function () {
-  if (window.__helmSync72) return; window.__helmSync72 = 2;
+  if (window.__helmSync72) return; window.__helmSync72 = 4;
   window.__helmPoll = 1; /* 封掉 bundle 內藏 45 秒舊迴圈（其啟動前檢查此旗標） */
 
   var INTERVAL_MIN = 3; /* ← 輪詢間隔（分鐘），只改這一行 */
@@ -35,32 +35,28 @@
       return s.access_token;
     } catch (e) { return null; }
   }
-  function readIssues() {
-    var t = sess(); if (!t || !window.fetch) return Promise.resolve(null);
-    return fetch(SUPA + '/rest/v1/rpc/ownboard_owner_issue_read_20261126_v1', {
+  function readRpc(token, name, body) {
+    return fetch(SUPA + '/rest/v1/rpc/' + name, {
       method: 'POST',
-      headers: { apikey: ANON, Authorization: 'Bearer ' + t, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ p_issue_id: null })
+      headers: { apikey: ANON, Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+      body: JSON.stringify(body)
     }).then(function (r) { return r.ok ? r.json() : null; })
       .catch(function () { return null; });
   }
-  function fingerprint(j) {
-    var list = (j && j.issues) || [];
-    var parts = [];
-    for (var i = 0; i < list.length; i++) {
-      parts.push(list[i].id + ':' + (list[i].revision == null ? '?' : list[i].revision));
-    }
-    parts.sort();
-    return parts.length + '|' + parts.join(',');
+
+  function fingerprint(issues, config) {
+    var issueRevisions = issues.map(function (issue) {
+      return JSON.stringify([issue.id, issue.revision, issue.project_id ?? config.issue_projects?.[issue.id]]);
+    }).sort();
+    var projectVersions = config.projects.map(function (project) {
+      return JSON.stringify([project.id, project.title, project.lead_type, project.created_at, project.updated_at]);
+    }).sort();
+    var preferences = (config.preferences || []).map(function (preference) {
+      return JSON.stringify(preference);
+    }).sort();
+    return JSON.stringify([config.workspace_id, issueRevisions, projectVersions, config.statuses, preferences]);
   }
 
-  function btn() {
-    var bs = document.querySelectorAll('.helm-nav-footer button, button');
-    for (var i = 0; i < bs.length; i++) {
-      if ((bs[i].textContent || '').replace(/\s+/g, '') === '↻重新讀取') return bs[i];
-    }
-    return null;
-  }
   function busy() {
     var a = document.activeElement;
     if (a && (a.tagName === 'TEXTAREA' || a.tagName === 'INPUT' || a.isContentEditable)) return true;
@@ -74,8 +70,12 @@
     var all = document.querySelectorAll('*');
     for (var i = 0; i < all.length; i++) {
       var el = all[i];
-      if ((el.scrollTop > 0 || el.scrollLeft > 0) && el.scrollHeight > el.clientHeight) {
-        out.push({ el: el, top: el.scrollTop, left: el.scrollLeft });
+      if ((el.scrollTop > 0 || el.scrollLeft > 0) &&
+          (el.scrollHeight > el.clientHeight || el.scrollWidth > el.clientWidth)) {
+        var selector = el.matches('.board-scroll') ? '.board-scroll' : null;
+        var column = el.matches('.column-list') && el.closest('.board-column[aria-labelledby]');
+        if (column) selector = '.board-column[aria-labelledby="' + CSS.escape(column.getAttribute('aria-labelledby')) + '"] .column-list';
+        out.push({ el: el, selector: selector, top: el.scrollTop, left: el.scrollLeft });
       }
     }
     out.push({ el: document.scrollingElement || document.documentElement, top: window.scrollY, left: window.scrollX, win: true });
@@ -85,56 +85,71 @@
     for (var i = 0; i < saved.length; i++) {
       var s = saved[i];
       if (s.win) { window.scrollTo(s.left, s.top); continue; }
-      if (s.el.isConnected) { s.el.scrollTop = s.top; s.el.scrollLeft = s.left; }
+      var el = s.el.isConnected ? s.el : s.selector && document.querySelector(s.selector);
+      if (el) { el.scrollTop = s.top; el.scrollLeft = s.left; }
     }
   }
 
   var last = 0, sig = null, sigInit = false, refreshing = false;
   var stat = { checks: 0, changes: 0, refreshes: 0, skips: 0, lastAt: null, lastResult: 'init' };
 
-  function quietRefresh() {
-    if (refreshing) return 'inflight';
+  function quietRefresh(reload, nextSig) {
     refreshing = true;
     var saved = saveScroll();
     document.documentElement.classList.add('helm-silent-sync');
-    var b = btn();
-    if (!b) {
-      document.documentElement.classList.remove('helm-silent-sync');
-      refreshing = false;
-      return 'nobtn';
-    }
-    b.click();
+    var settled = false;
     var n = 0;
     var iv = setInterval(function () {
       restoreScroll(saved);
-      if (++n >= 12) {
-        clearInterval(iv);
-        document.documentElement.classList.remove('helm-silent-sync');
-        refreshing = false;
-      }
+      if (++n >= 12 && settled) finish();
     }, 500);
-    return 'refreshed';
+    function finish() {
+      clearInterval(iv);
+      document.documentElement.classList.remove('helm-silent-sync');
+      refreshing = false;
+    }
+    function fail() {
+      stat.lastResult = 'refreshfail';
+      finish();
+    }
+    stat.lastResult = 'refreshing';
+    return Promise.resolve().then(function () {
+      return reload({ silent: true });
+    }).then(function (success) {
+      if (!success) return fail();
+      sig = nextSig;
+      stat.refreshes++;
+      stat.lastAt = new Date().toISOString();
+      stat.lastResult = 'refreshed';
+      settled = true;
+    }, fail);
   }
 
   function tick(reason) {
     var now = Date.now();
     if (document.visibilityState !== 'visible') return (stat.lastResult = 'hidden');
-    if (now - last < MINGAP) return (stat.lastResult = 'gap');
+    if (reason !== 'visible' && now - last < MINGAP) return (stat.lastResult = 'gap');
     last = now;
-    var p = readIssues();
-    if (!p) return (stat.lastResult = 'nosession');
+    var token = sess();
+    if (!token || !window.fetch) return (stat.lastResult = 'nosession');
     stat.checks++;
-    return p.then(function (j) {
-      if (!j) return (stat.lastResult = 'readfail');
-      var s = fingerprint(j);
+    return Promise.all([
+      readRpc(token, 'ownboard_owner_issue_read_20261126_v1', { p_issue_id: null }),
+      readRpc(token, 'ownboard_owner_display_config_20261126_v1', {})
+    ]).then(function (results) {
+      if (document.visibilityState !== 'visible') return (stat.lastResult = 'hidden');
+      var issues = results[0]?.issues;
+      var config = results[1];
+      if (!Array.isArray(issues) || !Array.isArray(config?.projects) || !Array.isArray(config?.statuses)) return (stat.lastResult = 'readfail');
+      var s = fingerprint(issues, config);
       if (!sigInit) { sig = s; sigInit = true; return (stat.lastResult = 'baseline'); }
       if (s === sig) { stat.skips++; return (stat.lastResult = 'same'); }
       if (busy()) { stat.lastResult = 'changed-busy'; return 'busy'; } /* sig 不更新，下次 tick 重試 */
-      sig = s;
+      if (refreshing) return (stat.lastResult = 'inflight');
+      var reload = window.__helmReloadWorkspace;
+      if (typeof reload !== 'function') return (stat.lastResult = 'nohook');
       stat.changes++;
-      stat.refreshes++;
-      stat.lastAt = new Date().toISOString();
-      return (stat.lastResult = quietRefresh());
+      return quietRefresh(reload, s);
     });
   }
 
