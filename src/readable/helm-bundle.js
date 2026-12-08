@@ -14327,7 +14327,7 @@ function __recIntentValid(v) {
   );
 }
 function __pn(e) {
-  if (!e) return `未分類任務`;
+  if (!e) return (window.__helmLocalName?window.__helmLocalName():"未分類任務");
   let p = Dt?.projects?.find?.((x) => x.id === e);
   return p?.name || `其他專案`;
 }
@@ -14643,7 +14643,7 @@ function _t(e, t) {
     }));
   r.unshift({
     id: `local`,
-    name: `未分類任務`,
+    name: (window.__helmLocalName?window.__helmLocalName():"未分類任務"),
     workspacePath: null,
     source: `local`,
     labels: [],
@@ -67777,7 +67777,7 @@ function JR() {
         Object.fromEntries(
           re.map((e) => [
             e.id,
-            e.id === yR ? u(`臨時任務`, `Temporary tasks`) : e.name,
+            e.id === yR ? (window.__helmLocalName?window.__helmLocalName():"未分類任務") : e.name,
           ]),
         ),
       [re, u],
@@ -67795,7 +67795,7 @@ function JR() {
             id: r.id,
             name:
               r.id === yR
-                ? u(`臨時任務`, `Temporary tasks`)
+                ? (window.__helmLocalName?window.__helmLocalName():"未分類任務")
                 : (e.get(r.id)?.name ?? r.name),
             issueCount: e.get(r.id)?.issueCount ?? 0,
             inCodex: !0,
@@ -67814,7 +67814,7 @@ function JR() {
         t.has(e.id) ||
           n.push({
             id: e.id,
-            name: e.id === yR ? u(`臨時任務`, `Temporary tasks`) : e.name,
+            name: e.id === yR ? (window.__helmLocalName?window.__helmLocalName():"未分類任務") : e.name,
             issueCount: e.issueCount,
             inCodex: !1,
             persisted: !0,
@@ -69703,7 +69703,7 @@ function JR() {
   let Ca = Yn
       ? u(`所有專案`, `所有專案`)
       : qn?.id === yR
-        ? u(`臨時任務`, `臨時任務`)
+        ? (window.__helmLocalName?window.__helmLocalName():"未分類任務")
         : (qn?.name ?? u(`任務面板`, `任務面板`)),
     wa = n
       ? { "--codex-titlebar-left-inset": `${o?.titlebarLeftInset ?? 0}px` }
