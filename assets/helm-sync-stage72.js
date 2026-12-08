@@ -1,13 +1,13 @@
 /* HELM stage72 v2: 靜默背景同步（2026-12-03 本人反映：同步太頻繁、會刷屏）。
    作法：背景定期用 RPC 拉一次任務清單只算指紋（revision 雜湊），沒變 → 完全不做任何事；
-   有變 → 才代點 App 自帶「↻ 重新讀取」（與手動同路徑），期間隱藏「正在更新正式資料…」
+   有變 → 呼叫 App 與手動重讀共用的函式，期間隱藏「正在更新正式資料…」
    提示條並保留捲動位置。打字中 / 對話框或選單開著 / 拖曳中 → 延後；分頁隱藏 → 暫停。
    間隔調整：改下面 INTERVAL_MIN（分鐘）即可；或在主控台執行
    localStorage.setItem('helm_sync_interval_min','5') 後重新整理，免改程式。
    另：搶先設 window.__helmPoll 防止主 bundle 內藏的舊 45 秒迴圈重複啟動。
-   回滾 = index.html 把本檔 ?v=2 改回 ?v=1（舊檔內容在 git 歷史）。 */
+   */
 (function () {
-  if (window.__helmSync72) return; window.__helmSync72 = 2;
+  if (window.__helmSync72) return; window.__helmSync72 = 3;
   window.__helmPoll = 1; /* 封掉 bundle 內藏 45 秒舊迴圈（其啟動前檢查此旗標） */
 
   var INTERVAL_MIN = 3; /* ← 輪詢間隔（分鐘），只改這一行 */
@@ -54,13 +54,6 @@
     return parts.length + '|' + parts.join(',');
   }
 
-  function btn() {
-    var bs = document.querySelectorAll('.helm-nav-footer button, button');
-    for (var i = 0; i < bs.length; i++) {
-      if ((bs[i].textContent || '').replace(/\s+/g, '') === '↻重新讀取') return bs[i];
-    }
-    return null;
-  }
   function busy() {
     var a = document.activeElement;
     if (a && (a.tagName === 'TEXTAREA' || a.tagName === 'INPUT' || a.isContentEditable)) return true;
@@ -74,8 +67,12 @@
     var all = document.querySelectorAll('*');
     for (var i = 0; i < all.length; i++) {
       var el = all[i];
-      if ((el.scrollTop > 0 || el.scrollLeft > 0) && el.scrollHeight > el.clientHeight) {
-        out.push({ el: el, top: el.scrollTop, left: el.scrollLeft });
+      if ((el.scrollTop > 0 || el.scrollLeft > 0) &&
+          (el.scrollHeight > el.clientHeight || el.scrollWidth > el.clientWidth)) {
+        var selector = el.matches('.board-scroll') ? '.board-scroll' : null;
+        var column = el.matches('.column-list') && el.closest('.board-column[aria-labelledby]');
+        if (column) selector = '.board-column[aria-labelledby="' + CSS.escape(column.getAttribute('aria-labelledby')) + '"] .column-list';
+        out.push({ el: el, selector: selector, top: el.scrollTop, left: el.scrollLeft });
       }
     }
     out.push({ el: document.scrollingElement || document.documentElement, top: window.scrollY, left: window.scrollX, win: true });
@@ -85,29 +82,24 @@
     for (var i = 0; i < saved.length; i++) {
       var s = saved[i];
       if (s.win) { window.scrollTo(s.left, s.top); continue; }
-      if (s.el.isConnected) { s.el.scrollTop = s.top; s.el.scrollLeft = s.left; }
+      var el = s.el.isConnected ? s.el : s.selector && document.querySelector(s.selector);
+      if (el) { el.scrollTop = s.top; el.scrollLeft = s.left; }
     }
   }
 
   var last = 0, sig = null, sigInit = false, refreshing = false;
   var stat = { checks: 0, changes: 0, refreshes: 0, skips: 0, lastAt: null, lastResult: 'init' };
 
-  function quietRefresh() {
-    if (refreshing) return 'inflight';
+  function quietRefresh(reload) {
     refreshing = true;
     var saved = saveScroll();
     document.documentElement.classList.add('helm-silent-sync');
-    var b = btn();
-    if (!b) {
-      document.documentElement.classList.remove('helm-silent-sync');
-      refreshing = false;
-      return 'nobtn';
-    }
-    b.click();
+    var settled = false;
+    reload().finally(function () { settled = true; });
     var n = 0;
     var iv = setInterval(function () {
       restoreScroll(saved);
-      if (++n >= 12) {
+      if (++n >= 12 && settled) {
         clearInterval(iv);
         document.documentElement.classList.remove('helm-silent-sync');
         refreshing = false;
@@ -119,22 +111,26 @@
   function tick(reason) {
     var now = Date.now();
     if (document.visibilityState !== 'visible') return (stat.lastResult = 'hidden');
-    if (now - last < MINGAP) return (stat.lastResult = 'gap');
+    if (reason !== 'visible' && now - last < MINGAP) return (stat.lastResult = 'gap');
     last = now;
     var p = readIssues();
     if (!p) return (stat.lastResult = 'nosession');
     stat.checks++;
     return p.then(function (j) {
+      if (document.visibilityState !== 'visible') return (stat.lastResult = 'hidden');
       if (!j) return (stat.lastResult = 'readfail');
       var s = fingerprint(j);
       if (!sigInit) { sig = s; sigInit = true; return (stat.lastResult = 'baseline'); }
       if (s === sig) { stat.skips++; return (stat.lastResult = 'same'); }
       if (busy()) { stat.lastResult = 'changed-busy'; return 'busy'; } /* sig 不更新，下次 tick 重試 */
+      if (refreshing) return (stat.lastResult = 'inflight');
+      var reload = window.__helmReloadWorkspace;
+      if (typeof reload !== 'function') return (stat.lastResult = 'nohook');
       sig = s;
       stat.changes++;
       stat.refreshes++;
       stat.lastAt = new Date().toISOString();
-      return (stat.lastResult = quietRefresh());
+      return (stat.lastResult = quietRefresh(reload));
     });
   }
 
