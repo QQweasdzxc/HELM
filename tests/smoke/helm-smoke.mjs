@@ -1235,6 +1235,62 @@ await test('stage134 建立任務後寫入金額，連續建立欄位清空並�
   } finally { await page.close(); }
 });
 
+await test('stage134 關閉重開保留金額草稿，建立 RPC 使用還原值', async () => {
+  const log = [];
+  const amountValue = '5678.25';
+  const amountKind = '代墊';
+  const options = stage134TaskOptions('13400000-0000-4000-8000-000000000006', { log });
+  const { page, errors } = await open(1440, options);
+  const consoleMessages = [];
+  page.on('console', (message) => consoleMessages.push(message.text()));
+  try {
+    await page.evaluate(() => {
+      const originalSetItem = Storage.prototype.setItem;
+      window.stage134JournalWrites = [];
+      Storage.prototype.setItem = function (key, value) {
+        if (this === localStorage && key.startsWith('trqn_helm_task_pending_20261126_v1:')) {
+          window.stage134JournalWrites.push(String(value));
+        }
+        return originalSetItem.call(this, key, value);
+      };
+    });
+
+    let dialog = await openStage134Composer(page);
+    await dialog.getByRole('button', { name: '更多屬性', exact: true }).click();
+    await dialog.locator('.more-popover').getByRole('menuitem', { name: '金額' }).click();
+    await dialog.locator('.composer-title textarea').fill('重開後保留金額的任務');
+    await dialog.locator('.amount-popover').getByRole('spinbutton', { name: '金額' }).fill(amountValue);
+    await dialog.locator('.amount-popover').getByLabel('金額類型').selectOption(amountKind);
+
+    await dialog.getByRole('button', { name: '關閉編輯器', exact: true }).click();
+    await dialog.waitFor({ state: 'detached' });
+
+    await page.locator('.header-create-button').click();
+    dialog = page.locator('dialog.task-dialog[open]');
+    await dialog.waitFor();
+    assert.equal(await dialog.locator('.composer-title textarea').inputValue(), '重開後保留金額的任務');
+    await dialog.getByRole('button', { name: '更多屬性', exact: true }).click();
+    await dialog.locator('.more-popover').getByRole('menuitem', { name: '金額' }).click();
+    const amount = dialog.locator('.amount-popover').getByRole('spinbutton', { name: '金額' });
+    const kind = dialog.locator('.amount-popover').getByLabel('金額類型');
+    assert.equal(await amount.inputValue(), amountValue);
+    assert.equal(await kind.inputValue(), amountKind);
+
+    await dialog.getByRole('button', { name: '建立任務', exact: true }).click();
+    await dialog.waitFor({ state: 'detached' });
+    assert.equal(options.taskCreate.createCalls.length, 1);
+    assert.deepEqual(log.filter(({ kind: entryKind }) => entryKind === 'tcset').map(({ body }) => body), [
+      { p_issue_id: options.taskCreate.id, p_amount: Number(amountValue), p_amount_kind: amountKind },
+    ]);
+
+    const journalWrites = await page.evaluate(() => window.stage134JournalWrites);
+    assert.ok(journalWrites.length > 0, 'expected the create confirmation journal to be written');
+    assert.ok(journalWrites.every((value) => !value.includes(amountValue) && !value.includes(amountKind)));
+    assert.ok(consoleMessages.every((message) => !message.includes(amountValue) && !message.includes(amountKind)));
+    assert.deepEqual(errors, []);
+  } finally { await page.close(); }
+});
+
 await test('stage134 金額寫入失敗提示補填、不重建且不出現待確認橫幅', async () => {
   const log = [];
   const options = stage134TaskOptions('13400000-0000-4000-8000-000000000004', { log, failFirstTaskSave: true });
