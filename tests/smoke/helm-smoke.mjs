@@ -251,6 +251,11 @@ async function open(width, opts = {}) {
       }
     }
     if (Object.prototype.hasOwnProperty.call(opts, 'tourRecord') && route.request().method() === 'GET' && p.endsWith('/helm_ui_prefs') && url.searchParams.get('pref_key') === 'eq.onboarding_v1') {
+      if (opts.holdTourRead) {
+        opts.holdTourRead.count++;
+        if (opts.holdTourRead.count >= 2) opts.holdTourRead.started.resolve();
+        await opts.holdTourRead.release.promise;
+      }
       return route.fulfill({ json: opts.tourRecord?.status ? [{ value: opts.tourRecord }] : [], headers: cors });
     }
     if (opts.tourDone && p.endsWith('/helm_ui_prefs') && url.searchParams.get('pref_key') === 'eq.onboarding_v1') {
@@ -2279,6 +2284,46 @@ await test('stage139 雲端無紀錄覆蓋快取並顯示按鈕', async () => {
     await page.waitForFunction(() => localStorage.getItem('helm_tour_done_v1') === null);
     assert.equal(await replay.isVisible(), true);
   } finally { await page.close(); }
+});
+
+await test('stage139 延遲雲端讀取不覆蓋新教學紀錄或重啟教學', async () => {
+  const holdTourRead = {
+    count: 0,
+    started: Promise.withResolvers(),
+    release: Promise.withResolvers(),
+  };
+  const { page } = await open(1440, { locale: 'zh-TW', tourRecord: null, holdTourRead });
+  try {
+    await holdTourRead.started.promise;
+    const replay = page.getByRole('button', { name: '? 教學', exact: true });
+    await replay.waitFor();
+    await replay.click();
+    const tip = page.locator('.helm-tour-tip');
+    await tip.getByRole('heading', { name: '歡迎來到 HELM 舵台' }).waitFor();
+    await tip.getByRole('button', { name: '跳過教學', exact: true }).click();
+    await page.waitForFunction(() => {
+      const record = JSON.parse(localStorage.getItem('helm_tour_done_v1') || 'null');
+      return record?.status === 'skipped' && !document.querySelector('.helm-tour-replay');
+    });
+
+    const isTourRead = (response) => response.request().method() === 'GET' && response.url().includes('pref_key=eq.onboarding_v1');
+    const pendingReads = Promise.all([page.waitForResponse(isTourRead), page.waitForResponse(isTourRead)]);
+    holdTourRead.release.resolve();
+    await pendingReads;
+    await page.waitForTimeout(1350);
+
+    const finalState = await page.evaluate(() => ({
+      record: JSON.parse(localStorage.getItem('helm_tour_done_v1') || 'null'),
+      replayCount: document.querySelectorAll('.helm-tour-replay').length,
+      tipCount: document.querySelectorAll('.helm-tour-tip').length,
+    }));
+    assert.equal(finalState.record?.status, 'skipped');
+    assert.equal(finalState.replayCount, 0, 'stale empty reads do not restore the button');
+    assert.equal(finalState.tipCount, 0, 'stale boot read does not start the tour');
+  } finally {
+    holdTourRead.release.resolve();
+    await page.close();
+  }
 });
 
 await test('stage139 新使用者自動開始教學且略過後隱藏按鈕', async () => {
