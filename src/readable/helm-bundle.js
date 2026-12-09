@@ -14926,6 +14926,13 @@ function At() {
   return Dt;
 }
 window.__hp = () => Dt?.projects || [];
+function isProjectVisibleInProjectSwitcher(e) {
+  return (
+    e.id !== yR ||
+    (((window.__hp ? window.__hp() : []).find((t) => t.id === yR) || {})
+      .issueCount ?? 0) > 0
+  );
+}
 function jt() {
   return Et;
 }
@@ -16999,7 +17006,7 @@ function pn({ projects: e, filter: t, selected: n, onOpen: r, visible: i }) {
               (e) =>
                 e && e.name.toLocaleLowerCase().includes(t.toLocaleLowerCase()),
             );
-        return s.length
+        return s.length || e === `human`
           ? (0, K.jsxs)(
               `details`,
               {
@@ -68238,12 +68245,7 @@ function JR() {
         ...i.filter((e) => e.issueCount === 0),
       ];
     }, [o?.projects, rn, re, N, u]),
-    pr = fr.filter(
-      (e) =>
-        e.id !== yR ||
-        (((window.__hp ? window.__hp() : []).find((t) => t.id === yR) || {})
-          .issueCount ?? 0) > 0,
-    ),
+    pr = fr.filter(isProjectVisibleInProjectSwitcher),
     mr = At.trim().toLocaleLowerCase(),
     hr = mr ? pr.filter((e) => e.name.toLocaleLowerCase().includes(mr)) : pr,
     gr = hr.find((e) => e.issueCount === 0)?.id ?? null,
@@ -71809,7 +71811,9 @@ function YR() {
                   }),
                   (0, K.jsx)(pn, {
                     visible: o,
-                    projects: At().projects,
+                    projects: At().projects.filter(
+                      isProjectVisibleInProjectSwitcher,
+                    ),
                     filter: y,
                     selected: c === `tasks` ? x : null,
                     onOpen: (e) => S(`tasks`, e),
