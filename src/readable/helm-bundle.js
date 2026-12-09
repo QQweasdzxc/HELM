@@ -12746,7 +12746,7 @@ function S({
         let i = await e(
           t + (t.includes(`?`) ? `&` : `?`) + `limit=500&offset=` + r,
         );
-        if (!Array.isArray(i)) throw Error(`正式來源不符`);
+        if (!Array.isArray(i)) throw Error(`雲端資料格式不正確`);
         if ((n.push(...i), i.length < 500)) return n;
       }
       throw Error(`資料超過可載入範圍，未當作完整`);
@@ -14653,7 +14653,7 @@ function _t(e, t) {
     !Array.isArray(t?.projects) ||
     !Array.isArray(t?.statuses)
   )
-    throw Error(`正式來源形狀不符，未顯示資料`);
+    throw Error(`雲端資料格式不正確，沒有顯示資料`);
   let n = e.issues.map((e) => ({
       ...e,
       project_id: e.project_id ?? t.issue_projects?.[e.id] ?? null,
@@ -15051,7 +15051,7 @@ async function Pt(e, t) {
         throw (
           (r.status === 401 || r.status === 403) &&
             (Mt(), window.dispatchEvent(new Event(`tf-auth-ended`))),
-          Error(`正式資料讀取未完成，未以示範資料替代`)
+          Error(`雲端資料讀取未完成，沒有改用示範資料`)
         );
       let i = await r.json();
       if (n !== Et) throw Error(`登入已改變`);
@@ -15118,20 +15118,37 @@ async function Ft(e) {
     throw (t === Et && Mt(), e);
   }
 }
-async function It() {
+function isWorkspaceInteractionActive() {
+  const active = document.activeElement;
+  return !!(
+    document.querySelector(
+      `dialog[open],[role=dialog],[aria-modal=true],[role=menu],.context-menu,.tf-read-notice,.cm-focused,.is-dragging,textarea,[contenteditable=true]`,
+    ) ||
+    (active &&
+      (/^(INPUT|TEXTAREA|SELECT)$/.test(active.tagName) ||
+        active.isContentEditable))
+  );
+}
+async function It({ quietIfUnchanged = false, canApply } = {}) {
   let e = Et,
     t = await Pt(`helm_owner_media_read_20261127_v1`, { p_issue_id: null }),
     n = await Pt(`ownboard_owner_display_config_20261126_v1`, {});
   if (e !== Et) throw Error(`登入已改變`);
+  const nextSnapshot = _t(t, n),
+    changed =
+      kt !== n.workspace_id || JSON.stringify(Dt) !== JSON.stringify(nextSnapshot);
+  if (quietIfUnchanged && !changed) return { changed: false, applied: true };
+  if (quietIfUnchanged && typeof canApply === `function` && !canApply())
+    return { changed: true, applied: false };
   kt = n.workspace_id;
   return (
-    (Dt = _t(t, n)),
+    (Dt = nextSnapshot),
     Ot.clear(),
     window.__helmBoardAmounts?.refresh?.(),
     window.dispatchEvent(
       new CustomEvent(`helm-snapshot-changed`, { detail: { generation: Et } }),
     ),
-    Dt
+    quietIfUnchanged ? { changed: true, applied: true } : Dt
   );
 }
 async function Lt() {
@@ -15242,7 +15259,7 @@ async function Vt(e, t) {
   if (i === `/api/device-workspaces`) return { workspaces: {} };
   if (i === `/api/tasks`) {
     if (r.searchParams.get(`archived`) === `true`)
-      throw Error(`正式來源尚未提供封存狀態，不能顯示為零筆`);
+      throw Error(`雲端來源還沒有提供封存狀態，不能顯示為零筆`);
     let e = r.searchParams.get(`projectId`);
     return {
       tasks: Dt.issues
@@ -15344,8 +15361,8 @@ async function Vt(e, t) {
   throw i.endsWith(`/activities`) ||
     i.endsWith(`/attachments`) ||
     i.includes(`/api/local/`)
-    ? Error(`此資訊尚未接入正式來源，並非沒有紀錄`)
-    : Error(`未支援的正式讀取入口`);
+    ? Error(`雲端來源目前還沒有這項資訊，不代表沒有紀錄`)
+    : Error(`這個雲端讀取方式目前不支援`);
 }
 function Ht(e, t) {
   let n = window.open(
@@ -71346,27 +71363,71 @@ function YR() {
     [p, m] = (0, f.useState)(0),
     [h, g] = (0, f.useState)(!1),
     [_, v] = (0, f.useState)(
-      `正式資料只在本人登入及權限檢查後讀取。尚未登入，沒有預載資料。`,
-    );
-  const reloadWorkspace = (0, f.useCallback)(({ silent = false } = {}) => {
+      `雲端資料只會在本人登入並確認權限後讀取。尚未登入，沒有載入資料。`,
+    ),
+    silentRetryTimer = (0, f.useRef)(null),
+    backgroundReloadInFlight = (0, f.useRef)(null);
+  const scheduleSilentRetry = () => {
+    if (silentRetryTimer.current !== null) return;
+    const retryWhenIdle = () => {
+      silentRetryTimer.current = null;
+      if (!window.__helmReloadWorkspace || document.visibilityState !== `visible`)
+        return;
+      if (isWorkspaceInteractionActive()) {
+        silentRetryTimer.current = window.setTimeout(retryWhenIdle, 1000);
+        return;
+      }
+      window.__helmReloadWorkspace({ silent: true, background: true });
+    };
+    silentRetryTimer.current = window.setTimeout(retryWhenIdle, 1000);
+  };
+  const reloadWorkspace = (0, f.useCallback)(
+    ({ silent = false, background = false } = {}) => {
+    if (background && backgroundReloadInFlight.current)
+      return backgroundReloadInFlight.current;
     const notice = `正在更新資料…`;
-    v(notice);
-    return It()
-      .then(() => {
+    if (!background) v(notice);
+    const refresh = It(
+      background
+        ? {
+            quietIfUnchanged: true,
+            canApply: () => !isWorkspaceInteractionActive(),
+          }
+        : undefined,
+    )
+      .then((result) => {
+        if (background) {
+          if (!result.applied) scheduleSilentRetry();
+          return result.applied;
+        }
         m((e) => e + 1);
         v(``);
         return true;
       })
       .catch((error) => {
+        if (background) return false;
         if (silent) v((current) => (current === notice ? `` : current));
         else v(String(error));
         return false;
       });
-  }, []);
+    if (!background) return refresh;
+    const trackedRefresh = refresh.finally(() => {
+      if (backgroundReloadInFlight.current === trackedRefresh)
+        backgroundReloadInFlight.current = null;
+    });
+    backgroundReloadInFlight.current = trackedRefresh;
+    return trackedRefresh;
+    },
+    [],
+  );
   (0, f.useEffect)(() => {
     if (!u) return;
     window.__helmReloadWorkspace = reloadWorkspace;
     return () => {
+      if (silentRetryTimer.current !== null) {
+        window.clearTimeout(silentRetryTimer.current);
+        silentRetryTimer.current = null;
+      }
       if (window.__helmReloadWorkspace === reloadWorkspace)
         delete window.__helmReloadWorkspace;
     };
@@ -71982,32 +72043,14 @@ var helmRepairBinding = installHelmRepair({
 (() => {
   if (window.__helmPoll) return;
   window.__helmPoll = 1;
-  let last = Date.now();
-  for (const ev of ["pointerdown", "keydown", "wheel"])
-    addEventListener(
-      ev,
-      () => {
-        last = Date.now();
-      },
-      true,
-    );
   setInterval(() => {
     try {
-      if (document.visibilityState !== "visible" || Date.now() - last < 20000)
-        return;
       if (
-        document.querySelector(
-          "[role=dialog],[aria-modal=true],[role=menu],.context-menu,.tf-read-notice,.cm-focused",
-        )
+        document.visibilityState !== "visible" ||
+        isWorkspaceInteractionActive()
       )
         return;
-      const a = document.activeElement;
-      if (
-        a &&
-        (/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) || a.isContentEditable)
-      )
-        return;
-      window.__helmReloadWorkspace?.();
+      window.__helmReloadWorkspace?.({ silent: true, background: true });
     } catch {}
   }, 45000);
 })();
