@@ -140,13 +140,22 @@ if(document.body)start();else document.addEventListener('DOMContentLoaded',start
 (function () {
   if (window.__helmTour) return; window.__helmTour = 1;
   var LKEY = 'helm_tour_done_v1', PKEY = 'onboarding_v1';
-  var replayCloudRequested = false, replayCloudPending = false;
+  /* Ignore in-flight cloud reads after the local record changes. */
+  var replayCloudRequested = false, replayCloudPending = false, localRecordRevision = 0;
   var SUPA = 'https://lenpbbhwxyyfwgvjcozf.supabase.co';
   var ANON = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImxlbnBiYmh3eHl5Zndndmpjb3pmIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODAyOTM1ODksImV4cCI6MjA5NTg2OTU4OX0.TAFfLoMC8Tqr4r7nlAtsOke3YcjBIBmr5fN1a6iwSFQ';
 
   /* ---------- record (local cache + cloud) ---------- */
   function localGet() { try { return JSON.parse(localStorage.getItem(LKEY) || 'null'); } catch (e) { return null; } }
-  function localSet(o) { try { localStorage.setItem(LKEY, JSON.stringify(o)); } catch (e) {} }
+  function localSet(o) {
+    try { localStorage.setItem(LKEY, JSON.stringify(o)); } catch (e) {}
+    localRecordRevision++;
+  }
+  function localClear() {
+    var hadRecord = !!localGet();
+    try { localStorage.removeItem(LKEY); } catch (e) {}
+    if (hadRecord) localRecordRevision++;
+  }
   function sess() {
     try {
       var s = JSON.parse(localStorage.getItem('zhuge_ai_os_google_auth_session_v1') || 'null');
@@ -157,8 +166,8 @@ if(document.body)start();else document.addEventListener('DOMContentLoaded',start
     } catch (e) { return null; }
   }
   function cloudPull(cb) {
-    var s = sess(), called = false;
-    function done(v, resolved) { if (called) return; called = true; cb(v, resolved); }
+    var s = sess(), called = false, requestRevision = localRecordRevision;
+    function done(v, resolved) { if (called) return; called = true; cb(v, resolved, requestRevision); }
     if (!s || !window.fetch) { done(null, false); return; }
     fetch(SUPA + '/rest/v1/helm_ui_prefs?pref_key=eq.' + PKEY + '&select=value', { headers: { apikey: ANON, Authorization: 'Bearer ' + s.t } })
       .then(function (r) {
@@ -353,11 +362,12 @@ if(document.body)start();else document.addEventListener('DOMContentLoaded',start
     if (replayCloudRequested) return;
     replayCloudRequested = true;
     replayCloudPending = true;
-    cloudPull(function (v, resolved) {
+    cloudPull(function (v, resolved, requestRevision) {
       replayCloudPending = false;
+      if (requestRevision !== localRecordRevision) return;
       if (!resolved) return;
       if (v && v.status) { localSet(v); removeReplay(); return; }
-      try { localStorage.removeItem(LKEY); } catch (e) {}
+      localClear();
       ensureReplay();
     });
   }
@@ -382,7 +392,8 @@ if(document.body)start();else document.addEventListener('DOMContentLoaded',start
       if (!ready || started) return;
       started = true;
       if (localGet()) return; /* done or skipped before: no auto-show */
-      cloudPull(function (v) {
+      cloudPull(function (v, resolved, requestRevision) {
+        if (requestRevision !== localRecordRevision) return;
         if (v && v.status) { localSet(v); removeReplay(); return; }
         setTimeout(function () { if (!localGet()) start(); }, 1200);
       });
