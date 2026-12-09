@@ -621,8 +621,7 @@ await test('stage129 背景同步直接重讀、延後忙碌更新並保留看�
     assert.ok(scroll.every((value) => value > 0), JSON.stringify(scroll));
     await revisit('refreshing');
     const notice = page.locator('.tf-read-notice');
-    await notice.waitFor({ state: 'attached' });
-    assert.equal(await notice.isVisible(), false);
+    assert.equal(await notice.count(), 0, 'quiet refresh does not mount a status notice');
 
     refreshGate.resolve();
     await page.getByText('同步後的任務', { exact: true }).waitFor({ state: 'attached' });
@@ -644,7 +643,7 @@ await test('stage129 背景同步直接重讀、延後忙碌更新並保留看�
   }
 });
 
-await test('stage129 純專案變動可同步，重讀失敗後保留指紋以便重試', async () => {
+await test('stage142 45 秒刷新失敗後重試，忙碌時延後更新專案列表', async () => {
   const issue = {
     id: 'i1', number: 1, title: '測試任務', status: 'todo', priority: 'medium',
     labels: [], revision: 1, project_id: 'p1', created_at: '2026-12-01T00:00:00Z',
@@ -660,16 +659,11 @@ await test('stage129 純專案變動可同步，重讀失敗後保留指紋以�
   });
   let reloads = 0;
   try {
-    const waitForResult = (result) =>
-      page.waitForFunction((result) => window.__helmSyncStatus().lastResult === result, result);
     const project = (title) => page.locator('.helm-project-link').filter({ hasText: title });
-    const showTab = () => page.evaluate(() => {
-      Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'visible' });
-      document.dispatchEvent(new Event('visibilitychange'));
-    });
 
     await page.clock.fastForward(4100);
-    await waitForResult('baseline');
+    await page.waitForFunction(() => window.__helmSyncStatus().lastResult === 'baseline');
+    const firstRead = page.waitForResponse((response) => response.url().includes('/rpc/helm_owner_media_read_20261127_v1'));
     await page.route('**/rpc/helm_owner_media_read_20261127_v1', async (route) => {
       reloads++;
       if (reloads === 1) return route.fulfill({ status: 500, json: {}, headers: cors });
@@ -677,28 +671,39 @@ await test('stage129 純專案變動可同步，重讀失敗後保留指紋以�
     });
 
     displayConfig.projects.push({ id: 'p2', title: '定時偵測的空專案' });
-    await page.clock.fastForward(180100);
-    await waitForResult('refreshfail');
+    await page.clock.fastForward(45000);
+    assert.equal((await firstRead).status(), 500);
     assert.equal(reloads, 1);
     assert.equal(await project('定時偵測的空專案').count(), 0);
-    assert.equal(await page.evaluate(() => window.__helmSyncStatus().refreshes), 0);
-    await page.locator('.tf-read-notice').waitFor({ state: 'detached' });
+    assert.equal(await page.locator('.tf-read-notice').count(), 0);
 
-    await showTab();
-    await waitForResult('refreshed');
+    const retryRead = page.waitForResponse((response) => response.url().includes('/rpc/helm_owner_media_read_20261127_v1'));
+    await page.clock.fastForward(41000);
+    assert.equal((await retryRead).status(), 200);
     await project('定時偵測的空專案').waitFor();
     assert.equal(reloads, 2);
     assert.equal(issue.revision, 1);
-    await page.clock.fastForward(6300);
-    await page.waitForFunction(() => !document.documentElement.classList.contains('helm-silent-sync'));
-    await showTab();
-    await waitForResult('same');
-    assert.equal(reloads, 2);
+    assert.equal(await page.locator('.tf-read-notice').count(), 0);
 
-    displayConfig.projects.push({ id: 'p3', title: '切回分頁偵測的空專案' });
-    await showTab();
-    await project('切回分頁偵測的空專案').waitFor();
+    const blocker = await page.evaluate(() => {
+      const input = document.createElement('input');
+      input.id = 'stage142-editing-input';
+      document.body.append(input);
+      input.focus();
+      return input.id;
+    });
+    displayConfig.projects.push({ id: 'p3', title: '編輯結束後顯示的專案' });
+    const busyRead = page.waitForResponse((response) => response.url().includes('/rpc/helm_owner_media_read_20261127_v1'));
+    await page.clock.fastForward(45000);
+    assert.equal((await busyRead).status(), 200);
     assert.equal(reloads, 3);
+    assert.equal(await project('編輯結束後顯示的專案').count(), 0);
+    assert.equal(await page.locator('.tf-read-notice').count(), 0);
+    await page.evaluate((id) => document.getElementById(id)?.remove(), blocker);
+    await page.clock.fastForward(1000);
+    await project('編輯結束後顯示的專案').waitFor();
+    assert.equal(reloads, 4);
+    assert.equal(await page.locator('.tf-read-notice').count(), 0);
     assert.deepEqual(errors, []);
   } finally { await page.close(); }
 });
