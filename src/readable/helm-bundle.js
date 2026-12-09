@@ -14327,7 +14327,7 @@ function __recIntentValid(v) {
   );
 }
 function __pn(e) {
-  if (!e) return (window.__helmLocalName?window.__helmLocalName():"未指定專案");
+  if (!e) return "未指定專案";
   let p = Dt?.projects?.find?.((x) => x.id === e);
   return p?.name || `其他專案`;
 }
@@ -14675,7 +14675,7 @@ function _t(e, t) {
     }));
   r.unshift({
     id: `local`,
-    name: (window.__helmLocalName?window.__helmLocalName():"未指定專案"),
+    name: "未指定專案",
     workspacePath: null,
     source: `local`,
     labels: [],
@@ -16275,6 +16275,41 @@ var __helmOps = (() => {
             try {
               await R(e.rpc);
             } catch {
+              let pending = E(),
+                issueId = pending?.body?.issue_id,
+                isTaskOperation = [
+                  "archive",
+                  "delete",
+                  "delete_archived",
+                  "update",
+                  "move",
+                ].includes(pending?.op),
+                taskMissing = false;
+              if (
+                isTaskOperation &&
+                typeof issueId === "string" &&
+                issueId
+              ) {
+                try {
+                  await e.reload();
+                  await l();
+                  taskMissing =
+                    c &&
+                    !y(issueId) &&
+                    !n.archived.some((task) => task.id === issueId);
+                } catch {}
+              }
+              if (taskMissing) {
+                let removed = false;
+                try {
+                  localStorage.removeItem(v);
+                  removed = true;
+                } catch {}
+                if (removed)
+                  throw Error(
+                    "原任務已不存在，已清除待確認標記，請重新操作",
+                  );
+              }
               throw Error(
                 "\u524D\u6B21\u5F85\u78BA\u8A8D\u64CD\u4F5C\u4ECD\u672A\u78BA\u8A8D\uFF08\u5F85\u78BA\u8A8D\u7D00\u9304\u5DF2\u4FDD\u7559\uFF09\uFF0C\u4F60\u7684\u65B0\u64CD\u4F5C\u672A\u9001\u51FA",
               );
@@ -33885,8 +33920,8 @@ function wh({
           className: `dashboard-status-scope`,
           role: `note`,
           children: p(
-            `統計範圍：共 ${r.length} 筆；已完成 ${x.length} 筆、未結束 ${b.length} 筆、已取消 ${R} 筆。其中 ${L} 筆使用自訂狀態，已計入總量與完成度，未合併至原生狀態卡；原生待認領也未設獨立卡。下方含逾期等可重疊指標，並非完整、互斥的狀態分布。完成度分母為 ${w.parentCount} 筆未取消頂層任務，含子任務進度；狀態卡以 ${b.length} 筆未結束任務為分母。`,
-            `統計範圍：共 ${r.length} 筆；已完成 ${x.length} 筆、未結束 ${b.length} 筆、已取消 ${R} 筆。其中 ${L} 筆使用自訂狀態，已計入總量與完成度，未合併至原生狀態卡；原生待認領也未設獨立卡。下方含逾期等可重疊指標，並非完整、互斥的狀態分布。完成度分母為 ${w.parentCount} 筆未取消頂層任務，含子任務進度；狀態卡以 ${b.length} 筆未結束任務為分母。`,
+            `統計範圍：共 ${r.length} 筆；已完成 ${x.length} 筆、未結束 ${b.length} 筆、已取消 ${R} 筆。其中 ${L} 筆使用自訂狀態，已計入總量與完成度，未合併至原生狀態卡；原生待執行也未設獨立卡。下方含逾期等可重疊指標，並非完整、互斥的狀態分布。完成度分母為 ${w.parentCount} 筆未取消頂層任務，含子任務進度；狀態卡以 ${b.length} 筆未結束任務為分母。`,
+            `統計範圍：共 ${r.length} 筆；已完成 ${x.length} 筆、未結束 ${b.length} 筆、已取消 ${R} 筆。其中 ${L} 筆使用自訂狀態，已計入總量與完成度，未合併至原生狀態卡；原生待執行也未設獨立卡。下方含逾期等可重疊指標，並非完整、互斥的狀態分布。完成度分母為 ${w.parentCount} 筆未取消頂層任務，含子任務進度；狀態卡以 ${b.length} 筆未結束任務為分母。`,
           ),
         }),
         (0, K.jsx)(`div`, {
@@ -34027,7 +34062,7 @@ function wh({
               children: [
                 (0, K.jsx)(`header`, {
                   children: (0, K.jsx)(`span`, {
-                    children: p(`執行中對話`, `Active conversations`),
+                    children: p(`執行中對話`, `執行中對話`),
                   }),
                 }),
                 (0, K.jsx)(`div`, {
@@ -34089,7 +34124,7 @@ function wh({
                         className: `dashboard-empty`,
                         children: p(
                           `當前沒有執行中的對話`,
-                          `No active conversations`,
+                          `當前沒有執行中的對話`,
                         ),
                       }),
                 }),
@@ -68151,7 +68186,7 @@ function JR() {
         Object.fromEntries(
           re.map((e) => [
             e.id,
-            e.id === yR ? (window.__helmLocalName?window.__helmLocalName():"未指定專案") : e.name,
+            e.id === yR ? "未指定專案" : e.name,
           ]),
         ),
       [re, u],
@@ -68169,7 +68204,7 @@ function JR() {
             id: r.id,
             name:
               r.id === yR
-                ? (window.__helmLocalName?window.__helmLocalName():"未指定專案")
+                ? "未指定專案"
                 : (e.get(r.id)?.name ?? r.name),
             issueCount: e.get(r.id)?.issueCount ?? 0,
             inCodex: !0,
@@ -68188,7 +68223,7 @@ function JR() {
         t.has(e.id) ||
           n.push({
             id: e.id,
-            name: e.id === yR ? (window.__helmLocalName?window.__helmLocalName():"未指定專案") : e.name,
+            name: e.id === yR ? "未指定專案" : e.name,
             issueCount: e.issueCount,
             inCodex: !1,
             persisted: !0,
@@ -70094,7 +70129,7 @@ function JR() {
   let Ca = Yn
       ? u(`所有專案`, `所有專案`)
       : qn?.id === yR
-        ? (window.__helmLocalName?window.__helmLocalName():"未指定專案")
+        ? "未指定專案"
         : (qn?.name ?? u(`任務面板`, `任務面板`)),
     wa = n
       ? { "--codex-titlebar-left-inset": `${o?.titlebarLeftInset ?? 0}px` }
