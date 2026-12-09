@@ -14998,12 +14998,7 @@ window.__hsb = function (n, b) {
     c.close();
   } catch (e) {}
 }; // RPCs use POST for reads too, so callers classify the operation separately.
-async function helmWriteRequest(
-  isWrite,
-  request,
-  signal,
-  timeoutMs = 20000,
-) {
+async function helmWriteRequest(isWrite, request, signal, timeoutMs = 20000) {
   if (!isWrite) return request(signal);
   const controller = new AbortController(),
     timer = setTimeout(() => controller.abort(), timeoutMs);
@@ -15119,38 +15114,34 @@ async function Ft(e) {
   }
 }
 function isWorkspaceInteractionActive() {
-  const active = document.activeElement;
+  const e = document.activeElement;
   return !!(
     document.querySelector(
-      `dialog[open],[role=dialog],[aria-modal=true],[role=menu],.context-menu,.tf-read-notice,.cm-focused,.is-dragging,textarea,[contenteditable=true]`,
+      "dialog[open],[role=dialog],[aria-modal=true],[role=menu],.context-menu,.tf-read-notice,.cm-focused,.is-dragging,textarea,[contenteditable=true]",
     ) ||
-    (active &&
-      (/^(INPUT|TEXTAREA|SELECT)$/.test(active.tagName) ||
-        active.isContentEditable))
+    (e && (/^(INPUT|TEXTAREA|SELECT)$/.test(e.tagName) || e.isContentEditable))
   );
 }
-async function It({ quietIfUnchanged = false, canApply } = {}) {
-  let e = Et,
-    t = await Pt(`helm_owner_media_read_20261127_v1`, { p_issue_id: null }),
-    n = await Pt(`ownboard_owner_display_config_20261126_v1`, {});
-  if (e !== Et) throw Error(`登入已改變`);
-  const nextSnapshot = _t(t, n),
-    changed =
-      kt !== n.workspace_id || JSON.stringify(Dt) !== JSON.stringify(nextSnapshot);
-  if (quietIfUnchanged && !changed) return { changed: false, applied: true };
-  if (quietIfUnchanged && typeof canApply === `function` && !canApply())
-    return { changed: true, applied: false };
-  kt = n.workspace_id;
+async function It({ quietIfUnchanged: e = !1, canApply: t } = {}) {
+  let n = Et,
+    r = await Pt(`helm_owner_media_read_20261127_v1`, { p_issue_id: null }),
+    i = await Pt(`ownboard_owner_display_config_20261126_v1`, {});
+  if (n !== Et) throw Error(`登入已改變`);
+  let a = _t(r, i),
+    o = kt !== i.workspace_id || JSON.stringify(Dt) !== JSON.stringify(a);
+  if (e && !o) return { changed: !1, applied: !0 };
+  if (e && typeof t == `function` && !t()) return { changed: !0, applied: !1 };
+  kt = i.workspace_id;
   return (
-    (Dt = nextSnapshot),
+    (Dt = a),
     Ot.clear(),
     window.__helmBoardAmounts?.refresh?.(),
     window.dispatchEvent(
       new CustomEvent(`helm-snapshot-changed`, {
-        detail: { generation: Et, refreshBoard: quietIfUnchanged },
+        detail: { generation: Et, refreshBoard: e },
       }),
     ),
-    quietIfUnchanged ? { changed: true, applied: true } : Dt
+    e ? { changed: !0, applied: !0 } : Dt
   );
 }
 async function Lt() {
@@ -16655,7 +16646,7 @@ async function tn(e, t = {}) {
     t.signal,
   );
 }
-const WORKLOG_WRITE_TIMEOUT_MS = 15_000;
+const WORKLOG_WRITE_TIMEOUT_MS = 15e3;
 async function nn(e, t) {
   if (
     ![
@@ -19497,27 +19488,27 @@ function ti({ onOpenTask: e }) {
       }
     }
   }
-  async function ut({ record: e = H, automatic: t = !1 } = {}) {
+  async function ut({ record: e = H, automatic: t = false } = {}) {
     if (!e?.fenceOp || (j && !t)) return;
     M(!0);
     try {
       await Qr(G, async () => {
-        let t = JSON.parse(localStorage.getItem(Je) || `null`);
-        if (wt()?.id !== G || t?.at !== e.at || t?.fenceOp !== e.fenceOp)
+        let n = JSON.parse(localStorage.getItem(Je) || `null`);
+        if (wt()?.id !== G || n?.at !== e.at || n?.fenceOp !== e.fenceOp)
           throw Error(`登入或待確認狀態已變`);
-        let n = await Ge.cancel(e.fenceOp, e.id);
-        n.state === `committed` &&
+        let r = await Ge.cancel(e.fenceOp, e.id);
+        r.state === `committed` &&
           (e.batchKey &&
             (_e((t) => t.filter((t) => t.id !== e.batchKey)),
             z((t) => t.filter((t) => t !== e.batchKey))),
           (e.kind === `save` || e.kind === `delete`) &&
             pt(
-              n.row,
+              r.row,
               e.kind === `delete` ? `deleted` : e.baseline ? `edited` : `added`,
             ));
         st();
-        let r = e.kind === `save` && n.state === `cancelled`;
-        if (r) {
+        let i = e.kind === `save` && r.state === `cancelled`;
+        if (i) {
           if (e.batchKey)
             _e((t) =>
               t.map((t) =>
@@ -19528,12 +19519,12 @@ function ti({ onOpenTask: e }) {
             (se({ ...e.values }),
               oe(e.original || null),
               setWorklogRetryId(e.baseline ? null : e.id),
-              ie(!0));
+              ie(true));
           }
-        } else (se({}), oe(null), ie(!1), xe(null));
+        } else (se({}), oe(null), ie(false), xe(null));
         P(
-          n.state === `cancelled`
-            ? r
+          r.state === `cancelled`
+            ? i
               ? `雲端確認沒收到這次寫入。請稍後再試同一筆工時；不會變成兩筆。`
               : `雲端確認這次操作尚未完成，已解除暫停。`
             : `雲端已確認這筆操作已完成，已解除暫停。`,
@@ -19549,19 +19540,19 @@ function ti({ onOpenTask: e }) {
     }
   }
   async function finishTimedOutWrite(e, t = null) {
-    if (!e?.timedOut) return !1;
+    if (!e?.timedOut) return false;
     let n;
     try {
       n = JSON.parse(localStorage.getItem(Je) || `null`);
     } catch {
-      return !1;
+      return false;
     }
-    if (!n?.fenceOp || (t && n.at !== t)) return !1;
-    let r = { ...n, timedOut: !0 };
-    ot(r);
-    k(`等待 15 秒仍未收到雲端回覆，正在確認結果。`);
-    await ut({ record: r, automatic: !0 });
-    return !0;
+    if (!n?.fenceOp || (t && n.at !== t)) return false;
+    let r = { ...n, timedOut: true };
+    (ot(r),
+      k(`等待 15 秒仍未收到雲端回覆，正在確認結果。`),
+      await ut({ record: r, automatic: true }));
+    return true;
   }
   async function dt() {
     if (!(!H || j)) {
@@ -19753,12 +19744,12 @@ function ti({ onOpenTask: e }) {
           }
           if (H.baseline && n.updated_at && !Rn(n.updated_at, H.baseline)) {
             window.confirm(
-            `雲端版本已更新。無法確認原操作是否曾套用，但原版本保護將阻止舊請求覆寫此版本。接受雲端目前內容、結束這筆待確認狀態？`,
+              `目前雲端版本已前進。無法確認原操作是否曾套用，但原版本保護將阻止舊請求覆寫此版本。接受雲端目前內容、結束這筆待確認狀態？`,
             ) &&
               (st(),
               ie(!1),
               xe(null),
-              P(`已接受雲端目前版本，原操作是否曾套用仍不確定，沒有重送。`),
+              P(`已接受目前雲端版本，原操作是否曾套用仍不確定，沒有重送。`),
               await Ye());
             return;
           }
@@ -19770,9 +19761,8 @@ function ti({ onOpenTask: e }) {
       } catch (e) {
         if (H?.fenceOp) {
           k(`查回雲端目前值失敗，正在安全確認這筆操作。`);
-          await ut({ record: H, automatic: !0 });
-        } else
-          k(`查回雲端目前值失敗，資料已保留。請稍後再試，不會重複寫入。`);
+          await ut({ record: H, automatic: true });
+        } else k(`查回雲端目前值失敗，資料已保留。請稍後再試，不會重複寫入。`);
       } finally {
         M(!1);
       }
@@ -20175,7 +20165,7 @@ function ti({ onOpenTask: e }) {
                 }),
                 (0, K.jsxs)(`span`, {
                   children: [
-                    (0, K.jsx)(`b`, { children: e.name }),
+                    (0, K.jsx)(`b`, { title: e.name, children: e.name }),
                     (0, K.jsxs)(`small`, {
                       children: [e.origin, ` · `, Xr(e.hours), `h`],
                     }),
@@ -20399,7 +20389,7 @@ function ti({ onOpenTask: e }) {
         }),
         me &&
           (0, K.jsx)(`p`, {
-            children: `同步診斷中，尚未將本頁儲存視為 Google 已同步。雲端事件仍保留，未以空白或示範資料替代。`,
+            children: `同步診斷中，尚未將本頁儲存視為Google已同步。雲端事件仍保留，未以空白或示範資料替代。`,
           }),
       ],
     }),
@@ -20497,8 +20487,11 @@ function ti({ onOpenTask: e }) {
     }),
     Kt = t;
   return (0, K.jsxs)(`main`, {
-    className: `hw-page`,
+    className: `hw-page hw-card-layout143`,
     children: [
+      (0, K.jsx)(`style`, {
+        children: `.hw-page.hw-card-layout143 .hw-aside .hw-desktop-suggestions{grid-template-columns:repeat(auto-fill,minmax(min(100%,150px),1fr));grid-auto-rows:104px;align-content:start;gap:8px}.hw-page.hw-card-layout143 .hw-aside .hw-mobile-suggestions{display:none;grid-template-columns:repeat(3,minmax(0,1fr));grid-auto-rows:104px;align-items:stretch;gap:8px}.hw-page.hw-card-layout143 .hw-aside .hw-desktop-suggestions>.hw-suggestion,.hw-page.hw-card-layout143 .hw-aside .hw-mobile-suggestions>.hw-suggestion{position:relative;box-sizing:border-box;display:grid;grid-template-columns:minmax(0,1fr) 40px;grid-template-rows:1fr;align-items:start;gap:4px;width:100%;height:104px;min-height:104px;max-height:104px;margin:0;padding:4px!important;overflow:visible;border:1px solid color-mix(in srgb,currentColor 16%,transparent);border-radius:8px}.hw-page.hw-card-layout143 .hw-aside .hw-desktop-suggestions>.hw-suggestion:not(.hw-kb-drop-before):not(.hw-kb-drop-after),.hw-page.hw-card-layout143 .hw-aside .hw-mobile-suggestions>.hw-suggestion:not(.hw-kb-drop-before):not(.hw-kb-drop-after){box-shadow:none}.hw-page.hw-card-layout143 .hw-aside .hw-desktop-suggestions>.hw-suggestion>label:has(>input[type=checkbox]),.hw-page.hw-card-layout143 .hw-aside .hw-mobile-suggestions>.hw-suggestion>label:has(>input[type=checkbox]){grid-column:1;grid-row:1;display:grid;grid-template-columns:20px minmax(0,1fr);align-items:center;column-gap:4px;width:100%;min-width:0;min-height:50px;max-height:50px;margin:0;padding:0}.hw-page.hw-card-layout143 .hw-aside .hw-desktop-suggestions>.hw-suggestion>label>input[type=checkbox],.hw-page.hw-card-layout143 .hw-aside .hw-mobile-suggestions>.hw-suggestion>label>input[type=checkbox]{grid-column:1;width:20px;height:20px;min-width:20px;min-height:20px;margin:0;padding:0;align-self:center}.hw-page.hw-card-layout143 .hw-aside .hw-desktop-suggestions>.hw-suggestion>label>span,.hw-page.hw-card-layout143 .hw-aside .hw-mobile-suggestions>.hw-suggestion>label>span{grid-column:2;display:block;width:auto;min-width:0;overflow:hidden}.hw-page.hw-card-layout143 .hw-aside .hw-desktop-suggestions>.hw-suggestion>label>span>b,.hw-page.hw-card-layout143 .hw-aside .hw-mobile-suggestions>.hw-suggestion>label>span>b{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;min-height:2.7em;max-height:2.7em;overflow:hidden;overflow-wrap:anywhere;text-overflow:ellipsis;font-size:12px;font-weight:600;line-height:1.35}.hw-page.hw-card-layout143 .hw-aside .hw-desktop-suggestions>.hw-suggestion>label>span>small,.hw-page.hw-card-layout143 .hw-aside .hw-mobile-suggestions>.hw-suggestion>label>span>small{display:block;width:100%;min-width:0;min-height:14px;max-height:14px;margin:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:11px;line-height:14px}.hw-page.hw-card-layout143 .hw-aside .hw-desktop-suggestions>.hw-suggestion>button:not(.hw-kb-iconbtn):not(.hw-kb-drag),.hw-page.hw-card-layout143 .hw-aside .hw-mobile-suggestions>.hw-suggestion>button:not(.hw-kb-iconbtn):not(.hw-kb-drag){grid-column:2;grid-row:1;justify-self:center;align-self:start;display:grid;place-items:center;box-sizing:border-box;width:40px;height:40px;min-width:40px;max-width:40px;min-height:40px;max-height:40px;margin:5px 0 0;padding:0;border:1px solid color-mix(in srgb,currentColor 24%,transparent);border-radius:8px;background:transparent;color:inherit;font-size:20px;line-height:1}.hw-page.hw-card-layout143 .hw-aside .hw-desktop-suggestions>.hw-suggestion>button:not(.hw-kb-iconbtn):not(.hw-kb-drag):hover:not(:disabled),.hw-page.hw-card-layout143 .hw-aside .hw-mobile-suggestions>.hw-suggestion>button:not(.hw-kb-iconbtn):not(.hw-kb-drag):hover:not(:disabled){background:color-mix(in srgb,currentColor 8%,transparent)}.hw-page.hw-card-layout143 .hw-aside .hw-desktop-suggestions>.hw-suggestion.hw-kb-card>button.hw-kb-drag:not(.x),.hw-page.hw-card-layout143 .hw-aside .hw-mobile-suggestions>.hw-suggestion.hw-kb-card>button.hw-kb-drag:not(.x){position:absolute;top:auto;right:auto;bottom:4px;left:5px;display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;width:32px;height:32px;min-width:32px;max-width:32px;min-height:32px;max-height:32px;margin:0;padding:0}.hw-page.hw-card-layout143 .hw-aside .hw-desktop-suggestions>.hw-suggestion.hw-kb-card>.hw-kb-iconbtn,.hw-page.hw-card-layout143 .hw-aside .hw-mobile-suggestions>.hw-suggestion.hw-kb-card>.hw-kb-iconbtn{position:absolute;top:auto;right:5px;bottom:4px;display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;width:32px;height:32px;min-width:32px;max-width:32px;min-height:32px;max-height:32px;margin:0;padding:0}.hw-page.hw-card-layout143 .hw-aside .hw-desktop-suggestions>.hw-suggestion.hw-kb-card .hw-kb-edit,.hw-page.hw-card-layout143 .hw-aside .hw-mobile-suggestions>.hw-suggestion.hw-kb-card .hw-kb-edit{position:absolute;top:56px;right:5px;left:5px;z-index:4;max-height:min(240px,calc(100dvh - 96px));overflow:auto;border:1px solid color-mix(in srgb,currentColor 20%,transparent);border-radius:8px;background:var(--surface,#fff);padding:6px;box-shadow:0 4px 14px #0003}@media(max-width:1099px){.hw-page.hw-card-layout143 .hw-aside .hw-mobile-suggestions{display:grid}}@media(max-width:600px){.hw-page.hw-card-layout143 .hw-aside .hw-mobile-suggestions{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:360px){.hw-page.hw-card-layout143 .hw-aside .hw-mobile-suggestions{grid-template-columns:minmax(0,1fr)}}@media(max-width:820px){.hw-page.hw-card-layout143 .hw-aside .hw-desktop-suggestions>.hw-suggestion,.hw-page.hw-card-layout143 .hw-aside .hw-mobile-suggestions>.hw-suggestion{grid-template-columns:minmax(0,1fr) 44px;gap:4px;padding:4px!important}.hw-page.hw-card-layout143 .hw-aside .hw-desktop-suggestions>.hw-suggestion>button:not(.hw-kb-iconbtn):not(.hw-kb-drag),.hw-page.hw-card-layout143 .hw-aside .hw-mobile-suggestions>.hw-suggestion>button:not(.hw-kb-iconbtn):not(.hw-kb-drag){width:44px;height:44px;min-width:44px;max-width:44px;min-height:44px;max-height:44px;margin-top:3px}.hw-page.hw-card-layout143 .hw-aside .hw-desktop-suggestions>.hw-suggestion.hw-kb-card>button.hw-kb-drag:not(.x),.hw-page.hw-card-layout143 .hw-aside .hw-mobile-suggestions>.hw-suggestion.hw-kb-card>button.hw-kb-drag:not(.x){bottom:0;left:0;width:44px;height:44px;min-width:44px;max-width:44px;min-height:44px;max-height:44px}.hw-page.hw-card-layout143 .hw-aside .hw-desktop-suggestions>.hw-suggestion.hw-kb-card>.hw-kb-iconbtn,.hw-page.hw-card-layout143 .hw-aside .hw-mobile-suggestions>.hw-suggestion.hw-kb-card>.hw-kb-iconbtn{right:0;bottom:0;width:44px;height:44px;min-width:44px;max-width:44px;min-height:44px;max-height:44px}}`,
+      }),
       (0, K.jsx)(`header`, {
         className: `hw-heading`,
         children: (0, K.jsxs)(`div`, {
@@ -20520,17 +20513,17 @@ function ti({ onOpenTask: e }) {
             (0, K.jsx)(`p`, {
               children: `按下按鈕後，系統會查雲端是否已寫入；不會再送一筆，也不會覆蓋已存內容。`,
             }),
-            H.fenceOp ?
-              (0, K.jsx)(`button`, {
-                disabled: j,
-                onClick: () => ut({ record: H }),
-                children: `安全確認雲端結果`,
-              }) :
-              (0, K.jsx)(`button`, {
-                disabled: j,
-                onClick: ft,
-                children: `查回雲端目前值`,
-              }),
+            H.fenceOp
+              ? (0, K.jsx)(`button`, {
+                  disabled: j,
+                  onClick: () => ut({ record: H }),
+                  children: `安全確認雲端結果`,
+                })
+              : (0, K.jsx)(`button`, {
+                  disabled: j,
+                  onClick: ft,
+                  children: `查回雲端目前值`,
+                }),
             H.kind === `createModel` &&
               (0, K.jsx)(`button`, {
                 disabled: j,
@@ -21146,8 +21139,13 @@ function ti({ onOpenTask: e }) {
                     (0, K.jsx)(`button`, {
                       disabled: j || !!H,
                       onClick: () => {
-                        Ie(null);
-                        P(`保留既有模型，沒有新增或修改雲端資料。`);
+                        let e = Br(Fe.name, E.models).model;
+                        try {
+                          (Ie(null),
+                            P(`保留既有模型，沒有新增或修改雲端資料。`));
+                        } catch (e) {
+                          k(String(e));
+                        }
                       },
                       children: `使用既有模型，不修改`,
                     }),
@@ -68870,16 +68868,16 @@ function JR() {
     let e = new AbortController();
     return (Pr(e.signal), () => e.abort());
   }, [Pr]);
-  let Fr = (0, f.useCallback)(async ({ quiet = false } = {}) => {
-      let e = ++vn.current;
-      !quiet &&
-        le((t) => (t?.operation === `refresh` ? { ...t, requestId: e } : t));
+  let Fr = (0, f.useCallback)(async ({ quiet: e = !1 } = {}) => {
+      let t = ++vn.current;
+      !e &&
+        le((n) => (n?.operation === `refresh` ? { ...n, requestId: t } : n));
       try {
-        let [t, n] = await Promise.all([Si(), ta(yR)]);
-        if (e !== vn.current) return;
-        if (quiet && isWorkspaceInteractionActive()) return !1;
+        let [r, n] = await Promise.all([Si(), ta(yR)]);
+        if (t !== vn.current) return;
+        if (e && isWorkspaceInteractionActive()) return !1;
         (I(
-          t.map((e) =>
+          r.map((e) =>
             e.id === yR
               ? {
                   ...e,
@@ -68889,20 +68887,20 @@ function JR() {
               : e,
           ),
         ),
-          !quiet &&
-            le((t) =>
-              t?.operation === `refresh` && t.requestId === e ? null : t,
+          !e &&
+            le((e) =>
+              e?.operation === `refresh` && e.requestId === t ? null : e,
             ));
         return !0;
-      } catch (t) {
-        if (quiet) return !0;
-        !quiet &&
-          e === vn.current &&
+      } catch (r) {
+        if (e) return !0;
+        !e &&
+          t === vn.current &&
           le({
             source: `projects`,
             operation: `refresh`,
-            requestId: e,
-            message: Ln(t),
+            requestId: t,
+            message: Ln(r),
           });
       }
     }, []),
@@ -68952,51 +68950,51 @@ function JR() {
       retryTimer = null;
       if (!active) return;
       if (isWorkspaceInteractionActive()) {
-        retryTimer = window.setTimeout(retryWhenIdle, 1000);
+        retryTimer = window.setTimeout(retryWhenIdle, 1e3);
         return;
       }
       if (refreshing) {
         pending = !0;
         return;
       }
-      refreshing = !0;
-      pending = !1;
-      Promise.all([
-        Fr({ quiet: !0 }),
-        Mn ? Ir(Mn, { quiet: !0, keepArchiveOnError: !0 }) : !0,
-      ])
-        .then((results) => {
-          refreshing = !1;
-          if (active && (pending || results.some((result) => result === !1)))
-            retryTimer = window.setTimeout(retryWhenIdle, 1000);
-        })
-        .catch(() => {
-          refreshing = !1;
-        });
+      ((refreshing = !0),
+        (pending = !1),
+        Promise.all([
+          Fr({ quiet: !0 }),
+          Mn ? Ir(Mn, { quiet: !0, keepArchiveOnError: !0 }) : !0,
+        ])
+          .then((e) => {
+            ((refreshing = !1),
+              active &&
+                (pending || e.some((e) => e === !1)) &&
+                (retryTimer = window.setTimeout(retryWhenIdle, 1e3)));
+          })
+          .catch(() => {
+            refreshing = !1;
+          }));
     };
-    let refreshBoard = (e) => {
+    let e = (e) => {
       if (!e.detail?.refreshBoard) return;
-      pending = !0;
-      retryWhenIdle();
+      ((pending = !0), retryWhenIdle());
     };
     return (
-      window.addEventListener(`helm-snapshot-changed`, refreshBoard),
+      window.addEventListener(`helm-snapshot-changed`, e),
       () => {
-        active = !1;
-        retryTimer !== null && window.clearTimeout(retryTimer);
-        window.removeEventListener(`helm-snapshot-changed`, refreshBoard);
+        ((active = !1),
+          retryTimer !== null && window.clearTimeout(retryTimer),
+          window.removeEventListener(`helm-snapshot-changed`, e));
       }
     );
   }, [Fr, Ir, Mn]),
     (0, f.useEffect)(() => {
-    if (!Mn) {
-      (B([]), ae([]), H(!1));
-      return;
-    }
-    H(!1);
-    let e = new AbortController();
-    return (Ir(Mn, { signal: e.signal }), () => e.abort());
-  }, [Ir, Mn]),
+      if (!Mn) {
+        (B([]), ae([]), H(!1));
+        return;
+      }
+      H(!1);
+      let e = new AbortController();
+      return (Ir(Mn, { signal: e.signal }), () => e.abort());
+    }, [Ir, Mn]),
     (0, f.useEffect)(() => {
       if ((!Xn && !(Mn === bR && Vt?.configured)) || !Mn) return;
       let e = window.setInterval(() => {
@@ -71428,7 +71426,10 @@ function YR() {
     if (silentRetryTimer.current !== null) return;
     const retryWhenIdle = () => {
       silentRetryTimer.current = null;
-      if (!window.__helmReloadWorkspace || document.visibilityState !== `visible`)
+      if (
+        !window.__helmReloadWorkspace ||
+        document.visibilityState !== `visible`
+      )
         return;
       if (isWorkspaceInteractionActive()) {
         silentRetryTimer.current = window.setTimeout(retryWhenIdle, 1000);
@@ -71440,40 +71441,40 @@ function YR() {
   };
   const reloadWorkspace = (0, f.useCallback)(
     ({ silent = false, background = false } = {}) => {
-    if (background && backgroundReloadInFlight.current)
-      return backgroundReloadInFlight.current;
-    const notice = `正在更新資料…`;
-    if (!background) v(notice);
-    const refresh = It(
-      background
-        ? {
-            quietIfUnchanged: true,
-            canApply: () => !isWorkspaceInteractionActive(),
+      if (background && backgroundReloadInFlight.current)
+        return backgroundReloadInFlight.current;
+      const notice = `正在更新資料…`;
+      if (!background) v(notice);
+      const refresh = It(
+        background
+          ? {
+              quietIfUnchanged: true,
+              canApply: () => !isWorkspaceInteractionActive(),
+            }
+          : undefined,
+      )
+        .then((result) => {
+          if (background) {
+            if (!result.applied) scheduleSilentRetry();
+            return result.applied;
           }
-        : undefined,
-    )
-      .then((result) => {
-        if (background) {
-          if (!result.applied) scheduleSilentRetry();
-          return result.applied;
-        }
-        m((e) => e + 1);
-        v(``);
-        return true;
-      })
-      .catch((error) => {
-        if (background) return false;
-        if (silent) v((current) => (current === notice ? `` : current));
-        else v(String(error));
-        return false;
+          m((e) => e + 1);
+          v(``);
+          return true;
+        })
+        .catch((error) => {
+          if (background) return false;
+          if (silent) v((current) => (current === notice ? `` : current));
+          else v(String(error));
+          return false;
+        });
+      if (!background) return refresh;
+      const trackedRefresh = refresh.finally(() => {
+        if (backgroundReloadInFlight.current === trackedRefresh)
+          backgroundReloadInFlight.current = null;
       });
-    if (!background) return refresh;
-    const trackedRefresh = refresh.finally(() => {
-      if (backgroundReloadInFlight.current === trackedRefresh)
-        backgroundReloadInFlight.current = null;
-    });
-    backgroundReloadInFlight.current = trackedRefresh;
-    return trackedRefresh;
+      backgroundReloadInFlight.current = trackedRefresh;
+      return trackedRefresh;
     },
     [],
   );
