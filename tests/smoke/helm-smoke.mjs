@@ -87,6 +87,12 @@ async function open(width, opts = {}) {
   if (opts.theme) {
     await page.addInitScript((theme) => localStorage.setItem('helm.theme.v2', theme), opts.theme);
   }
+  if (opts.tourCache !== undefined) {
+    await page.addInitScript((value) => {
+      if (value === null) localStorage.removeItem('helm_tour_done_v1');
+      else localStorage.setItem('helm_tour_done_v1', JSON.stringify(value));
+    }, opts.tourCache);
+  }
   if (opts.spyLegacy) {
     await page.addInitScript(() => {
       window.__legacyTouched = [];
@@ -243,6 +249,14 @@ async function open(width, opts = {}) {
         const value = key === 'eq.nav-order-v2' ? opts.nav.cloudV2 : opts.nav.cloudV1;
         return route.fulfill({ json: value === undefined ? [] : [{ value }], headers: cors });
       }
+    }
+    if (Object.prototype.hasOwnProperty.call(opts, 'tourRecord') && route.request().method() === 'GET' && p.endsWith('/helm_ui_prefs') && url.searchParams.get('pref_key') === 'eq.onboarding_v1') {
+      if (opts.holdTourRead) {
+        opts.holdTourRead.count++;
+        if (opts.holdTourRead.count >= 2) opts.holdTourRead.started.resolve();
+        await opts.holdTourRead.release.promise;
+      }
+      return route.fulfill({ json: opts.tourRecord?.status ? [{ value: opts.tourRecord }] : [], headers: cors });
     }
     if (opts.tourDone && p.endsWith('/helm_ui_prefs') && url.searchParams.get('pref_key') === 'eq.onboarding_v1') {
       return route.fulfill({ json: [{ value: { status: 'done' } }], headers: cors });
@@ -2073,44 +2087,47 @@ for (const width of [1440, 390]) {
     } finally { await page.close(); }
   });
 }
-await test('stage108 航行日誌：文字尺寸、卡片版面與點擊區', async () => {
+await test('stage108 航行日誌：全部建議卡、搜尋、版面與點擊區', async () => {
   const user = 'ac5afcc7-f045-41a9-8827-eaf085a04c0d';
-  const workModels = [{
-    id: 'stage108-model-1', user_uuid: user, name: '跨部門需求彙整與流程確認',
+  const workModels = Array.from({ length: 8 }, (_, i) => ({
+    id: `stage108-model-${i + 1}`, user_uuid: user,
+    name: i === 0 ? '跨部門需求彙整與流程確認' : `跨部門流程確認 ${i + 1}`,
     description: '整理需求、流程與相關工作項目。', category: '一般工作',
-    default_duration_minutes: 60, is_active: true, sort_order: 1,
-  }];
+    default_duration_minutes: 60, is_active: true, sort_order: i + 1,
+  }));
   const workProfiles = [{ user_uuid: user, role_code: 'PROCUREMENT', default_task: '測試任務' }];
-  const knowledgeCandidates = [
-    { id: 'stage108-kb-1', user_uuid: user, title: '供應商詢比與交期確認', content: '比較規格、價格與預計交付日期。', default_duration: 1, confidence: 0.9, status: 'active', priority: 1, created_at: '2026-12-01T00:00:00Z' },
-    { id: 'stage108-kb-2', user_uuid: user, title: '知識庫資料整理與索引更新', content: '整理既有資料並確認索引。', default_duration: 1.5, confidence: 0.8, status: 'active', priority: 2, created_at: '2026-12-02T00:00:00Z' },
-    { id: 'stage108-kb-3', user_uuid: user, title: '處理文件與版本差異檢查', content: '確認文件內容與版本差異。', default_duration: 2, confidence: 0.7, status: 'active', priority: 3, created_at: '2026-12-03T00:00:00Z' },
-  ];
+  const knowledgeCandidates = Array.from({ length: 8 }, (_, i) => ({
+    id: `stage108-kb-${i + 1}`, user_uuid: user, title: `測試知識項目 ${i + 1}`,
+    content: '整理既有資料並確認索引。', default_duration: 1 + i / 2,
+    confidence: 0.9 - i / 100, status: 'active', priority: i + 1,
+    created_at: `2026-12-${String(i + 1).padStart(2, '0')}T00:00:00Z`,
+  }));
 
   for (const width of [390, 1440]) {
     const { page, errors } = await open(width, {
       date: '2026-12-25', hasTouch: width <= 820,
-      workModels, workProfiles, knowledgeCandidates,
+      workModels, workProfiles, knowledgeCandidates, tourDone: true,
     });
     try {
       await goVoyage(page);
       const pageRoot = page.locator('.hw-page');
       await pageRoot.locator('.hw-dayhead > div > small').waitFor();
-      const descriptions = page.locator('.hw-suggestion:visible .hw-suggestion-description summary');
+      assert.equal(await page.locator('.hw-suggestion-help').count(), 0, 'suggestion help section is removed');
+      assert.equal(await page.locator('.hw-suggestion-description').count(), 0, 'card description disclosures are removed');
+      assert.equal(await page.locator('.helm-more81, .helm-folded81').count(), 0, 'all suggestion cards render without a fold control');
       const visibleCards = page.locator('.hw-suggestion:visible');
       await visibleCards.first().waitFor();
-      assert.ok(await visibleCards.count() >= 3, 'mock suggestion cards render');
+      const allCardCount = await visibleCards.count();
+      assert.ok(allCardCount > 5, `${width}px shows more than five suggestion cards`);
 
       const holiday = page.locator('.hw-monthgrid button.hw-holiday').filter({ hasText: '行憲紀念日' });
       await holiday.waitFor({ state: 'attached' });
       const fontSizes = await Promise.all([
         pageRoot.locator('.hw-dayhead > div > small').evaluate((el) => parseFloat(getComputedStyle(el).fontSize)),
-        descriptions.evaluateAll((els) => els.map((el) => parseFloat(getComputedStyle(el).fontSize))),
         holiday.evaluate((el) => parseFloat(getComputedStyle(el).fontSize)),
       ]);
       assert.ok(fontSizes[0] >= 12, `我的工時 ${fontSizes[0]}px`);
-      assert.ok(fontSizes[1].length > 0 && fontSizes[1].every((size) => size >= 12), `說明 ${fontSizes[1]}px`);
-      assert.ok(fontSizes[2] >= 12, `行憲紀念日 ${fontSizes[2]}px`);
+      assert.ok(fontSizes[1] >= 12, `行憲紀念日 ${fontSizes[1]}px`);
 
       const titles = page.locator('.hw-suggestion:visible label > span > b');
       const titleWidths = await titles.evaluateAll((els) => els.map((el) => el.getBoundingClientRect().width));
@@ -2129,6 +2146,16 @@ await test('stage108 航行日誌：文字尺寸、卡片版面與點擊區', as
       }));
       const minimum = width <= 820 ? 44 : 32;
       assert.ok(buttonBoxes.length > 0 && buttonBoxes.every(([w, h]) => w >= minimum && h >= minimum), `${width}px suggestion buttons ${JSON.stringify(buttonBoxes)}`);
+      const search = page.locator('.hw-aside input[aria-label="搜尋工時建議卡"]');
+      await search.fill(await titles.first().innerText());
+      await page.waitForFunction((count) => {
+        const visible = [...document.querySelectorAll('.hw-suggestion')].filter((el) => getComputedStyle(el).display !== 'none' && el.getClientRects().length > 0).length;
+        return visible > 0 && visible < count;
+      }, allCardCount);
+      assert.ok(await visibleCards.count() > 0 && await visibleCards.count() < allCardCount, 'search narrows all suggestions');
+      await search.fill('');
+      await page.waitForFunction((count) => [...document.querySelectorAll('.hw-suggestion')].filter((el) => getComputedStyle(el).display !== 'none' && el.getClientRects().length > 0).length === count, allCardCount);
+      assert.equal(await visibleCards.count(), allCardCount, 'clearing search restores every suggestion');
       if (width <= 820) {
         const checkLabels = page.locator('.hw-suggestion:visible label:has(> input[type="checkbox"])');
         const labelBoxes = await checkLabels.evaluateAll((els) => els.map((el) => {
@@ -2221,27 +2248,99 @@ await test('stage108 航行設定：文字尺寸、點擊區與水平寬度', as
     } finally { await page.close(); }
   }
 });
-await test('新手教學重播的最後一步', async () => {
-  const { page } = await open(1440, { locale: 'zh-TW', tourDone: true });
+await test('stage139 雲端完成或略過紀錄覆蓋快取並隱藏按鈕', async () => {
+  for (const status of ['done', 'skipped']) {
+    const staleStatus = status === 'done' ? 'skipped' : 'done';
+    const { page } = await open(1440, {
+      locale: 'zh-TW', tourRecord: { status }, tourCache: { status: staleStatus },
+    });
+    try {
+      await page.waitForFunction((expected) => {
+        const record = JSON.parse(localStorage.getItem('helm_tour_done_v1') || 'null');
+        return record?.status === expected && !document.querySelector('.helm-tour-replay');
+      }, status);
+      assert.equal(await page.locator('.helm-tour-replay').count(), 0, `${status} record hides replay button`);
+      assert.equal(await page.locator('.helm-tour-tip').count(), 0, `${status} record does not start the tour`);
+    } finally { await page.close(); }
+
+    const fresh = await open(1440, { locale: 'zh-TW', tourRecord: { status }, tourCache: null });
+    try {
+      await fresh.page.waitForFunction((expected) => {
+        const record = JSON.parse(localStorage.getItem('helm_tour_done_v1') || 'null');
+        return record?.status === expected && !document.querySelector('.helm-tour-replay');
+      }, status);
+      assert.equal(await fresh.page.locator('.helm-tour-replay').count(), 0, `${status} cloud record removes the new button`);
+    } finally { await fresh.page.close(); }
+  }
+});
+
+await test('stage139 雲端無紀錄覆蓋快取並顯示按鈕', async () => {
+  const { page } = await open(1440, {
+    locale: 'zh-TW', tourRecord: null, tourCache: { status: 'done' },
+  });
   try {
-    await page.getByRole('button', { name: '? 教學', exact: true }).click();
+    const replay = page.getByRole('button', { name: '? 教學', exact: true });
+    await replay.waitFor();
+    await page.waitForFunction(() => localStorage.getItem('helm_tour_done_v1') === null);
+    assert.equal(await replay.isVisible(), true);
+  } finally { await page.close(); }
+});
+
+await test('stage139 延遲雲端讀取不覆蓋新教學紀錄或重啟教學', async () => {
+  const holdTourRead = {
+    count: 0,
+    started: Promise.withResolvers(),
+    release: Promise.withResolvers(),
+  };
+  const { page } = await open(1440, { locale: 'zh-TW', tourRecord: null, holdTourRead });
+  try {
+    await holdTourRead.started.promise;
+    const replay = page.getByRole('button', { name: '? 教學', exact: true });
+    await replay.waitFor();
+    await replay.click();
     const tip = page.locator('.helm-tour-tip');
-    const next = tip.getByRole('button', { name: '下一步', exact: true });
-    await next.click();
-    await next.click();
-    await page.locator('.header-create-button').click();
-    await tip.getByRole('heading', { name: '填標題，建立任務' }).waitFor();
-    await page.keyboard.press('Escape');
-    await tip.getByRole('heading', { name: '卡片詳情與「交給 Codex」' }).waitFor();
-    await page.locator('.task-card-open').click();
-    await next.click();
-    await page.locator('.detail-back-button').click();
-    await goVoyage(page);
-    await next.click();
-    await tip.getByRole('heading', { name: '教學完成，隨時可重看' }).waitFor();
-    const body = await tip.locator('p').textContent();
-    assert.equal(body, '「? 教學」按鈕在畫面下方：手機在左下角，電腦在右下角大副旁邊，任何時候想重看都可以點它。\n開始使用吧！');
-    assert.doesNotMatch(body, /AI 摘要|✨/);
+    await tip.getByRole('heading', { name: '歡迎來到 HELM 舵台' }).waitFor();
+    await tip.getByRole('button', { name: '跳過教學', exact: true }).click();
+    await page.waitForFunction(() => {
+      const record = JSON.parse(localStorage.getItem('helm_tour_done_v1') || 'null');
+      return record?.status === 'skipped' && !document.querySelector('.helm-tour-replay');
+    });
+
+    const isTourRead = (response) => response.request().method() === 'GET' && response.url().includes('pref_key=eq.onboarding_v1');
+    const pendingReads = Promise.all([page.waitForResponse(isTourRead), page.waitForResponse(isTourRead)]);
+    holdTourRead.release.resolve();
+    await pendingReads;
+    await page.waitForTimeout(1350);
+
+    const finalState = await page.evaluate(() => ({
+      record: JSON.parse(localStorage.getItem('helm_tour_done_v1') || 'null'),
+      replayCount: document.querySelectorAll('.helm-tour-replay').length,
+      tipCount: document.querySelectorAll('.helm-tour-tip').length,
+    }));
+    assert.equal(finalState.record?.status, 'skipped');
+    assert.equal(finalState.replayCount, 0, 'stale empty reads do not restore the button');
+    assert.equal(finalState.tipCount, 0, 'stale boot read does not start the tour');
+  } finally {
+    holdTourRead.release.resolve();
+    await page.close();
+  }
+});
+
+await test('stage139 新使用者自動開始教學且略過後隱藏按鈕', async () => {
+  const { page } = await open(1440, { locale: 'zh-TW', tourRecord: null });
+  try {
+    const replay = page.getByRole('button', { name: '? 教學', exact: true });
+    await replay.waitFor();
+    const tip = page.locator('.helm-tour-tip');
+    await tip.getByRole('heading', { name: '歡迎來到 HELM 舵台' }).waitFor();
+    assert.equal(await replay.isVisible(), true, 'new user sees the replay button');
+    const skip = tip.getByRole('button', { name: '跳過教學', exact: true });
+    await skip.waitFor();
+    await skip.click();
+    await page.waitForFunction(() => {
+      const record = JSON.parse(localStorage.getItem('helm_tour_done_v1') || 'null');
+      return record?.status === 'skipped' && !document.querySelector('.helm-tour-replay');
+    });
   } finally { await page.close(); }
 });
 

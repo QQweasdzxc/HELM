@@ -14513,7 +14513,9 @@ async function ht(e, t, n, __key) {
         throw Error(`新任務編號不符`);
       if (
         t.operation === `create` &&
-        t.expectedLabels?.some((id) => !(r.labels || []).some((l) => l.id === id))
+        t.expectedLabels?.some(
+          (id) => !(r.labels || []).some((l) => l.id === id),
+        )
       )
         throw Error(`所選標籤尚未確認，請確認上次儲存結果，勿重建任務`);
       lastError = null;
@@ -14995,12 +14997,11 @@ window.__hsb = function (n, b) {
     });
     c.close();
   } catch (e) {}
-};
-// RPCs use POST for reads too, so callers classify the operation separately.
+}; // RPCs use POST for reads too, so callers classify the operation separately.
 async function helmWriteRequest(isWrite, request, signal) {
   if (!isWrite) return request(signal);
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 20000);
+  const controller = new AbortController(),
+    timer = setTimeout(() => controller.abort(), 20000);
   try {
     return await request(
       signal ? AbortSignal.any([signal, controller.signal]) : controller.signal,
@@ -15016,39 +15017,40 @@ async function helmWriteRequest(isWrite, request, signal) {
 async function Pt(e, t) {
   if (!Tt) throw Error(`請先登入`);
   await Nt();
-  const isWrite =
+  return helmWriteRequest(
     e === `helm_provision_personal_workspace_v1` ||
-    (e === `helm_project_op_v1` && t.p_op !== `labels_all`) ||
-    (e === `helm_readme_chunk_op_v1` &&
-      [`chunk_put`, `chunk_finish`].includes(t.p_op)) ||
-    (e === `helm_readme_attachment_op_v1` && t.p_op === `att_put`);
-  return helmWriteRequest(isWrite, async (signal) => {
-    let n = Et,
-      r = await fetch(ce.url + `/rest/v1/rpc/` + e, {
-        method: `POST`,
-        headers: {
-          apikey: ce.anonKey,
-          Authorization: `Bearer ` + Tt,
-          "Content-Type": `application/json`,
-        },
-        body: JSON.stringify(t),
-        cache: `no-store`,
-        credentials: `omit`,
-        referrerPolicy: `no-referrer`,
-        signal,
-      });
-    if (n !== Et) throw Error(`登入已改變`);
-    if (!r.ok)
-      throw (
-        (r.status === 401 || r.status === 403) &&
-          (Mt(), window.dispatchEvent(new Event(`tf-auth-ended`))),
-        Error(`正式資料讀取未完成，未以示範資料替代`)
-      );
-    let i = await r.json();
-    if (n !== Et) throw Error(`登入已改變`);
-    window.__hsb && window.__hsb(e, t);
-    return i;
-  });
+      (e === `helm_project_op_v1` && t.p_op !== `labels_all`) ||
+      (e === `helm_readme_chunk_op_v1` &&
+        [`chunk_put`, `chunk_finish`].includes(t.p_op)) ||
+      (e === `helm_readme_attachment_op_v1` && t.p_op === `att_put`),
+    async (signal) => {
+      let n = Et,
+        r = await fetch(ce.url + `/rest/v1/rpc/` + e, {
+          method: `POST`,
+          headers: {
+            apikey: ce.anonKey,
+            Authorization: `Bearer ` + Tt,
+            "Content-Type": `application/json`,
+          },
+          body: JSON.stringify(t),
+          cache: `no-store`,
+          credentials: `omit`,
+          referrerPolicy: `no-referrer`,
+          signal,
+        });
+      if (n !== Et) throw Error(`登入已改變`);
+      if (!r.ok)
+        throw (
+          (r.status === 401 || r.status === 403) &&
+            (Mt(), window.dispatchEvent(new Event(`tf-auth-ended`))),
+          Error(`正式資料讀取未完成，未以示範資料替代`)
+        );
+      let i = await r.json();
+      if (n !== Et) throw Error(`登入已改變`);
+      window.__hsb && window.__hsb(e, t);
+      return i;
+    },
+  );
 }
 async function Ft(e) {
   (Mt(), (Tt = e));
@@ -15296,9 +15298,13 @@ async function Vt(e, t) {
                   assignee_changed: `assignee`,
                   project_changed: `projectId`,
                 }[t.action] ||
-                (String(t.action || ``).toLowerCase().includes(`title`) ||
+                (String(t.action || ``)
+                  .toLowerCase()
+                  .includes(`title`) ||
                 [`title`, `issue_title`].includes(
-                  String(r.field ?? r.field_name ?? r.property ?? ``).toLowerCase(),
+                  String(
+                    r.field ?? r.field_name ?? r.property ?? ``,
+                  ).toLowerCase(),
                 ) ||
                 (i && r.to === e.issue.title && r.from !== r.to)
                   ? `title`
@@ -16007,62 +16013,66 @@ var __helmOps = (() => {
     return async (n, c) => {
       if (!e.token()) throw Error("\u8ACB\u5148\u767B\u5165");
       await e.renew();
-      const isWrite =
+      return helmWriteRequest(
         n !== "helm_task_reads_v1" &&
-        !(n === "helm_project_op_v1" && c.p_op === "readme_get") &&
-        !(n === "helm_readme_attachment_op_v1" && c.p_op === "att_list");
-      return helmWriteRequest(isWrite, async (signal) => {
-        let l = e.gen(),
-          s;
-        try {
-          s = await fetch(e.url + "/rest/v1/rpc/" + n, {
-            method: "POST",
-            headers: {
-              apikey: e.anonKey,
-              Authorization: "Bearer " + e.token(),
-              "Content-Type": "application/json",
-            },
-            body: JSON.stringify(c),
-            cache: "no-store",
-            credentials: "omit",
-            referrerPolicy: "no-referrer",
-            signal,
-          });
-        } catch {
-          throw Object.assign(
-            Error("\u7DB2\u8DEF\u4E2D\u65B7\uFF0C\u7D50\u679C\u5F85\u78BA\u8A8D"),
-            { status: 0 },
-          );
-        }
-        if (l !== e.gen()) throw Error("\u767B\u5165\u5DF2\u6539\u8B8A");
-        if (!s.ok) {
-          let p = null;
+          !(n === "helm_project_op_v1" && c.p_op === "readme_get") &&
+          !(n === "helm_readme_attachment_op_v1" && c.p_op === "att_list"),
+        async (signal) => {
+          let l = e.gen(),
+            s;
           try {
-            p = await s.json();
-          } catch {}
-          throw (
-            (s.status === 401 || s.status === 403) && e.onAuthEnded(),
-            Object.assign(
+            s = await fetch(e.url + "/rest/v1/rpc/" + n, {
+              method: "POST",
+              headers: {
+                apikey: e.anonKey,
+                Authorization: "Bearer " + e.token(),
+                "Content-Type": "application/json",
+              },
+              body: JSON.stringify(c),
+              cache: "no-store",
+              credentials: "omit",
+              referrerPolicy: "no-referrer",
+              signal,
+            });
+          } catch {
+            throw Object.assign(
               Error(
-                (p && p.message) || "\u6B63\u5F0F\u64CD\u4F5C\u672A\u5B8C\u6210",
+                "\u7DB2\u8DEF\u4E2D\u65B7\uFF0C\u7D50\u679C\u5F85\u78BA\u8A8D",
               ),
-              { status: s.status, pgcode: p && p.code },
-            )
-          );
-        }
-        try {
-          var __r = await s.json();
-          window.__hsb && window.__hsb(n, c);
-          return __r;
-        } catch {
-          throw Object.assign(
-            Error(
-              "\u56DE\u61C9\u7121\u6CD5\u89E3\u6790\uFF0C\u7D50\u679C\u5F85\u78BA\u8A8D",
-            ),
-            { status: 0 },
-          );
-        }
-      });
+              { status: 0 },
+            );
+          }
+          if (l !== e.gen()) throw Error("\u767B\u5165\u5DF2\u6539\u8B8A");
+          if (!s.ok) {
+            let p = null;
+            try {
+              p = await s.json();
+            } catch {}
+            throw (
+              (s.status === 401 || s.status === 403) && e.onAuthEnded(),
+              Object.assign(
+                Error(
+                  (p && p.message) ||
+                    "\u6B63\u5F0F\u64CD\u4F5C\u672A\u5B8C\u6210",
+                ),
+                { status: s.status, pgcode: p && p.code },
+              )
+            );
+          }
+          try {
+            var __r = await s.json();
+            window.__hsb && window.__hsb(n, c);
+            return __r;
+          } catch {
+            throw Object.assign(
+              Error(
+                "\u56DE\u61C9\u7121\u6CD5\u89E3\u6790\uFF0C\u7D50\u679C\u5F85\u78BA\u8A8D",
+              ),
+              { status: 0 },
+            );
+          }
+        },
+      );
     };
   }
   var L = (e) =>
@@ -16096,7 +16106,6 @@ var __helmOps = (() => {
       let d = await e(n, _);
       return (localStorage.removeItem(v), d);
     } catch (d) {
-      // Keep the pending request ID and let the delete dialog handle an unknown result.
       if (c === "delete_archived" && d?.status === 0) throw d;
       throw d &&
         d.status &&
@@ -16292,30 +16301,23 @@ var __helmOps = (() => {
                   "move",
                 ].includes(pending?.op),
                 taskMissing = false;
-              if (
-                isTaskOperation &&
-                typeof issueId === "string" &&
-                issueId
-              ) {
+              if (isTaskOperation && typeof issueId === "string" && issueId) {
                 try {
-                  await e.reload();
-                  await l();
-                  taskMissing =
-                    c &&
-                    !y(issueId) &&
-                    !n.archived.some((task) => task.id === issueId);
+                  (await e.reload(),
+                    await l(),
+                    (taskMissing =
+                      c &&
+                      !y(issueId) &&
+                      !n.archived.some((task) => task.id === issueId)));
                 } catch {}
               }
               if (taskMissing) {
                 let removed = false;
                 try {
-                  localStorage.removeItem(v);
-                  removed = true;
+                  (localStorage.removeItem(v), (removed = true));
                 } catch {}
                 if (removed)
-                  throw Error(
-                    "原任務已不存在，已清除待確認標記，請重新操作",
-                  );
+                  throw Error("原任務已不存在，已清除待確認標記，請重新操作");
               }
               throw Error(
                 "\u524D\u6B21\u5F85\u78BA\u8A8D\u64CD\u4F5C\u4ECD\u672A\u78BA\u8A8D\uFF08\u5F85\u78BA\u8A8D\u7D00\u9304\u5DF2\u4FDD\u7559\uFF09\uFF0C\u4F60\u7684\u65B0\u64CD\u4F5C\u672A\u9001\u51FA",
@@ -16600,28 +16602,31 @@ async function tn(e, t = {}) {
   )
     throw Error(`未核准工時來源`);
   await Nt();
-  const isWrite = /^(POST|PATCH|DELETE)$/.test(t.method?.toUpperCase());
-  return helmWriteRequest(isWrite, async (signal) => {
-    let n = Et,
-      r = await fetch(ce.url + `/rest/v1/` + e, {
-        ...t,
-        headers: {
-          apikey: ce.anonKey,
-          Authorization: `Bearer ` + Tt,
-          "Content-Type": `application/json`,
-          ...t.headers,
-        },
-        credentials: `omit`,
-        cache: `no-store`,
-        referrerPolicy: `no-referrer`,
-        signal,
-      });
-    if (n !== Et) throw Error(`登入已改變`);
-    if (!r.ok) throw T(r.status, await r.json().catch(() => ({})));
-    let i = await r.json();
-    if (n !== Et) throw Error(`登入已改變`);
-    return i;
-  }, t.signal);
+  return helmWriteRequest(
+    /^(POST|PATCH|DELETE)$/.test(t.method?.toUpperCase()),
+    async (signal) => {
+      let n = Et,
+        r = await fetch(ce.url + `/rest/v1/` + e, {
+          ...t,
+          headers: {
+            apikey: ce.anonKey,
+            Authorization: `Bearer ` + Tt,
+            "Content-Type": `application/json`,
+            ...t.headers,
+          },
+          credentials: `omit`,
+          cache: `no-store`,
+          referrerPolicy: `no-referrer`,
+          signal,
+        });
+      if (n !== Et) throw Error(`登入已改變`);
+      if (!r.ok) throw T(r.status, await r.json().catch(() => ({})));
+      let i = await r.json();
+      if (n !== Et) throw Error(`登入已改變`);
+      return i;
+    },
+    t.signal,
+  );
 }
 async function nn(e, t) {
   if (
@@ -20142,14 +20147,6 @@ function ti({ onOpenTask: e }) {
                 }),
               ],
             }),
-            e.description &&
-              (0, K.jsxs)(`details`, {
-                className: `hw-suggestion-description`,
-                children: [
-                  (0, K.jsx)(`summary`, { children: `說明` }),
-                  (0, K.jsx)(`small`, { children: e.description }),
-                ],
-              }),
             (0, K.jsx)(`button`, {
               disabled: !!H || j,
               onClick: () => at(null, e, e.leave === !0),
@@ -20870,15 +20867,6 @@ function ti({ onOpenTask: e }) {
                     className: `hw-model-manager`,
                     onClick: () => Ee(!0),
                     children: `管理我的工作模型`,
-                  }),
-                  (0, K.jsxs)(`details`, {
-                    className: `hw-suggestion-help`,
-                    children: [
-                      (0, K.jsx)(`summary`, { children: `建議來源與加入說明` }),
-                      (0, K.jsx)(`p`, {
-                        children: `沿用原工作模型與實際歷史，不是示範資料。加入前確認時間與內容。`,
-                      }),
-                    ],
                   }),
                   (0, K.jsx)(`input`, {
                     "aria-label": `搜尋工時建議卡`,
@@ -22630,14 +22618,15 @@ async function __Rn(e, t) {
       body: JSON.stringify({ name: t }),
     })
   ).project;
-}
-// Route project title PATCH requests from the header settings through the app API.
+} // Route project title PATCH requests from the header settings through the app API.
 const helmFetch = window.fetch.bind(window);
 window.fetch = async function (input, init) {
   if (
     init?.method === "PATCH" &&
     typeof input === "string" &&
-    /^\/api\/projects\/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(input)
+    /^\/api\/projects\/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(
+      input,
+    )
   ) {
     try {
       return Response.json(await J(input, init));
@@ -30440,8 +30429,13 @@ function helmBoardStatusLabel(status, label) {
   if (status === `in_review` && (label === `In review` || label === `待驗收`))
     return helmBoardDisplayLabels["In review"];
   if (status === `done` && label === `Done`) return helmBoardDisplayLabels.Done;
-  if (status === `done` && label === `Completed`) return helmBoardDisplayLabels.Done;
-  if ((status === `canceled` || status === `cancelled`) && (label === `Canceled` || label === `Cancelled`)) return `已取消`;
+  if (status === `done` && label === `Completed`)
+    return helmBoardDisplayLabels.Done;
+  if (
+    (status === `canceled` || status === `cancelled`) &&
+    (label === `Canceled` || label === `Cancelled`)
+  )
+    return `已取消`;
   return label;
 }
 function Np(e, t) {
@@ -32793,9 +32787,7 @@ function sh({ settings: e, onChange: t, onReset: n }) {
               (0, K.jsxs)(`div`, {
                 className: `project-automation-switch`,
                 children: [
-                  (0, K.jsx)(`span`, {
-                    children: i(`建立時間`, `建立時間`),
-                  }),
+                  (0, K.jsx)(`span`, { children: i(`建立時間`, `建立時間`) }),
                   (0, K.jsx)(`button`, {
                     type: `button`,
                     className:
@@ -32992,7 +32984,8 @@ function sh({ settings: e, onChange: t, onReset: n }) {
                                           type: `button`,
                                           disabled: x(e).indexOf(t) === 0,
                                           "aria-label":
-                                            i(`上移 `, `上移 `) + helmBoardStatusLabel(t, Mp(r, t)),
+                                            i(`上移 `, `上移 `) +
+                                            helmBoardStatusLabel(t, Mp(r, t)),
                                           onClick: () => C(t, e, -1),
                                           children: `↑`,
                                         }),
@@ -33001,7 +32994,8 @@ function sh({ settings: e, onChange: t, onReset: n }) {
                                           disabled:
                                             x(e).indexOf(t) === x(e).length - 1,
                                           "aria-label":
-                                            i(`下移 `, `下移 `) + helmBoardStatusLabel(t, Mp(r, t)),
+                                            i(`下移 `, `下移 `) +
+                                            helmBoardStatusLabel(t, Mp(r, t)),
                                           onClick: () => C(t, e, 1),
                                           children: `↓`,
                                         }),
@@ -33517,11 +33511,7 @@ function Ch({ progressData: e, todayValue: t }) {
                         (0, K.jsxs)(`text`, {
                           x: `88`,
                           y: `58`,
-                          children: [
-                            r(`已完成`, `已完成`),
-                            ` `,
-                            l.completed,
-                          ],
+                          children: [r(`已完成`, `已完成`), ` `, l.completed],
                         }),
                         (0, K.jsxs)(`text`, {
                           className: `dashboard-progress-tooltip-delta`,
@@ -33859,10 +33849,7 @@ function wh({
               `Codex 正在整理當前專案的進展、風險和下一步重點…`,
             )
           : g || m?.error
-            ? p(
-                `Codex 暫時無法生成專案總結。`,
-                `Codex 暫時無法生成專案總結。`,
-              )
+            ? p(`Codex 暫時無法生成專案總結。`, `Codex 暫時無法生成專案總結。`)
             : p(
                 `Codex 正在整理當前專案的進展、風險和下一步重點…`,
                 `Codex 正在整理當前專案的進展、風險和下一步重點…`,
@@ -33893,9 +33880,7 @@ function wh({
             (0, K.jsxs)(`header`, {
               className: `dashboard-heading`,
               children: [
-                (0, K.jsx)(`h1`, {
-                  children: p(`專案完成度`, `專案完成度`),
-                }),
+                (0, K.jsx)(`h1`, { children: p(`專案完成度`, `專案完成度`) }),
                 (0, K.jsxs)(`div`, {
                   className: `dashboard-hero-value`,
                   children: [
@@ -33964,9 +33949,7 @@ function wh({
         }),
         (0, K.jsx)(`div`, {
           className: `dashboard-analysis-heading`,
-          children: (0, K.jsx)(`h2`, {
-            children: p(`專案分析`, `專案分析`),
-          }),
+          children: (0, K.jsx)(`h2`, { children: p(`專案分析`, `專案分析`) }),
         }),
         (0, K.jsxs)(`div`, {
           className: `dashboard-grid`,
@@ -34142,9 +34125,7 @@ function wh({
               children: [
                 (0, K.jsxs)(`header`, {
                   children: [
-                    (0, K.jsx)(`span`, {
-                      children: p(`角色貢獻`, `角色貢獻`),
-                    }),
+                    (0, K.jsx)(`span`, { children: p(`角色貢獻`, `角色貢獻`) }),
                     (0, K.jsx)(`b`, { children: T.length }),
                   ],
                 }),
@@ -34286,10 +34267,7 @@ function wh({
                       }),
                       (0, K.jsxs)(`div`, {
                         className: `dashboard-contribution-legend`,
-                        "aria-label": p(
-                          `貢獻強度圖例`,
-                          `貢獻強度圖例`,
-                        ),
+                        "aria-label": p(`貢獻強度圖例`, `貢獻強度圖例`),
                         children: [
                           (0, K.jsx)(`span`, { children: p(`少`, `少`) }),
                           [0, 1, 2, 3, 4].map((e) =>
@@ -34349,10 +34327,7 @@ function wh({
                       )
                     : (0, K.jsx)(`div`, {
                         className: `dashboard-empty`,
-                        children: p(
-                          `近期沒有到期任務`,
-                          `近期沒有到期任務`,
-                        ),
+                        children: p(`近期沒有到期任務`, `近期沒有到期任務`),
                       }),
                 }),
               ],
@@ -61300,10 +61275,7 @@ function oL({
             (0, K.jsx)(`div`, {
               className: `column-empty`,
               children: t
-                ? o(
-                    `當前篩選下無匹配任務`,
-                    `當前篩選下無匹配任務`,
-                  )
+                ? o(`當前篩選下無匹配任務`, `當前篩選下無匹配任務`)
                 : o(`目前沒有已封存任務`, `目前沒有已封存任務`),
             }),
         ],
@@ -61502,10 +61474,7 @@ function sL({
                     : (0, K.jsx)(q, { name: `panel` }),
                 (0, K.jsx)(`strong`, {
                   children: o
-                    ? M(
-                        `當前篩選下無匹配任務`,
-                        `當前篩選下無匹配任務`,
-                      )
+                    ? M(`當前篩選下無匹配任務`, `當前篩選下無匹配任務`)
                     : M(`暫無任務`, `暫無任務`),
                 }),
                 (0, K.jsx)(`span`, {
@@ -61516,7 +61485,10 @@ function sL({
                       )
                     : N
                       ? M(`目前沒有已封存任務`, `目前沒有已封存任務`)
-                      : M(`目前沒有「${displayName}」任務。`, `目前沒有「${displayName}」任務。`),
+                      : M(
+                          `目前沒有「${displayName}」任務。`,
+                          `目前沒有「${displayName}」任務。`,
+                        ),
                 }),
               ],
             }),
@@ -64794,7 +64766,10 @@ function BL({
                           }),
                           (0, K.jsx)(`span`, {
                             className: `task-property-trigger-label`,
-                            children: helmBoardStatusLabel(E.status, Mp(C, E.status)),
+                            children: helmBoardStatusLabel(
+                              E.status,
+                              Mp(C, E.status),
+                            ),
                           }),
                         ],
                       }),
@@ -65434,8 +65409,8 @@ function JL({
         {
           keepOpen: H,
           relations: { parentId: B, relatedIds: ae, subIssueIds: V },
-          amount,
-          amountKind,
+          amount: amount,
+          amountKind: amountKind,
         },
       ),
         H &&
@@ -66809,10 +66784,7 @@ function aR({
               "data-filter-level": `submenu`,
               value: r.content,
               onChange: (e) => i({ ...r, content: e.target.value }),
-              placeholder: c(
-                `輸入標題或描述關鍵字…`,
-                `輸入標題或描述關鍵字…`,
-              ),
+              placeholder: c(`輸入標題或描述關鍵字…`, `輸入標題或描述關鍵字…`),
             }),
           ],
         }),
@@ -67352,7 +67324,9 @@ var hR = [`day`, `week`, `month`],
   _R = (0, f.lazy)(() =>
     rb(
       () =>
-        import(`./1-GanttView-fix1.js?v=3`).then((e) => ({ default: e.GanttView })),
+        import(`./1-GanttView-fix1.js?v=3`).then((e) => ({
+          default: e.GanttView,
+        })),
       __vite__mapDeps([24, 25]),
       import.meta.url,
     ),
@@ -68191,10 +68165,7 @@ function JR() {
     dr = (0, f.useMemo)(
       () =>
         Object.fromEntries(
-          re.map((e) => [
-            e.id,
-            e.id === yR ? "未指定專案" : e.name,
-          ]),
+          re.map((e) => [e.id, e.id === yR ? "未指定專案" : e.name]),
         ),
       [re, u],
     ),
@@ -68209,10 +68180,7 @@ function JR() {
           (t.add(r.id),
           n.push({
             id: r.id,
-            name:
-              r.id === yR
-                ? "未指定專案"
-                : (e.get(r.id)?.name ?? r.name),
+            name: r.id === yR ? "未指定專案" : (e.get(r.id)?.name ?? r.name),
             issueCount: e.get(r.id)?.issueCount ?? 0,
             inCodex: !0,
             persisted: e.has(r.id),
@@ -69406,10 +69374,7 @@ function JR() {
             `${a.identifier} was created, but these follow-up writes failed: ${f.map((e) => e.en).join(`, `)}.`,
           ),
         ),
-      amountSaveFailed &&
-        U(
-          `任務已建立，金額未儲存，請到任務詳情頁補填。`,
-        ));
+      amountSaveFailed && U(`任務已建立，金額未儲存，請到任務詳情頁補填。`));
   }
   async function bi(e, t, n = null, r = !1) {
     if (yt) {
@@ -69698,7 +69663,12 @@ function JR() {
     } catch (e) {
       if (e?.status === 0) {
         Je(null);
-        U(u(`刪除沒有回應，這張卡可能已刪除，請重新確認`, `The delete request did not respond. This card may have been deleted. Please check again.`));
+        U(
+          u(
+            `刪除沒有回應，這張卡可能已刪除，請重新確認`,
+            `The delete request did not respond. This card may have been deleted. Please check again.`,
+          ),
+        );
         if (Mn) Ir(Mn, { quiet: !0, keepArchiveOnError: true });
         return;
       }
@@ -70170,14 +70140,8 @@ function JR() {
                         (0, K.jsx)(`button`, {
                           className: `detail-back-button`,
                           type: `button`,
-                          "aria-label": u(
-                            `返回任務看板`,
-                            `返回任務看板`,
-                          ),
-                          title: u(
-                            `返回任務看板 (Esc)`,
-                            `返回任務看板 (Esc)`,
-                          ),
+                          "aria-label": u(`返回任務看板`, `返回任務看板`),
+                          title: u(`返回任務看板 (Esc)`, `返回任務看板 (Esc)`),
                           onClick: Nr,
                           children: (0, K.jsx)(q, { name: `chevronLeft` }),
                         }),
@@ -70199,7 +70163,8 @@ function JR() {
                       (0, K.jsxs)(`div`, {
                         className: `header-project-switcher`,
                         "data-project-switcher": !0,
-                        "data-helm-local-project": !Yn && qn?.id === yR ? "" : void 0,
+                        "data-helm-local-project":
+                          !Yn && qn?.id === yR ? "" : void 0,
                         "data-helm-project-id": Yn ? void 0 : qn?.id,
                         children: [
                           (0, K.jsxs)(`button`, {
@@ -70255,10 +70220,7 @@ function JR() {
                                       type: `search`,
                                       value: At,
                                       onChange: (e) => jt(e.target.value),
-                                      placeholder: u(
-                                        `篩選專案…`,
-                                        `篩選專案…`,
-                                      ),
+                                      placeholder: u(`篩選專案…`, `篩選專案…`),
                                     }),
                                     At &&
                                       (0, K.jsx)(`button`, {
@@ -70422,10 +70384,7 @@ function JR() {
                                           size: 16,
                                         }),
                                         (0, K.jsx)(`span`, {
-                                          children: u(
-                                            `建立專案`,
-                                            `建立專案`,
-                                          ),
+                                          children: u(`建立專案`, `建立專案`),
                                         }),
                                       ],
                                     }),
@@ -70642,12 +70601,11 @@ function JR() {
                                             },
                                             children: [
                                               (0, K.jsx)(`span`, {
-                                                children:
-                                                  {
-                                                        day: `日`,
-                                                        week: `週`,
-                                                        month: `月`,
-                                                      }[e],
+                                                children: {
+                                                  day: `日`,
+                                                  week: `週`,
+                                                  month: `月`,
+                                                }[e],
                                               }),
                                               ke === e &&
                                                 (0, K.jsx)(q, {
@@ -70711,10 +70669,7 @@ function JR() {
                   (0, K.jsxs)(`div`, {
                     children: [
                       (0, K.jsx)(`strong`, {
-                        children: u(
-                          `任務面板需要處理`,
-                          `任務面板需要處理`,
-                        ),
+                        children: u(`任務面板需要處理`, `任務面板需要處理`),
                       }),
                       (0, K.jsx)(`p`, { children: me ?? fe?.message }),
                     ],
@@ -70776,10 +70731,7 @@ function JR() {
                     className: `page-empty`,
                     children: [
                       (0, K.jsx)(`h2`, {
-                        children: u(
-                          `當前專案還沒有任務`,
-                          `當前專案還沒有任務`,
-                        ),
+                        children: u(`當前專案還沒有任務`, `當前專案還沒有任務`),
                       }),
                       (0, K.jsx)(`p`, {
                         children: u(
@@ -71567,7 +71519,7 @@ function YR() {
         !e.data ||
           e.data.from === window.__hst ||
           (clearTimeout(tm), (tm = setTimeout(() => run(0), 700)));
-      };
+      }; // With stage72 active, only its revision check schedules timed or visibility refreshes.
       let vis = () => {
         document.visibilityState === "visible" &&
           (clearTimeout(tm), (tm = setTimeout(() => run(0), 700)));
