@@ -930,7 +930,7 @@ function projectDisplayConfig() {
   };
 }
 
-await test('stage137 未指定專案固定顯示且自訂名稱資料不讀寫', async () => {
+await test('stage138 有未指定任務時側欄與下拉都顯示且新增仍預設未指定專案', async () => {
   const taskCreate = { id: '13700000-0000-4000-8000-000000000001', createCalls: [] };
   const { page, errors } = await open(1440, {
     path: '/?project=local', issues: [localIssue], displayConfig: projectDisplayConfig(),
@@ -951,6 +951,9 @@ await test('stage137 未指定專案固定顯示且自訂名稱資料不讀寫',
     const localLink = row.locator('.helm-project-link');
     await localLink.getByText('未指定專案', { exact: true }).waitFor();
     await page.locator('.header-project-button .project-name').getByText('未指定專案', { exact: true }).waitFor();
+    await page.locator('.header-project-button').click();
+    await page.locator('.header-project-menu').getByRole('menuitemradio', { name: '未指定專案', exact: true }).waitFor();
+    await page.keyboard.press('Escape');
     assert.equal(await page.locator('.helm-local-settings').count(), 0);
     await localLink.click({ button: 'right' });
     assert.equal(await page.locator('#helm-local-rename-menu, #helm-local-settings-menu, #helm-local-rename-backdrop').count(), 0);
@@ -978,6 +981,32 @@ await test('stage137 未指定專案固定顯示且自訂名稱資料不讀寫',
     await page.goto(origin + '/?project=local');
     await page.locator('.header-project-button .project-name').getByText('未指定專案', { exact: true }).waitFor();
     assert.equal(new URL(page.url()).searchParams.get('project'), 'local');
+    assert.deepEqual(errors, []);
+  } finally { await page.close(); }
+});
+
+await test('stage138 側欄與原生切換專案共用未指定專案顯示條件', async () => {
+  const assignedIssue = {
+    id: 'stage138-assigned', number: 1, title: '其他專案任務', status: 'todo', priority: 'medium',
+    labels: [], revision: 1, project_id: firstProjectId, created_at: '2026-12-01T00:00:00Z',
+  };
+  const { page, errors } = await open(1440, {
+    path: '/?project=local', issues: [assignedIssue], displayConfig: projectDisplayConfig(),
+    skipInitialTaskWait: true, locale: 'zh-TW', tourDone: true,
+  });
+  try {
+    await page.locator('.helm-project-link').filter({ hasText: '測試專案' }).waitFor();
+    await page.locator('.header-project-button .project-name').getByText('未指定專案', { exact: true }).waitFor();
+    assert.equal(await page.locator('.helm-project-link').filter({ hasText: '未指定專案' }).count(), 0);
+    assert.ok(await page.locator('.board-column').count() > 0);
+    assert.equal(await page.locator('.task-card-open').count(), 0);
+
+    await page.locator('.header-project-button').click();
+    const switcherMenu = page.locator('.header-project-menu');
+    await switcherMenu.waitFor();
+    assert.equal(await switcherMenu.getByRole('menuitemradio', { name: '未指定專案', exact: true }).count(), 0);
+    assert.equal(new URL(page.url()).searchParams.get('project'), 'local');
+    await page.keyboard.press('Escape');
     assert.deepEqual(errors, []);
   } finally { await page.close(); }
 });
