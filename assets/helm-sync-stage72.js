@@ -1,14 +1,11 @@
 /* HELM stage72 v2: 靜默背景同步（2026-12-03 本人反映：同步太頻繁、會刷屏）。
    作法：背景定期用 RPC 拉一次任務清單並讀取既有顯示設定，計算任務修訂號與專案指紋，沒變 → 完全不做任何事；
-   有變 → 呼叫 App 與手動重讀共用的函式，期間隱藏「正在更新正式資料…」
-   提示條並保留捲動位置。打字中 / 對話框或選單開著 / 拖曳中 → 延後；分頁隱藏 → 暫停。
+   有變 → 呼叫 App 與手動重讀共用的背景函式，不顯示提示並保留捲動位置。打字中 / 對話框或選單開著 / 拖曳中 → 延後；分頁隱藏 → 暫停。
    間隔調整：改下面 INTERVAL_MIN（分鐘）即可；或在主控台執行
    localStorage.setItem('helm_sync_interval_min','5') 後重新整理，免改程式。
-   另：搶先設 window.__helmPoll 防止主 bundle 內藏的舊 45 秒迴圈重複啟動。
    */
 (function () {
   if (window.__helmSync72) return; window.__helmSync72 = 4;
-  window.__helmPoll = 1; /* 封掉 bundle 內藏 45 秒舊迴圈（其啟動前檢查此旗標） */
 
   var INTERVAL_MIN = 3; /* ← 輪詢間隔（分鐘），只改這一行 */
   try {
@@ -114,7 +111,7 @@
     }
     stat.lastResult = 'refreshing';
     return Promise.resolve().then(function () {
-      return reload({ silent: true });
+      return reload({ silent: true, background: true });
     }).then(function (success) {
       if (!success) return fail();
       sig = nextSig;
