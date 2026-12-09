@@ -1,6 +1,5 @@
-/* HELM TRON skin (stage48a = 46d + calm refresh + project file list (no 45s auto-reload) + cyan project-docs box). Visual only: forces the dark TRQN look for everyone. */
+/* HELM TRON skin (stage48a = 46d + calm refresh + project file list + cyan project-docs box). Visual only: forces the dark TRQN look for everyone. */
 (function () {
-  window.__helmPoll = 1; /* blocks the built-in 45s auto-reload; cross-tab sync (BroadcastChannel) and manual reload stay */
   if (window.__helmTron) return; window.__helmTron = 1;
   try {
     var mm = window.matchMedia.bind(window);
