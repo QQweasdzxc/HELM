@@ -113,6 +113,19 @@ async function open(width, opts = {}) {
       }
     }, opts.preserveLocalProjectName);
   }
+  if (opts.suggestionDecisions) {
+    await page.addInitScript(({ key, record }) => {
+      localStorage.setItem(key, JSON.stringify(record));
+      window.suggestionDecisionTouches = [];
+      for (const method of ['setItem', 'removeItem']) {
+        const original = Storage.prototype[method];
+        Storage.prototype[method] = function (name, ...args) {
+          if (this === localStorage && name === key) window.suggestionDecisionTouches.push(method);
+          return original.call(this, name, ...args);
+        };
+      }
+    }, opts.suggestionDecisions);
+  }
   if (!opts.loggedOut) {
     await page.addInitScript((user) => {
       const sub = sessionStorage.getItem('mockAuthUser') ?? user;
@@ -2197,14 +2210,31 @@ await test('stage108 航行日誌：全部建議卡、搜尋、版面與點擊�
   }));
 
   for (const width of [390, 1440]) {
+    const suggestionDecisionKey = 'zhuge_work_memory_ai_suggestion_decisions_v1:' + user;
+    const ignoredSuggestionRecord = {
+      ['candidate:測試知識項目8']: { decision: 'ignored', detail: { title: '測試知識項目 8' }, at: '2026-12-09T00:00:00.000Z' },
+    };
     const { page, errors } = await open(width, {
       date: '2026-12-25', hasTouch: width <= 820,
       workModels, workProfiles, knowledgeCandidates, tourDone: true,
+      suggestionDecisions: { key: suggestionDecisionKey, record: ignoredSuggestionRecord },
     });
     try {
       await goVoyage(page);
       const pageRoot = page.locator('.hw-page');
       await pageRoot.locator('.hw-dayhead > div > small').waitFor();
+      assert.equal(await page.locator('.hw-suggestion[data-kb-id="knowledge:stage108-kb-8"]').count(), 0, 'existing ignored decisions still hide their matching suggestion');
+      assert.equal(await page.locator('.hw-suggestion button[aria-label^="採用 "], .hw-suggestion button[aria-label^="忽略 "]').count(), 0, 'knowledge cards no longer offer adopt or ignore buttons');
+      const knowledgeCard = page.locator('.hw-suggestion[data-kb-id]:visible').first();
+      const knowledgeName = await knowledgeCard.locator('b').innerText();
+      await knowledgeCard.getByRole('button', { name: `加入 ${knowledgeName}` }).click();
+      const worklogDialog = page.locator('dialog.hw-dialog[open]').last();
+      await worklogDialog.waitFor();
+      assert.equal(await worklogDialog.getByLabel('工作名稱').inputValue(), knowledgeName, 'the plus button still opens the existing add flow with the suggestion filled in');
+      assert.equal(await worklogDialog.getByLabel('時數').inputValue(), '1');
+      await worklogDialog.getByRole('button', { name: '關閉' }).click();
+      assert.deepEqual(await page.evaluate(() => window.suggestionDecisionTouches), [], 'viewing and adding a suggestion leave old local decisions untouched');
+      assert.equal(await page.evaluate((key) => localStorage.getItem(key), suggestionDecisionKey), JSON.stringify(ignoredSuggestionRecord), 'the existing ignored decision remains stored unchanged');
       assert.equal(await page.locator('.hw-suggestion-help').count(), 0, 'suggestion help section is removed');
       assert.equal(await page.locator('.hw-suggestion-description').count(), 0, 'card description disclosures are removed');
       assert.equal(await page.locator('.helm-more81, .helm-folded81').count(), 0, 'all suggestion cards render without a fold control');

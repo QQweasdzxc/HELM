@@ -17967,16 +17967,6 @@ function fr(e, t) {
   return n;
 }
 var pr = (e) => `candidate:` + sr.normalize(e);
-function mr(e, t, n, r, i = {}) {
-  if (!t || !n || ![`ignored`, `adopted`, `merged`, `renamed`].includes(r))
-    throw Error(`學習決策不符`);
-  let a = fr(e, t);
-  return (
-    (a[n] = { decision: r, detail: i, at: new Date().toISOString() }),
-    e.setItem(ur(t), JSON.stringify(a)),
-    a
-  );
-}
 function hr(e, t) {
   if (!t) return {};
   let n = JSON.parse(e.getItem(dr(t)) || `{}`);
@@ -20088,17 +20078,15 @@ function ti({ onOpenTask: e }) {
     Nt = new Date(v + `-01T12:00:00Z`).getUTCDay(),
     Pt = Gr(b),
     Ft = E?.history || [];
-  function It(e = null) {
+  function It() {
     (Ee(!1),
       Ie({
         id: crypto.randomUUID(),
-        name: e?.name || ``,
-        description: e?.description || ``,
+        name: ``,
+        description: ``,
         category: `一般工作`,
-        minutes: Math.round((e?.hours ?? 1) * 60),
-        knowledgeIds: e?.knowledgeIds || [],
-        originalTitles: e?.originalTitles || [],
-        candidateName: e?.name || ``,
+        minutes: 60,
+        knowledgeIds: [],
         allowSimilar: !1,
       }),
       k(``));
@@ -20135,20 +20123,6 @@ function ti({ onOpenTask: e }) {
           await Ke.commit(e),
           st());
       }),
-        Fe.candidateName &&
-          we(
-            (() => {
-              let kbAcc;
-              for (let kbT of new Set([
-                Fe.candidateName,
-                ...(Fe.originalTitles || []),
-              ]))
-                kbAcc = mr(localStorage, G, pr(kbT), `adopted`, {
-                  name: e.name,
-                });
-              return kbAcc;
-            })(),
-          ),
         Ie(null),
         P(`已新增我的工作模型，尚未建立任何工時。`),
         await Ye());
@@ -20156,16 +20130,6 @@ function ti({ onOpenTask: e }) {
       (e.noCommit && st(), k(String(e.message)));
     } finally {
       M(!1);
-    }
-  }
-  function Rt(e) {
-    try {
-      let kbAcc;
-      for (let kbT of new Set([e.name, ...(e.originalTitles || [])]))
-        kbAcc = mr(localStorage, G, pr(kbT), `ignored`, { title: kbT });
-      (we(kbAcc), P(`已保留這項忽略決策，不再建議相同知識工作。`));
-    } catch (e) {
-      k(String(e.message));
     }
   }
   let zt = (e) =>
@@ -20295,24 +20259,6 @@ function ti({ onOpenTask: e }) {
                       ],
                     }),
                   })),
-            e.origin === `知識庫` &&
-              (0, K.jsxs)(`div`, {
-                className: `hw-kb-secondary`,
-                children: [
-                  (0, K.jsx)(`button`, {
-                    disabled: j || !!H,
-                    onClick: () => It(e),
-                    "aria-label": `採用 ` + e.name,
-                    children: `採用`,
-                  }),
-                  (0, K.jsx)(`button`, {
-                    disabled: j || !!H,
-                    onClick: () => Rt(e),
-                    "aria-label": `忽略 ` + e.name,
-                    children: `忽略`,
-                  }),
-                ],
-              }),
           ],
         },
         e.id,
@@ -21181,31 +21127,8 @@ function ti({ onOpenTask: e }) {
                     (0, K.jsx)(`button`, {
                       disabled: j || !!H,
                       onClick: () => {
-                        let e = Br(Fe.name, E.models).model;
-                        try {
-                          (Fe.candidateName &&
-                            we(
-                              (() => {
-                                let kbAcc;
-                                for (let kbT of new Set([
-                                  Fe.candidateName,
-                                  ...(Fe.originalTitles || []),
-                                ]))
-                                  kbAcc = mr(
-                                    localStorage,
-                                    G,
-                                    pr(kbT),
-                                    `adopted`,
-                                    { name: e.name },
-                                  );
-                                return kbAcc;
-                              })(),
-                            ),
-                            Ie(null),
-                            P(`保留既有模型，沒有新增或修改雲端資料。`));
-                        } catch (e) {
-                          k(String(e));
-                        }
+                        Ie(null);
+                        P(`保留既有模型，沒有新增或修改雲端資料。`);
                       },
                       children: `使用既有模型，不修改`,
                     }),
