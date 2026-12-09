@@ -133,19 +133,29 @@ if(document.body)start();else document.addEventListener('DOMContentLoaded',start
    Completion (done or skipped) is recorded per user in public.helm_ui_prefs
    (pref_key "onboarding_v1", same write-on-change pattern as stage64 nav-order),
    with localStorage "helm_tour_done_v1" as a fast cache. Auto-starts once on load
-   when neither store has a record. The "? 教學" button at the bottom left on
-   mobile and next to 大副 at the bottom right on desktop replays it any time.
+   when neither store has a record. Cloud onboarding state controls replay-button
+   visibility, with the local record used as a cache until the cloud read returns.
    No timers beyond the lightweight tour observer; no polling of the network.
    Cloud failures fall back to local only. */
 (function () {
   if (window.__helmTour) return; window.__helmTour = 1;
   var LKEY = 'helm_tour_done_v1', PKEY = 'onboarding_v1';
+  /* Ignore in-flight cloud reads after the local record changes. */
+  var replayCloudRequested = false, replayCloudPending = false, localRecordRevision = 0;
   var SUPA = 'https://lenpbbhwxyyfwgvjcozf.supabase.co';
   var ANON = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImxlbnBiYmh3eHl5Zndndmpjb3pmIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODAyOTM1ODksImV4cCI6MjA5NTg2OTU4OX0.TAFfLoMC8Tqr4r7nlAtsOke3YcjBIBmr5fN1a6iwSFQ';
 
   /* ---------- record (local cache + cloud) ---------- */
   function localGet() { try { return JSON.parse(localStorage.getItem(LKEY) || 'null'); } catch (e) { return null; } }
-  function localSet(o) { try { localStorage.setItem(LKEY, JSON.stringify(o)); } catch (e) {} }
+  function localSet(o) {
+    try { localStorage.setItem(LKEY, JSON.stringify(o)); } catch (e) {}
+    localRecordRevision++;
+  }
+  function localClear() {
+    var hadRecord = !!localGet();
+    try { localStorage.removeItem(LKEY); } catch (e) {}
+    if (hadRecord) localRecordRevision++;
+  }
   function sess() {
     try {
       var s = JSON.parse(localStorage.getItem('zhuge_ai_os_google_auth_session_v1') || 'null');
@@ -156,11 +166,17 @@ if(document.body)start();else document.addEventListener('DOMContentLoaded',start
     } catch (e) { return null; }
   }
   function cloudPull(cb) {
-    var s = sess(); if (!s || !window.fetch) { cb(null); return; }
+    var s = sess(), called = false, requestRevision = localRecordRevision;
+    function done(v, resolved) { if (called) return; called = true; cb(v, resolved, requestRevision); }
+    if (!s || !window.fetch) { done(null, false); return; }
     fetch(SUPA + '/rest/v1/helm_ui_prefs?pref_key=eq.' + PKEY + '&select=value', { headers: { apikey: ANON, Authorization: 'Bearer ' + s.t } })
-      .then(function (r) { return r.ok ? r.json() : null; })
-      .then(function (j) { cb(j && j[0] && j[0].value && typeof j[0].value === 'object' ? j[0].value : null); })
-      .catch(function () { cb(null); });
+      .then(function (r) {
+        if (!r.ok) { done(null, false); return null; }
+        return r.json().then(function (j) {
+          done(j && j[0] && j[0].value && typeof j[0].value === 'object' ? j[0].value : null, true);
+        });
+      })
+      .catch(function () { done(null, false); });
   }
   function cloudPush(rec) {
     var s = sess(); if (!s || !window.fetch) return;
@@ -172,10 +188,11 @@ if(document.body)start();else document.addEventListener('DOMContentLoaded',start
   }
   function record(status) {
     var cur = localGet();
-    if (cur && cur.status === status) return; /* write-on-change */
+    if (cur && cur.status === status) { removeReplay(); return; } /* write-on-change */
     var rec = { status: status, ts: new Date().toISOString(), v: 1 };
     localSet(rec);
     cloudPush(rec);
+    removeReplay();
   }
 
   /* ---------- DOM anchors ---------- */
@@ -325,7 +342,11 @@ if(document.body)start();else document.addEventListener('DOMContentLoaded',start
   }
 
   /* ---------- replay button ---------- */
-  function addReplay() {
+  function removeReplay() {
+    var b = document.querySelector('.helm-tour-replay');
+    if (b && b.parentNode) b.parentNode.removeChild(b);
+  }
+  function ensureReplay() {
     if (document.querySelector('.helm-tour-replay')) return true;
     var ai = document.getElementById('helm-ai-summary-btn');
     if (!ai || !ai.parentElement || !ai.getClientRects().length) return false;
@@ -336,6 +357,27 @@ if(document.body)start();else document.addEventListener('DOMContentLoaded',start
     b.onclick = function () { start(); };
     ai.parentElement.insertBefore(b, ai);
     return true;
+  }
+  function checkReplayCloud() {
+    if (replayCloudRequested) return;
+    replayCloudRequested = true;
+    replayCloudPending = true;
+    cloudPull(function (v, resolved, requestRevision) {
+      replayCloudPending = false;
+      if (requestRevision !== localRecordRevision) return;
+      if (!resolved) return;
+      if (v && v.status) { localSet(v); removeReplay(); return; }
+      localClear();
+      ensureReplay();
+    });
+  }
+  function addReplay() {
+    var rec = localGet();
+    if (rec && rec.status) removeReplay();
+    else if (!ensureReplay()) { checkReplayCloud(); return false; }
+    checkReplayCloud();
+    if (rec && rec.status) return !replayCloudPending;
+    return !!document.querySelector('.helm-tour-replay');
   }
 
   /* ---------- boot ---------- */
@@ -350,8 +392,9 @@ if(document.body)start();else document.addEventListener('DOMContentLoaded',start
       if (!ready || started) return;
       started = true;
       if (localGet()) return; /* done or skipped before: no auto-show */
-      cloudPull(function (v) {
-        if (v && v.status) { localSet(v); return; }
+      cloudPull(function (v, resolved, requestRevision) {
+        if (requestRevision !== localRecordRevision) return;
+        if (v && v.status) { localSet(v); removeReplay(); return; }
         setTimeout(function () { if (!localGet()) start(); }, 1200);
       });
     }, 500);
@@ -609,10 +652,7 @@ if(document.body)start();else document.addEventListener('DOMContentLoaded',start
     + '.helm-paused81::after{content:"暫停中";position:absolute;top:-7px;right:-7px;background:#5a6b76;color:#eef4f8;font-size:10px;line-height:1;padding:2px 5px;border-radius:999px;pointer-events:none;box-shadow:0 1px 4px rgba(0,0,0,.4);}'
     /* 13 頭像上色 */
     + '.helm-ava81{display:inline-flex;align-items:center;justify-content:center;font-weight:600;color:#0a1c26;border-radius:50%;}'
-    /* 12 建議卡收摺 */
-    + '.helm-folded81{display:none !important;}'
     + '.column-empty.helm-nomatch81::after{content:none !important;}'
-    + '.helm-more81{margin:6px 0;background:none;border:1px dashed rgba(127,163,178,.5);color:#9fb6c3;border-radius:8px;padding:5px 12px;font-size:12.5px;cursor:pointer;}'
     + '.helm-toast81{position:fixed;left:50%;bottom:64px;transform:translateX(-50%);z-index:100000;background:#0a3547;color:#e8fbff;border:1px solid #1a5a72;border-radius:10px;padding:8px 16px;font-size:13px;box-shadow:0 6px 24px rgba(0,0,0,.4);max-width:90vw;}';
   var st = document.createElement('style'); st.id = 'helm-uiux81-css'; st.textContent = css; (document.head || document.documentElement).appendChild(st);
 
@@ -813,30 +853,6 @@ if(document.body)start();else document.addEventListener('DOMContentLoaded',start
     });
   }
 
-  /* ---- 12 工時建議卡只顯示前 5 張 ---- */
-  function foldSuggestions() {
-    var sec = $('.hw-desktop-suggestions');
-    var old = $('.helm-more81');
-    if (!sec) { if (old) old.remove(); return; }
-    var arts = $$('article.hw-suggestion', sec);
-    if (arts.length <= 5) { if (old) old.remove(); return; }
-    var q = $('.hw-aside input[type=search], .hw-aside input[type=text], .hw-aside input:not([type])');
-    var searching = !!(q && (q.value || '').trim());
-    var show = !!sec.__open81 || searching;
-    arts.forEach(function (c, i) {
-      var want = i >= 5 && !show;
-      if (c.classList.contains('helm-folded81') !== want) c.classList.toggle('helm-folded81', want);
-    });
-    var btn = old;
-    if (!btn) {
-      btn = document.createElement('button'); btn.type = 'button'; btn.className = 'helm-more81';
-      btn.addEventListener('click', function () { sec.__open81 = !sec.__open81; foldSuggestions(); });
-    }
-    if (btn.parentElement !== sec) sec.appendChild(btn);
-    btn.style.display = searching ? 'none' : '';
-    btn.textContent = sec.__open81 ? '只顯示前 5 張' : '顯示全部 ' + arts.length + ' 張工時建議卡';
-  }
-
   var t = 0;
   var ACT_FIELD = { status: '狀態', priority: '優先順序', project: '專案', assignee: '負責人', title: '標題', labels: '標籤', label: '標籤', description: '描述', parent: '上層任務' };
   /* 活動句框中文化：句子被拆成「 changed X from 」「值」「 to 」「值」多個文字節點，逐節點處理 */
@@ -851,7 +867,7 @@ if(document.body)start();else document.addEventListener('DOMContentLoaded',start
       });
     });
   }
-  function tick81() { fixText(); actFrame(); skelPass(); mergeSubtask(); sortBtn(); searchBar(); emptyDedup(); sidebarGuard(); blockedToast(); pausedBadges(); avatars(); foldSuggestions(); if (sbState.bar) sbRefresh(); }
+  function tick81() { fixText(); actFrame(); skelPass(); mergeSubtask(); sortBtn(); searchBar(); emptyDedup(); sidebarGuard(); blockedToast(); pausedBadges(); avatars(); if (sbState.bar) sbRefresh(); }
   var mo = new MutationObserver(function () { clearTimeout(t); t = setTimeout(tick81, 300); });
   function start() { mo.observe(document.body, { childList: true, subtree: true }); tick81(); }
   if (document.body) start(); else document.addEventListener('DOMContentLoaded', start);
