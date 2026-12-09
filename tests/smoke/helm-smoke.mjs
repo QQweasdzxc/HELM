@@ -42,6 +42,27 @@ async function open(width, opts = {}) {
       if (message.type() === 'error') errors.push(message.text());
     });
   }
+  if (opts.preserveLocalProjectName) {
+    await page.addInitScript(({ key, value }) => {
+      const seededKey = 'smoke.local-project-name-seeded';
+      if (!sessionStorage.getItem(seededKey)) {
+        localStorage.setItem(key, value);
+        sessionStorage.setItem(seededKey, '1');
+      }
+      const rawGet = Storage.prototype.getItem;
+      window.__localProjectNameTouches = [];
+      window.__readLocalProjectNameRaw = (name) => rawGet.call(localStorage, name);
+      for (const method of ['getItem', 'setItem', 'removeItem']) {
+        const original = Storage.prototype[method];
+        Storage.prototype[method] = function (name, ...args) {
+          if (this === localStorage && name.startsWith('helm.local-project-name:')) {
+            window.__localProjectNameTouches.push({ method, name });
+          }
+          return original.call(this, name, ...args);
+        };
+      }
+    }, opts.preserveLocalProjectName);
+  }
   if (!opts.loggedOut) {
     await page.addInitScript((user) => {
       const sub = sessionStorage.getItem('mockAuthUser') ?? user;
@@ -88,37 +109,26 @@ async function open(width, opts = {}) {
   await page.route('**/*', async (route) => {
     const url = new URL(route.request().url());
     if (url.origin === origin) {
-      if (opts.projectRename && !['GET', 'HEAD'].includes(route.request().method())) {
-        opts.projectRename.writes.push({ unexpected: url.pathname });
-        return route.fulfill({ status: 405 });
-      }
       return route.continue();
     }
     if (!url.hostname.endsWith('.supabase.co')) return route.abort();
     const p = url.pathname;
     let json = [];
-    if (opts.projectRename && ['POST', 'PATCH', 'PUT', 'DELETE'].includes(route.request().method())) {
+    if (opts.pendingOps && p.endsWith('/rpc/helm_task_op_v1')) {
       const body = route.request().postDataJSON();
-      const rpc = p.split('/').at(-1);
-      if (rpc === 'helm_project_op_v1' && body?.p_op === 'project_rename') {
-        opts.projectRename.writes.push({ rpc, ...body.p_body });
-        if (opts.projectRename.fail) return route.fulfill({ status: 422, json: {}, headers: cors });
-        const project = opts.displayConfig.projects.find(({ id }) => id === body.p_body.project_id);
-        project.title = body.p_body.title;
+      opts.pendingOps.calls.push(body);
+      if (opts.pendingOps.failReadAfterReplay) opts.pendingOps.readFails = true;
+      return route.fulfill({ status: opts.pendingOps.status ?? 500, json: {}, headers: cors });
+    }
+    if (opts.pendingOps?.readFails && p.endsWith('/rpc/helm_task_reads_v1')) {
+      return route.fulfill({ status: 500, json: {}, headers: cors });
+    }
+    if (opts.projectOps && p.endsWith('/rpc/helm_project_op_v1')) {
+      const body = route.request().postDataJSON();
+      if (body?.p_op === 'project_delete') {
+        opts.projectOps.deletes.push(body.p_body);
+        opts.displayConfig.projects = opts.displayConfig.projects.filter(({ id }) => id !== body.p_body.project_id);
         return route.fulfill({ json: {}, headers: cors });
-      }
-      // The app uses POST for reads and also calls its existing workspace setup at sign-in.
-      const reads = [
-        'resolve_app_access', 'resolve_creator_capability', 'list_app_user_nicknames',
-        'helm_owner_media_read_20261127_v1', 'ownboard_owner_display_config_20261126_v1',
-        'helm_task_reads_v1', 'helm_issue_amounts_v1', 'helm_provision_personal_workspace_v1',
-        'ownboard_owner_issue_read_20261126_v1', 'ownboard_owner_calendar_read_v1',
-      ];
-      const isRead = reads.includes(rpc) ||
-        (rpc === 'helm_project_op_v1' && body?.p_op === 'labels_all') ||
-        (rpc === 'gas-vendor-bridge' && body?.action === 'read');
-      if (!isRead) {
-        opts.projectRename.writes.push({ unexpected: p, op: body?.p_op });
       }
     }
     if (opts.archived && p.endsWith('/rpc/helm_task_reads_v1')) {
@@ -223,22 +233,6 @@ async function open(width, opts = {}) {
         }
       }
     }
-    if (opts.localName && p.endsWith('/helm_ui_prefs')) {
-      const request = route.request();
-      if (request.method() === 'POST') {
-        const body = request.postDataJSON();
-        opts.localName.writes.push({ body, headers: request.headers() });
-        if (opts.localName.fail) return route.fulfill({ status: 500, headers: cors });
-        opts.localName.names.set(body.user_id, body.value.name);
-        return route.fulfill({ status: 201, headers: cors });
-      }
-      if (request.method() === 'GET' && url.searchParams.get('pref_key') === 'eq.local-project-name') {
-        const user = url.searchParams.get('user_id').slice(3);
-        opts.localName.reads.push(user);
-        const name = opts.localName.names.get(user);
-        return route.fulfill({ json: name === undefined ? [] : [{ value: { name } }], headers: cors });
-      }
-    }
     if (opts.nav && p.endsWith('/helm_ui_prefs')) {
       const request = route.request(), key = url.searchParams.get('pref_key');
       if (request.method() === 'POST') {
@@ -278,7 +272,7 @@ async function open(width, opts = {}) {
     }
     if (p.includes('/auth/v1/user')) {
       const jwt = route.request().headers().authorization?.split('.')[1];
-      const id = (opts.nav || opts.localName) && jwt ? JSON.parse(Buffer.from(jwt, 'base64url').toString()).sub : mockUser;
+      const id = opts.nav && jwt ? JSON.parse(Buffer.from(jwt, 'base64url').toString()).sub : mockUser;
       json = { id, email: 'tester@example.com', user_metadata: {} };
     }
     else if (opts.syncIssues && p.endsWith('/rpc/ownboard_owner_issue_read_20261126_v1')) json = { issues: opts.syncIssues };
@@ -911,10 +905,6 @@ const localIssue = {
   labels: [], revision: 1, project_id: null, created_at: '2026-12-01T00:00:00Z',
 };
 
-function localNameMock() {
-  return { reads: [], writes: [], names: new Map() };
-}
-
 async function localSidebarRow(page) {
   const toggle = page.locator('button.tf-nav-toggle');
   if (await toggle.getAttribute('aria-expanded') !== 'true') await toggle.click();
@@ -924,146 +914,6 @@ async function localSidebarRow(page) {
   await row.waitFor();
   return row;
 }
-
-async function checkLocalName(page, name) {
-  const row = await localSidebarRow(page);
-  const project = row.locator('.helm-project-link');
-  await project.getByText(name, { exact: true }).waitFor();
-  await project.click();
-  await page.locator('.header-project-button').getByText(name, { exact: true }).waitFor();
-  await localSidebarRow(page);
-  await page.locator('aside.tf-nav').getByRole('button', { name: /全部任務/ }).click();
-  await page.locator('.board .task-card .project-chip').getByText(name, { exact: true }).waitFor();
-}
-
-async function openLocalRename(page, name) {
-  await (await localSidebarRow(page)).locator('.helm-project-link').click();
-  await page.getByRole('button', { name: '專案設定', exact: true }).click();
-  await page.getByRole('menuitem', { name: `重新命名「${name}」…`, exact: true }).click();
-}
-
-async function spyOnWorkspaceReload(page) {
-  await page.waitForFunction(() => typeof window.__helmReloadWorkspace === 'function');
-  await page.evaluate(() => {
-    const reload = window.__helmReloadWorkspace;
-    window.renameReloadCalls = [];
-    window.__helmReloadWorkspace = async (options) => {
-      const result = await reload(options);
-      window.renameReloadCalls.push({ options, result });
-      return result;
-    };
-  });
-  return async (count) => {
-    if (count) await page.waitForFunction((count) => window.renameReloadCalls.length >= count, count);
-    assert.deepEqual(await page.evaluate(() => window.renameReloadCalls), Array.from(
-      { length: count }, () => ({ options: { silent: true }, result: true }),
-    ));
-  };
-}
-
-await test('stage123 未分類任務命名、清空、失敗及帳號同步', async () => {
-  const localName = localNameMock();
-  const { page } = await open(1440, {
-    issues: [localIssue], localName, locale: 'en-US', tourDone: true,
-  });
-  const defaultName = '未指定專案';
-  const customName = '我的專案';
-  const dialog = page.getByRole('dialog', { name: '重新命名專案' });
-  const input = dialog.getByRole('textbox');
-  const save = dialog.getByRole('button', { name: '儲存' });
-  const cache = () => page.evaluate((key) => localStorage.getItem(key), localNameKey);
-  let navigations = 0;
-  page.on('request', (request) => {
-    if (request.isNavigationRequest() && request.frame() === page.mainFrame()) navigations++;
-  });
-
-  try {
-    const checkReloads = await spyOnWorkspaceReload(page);
-    await checkLocalName(page, defaultName);
-    assert.deepEqual(localName.reads, [mockUser]);
-    assert.deepEqual(localName.writes, []);
-    assert.equal(await cache(), null);
-    const row = await localSidebarRow(page);
-    await row.locator('.helm-project-link').click({ button: 'right' });
-    const rename = page.getByRole('menuitem', { name: '重新命名', exact: true });
-    await rename.waitFor();
-    assert.equal(await rename.locator('..').getByRole('menuitem').count(), 1);
-    const switcher = page.locator('.header-project-button');
-    await switcher.click();
-    await rename.waitFor({ state: 'hidden' });
-    await switcher.click();
-    await localSidebarRow(page);
-    await row.locator('.helm-project-link').click({ button: 'right' });
-    await rename.click();
-    assert.equal(await input.inputValue(), defaultName);
-    assert.equal(await input.getAttribute('maxlength'), '120');
-    await input.press('Escape');
-    await dialog.waitFor({ state: 'hidden' });
-    assert.deepEqual(localName.writes, []);
-
-    await openLocalRename(page, defaultName);
-    assert.equal(await dialog.locator('small').textContent(), '留空會恢復為「未指定專案」');
-    assert.equal(await input.getAttribute('aria-describedby'), 'helm-local-rename-hint');
-    await input.fill('  ' + customName + '  ');
-    await input.press('Enter');
-    await dialog.waitFor({ state: 'detached' });
-    await switcher.getByText(customName, { exact: true }).waitFor();
-    await row.locator('.helm-project-link').getByText(customName, { exact: true }).waitFor();
-    await checkReloads(1);
-    assert.equal(navigations, 0);
-    const { body, headers } = localName.writes[0];
-    assert.equal(localName.writes.length, 1);
-    assert.deepEqual({ user_id: body.user_id, pref_key: body.pref_key, value: body.value },
-      { user_id: mockUser, pref_key: 'local-project-name', value: { name: customName } });
-    assert.equal(headers.prefer, 'resolution=merge-duplicates,return=minimal');
-    assert.match(headers.authorization, /^Bearer mock\./);
-    assert.equal(await cache(), customName);
-    await checkLocalName(page, customName);
-
-    localName.fail = true;
-    await openLocalRename(page, customName);
-    await input.fill('不應套用的名稱');
-    await save.click();
-    await dialog.getByRole('alert').getByText('儲存失敗，名稱未變', { exact: true }).waitFor();
-    assert.equal(localName.writes.length, 2);
-    await checkReloads(1);
-    assert.equal(await cache(), customName);
-    assert.equal(await page.evaluate(() => window.__helmLocalName()), customName);
-    assert.equal(await row.locator('.helm-project-link > span').textContent(), customName);
-
-    localName.fail = false;
-    await input.fill('   ');
-    assert.ok(await save.isEnabled());
-    await save.click();
-    await dialog.waitFor({ state: 'detached' });
-    await switcher.getByText(defaultName, { exact: true }).waitFor();
-    await row.locator('.helm-project-link').getByText(defaultName, { exact: true }).waitFor();
-    await checkReloads(2);
-    assert.equal(navigations, 0);
-    assert.equal(localName.writes.length, 3);
-    assert.deepEqual(localName.writes[2].body.value, { name: '' });
-    assert.equal(await cache(), null);
-    await checkLocalName(page, defaultName);
-
-    const otherUser = '37009b8f-b5e1-4219-911c-882fa1568ea7';
-    localName.names.set(otherUser, '另一個帳號的任務');
-    await page.evaluate((uid) => sessionStorage.setItem('mockAuthUser', uid), otherUser);
-    const cloudName = localName.names.get(otherUser);
-    await page.reload();
-    await page.waitForFunction(([key, expected]) => localStorage.getItem(key) === expected,
-      ['helm.local-project-name:' + otherUser, cloudName]);
-    await checkLocalName(page, defaultName);
-    assert.equal(await page.evaluate(() => window.__helmLocalName()), defaultName);
-    assert.deepEqual(localName.reads.filter((uid) => uid === otherUser), [otherUser]);
-    assert.equal(navigations, 1, 'only the explicit reload navigates');
-    assert.equal(localName.writes.length, 3);
-    await page.reload();
-    await checkLocalName(page, cloudName);
-    assert.equal(localName.reads.filter((uid) => uid === otherUser).length, 2);
-    assert.equal(await cache(), null);
-    assert.equal(localName.writes.length, 3);
-  } finally { await page.close(); }
-});
 
 const firstProjectId = '11111111-1111-4111-8111-111111111111';
 const secondProjectId = '22222222-2222-4222-8222-222222222222';
@@ -1080,40 +930,54 @@ function projectDisplayConfig() {
   };
 }
 
-await test('stage136 側欄預設與自訂專案名稱顯示', async () => {
-  const localName = localNameMock();
+await test('stage137 未指定專案固定顯示且自訂名稱資料不讀寫', async () => {
+  const taskCreate = { id: '13700000-0000-4000-8000-000000000001', createCalls: [] };
   const { page, errors } = await open(1440, {
-    issues: [localIssue], localName, locale: 'zh-TW', tourDone: true,
+    path: '/?project=local', issues: [localIssue], displayConfig: projectDisplayConfig(),
+    taskCreate, preserveLocalProjectName: { key: localNameKey, value: '我的專案' },
+    locale: 'zh-TW', tourDone: true,
+  });
+  const localPreferenceRequests = [];
+  page.on('request', (request) => {
+    const url = new URL(request.url());
+    if (!url.pathname.endsWith('/helm_ui_prefs')) return;
+    let prefKey = url.searchParams.get('pref_key')?.replace(/^eq\./, '');
+    try { prefKey ??= request.postDataJSON()?.pref_key; } catch {}
+    if (prefKey === 'local-project-name') localPreferenceRequests.push(request.url());
   });
   try {
-    let row = await localSidebarRow(page);
-    const groupNames = await page.locator('aside.tf-nav details[data-project-group] summary').evaluateAll((summaries) =>
-      summaries.map((summary) => summary.firstChild?.textContent?.trim()),
-    );
-    assert.ok(groupNames.includes('專案'), JSON.stringify(groupNames));
-    assert.ok(!groupNames.includes('工作專案'), JSON.stringify(groupNames));
-    const aiGroup = page.locator('aside.tf-nav details[data-project-group="ai"] summary');
-    if (await aiGroup.count()) {
-      assert.equal(await aiGroup.evaluate((summary) => summary.firstChild?.textContent?.trim()), 'AI 智能工作');
-    }
-    await row.locator('.helm-project-link').getByText('未指定專案', { exact: true }).waitFor();
-    assert.equal(await page.evaluate(() => window.__helmLocalName()), '未指定專案');
-    assert.equal(await page.evaluate((key) => localStorage.getItem(key), localNameKey), null);
-
-    await page.evaluate(([key, name]) => localStorage.setItem(key, name), [localNameKey, '我的專案']);
     await page.reload();
-    row = await localSidebarRow(page);
-    await row.locator('.helm-project-link').getByText('我的專案', { exact: true }).waitFor();
-    assert.equal(await page.evaluate(() => window.__helmLocalName()), '我的專案');
-    assert.equal(await page.evaluate((key) => localStorage.getItem(key), localNameKey), '我的專案');
+    const row = await localSidebarRow(page);
+    const localLink = row.locator('.helm-project-link');
+    await localLink.getByText('未指定專案', { exact: true }).waitFor();
+    await page.locator('.header-project-button .project-name').getByText('未指定專案', { exact: true }).waitFor();
+    assert.equal(await page.locator('.helm-local-settings').count(), 0);
+    await localLink.click({ button: 'right' });
+    assert.equal(await page.locator('#helm-local-rename-menu, #helm-local-settings-menu, #helm-local-rename-backdrop').count(), 0);
+    assert.equal(await page.getByRole('dialog', { name: '重新命名專案' }).count(), 0);
+    assert.equal(await page.locator('script[src*="helm-local-project-name.js"]').count(), 0);
+    assert.equal(await page.evaluate(() => performance.getEntriesByType('resource')
+      .some(({ name }) => name.includes('helm-local-project-name.js'))), false);
 
-    await page.evaluate((key) => localStorage.setItem(key, '未分類任務'), localNameKey);
-    await page.reload();
-    row = await localSidebarRow(page);
-    await row.locator('.helm-project-link').getByText('未指定專案', { exact: true }).waitFor();
-    assert.equal(await page.evaluate(() => window.__helmLocalName()), '未指定專案');
-    assert.equal(await page.evaluate((key) => localStorage.getItem(key), localNameKey), '未分類任務');
-    assert.deepEqual(localName.writes, []);
+    await page.locator('.header-create-button').click();
+    const dialog = page.locator('dialog.task-dialog[open]');
+    await dialog.waitFor();
+    await dialog.locator('.composer-title textarea').fill('未指定專案預設任務');
+    const [createRequest, createResponse] = await Promise.all([
+      page.waitForRequest((request) => request.url().includes('/rpc/ownboard_owner_issue_create_20261126_v1')),
+      page.waitForResponse((response) => response.url().includes('/rpc/ownboard_owner_issue_create_20261126_v1')),
+      dialog.getByRole('button', { name: '建立任務', exact: true }).click(),
+    ]);
+    await createResponse.finished();
+    assert.equal(createRequest.postDataJSON().p_body.project_id, null);
+    assert.equal(taskCreate.createCalls.length, 1);
+
+    assert.equal(await page.evaluate((key) => window.__readLocalProjectNameRaw(key), localNameKey), '我的專案');
+    assert.deepEqual(await page.evaluate(() => window.__localProjectNameTouches), []);
+    assert.deepEqual(localPreferenceRequests, []);
+    await page.goto(origin + '/?project=local');
+    await page.locator('.header-project-button .project-name').getByText('未指定專案', { exact: true }).waitFor();
+    assert.equal(new URL(page.url()).searchParams.get('project'), 'local');
     assert.deepEqual(errors, []);
   } finally { await page.close(); }
 });
@@ -1524,221 +1388,70 @@ await test('stage131 隱藏自動化按鈕、中文日期提示與指定暫停�
   }
 });
 
-await test('stage124 專案頁切換、名稱驗證與模擬改名請求', async () => {
-  const projectRename = { writes: [], fail: false };
-  const localName = localNameMock();
-  const { page } = await open(1440, {
+await test('stage137 原生所有專案下拉仍可重新命名與刪除', async () => {
+  const projectOps = { deletes: [] };
+  const { page, errors } = await open(1440, {
     path: '/?project=' + firstProjectId,
-    displayConfig: projectDisplayConfig(), projectRename, localName, tourDone: true,
-    issues: [{ ...localIssue, project_id: firstProjectId }],
+    displayConfig: projectDisplayConfig(), projectOps, tourDone: true,
+    issues: [{ ...localIssue, project_id: firstProjectId }], locale: 'zh-TW',
   });
-  const title = page.locator('.header-project-button .project-name');
-  const settings = page.locator('.helm-local-settings');
-  const menu = page.locator('#helm-local-settings-menu');
-  const dialog = page.getByRole('dialog', { name: '重新命名專案' });
-  const input = dialog.getByRole('textbox');
-  const save = dialog.getByRole('button', { name: '儲存' });
-  const patches = [];
-  let navigations = 0;
-  page.on('request', (request) => {
-    if (request.isNavigationRequest() && request.frame() === page.mainFrame()) navigations++;
-  });
-  await page.exposeFunction('recordProjectPatch', (request) => patches.push(request));
-  await page.evaluate(() => {
-    const fetchCurrent = window.fetch;
-    window.fetch = async (url, options) => {
-      if (options?.method === 'PATCH') {
-        await window.recordProjectPatch({ url, ...options, body: JSON.parse(options.body) });
-      }
-      return fetchCurrent(url, options);
-    };
-  });
-  const beginRename = async (name) => {
-    await settings.click();
-    assert.equal(await menu.getByRole('menuitem').count(), 1);
-    await menu.getByRole('menuitem', { name: `重新命名「${name}」…`, exact: true }).click();
-    await dialog.waitFor();
-    assert.equal(await input.inputValue(), name);
+  const switcher = page.locator('.header-project-button');
+  const switcherMenu = page.locator('.header-project-menu');
+  const projectContext = () => page.locator('[data-project-context-menu]');
+  const openNativeContext = async (name) => {
+    await switcher.click();
+    await switcherMenu.getByRole('menuitemradio', { name, exact: true }).click({ button: 'right' });
+    await projectContext().waitFor();
+    return projectContext();
   };
-  const expectedPatch = (id, name) => ({
-    url: '/api/projects/' + id,
-    method: 'PATCH',
-    headers: { 'Content-Type': 'application/json' },
-    body: { name },
-  });
   try {
-    const checkReloads = await spyOnWorkspaceReload(page);
-    await settings.waitFor();
-    assert.equal(await settings.count(), 1);
-    assert.equal(await title.textContent(), '測試專案');
-    assert.deepEqual(projectRename.writes, []);
-    assert.deepEqual(localName.writes, []);
+    await switcher.getByText('測試專案', { exact: true }).waitFor();
+    assert.equal(await page.locator('.helm-local-settings').count(), 0);
+
+    await switcher.click();
+    await switcherMenu.getByRole('menuitemradio', { name: '所有專案', exact: true }).click();
+    await switcher.getByText('所有專案', { exact: true }).waitFor();
+    let context = await openNativeContext('第二專案');
+    assert.deepEqual(await context.getByRole('menuitem').allTextContents(), ['重新命名', '刪除專案']);
+    await context.getByRole('menuitem', { name: '重新命名', exact: true }).click();
+    const renameDialog = page.getByRole('dialog', { name: '重新命名專案' });
+    await renameDialog.waitFor();
+    await renameDialog.getByRole('button', { name: '取消', exact: true }).click();
+    await renameDialog.waitFor({ state: 'detached' });
+
     await switchProject(page, '第二專案');
-    await page.waitForURL((url) => url.searchParams.get('project') === secondProjectId);
-    await beginRename('第二專案');
-    assert.equal(await input.getAttribute('maxlength'), '120');
-    assert.equal(await dialog.locator('small').count(), 0);
-    assert.equal(await input.getAttribute('aria-describedby'), null);
-    await input.fill('   ');
-    assert.ok(await save.isDisabled());
-    await input.press('Enter');
-    assert.equal(await dialog.getByRole('alert').count(), 0);
-    await input.fill('有效名稱');
-    assert.ok(await save.isEnabled());
-    await input.evaluate((element) => { element.value = '長'.repeat(121); });
-    await save.click();
-    await dialog.getByRole('alert').getByText('專案名稱需為 1 到 120 字', { exact: true }).waitFor();
-    assert.deepEqual(patches, []);
-    assert.deepEqual(projectRename.writes, []);
-
-    projectRename.fail = true;
-    await input.fill('失敗名稱');
-    await save.click();
-    await dialog.getByRole('alert').getByText('儲存失敗，名稱未變', { exact: true }).waitFor();
-    assert.equal(await title.textContent(), '第二專案');
-    await checkReloads(0);
-    assert.deepEqual(patches, [expectedPatch(secondProjectId, '失敗名稱')]);
-    assert.deepEqual(projectRename.writes, [
-      { rpc: 'helm_project_op_v1', project_id: secondProjectId, title: '失敗名稱' },
-    ]);
-
-    projectRename.fail = false;
-    await input.fill('  新專案名稱  ');
-    await save.click();
-    await dialog.waitFor({ state: 'detached' });
-    await title.getByText('新專案名稱', { exact: true }).waitFor();
-    await page.locator(`[data-project-row="${secondProjectId}"] .helm-project-link`)
-      .getByText('新專案名稱', { exact: true }).waitFor({ state: 'attached' });
-    await checkReloads(1);
-    const switcher = page.locator('.header-project-button');
-    const switcherMenu = page.locator('.header-project-menu');
-    await switcher.click();
-    await switcherMenu.getByText('新專案名稱', { exact: true }).waitFor();
-    assert.equal(await switcherMenu.getByText('第二專案', { exact: true }).count(), 0);
-    await switcher.click();
-    assert.equal(navigations, 0);
-    assert.deepEqual(patches, [
-      expectedPatch(secondProjectId, '失敗名稱'), expectedPatch(secondProjectId, '新專案名稱'),
-    ]);
-    assert.deepEqual(projectRename.writes, [
-      { rpc: 'helm_project_op_v1', project_id: secondProjectId, title: '失敗名稱' },
-      { rpc: 'helm_project_op_v1', project_id: secondProjectId, title: '新專案名稱' },
-    ]);
-
-    await switchProject(page, '舊格式專案');
-    await title.getByText('舊格式專案', { exact: true }).waitFor();
-    await settings.waitFor({ state: 'detached' });
-    await switchProject(page, '所有專案');
-    await settings.waitFor({ state: 'detached' });
-    for (const [name, content] of [
-      ['全部任務', '.header-project-button'],
-      ['金銀島', '#helm-invest-overlay .hi-dash'],
-      ['廠商清單', '#helm-vendor-overlay .hv-note'],
-      ['航行日誌', '.hw-heading h1'],
-    ]) {
-      await switchProject(page, '測試專案');
-      await settings.click();
-      await menu.waitFor();
-      await openNav(page, new RegExp(name));
-      await page.locator(content).first().waitFor();
-      await settings.waitFor({ state: 'detached' });
-      await menu.waitFor({ state: 'detached' });
-      // Return to the task workspace before testing the next destination.
-      await openNav(page, /全部任務/);
-      await title.getByText('所有專案', { exact: true }).waitFor();
-    }
-
-    await (await localSidebarRow(page)).locator('.helm-project-link').click();
-    await settings.waitFor();
-    assert.equal(await settings.getAttribute('data-project-id'), 'local');
-    assert.deepEqual(localName.writes, []);
-
-    for (const path of ['/', '/?project=invalid', '/?project=33333333-3333-4333-8333-333333333333']) {
-      await page.goto(origin + path);
-      await title.waitFor();
-      await settings.waitFor({ state: 'detached' });
-    }
-    assert.deepEqual(projectRename.writes, [
-      { rpc: 'helm_project_op_v1', project_id: secondProjectId, title: '失敗名稱' },
-      { rpc: 'helm_project_op_v1', project_id: secondProjectId, title: '新專案名稱' },
-    ]);
-    assert.deepEqual(localName.writes, []);
+    await switcher.getByText('第二專案', { exact: true }).waitFor();
+    context = await openNativeContext('第二專案');
+    await context.getByRole('menuitem', { name: '刪除專案', exact: true }).click();
+    const deleteDialog = page.getByRole('alertdialog', { name: '刪除專案“第二專案”？' });
+    await deleteDialog.waitFor();
+    await deleteDialog.getByRole('button', { name: '刪除專案', exact: true }).click();
+    await page.waitForURL((url) => url.searchParams.get('project') === 'local');
+    await switcher.getByText('未指定專案', { exact: true }).waitFor();
+    assert.deepEqual(projectOps.deletes, [{ project_id: secondProjectId }]);
+    assert.deepEqual(errors, []);
   } finally { await page.close(); }
 });
 
-await test('stage124 六種主題的專案設定與 44px 點擊區（1440px／390px）', async () => {
-  for (const width of [1440, 390]) {
-    for (const theme of ['native', 'tron', 'harbor', 'night', 'bridge', 'christmas']) {
-      const localName = localNameMock();
-      const { page } = await open(width, {
-        localName, theme, hasTouch: width === 390, isMobile: width === 390, tourDone: true,
-        displayConfig: projectDisplayConfig(),
-      });
-      const scenario = `${width}px ${theme}`;
-      const project = page.locator('.header-project-button');
-      const settings = page.getByRole('button', { name: '專案設定', exact: true });
-      const menu = page.getByRole('menu', { name: '專案設定', exact: true });
-      try {
-        assert.equal(await page.locator('html').getAttribute('data-helm-theme'), theme);
-        assert.match(await project.innerText(), /所有專案/);
-        assert.equal(await settings.count(), 0, scenario + ' all projects');
-        for (const name of ['測試專案', '未指定專案']) {
-          if (name === '未指定專案') {
-            await (await localSidebarRow(page)).locator('.helm-project-link').click();
-          } else {
-            await switchProject(page, name);
-          }
-          await project.getByText(name, { exact: true }).waitFor();
-          await settings.waitFor();
-          assert.equal(await settings.count(), 1, scenario + ' project settings count');
-          assert.equal(await settings.getAttribute('title'), '專案設定');
-          assert.equal(await settings.textContent(), '⋯');
-          const target = await settings.evaluate((button) => {
-            const box = button.getBoundingClientRect();
-            const x = box.x + box.width / 2, y = box.y + box.height / 2;
-            const hit = [[-20, 0], [20, 0], [0, -20], [0, 20]].every(([dx, dy]) =>
-              document.elementFromPoint(x + dx, y + dy) === button);
-            const area = getComputedStyle(button, '::after');
-            return { width: box.width, height: box.height, x, y, hit, opacity: getComputedStyle(button).opacity,
-              hitWidth: parseFloat(area.width), hitHeight: parseFloat(area.height), fontSize: getComputedStyle(button).fontSize };
-          });
-          assert.equal(target.width, 24, scenario);
-          assert.equal(target.height, 20, scenario);
-          assert.equal(target.fontSize, '16px', scenario);
-          assert.ok(target.hit && target.hitWidth >= 44 && target.hitHeight >= 44, `${scenario} ${JSON.stringify(target)}`);
-          assert.equal(target.opacity, '0.6', scenario + ' opacity');
-
-          if (width === 390) await page.touchscreen.tap(target.x + 20, target.y);
-          else await page.mouse.click(target.x + 20, target.y);
-          await menu.waitFor();
-          assert.equal(await project.getAttribute('aria-expanded'), 'false', scenario + ' project switcher stays closed');
-          assert.ok(await settings.evaluate((button) => document.activeElement === button), scenario + ' focus after open');
-          assert.equal(await menu.getByRole('menuitem').count(), 1);
-          const rename = menu.getByRole('menuitem', { name: `重新命名「${name}」…`, exact: true });
-          await rename.waitFor();
-          await page.keyboard.press('Escape');
-          await menu.waitFor({ state: 'hidden' });
-          assert.ok(await settings.evaluate((button) => document.activeElement === button), scenario + ' focus after Escape');
-
-          await settings.click();
-          await page.mouse.click(width - 3, 880);
-          await menu.waitFor({ state: 'hidden' });
-          assert.ok(await settings.evaluate((button) => document.activeElement === button), scenario + ' focus after outside click');
-          await settings.click();
-          await rename.click();
-          const dialog = page.getByRole('dialog', { name: '重新命名專案' });
-          await dialog.waitFor();
-          await dialog.getByRole('button', { name: '取消' }).click();
-          assert.ok(await settings.evaluate((button) => document.activeElement === button), scenario + ' focus after dialog cancel');
-        }
-        assert.deepEqual(localName.writes, [], scenario);
-
-        await project.click();
-        await page.locator('.header-project-menu').getByText('所有專案', { exact: true }).click();
-        await settings.waitFor({ state: 'detached' });
-      } finally { await page.close(); }
-    }
-  }
+await test('stage137 儀表板統計狀態與執行中對話在 en 仍顯示中文', async () => {
+  const { page } = await open(1440, {
+    path: '/?lang=en', issues: [localIssue], displayConfig: projectDisplayConfig(),
+    locale: 'en-US', tourDone: true,
+  });
+  try {
+    await page.locator('.view-tabs').getByRole('button', { name: '儀表板', exact: true }).click();
+    const scope = page.locator('.dashboard-status-scope');
+    await scope.waitFor();
+    await page.getByText('執行中對話', { exact: true }).waitFor();
+    const runningPanel = page.locator('.dashboard-running-panel');
+    await runningPanel.waitFor();
+    const runningEmpty = runningPanel.locator('.dashboard-empty');
+    assert.equal(await runningEmpty.count(), 1, `running panel: ${await runningPanel.innerText()}`);
+    assert.equal(await runningEmpty.innerText(), '當前沒有執行中的對話', `running panel: ${await runningPanel.innerText()}`);
+    assert.match(await scope.innerText(), /原生待執行/);
+    assert.doesNotMatch(await scope.innerText(), /待認領/);
+    assert.deepEqual(await runningPanel.locator('header span').allTextContents(), ['執行中對話']);
+  } finally { await page.close(); }
 });
 
 async function dragNav(page, key, y) {
@@ -2092,6 +1805,65 @@ await test('stage136 封存卡刪除鈕手機 44px、桌面維持 24px', async (
       assert.ok(layout.remove.right <= layout.card.right - 8, `${width}px delete button escapes card: ${JSON.stringify(layout)}`);
       assert.ok(layout.footerScrollWidth <= layout.footerWidth + 1, `${width}px footer overflow: ${JSON.stringify(layout)}`);
       assert.deepEqual(errors, []);
+    } finally { await page.close(); }
+  }
+});
+
+const stage137PendingKey = 'trqn_helm_ops_pending_20261130_v1';
+const stage137ProtectedMessage = '前次待確認操作仍未確認（待確認紀錄已保留），你的新操作未送出';
+
+await test('stage137 待確認任務已不存在才清除標記且不重送', async () => {
+  const cases = [
+    {
+      name: 'archive task no longer exists',
+      record: { fn: 'helm_task_op_v1', op: 'archive', requestId: '13700000-0000-4000-8000-000000000011', body: { issue_id: 'missing-task', version: 1 } },
+      expectedMessage: '原任務已不存在，已清除待確認標記，請重新操作',
+      cleared: true,
+    },
+    {
+      name: 'create operation without an issue ID remains protected',
+      record: { fn: 'helm_task_op_v1', op: 'create', requestId: '13700000-0000-4000-8000-000000000012', body: { title: '建立任務' } },
+      expectedMessage: stage137ProtectedMessage,
+      cleared: false,
+    },
+    {
+      name: 'task still present remains protected',
+      record: { fn: 'helm_task_op_v1', op: 'archive', requestId: '13700000-0000-4000-8000-000000000013', body: { issue_id: 'i1', version: 1 } },
+      expectedMessage: stage137ProtectedMessage,
+      cleared: false,
+    },
+    {
+      name: 'failed re-read remains protected',
+      record: { fn: 'helm_task_op_v1', op: 'archive', requestId: '13700000-0000-4000-8000-000000000014', body: { issue_id: 'missing-task', version: 1 } },
+      expectedMessage: null,
+      cleared: false,
+      failRead: true,
+    },
+  ];
+  for (const scenario of cases) {
+    const pendingOps = { calls: [], status: 500, readFails: false, failReadAfterReplay: scenario.failRead ?? false };
+    const { page } = await open(1440, {
+      archived: stage115Archived(), pendingOps, issues: [localIssue],
+      clockTime: stage115Clock, tourDone: true, locale: 'zh-TW',
+    });
+    try {
+      await page.evaluate(([key, record]) => localStorage.setItem(key, JSON.stringify(record)), [stage137PendingKey, scenario.record]);
+      const dialog = await showPermanentDelete(page);
+      const replayResponse = page.waitForResponse((response) => response.url().endsWith(stage115Delete));
+      await dialog.getByRole('button', { name: '永久刪除', exact: true }).click();
+      await replayResponse;
+      if (scenario.expectedMessage) {
+        try {
+          await page.getByText(scenario.expectedMessage, { exact: true }).waitFor({ timeout: 2000 });
+        } catch {
+          assert.fail(`${scenario.name} expected “${scenario.expectedMessage}”; page text: ${await page.locator('body').innerText()}`);
+        }
+      }
+      const stored = await page.evaluate((key) => localStorage.getItem(key), stage137PendingKey);
+      assert.equal(stored, scenario.cleared ? null : JSON.stringify(scenario.record), scenario.name);
+      assert.equal(pendingOps.calls.length, 1, scenario.name + ' should only replay the pending operation');
+      assert.equal(pendingOps.calls[0].p_op, scenario.record.op, scenario.name);
+      assert.notEqual(pendingOps.calls[0].p_op, 'delete_archived', scenario.name + ' must not send the new delete');
     } finally { await page.close(); }
   }
 });

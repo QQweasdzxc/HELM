@@ -6,7 +6,38 @@
   const toggleSelector = 'button.tf-nav-toggle';
   const delay = 15000;
   const preferenceKey = 'nav-autohide';
-  const prefs = window.__helmUiPrefs;
+  const SUPA = 'https://lenpbbhwxyyfwgvjcozf.supabase.co';
+  const ANON = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImxlbnBiYmh3eHl5Zndndmpjb3pmIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODAyOTM1ODksImV4cCI6MjA5NTg2OTU4OX0.TAFfLoMC8Tqr4r7nlAtsOke3YcjBIBmr5fN1a6iwSFQ';
+  const prefs = {
+    session() {
+      try {
+        const stored = JSON.parse(localStorage.getItem('zhuge_ai_os_google_auth_session_v1') || 'null');
+        if (!stored?.access_token) return null;
+        const payload = JSON.parse(atob(stored.access_token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
+        if (typeof payload.sub !== 'string' || !payload.sub || !payload.exp || payload.exp * 1000 <= Date.now()) return null;
+        return { t: stored.access_token, u: payload.sub };
+      } catch { return null; }
+    },
+    async read(session, key) {
+      const response = await fetch(SUPA + '/rest/v1/helm_ui_prefs?pref_key=eq.' + encodeURIComponent(key) + '&user_id=eq.' + encodeURIComponent(session.u) + '&select=value', {
+        headers: { apikey: ANON, Authorization: 'Bearer ' + session.t },
+      });
+      if (!response.ok) throw new Error('Could not read UI preference');
+      return (await response.json())[0]?.value;
+    },
+    write(session, key, value) {
+      return fetch(SUPA + '/rest/v1/helm_ui_prefs', {
+        method: 'POST',
+        headers: {
+          apikey: ANON,
+          Authorization: 'Bearer ' + session.t,
+          'Content-Type': 'application/json',
+          Prefer: 'resolution=merge-duplicates,return=minimal',
+        },
+        body: JSON.stringify({ user_id: session.u, pref_key: key, value, updated_at: new Date().toISOString() }),
+      });
+    },
+  };
   const initial = { enabled: true, status: 'pending' };
   const listeners = new Set();
   let state = initial;
