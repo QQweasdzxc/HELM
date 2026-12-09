@@ -31,6 +31,56 @@ const navV1 = 'helm.nav-order.v1';
 const navV2 = 'helm.nav-order.v2';
 const navUserKey = navV2 + ':' + mockUser;
 
+function commitWorklogOperation(worklog, body) {
+  const { p_operation: operation, p_kind: kind, p_entity: entity, p_expected: expected, p_values: values = {} } = body;
+  let row = worklog.entries.find(({ id }) => id === entity);
+  if (kind === 'entry_update') {
+    if (!row || row.updated_at !== expected) return { operation, state: 'conflict' };
+    Object.assign(row, values, { updated_at: new Date(Date.parse(row.updated_at) + 1000).toISOString() });
+  } else if (kind === 'entry_create') {
+    if (row) {
+      const sameValues = Object.entries(values).every(([key, value]) => row[key] === value);
+      if (!sameValues) return { operation, state: 'conflict' };
+    } else {
+      row = {
+        id: entity,
+        user_uuid: mockUser,
+        legacy_id: 'helm:' + entity,
+        status: 'completed',
+        updated_at: '2026-12-10T00:00:00.000Z',
+        ...values,
+      };
+      worklog.entries.push(row);
+    }
+  } else {
+    return { operation, state: 'conflict' };
+  }
+  const result = { operation, state: 'committed', row: { ...row } };
+  worklog.operations.set(operation, result);
+  return result;
+}
+
+function stage140WorklogEntry() {
+  return {
+    id: '14000000-0000-4000-8000-000000000010',
+    user_uuid: mockUser,
+    legacy_id: 'helm:14000000-0000-4000-8000-000000000010',
+    work_date: '2026-12-10',
+    started_at: '2026-12-10T01:00:00.000Z',
+    ended_at: '2026-12-10T02:00:00.000Z',
+    title: '每日彙整',
+    hours: 1,
+    note: '',
+    ecp_task_name_snapshot: '',
+    ecp_task_id: null,
+    work_model_id: null,
+    event_type: 'WORK',
+    status: 'completed',
+    source: 'manual',
+    updated_at: '2026-12-09T04:00:00.000Z',
+  };
+}
+
 async function open(width, opts = {}) {
   const page = opts.context ? await opts.context.newPage() : await browser.newPage({ serviceWorkers: 'block', viewport: { width, height: opts.height ?? 900 }, locale: opts.locale, hasTouch: opts.hasTouch ?? false, isMobile: opts.isMobile ?? false });
   page.setDefaultTimeout(8000);
@@ -120,6 +170,38 @@ async function open(width, opts = {}) {
     if (!url.hostname.endsWith('.supabase.co')) return route.abort();
     const p = url.pathname;
     let json = [];
+    if (opts.worklog && p.endsWith('/rpc/helm_worklog_operation_v1')) {
+      const body = route.request().postDataJSON();
+      opts.worklog.calls.push(body);
+      if (body.p_kind === 'cancel') {
+        opts.worklog.fences.push(body);
+        let result = opts.worklog.operations.get(body.p_operation);
+        if (!result) {
+          result = { operation: body.p_operation, state: 'cancelled' };
+          opts.worklog.operations.set(body.p_operation, result);
+        }
+        return route.fulfill({ json: result, headers: cors });
+      }
+      opts.worklog.writes.push(body);
+      const previous = opts.worklog.operations.get(body.p_operation);
+      if (previous) return route.fulfill({ json: previous, headers: cors });
+      const hold = opts.worklog.writeHolds?.shift();
+      if (hold) {
+        const result = hold.commit ? commitWorklogOperation(opts.worklog, body) : null;
+        hold.started.resolve(body);
+        await hold.release.promise;
+        try {
+          return await route.fulfill({
+            json: result || opts.worklog.operations.get(body.p_operation) || { operation: body.p_operation, state: 'cancelled' },
+            headers: cors,
+          });
+        } catch {
+          return;
+        }
+      }
+      const result = commitWorklogOperation(opts.worklog, body);
+      return route.fulfill({ json: result, headers: cors });
+    }
     if (opts.pendingOps && p.endsWith('/rpc/helm_task_op_v1')) {
       const body = route.request().postDataJSON();
       opts.pendingOps.calls.push(body);
@@ -314,10 +396,16 @@ async function open(width, opts = {}) {
     else if (p.includes('user_work_models')) json = opts.workModels ?? [];
     else if (p.includes('user_work_profiles')) json = opts.workProfiles ?? [];
     else if (p.includes('knowledge_recommendation_candidates')) json = opts.knowledgeCandidates ?? [];
-    else if (p.includes('work_entries')) json = [
-      { work_date: '2026-12-07', title: '請假', ecp_task_name_snapshot: '', event_type: 'LEAVE', user_uuid: 'ac5afcc7-f045-41a9-8827-eaf085a04c0d', started_at: '2026-12-07T09:00:00Z' },
-      { work_date: '2026-12-02', title: '出差-台中 與智勝討論文字雲', ecp_task_name_snapshot: '', event_type: 'WORK', user_uuid: 'ac5afcc7-f045-41a9-8827-eaf085a04c0d', started_at: '2026-12-02T09:00:00Z' },
-    ];
+    else if (p.includes('work_entries')) {
+      if (opts.worklog) {
+        const id = url.searchParams.get('id')?.replace(/^eq\./, '');
+        const user = url.searchParams.get('user_uuid')?.replace(/^eq\./, '');
+        json = opts.worklog.entries.filter((row) => (!id || row.id === id) && (!user || row.user_uuid === user));
+      } else json = [
+        { work_date: '2026-12-07', title: '請假', ecp_task_name_snapshot: '', event_type: 'LEAVE', user_uuid: 'ac5afcc7-f045-41a9-8827-eaf085a04c0d', started_at: '2026-12-07T09:00:00Z' },
+        { work_date: '2026-12-02', title: '出差-台中 與智勝討論文字雲', ecp_task_name_snapshot: '', event_type: 'WORK', user_uuid: 'ac5afcc7-f045-41a9-8827-eaf085a04c0d', started_at: '2026-12-02T09:00:00Z' },
+      ];
+    }
     else if (p.includes('display_config')) json = opts.displayConfig ?? { workspace_id: 'ws', projects: [{ id: 'p1', title: '測試專案' }], statuses: [{ key: 'todo', name: '待辦', category: 'todo' }, { key: 'done', name: '完成', category: 'done' }] };
     else if (p.includes('investment_current_positions_view')) json = [{ symbol: '2330', name: '台積電', market: 'TWSE', asset_type: 'stock', quantity: 100, avg_cost: 500, invested_cost: 50000, realized_pnl: 1200, currency: 'TWD', position_status: 'current' }];
     else if (p.includes('investment_receivables')) {
@@ -347,6 +435,11 @@ async function open(width, opts = {}) {
   if (boardAmounts) await (await boardAmounts).finished();
   if (!opts.loggedOut && !opts.skipInitialTaskWait) await page.getByText('測試任務').first().waitFor();
   return { page, errors };
+}
+
+async function pauseBrowserClock(page) {
+  const freezeAt = (await page.evaluate(() => Date.now())) + 1000;
+  await page.clock.pauseAt(freezeAt);
 }
 
 async function openNav(page, name) {
@@ -4675,6 +4768,150 @@ await test('金銀島總覽：任務卡應收讀取失敗時大字與合計顯�
     assert.deepEqual(errors, []);
   } finally { await page.close(); }
 });
+
+await test('stage140 編輯工時逾時：自動查終態、稍後同一筆重試且不重複', async () => {
+  const holds = Array.from({ length: 2 }, () => ({
+    started: Promise.withResolvers(),
+    release: Promise.withResolvers(),
+    commit: false,
+  }));
+  const entry = stage140WorklogEntry();
+  const worklog = { entries: [entry], calls: [], writes: [], fences: [], operations: new Map(), writeHolds: [...holds] };
+  const { page, errors } = await open(1440, {
+    date: '2026-12-10', worklog, clockTime: '2026-12-10T00:00:00Z', tourDone: true, locale: 'zh-TW',
+  });
+  const key = 'helm.worklog.pending.v1:' + mockUser;
+  const pendingKeyValue = () => page.evaluate((name) => localStorage.getItem(name), key);
+  const isWorklogWrite = (request) => request.url().endsWith('/rpc/helm_worklog_operation_v1') && request.postDataJSON()?.p_kind === 'entry_update';
+  const isFence = (request) => request.url().endsWith('/rpc/helm_worklog_operation_v1') && request.postDataJSON()?.p_kind === 'cancel';
+  const message = '雲端確認沒收到這次寫入。請稍後再試同一筆工時；不會變成兩筆。';
+  try {
+    await goVoyage(page);
+    await page.locator('.hw-entry').filter({ hasText: '每日彙整' }).getByRole('button').click();
+    const dialog = page.locator('dialog.hw-dialog[open]');
+    await dialog.getByLabel('時數').fill('8');
+    await pauseBrowserClock(page);
+    const save = dialog.getByRole('button', { name: '儲存工時', exact: true });
+    const firstRequestPromise = page.waitForRequest(isWorklogWrite);
+    await save.click();
+    const firstRequest = await firstRequestPromise;
+    await holds[0].started.promise;
+    const firstBody = firstRequest.postDataJSON();
+    assert.equal(firstBody.p_kind, 'entry_update');
+    assert.equal(firstBody.p_entity, entry.id, 'editing keeps the original worklog ID');
+    assert.equal(firstBody.p_expected, entry.updated_at, 'update keeps its original version check');
+    assert.equal(firstBody.p_values.hours, 8);
+
+    const banner = page.locator('.hw-pending');
+    await banner.waitFor({ state: 'visible' });
+    const bannerText = await banner.innerText();
+    assert.match(bannerText, /為避免重複寫入/);
+    assert.doesNotMatch(bannerText, /正式|結束同識別操作並查終態/);
+    assert.equal(await banner.getByRole('button').count(), 1, 'the pending banner has one plain-language action');
+    await banner.getByRole('button', { name: '安全確認雲端結果', exact: true }).waitFor();
+
+    const firstFenceResponsePromise = page.waitForResponse((response) => isFence(response.request()));
+    await page.clock.runFor(14999);
+    assert.equal(worklog.fences.length, 0, 'no fence runs before the 15-second timeout');
+    assert.ok(await pendingKeyValue(), 'the pending record protects the write while the request is unresolved');
+    await page.clock.runFor(1);
+    const firstFenceResponse = await firstFenceResponsePromise;
+    assert.equal(firstFenceResponse.request().postDataJSON().p_operation, firstBody.p_operation);
+    await page.getByText(message, { exact: true }).waitFor();
+    await banner.waitFor({ state: 'hidden' });
+    assert.equal(worklog.entries.length, 1);
+    assert.equal(worklog.entries[0].hours, 1, 'the cloud still has the original one-hour value after an uncommitted timeout');
+    assert.equal(await pendingKeyValue(), null, 'the user-specific storage key is reusable after the fence confirms no write');
+    assert.equal(await dialog.getByLabel('時數').inputValue(), '8', 'the edited eight-hour value stays in the form');
+    assert.equal(await save.isEnabled(), true, 'the same entry can be saved again without another recovery action');
+
+    await pauseBrowserClock(page);
+    const secondRequestPromise = page.waitForRequest(isWorklogWrite);
+    await save.click();
+    const secondRequest = await secondRequestPromise;
+    await holds[1].started.promise;
+    const secondBody = secondRequest.postDataJSON();
+    assert.equal(secondBody.p_entity, firstBody.p_entity, 'the retry uses the same worklog ID');
+    assert.notEqual(secondBody.p_operation, firstBody.p_operation, 'the fenced attempt gets a fresh operation ID');
+    const secondFenceResponsePromise = page.waitForResponse((response) => isFence(response.request()));
+    await page.clock.runFor(15000);
+    await secondFenceResponsePromise;
+    await page.getByText(message, { exact: true }).waitFor();
+    await banner.waitFor({ state: 'hidden' });
+    assert.equal(worklog.entries.length, 1, 'a repeated timeout does not add another worklog row');
+    assert.equal(worklog.entries[0].hours, 1);
+    assert.equal(await pendingKeyValue(), null);
+    assert.equal(await save.isEnabled(), true, 'the user does not need to press the fence button repeatedly');
+
+    const thirdResponsePromise = page.waitForResponse((response) => isWorklogWrite(response.request()));
+    await save.click();
+    const thirdResponse = await thirdResponsePromise;
+    assert.equal(thirdResponse.request().postDataJSON().p_entity, entry.id);
+    await dialog.waitFor({ state: 'hidden' });
+    assert.equal(worklog.writes.length, 3);
+    assert.equal(new Set(worklog.writes.map(({ p_operation }) => p_operation)).size, 3);
+    assert.deepEqual(worklog.writes.map(({ p_entity }) => p_entity), [entry.id, entry.id, entry.id]);
+    assert.equal(worklog.fences.length, 2, 'each timeout is fenced automatically');
+    assert.equal(worklog.entries.length, 1);
+    assert.equal(worklog.entries[0].hours, 8, 'the later same-entry retry updates the existing row');
+    assert.equal(await pendingKeyValue(), null);
+    assert.deepEqual(errors, []);
+  } finally {
+    holds.forEach(({ release }) => release.resolve());
+    await page.close();
+  }
+});
+
+await test('stage140 編輯工時逾時但雲端已寫入：查終態後不再重送', async () => {
+  const hold = { started: Promise.withResolvers(), release: Promise.withResolvers(), commit: true };
+  const entry = stage140WorklogEntry();
+  const worklog = { entries: [entry], calls: [], writes: [], fences: [], operations: new Map(), writeHolds: [hold] };
+  const { page, errors } = await open(1440, {
+    date: '2026-12-10', worklog, clockTime: '2026-12-10T00:00:00Z', tourDone: true, locale: 'zh-TW',
+  });
+  const key = 'helm.worklog.pending.v1:' + mockUser;
+  try {
+    await goVoyage(page);
+    await page.locator('.hw-entry').filter({ hasText: '每日彙整' }).getByRole('button').click();
+    const dialog = page.locator('dialog.hw-dialog[open]');
+    await dialog.getByLabel('時數').fill('8');
+    await pauseBrowserClock(page);
+    const requestPromise = page.waitForRequest((request) => request.url().endsWith('/rpc/helm_worklog_operation_v1') && request.postDataJSON()?.p_kind === 'entry_update');
+    await dialog.getByRole('button', { name: '儲存工時', exact: true }).click();
+    const request = await requestPromise;
+    await hold.started.promise;
+    const fenceResponsePromise = page.waitForResponse((response) => response.url().endsWith('/rpc/helm_worklog_operation_v1') && response.request().postDataJSON()?.p_kind === 'cancel');
+    await page.clock.runFor(15000);
+    const response = await fenceResponsePromise;
+    assert.equal(response.request().postDataJSON().p_operation, request.postDataJSON().p_operation);
+    await dialog.waitFor({ state: 'hidden' });
+    await page.getByText('雲端已確認這筆操作已完成，已解除暫停。', { exact: true }).waitFor();
+    assert.equal(worklog.writes.length, 1, 'a committed timeout is not resent');
+    assert.equal(worklog.fences.length, 1);
+    assert.equal(worklog.entries.length, 1);
+    assert.equal(worklog.entries[0].hours, 8);
+    assert.equal(await page.evaluate((name) => localStorage.getItem(name), key), null);
+    assert.equal(await page.locator('.hw-pending').count(), 0);
+    assert.deepEqual(errors, []);
+  } finally {
+    hold.release.resolve();
+    await page.close();
+  }
+});
+
+await test('stage140 載入提示使用白話文案且主 bundle 與可讀副本同步', async () => {
+  const [bundle, readable] = await Promise.all([
+    readFile(resolve(repo, 'assets/1-1-8-helm-docs-cards-order.js'), 'utf8'),
+    readFile(resolve(repo, 'src/readable/helm-bundle.js'), 'utf8'),
+  ]);
+  for (const source of [bundle, readable]) {
+    assert.ok(source.includes('正在更新資料…'));
+    assert.ok(source.includes(' 本月紀錄…'));
+    assert.ok(!source.includes('正在更新正式資料…'));
+    assert.ok(!source.includes(' 原紀錄…'));
+  }
+});
+
 await browser.close();
 server.close();
 console.log(results.every(([, r]) => r === 'PASS') ? 'ALL PASS' : 'FAILURES');

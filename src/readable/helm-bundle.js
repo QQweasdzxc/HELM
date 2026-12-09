@@ -14998,17 +14998,25 @@ window.__hsb = function (n, b) {
     c.close();
   } catch (e) {}
 }; // RPCs use POST for reads too, so callers classify the operation separately.
-async function helmWriteRequest(isWrite, request, signal) {
+async function helmWriteRequest(
+  isWrite,
+  request,
+  signal,
+  timeoutMs = 20000,
+) {
   if (!isWrite) return request(signal);
   const controller = new AbortController(),
-    timer = setTimeout(() => controller.abort(), 20000);
+    timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
     return await request(
       signal ? AbortSignal.any([signal, controller.signal]) : controller.signal,
     );
   } catch (error) {
     if (controller.signal.aborted)
-      throw Object.assign(Error(`請求逾時，結果待確認`), { status: 0 });
+      throw Object.assign(Error(`寫入逾時，雲端結果仍待確認`), {
+        status: 0,
+        timedOut: true,
+      });
     throw error;
   } finally {
     clearTimeout(timer);
@@ -16628,6 +16636,7 @@ async function tn(e, t = {}) {
     t.signal,
   );
 }
+const WORKLOG_WRITE_TIMEOUT_MS = 15_000;
 async function nn(e, t) {
   if (
     ![
@@ -16642,25 +16651,30 @@ async function nn(e, t) {
   if (!Tt || Ct?.id !== `ac5afcc7-f045-41a9-8827-eaf085a04c0d`)
     throw Error(`工時寫入尚未確認`);
   await Nt();
-  return helmWriteRequest(true, async (signal) => {
-    let n = Et,
-      r = await fetch(ce.url + `/rest/v1/rpc/` + e, {
-        method: `POST`,
-        headers: {
-          apikey: ce.anonKey,
-          Authorization: `Bearer ` + Tt,
-          "Content-Type": `application/json`,
-        },
-        body: JSON.stringify(t),
-        cache: `no-store`,
-        credentials: `omit`,
-        referrerPolicy: `no-referrer`,
-        signal,
-      });
-    if (n !== Et) throw Error(`登入已改變`);
-    if (!r.ok) throw T(r.status, await r.json().catch(() => ({})));
-    return r.json();
-  });
+  return helmWriteRequest(
+    true,
+    async (signal) => {
+      let n = Et,
+        r = await fetch(ce.url + `/rest/v1/rpc/` + e, {
+          method: `POST`,
+          headers: {
+            apikey: ce.anonKey,
+            Authorization: `Bearer ` + Tt,
+            "Content-Type": `application/json`,
+          },
+          body: JSON.stringify(t),
+          cache: `no-store`,
+          credentials: `omit`,
+          referrerPolicy: `no-referrer`,
+          signal,
+        });
+      if (n !== Et) throw Error(`登入已改變`);
+      if (!r.ok) throw T(r.status, await r.json().catch(() => ({})));
+      return r.json();
+    },
+    void 0,
+    WORKLOG_WRITE_TIMEOUT_MS,
+  );
 }
 var rn = null,
   an = null,
@@ -18714,6 +18728,7 @@ function ti({ onOpenTask: e }) {
     [B, ie] = (0, f.useState)(!1),
     [ae, oe] = (0, f.useState)(null),
     [V, se] = (0, f.useState)({}),
+    [worklogRetryId, setWorklogRetryId] = (0, f.useState)(null),
     [H, ce] = (0, f.useState)(null),
     [le, ue] = (0, f.useState)(``),
     [de, fe] = (0, f.useState)(null),
@@ -19329,6 +19344,7 @@ function ti({ onOpenTask: e }) {
   }
   function at(e = null, t = null, n = !1) {
     if (H || j) return;
+    setWorklogRetryId(null);
     let r = null;
     if (!e && !n)
       try {
@@ -19390,7 +19406,7 @@ function ti({ onOpenTask: e }) {
       k(String(e.message));
       return;
     }
-    let e = ae?.id || crypto.randomUUID(),
+    let e = ae?.id || worklogRetryId || crypto.randomUUID(),
       t = {
         id: e,
         fenceOp: crypto.randomUUID(),
@@ -19416,11 +19432,18 @@ function ti({ onOpenTask: e }) {
         localStorage.removeItem(_t),
         se({}),
         oe(null),
-        P(`已儲存正式工時。Google同步結果須另外確認。`),
+        setWorklogRetryId(null),
+        P(`工時已儲存。Google 同步結果需另外確認。`),
         await Ye());
     } catch (e) {
-      (e.noCommit && st(),
-        k(String(e.message || e) + `。結果未確認時請先查回，不要重送。`));
+      if (e.noCommit) {
+        st();
+        k(String(e.message || e));
+      } else if (!(await finishTimedOutWrite(e, t.at)))
+        k(
+          String(e.message || e) +
+            `。請按「安全確認雲端結果」確認是否已寫入，不會重複寫入或覆蓋。`,
+        );
     } finally {
       M(!1);
     }
@@ -19452,61 +19475,84 @@ function ti({ onOpenTask: e }) {
           P(`工時已移除，對應Google事件已標記待連動刪除；未宣稱Google已刪除。`),
           await Ye());
       } catch (e) {
-        (e.noCommit && st(),
-          k(String(e.message || e) + `。請先查回，不要重送。`));
+        if (e.noCommit) {
+          st();
+          k(String(e.message || e));
+        } else if (!(await finishTimedOutWrite(e)))
+          k(
+            String(e.message || e) +
+              `。請按「安全確認雲端結果」確認是否已移除，不會重複移除。`,
+          );
       } finally {
         M(!1);
       }
     }
   }
-  async function ut() {
-    if (!(
-      !H?.fenceOp ||
-      j ||
-      !window.confirm(
-        `結束這個操作識別：若已提交會查回其結果；若尚未提交，後來抵達的相同操作會被阻擋。這不會撤回已提交內容。繼續？`,
-      )
-    )) {
-      M(!0);
-      try {
-        await Qr(G, async () => {
-          if (
-            wt()?.id !== G ||
-            JSON.parse(localStorage.getItem(Je) || `null`)?.at !== H.at
-          )
-            throw Error(`登入或待確認狀態已變`);
-          let e = await Ge.cancel(H.fenceOp, H.id);
-          (e.state === `committed` &&
-            (H.batchKey &&
-              (_e((e) => e.filter((e) => e.id !== H.batchKey)),
-              z((e) => e.filter((e) => e !== H.batchKey))),
-            (H.kind === `save` || H.kind === `delete`) &&
-              pt(
-                e.row,
-                H.kind === `delete`
-                  ? `deleted`
-                  : H.baseline
-                    ? `edited`
-                    : `added`,
-              )),
-            st(),
-            se({}),
-            oe(null),
-            ie(!1),
-            xe(null),
-            P(
-              e.state === `cancelled`
-                ? `此操作識別已取消，稍後抵達的同識別不會寫入。未撤回其他已提交資料。`
-                : `伺服器確認此操作已提交；已結束待確認，這不是取消已提交內容。`,
-            ),
-            await Ye());
-        });
-      } catch (e) {
-        k(String(e.message));
-      } finally {
-        M(!1);
-      }
+  async function ut({ record: e = H, automatic: t = !1 } = {}) {
+    if (!e?.fenceOp || (j && !t)) return;
+    M(!0);
+    try {
+      await Qr(G, async () => {
+        let t = JSON.parse(localStorage.getItem(Je) || `null`);
+        if (wt()?.id !== G || t?.at !== e.at || t?.fenceOp !== e.fenceOp)
+          throw Error(`登入或待確認狀態已變`);
+        let n = await Ge.cancel(e.fenceOp, e.id);
+        n.state === `committed` &&
+          (e.batchKey &&
+            (_e((t) => t.filter((t) => t.id !== e.batchKey)),
+            z((t) => t.filter((t) => t !== e.batchKey))),
+          (e.kind === `save` || e.kind === `delete`) &&
+            pt(
+              n.row,
+              e.kind === `delete` ? `deleted` : e.baseline ? `edited` : `added`,
+            ));
+        st();
+        let r = e.kind === `save` && n.state === `cancelled`;
+        if (r) {
+          if (e.batchKey)
+            _e((t) =>
+              t.map((t) =>
+                t.id === e.batchKey ? { ...t, retryEntryId: e.id } : t,
+              ),
+            );
+          else {
+            (se({ ...e.values }),
+              oe(e.original || null),
+              setWorklogRetryId(e.baseline ? null : e.id),
+              ie(!0));
+          }
+        } else (se({}), oe(null), ie(!1), xe(null));
+        P(
+          n.state === `cancelled`
+            ? r
+              ? `雲端確認沒收到這次寫入。請稍後再試同一筆工時；不會變成兩筆。`
+              : `雲端確認這次操作尚未完成，已解除暫停。`
+            : `雲端已確認這筆操作已完成，已解除暫停。`,
+        );
+        await Ye();
+      });
+    } catch (e) {
+      k(
+        `雲端暫時無法確認這筆工時，已保留資料以防重複。請稍後按一次「安全確認雲端結果」；不需要重複按儲存。`,
+      );
+    } finally {
+      M(!1);
     }
+  }
+  async function finishTimedOutWrite(e, t = null) {
+    if (!e?.timedOut) return !1;
+    let n;
+    try {
+      n = JSON.parse(localStorage.getItem(Je) || `null`);
+    } catch {
+      return !1;
+    }
+    if (!n?.fenceOp || (t && n.at !== t)) return !1;
+    let r = { ...n, timedOut: !0 };
+    ot(r);
+    k(`等待 15 秒仍未收到雲端回覆，正在確認結果。`);
+    await ut({ record: r, automatic: !0 });
+    return !0;
   }
   async function dt() {
     if (!(!H || j)) {
@@ -19689,7 +19735,7 @@ function ti({ onOpenTask: e }) {
               H.batchKey &&
                 (_e((e) => e.filter((e) => e.id !== H.batchKey)),
                 z((e) => e.filter((e) => e !== H.batchKey))),
-              P(`已查回：目前正式值符合輸入，並非證明某次網路請求。`),
+              P(`已查回：雲端目前值符合輸入，並非證明某次網路請求。`),
               ie(!1),
               se({}),
               oe(null),
@@ -19698,12 +19744,12 @@ function ti({ onOpenTask: e }) {
           }
           if (H.baseline && n.updated_at && !Rn(n.updated_at, H.baseline)) {
             window.confirm(
-              `目前正式版本已前進。無法確認原操作是否曾套用，但原版本保護將阻止舊請求覆寫此版本。接受目前正式內容、結束這筆待確認狀態？`,
+            `雲端版本已更新。無法確認原操作是否曾套用，但原版本保護將阻止舊請求覆寫此版本。接受雲端目前內容、結束這筆待確認狀態？`,
             ) &&
               (st(),
               ie(!1),
               xe(null),
-              P(`已接受目前正式版本，原操作是否曾套用仍不確定，沒有重送。`),
+              P(`已接受雲端目前版本，原操作是否曾套用仍不確定，沒有重送。`),
               await Ye());
             return;
           }
@@ -19713,7 +19759,11 @@ function ti({ onOpenTask: e }) {
           );
         });
       } catch (e) {
-        k(String(e));
+        if (H?.fenceOp) {
+          k(`查回雲端目前值失敗，正在安全確認這筆操作。`);
+          await ut({ record: H, automatic: !0 });
+        } else
+          k(`查回雲端目前值失敗，資料已保留。請稍後再試，不會重複寫入。`);
       } finally {
         M(!1);
       }
@@ -19872,9 +19922,9 @@ function ti({ onOpenTask: e }) {
                   Date.parse(e.date + `T` + e.time + `:00+08:00`),
             ))
           )
-            throw Error(`正式工時已改變並與批次時間重疊，請重新配置`);
+            throw Error(`雲端工時已變更並與批次時間重疊，請重新配置`);
         for (let t of ge) {
-          let n = crypto.randomUUID(),
+          let n = t.retryEntryId || crypto.randomUUID(),
             r = crypto.randomUUID();
           ot({
             id: n,
@@ -19896,16 +19946,19 @@ function ti({ onOpenTask: e }) {
       }),
         ye(!1),
         z([]),
-        P(`批次已儲存 ` + e + ` 筆正式工時。`));
+        P(`批次已儲存 ` + e + ` 筆工時。`));
     } catch (t) {
-      (t.noCommit && st(),
+      if (t.noCommit) {
+        st();
+        k(`已確認儲存 ` + e + ` 筆。` + String(t.message) + `。剩餘項目保留。`);
+      } else if (!(await finishTimedOutWrite(t)))
         k(
           `已確認儲存 ` +
             e +
             ` 筆。` +
             String(t.message) +
-            `。未確認的操作不重送，剩餘項目保留。`,
-        ));
+            `。尚未確認的項目已保留，請按「安全確認雲端結果」。`,
+        );
     } finally {
       (M(!1), await Ye());
     }
@@ -20381,7 +20434,7 @@ function ti({ onOpenTask: e }) {
         }),
         me &&
           (0, K.jsx)(`p`, {
-            children: `同步診斷中，尚未將本頁儲存視為Google已同步。正式事件仍保留，未以空白或示範資料替代。`,
+            children: `同步診斷中，尚未將本頁儲存視為 Google 已同步。雲端事件仍保留，未以空白或示範資料替代。`,
           }),
       ],
     }),
@@ -20497,24 +20550,27 @@ function ti({ onOpenTask: e }) {
           className: `hw-pending`,
           children: [
             (0, K.jsx)(`b`, {
-              children: `上一筆操作尚待確認，避免重複寫入，新增與修改暫停。`,
+              children: `上一筆工時還沒確認。為避免重複寫入，工時新增與修改暫停。`,
             }),
-            (0, K.jsx)(`button`, {
-              disabled: j,
-              onClick: ft,
-              children: `查回目前正式值`,
+            (0, K.jsx)(`p`, {
+              children: `按下按鈕後，系統會查雲端是否已寫入；不會再送一筆，也不會覆蓋已存內容。`,
             }),
-            H.fenceOp &&
+            H.fenceOp ?
               (0, K.jsx)(`button`, {
                 disabled: j,
-                onClick: ut,
-                children: `結束同識別操作並查終態`,
+                onClick: () => ut({ record: H }),
+                children: `安全確認雲端結果`,
+              }) :
+              (0, K.jsx)(`button`, {
+                disabled: j,
+                onClick: ft,
+                children: `查回雲端目前值`,
               }),
             H.kind === `createModel` &&
               (0, K.jsx)(`button`, {
                 disabled: j,
                 onClick: dt,
-                children: `重試同一新增模型識別`,
+                children: `安全確認並重試新增模型`,
               }),
             !H.fenceOp &&
               H.kind !== `model` &&
@@ -20524,14 +20580,14 @@ function ti({ onOpenTask: e }) {
               (0, K.jsx)(`button`, {
                 disabled: j,
                 onClick: dt,
-                children: `用原識別重試同一筆`,
+                children: `安全重試同一筆工時`,
               }),
           ],
         }),
       A &&
         (0, K.jsxs)(`p`, {
           role: `status`,
-          children: [`正在讀取 `, v, ` 原紀錄…`],
+          children: [`正在讀取 `, v, ` 本月紀錄…`],
         }),
       E &&
         (0, K.jsx)(K.Fragment, {
@@ -21146,7 +21202,7 @@ function ti({ onOpenTask: e }) {
                               })(),
                             ),
                             Ie(null),
-                            P(`保留既有模型，沒有新增或修改正式資料。`));
+                            P(`保留既有模型，沒有新增或修改雲端資料。`));
                         } catch (e) {
                           k(String(e));
                         }
@@ -21552,20 +21608,10 @@ function ti({ onOpenTask: e }) {
               }),
               te && (0, K.jsx)(`p`, { role: `alert`, children: te }),
               H &&
-                (0, K.jsxs)(K.Fragment, {
-                  children: [
-                    (0, K.jsx)(`button`, {
-                      disabled: j,
-                      onClick: ft,
-                      children: `查回模型，不重送`,
-                    }),
-                    H.fenceOp &&
-                      (0, K.jsx)(`button`, {
-                        disabled: j,
-                        onClick: ut,
-                        children: `結束同識別操作並查終態`,
-                      }),
-                  ],
+                (0, K.jsx)(`button`, {
+                  disabled: j,
+                  onClick: H.fenceOp ? () => ut({ record: H }) : ft,
+                  children: H.fenceOp ? `安全確認雲端結果` : `查回雲端目前值`,
                 }),
             ],
           }),
@@ -21624,20 +21670,10 @@ function ti({ onOpenTask: e }) {
                 children: `取消，不入帳`,
               }),
               H &&
-                (0, K.jsxs)(K.Fragment, {
-                  children: [
-                    (0, K.jsx)(`button`, {
-                      disabled: j,
-                      onClick: ft,
-                      children: `查回目前正式值`,
-                    }),
-                    H.fenceOp &&
-                      (0, K.jsx)(`button`, {
-                        disabled: j,
-                        onClick: ut,
-                        children: `結束同識別操作並查終態`,
-                      }),
-                  ],
+                (0, K.jsx)(`button`, {
+                  disabled: j,
+                  onClick: H.fenceOp ? () => ut({ record: H }) : ft,
+                  children: H.fenceOp ? `安全確認雲端結果` : `查回雲端目前值`,
                 }),
               te &&
                 (0, K.jsx)(`p`, {
@@ -21881,7 +21917,11 @@ function ti({ onOpenTask: e }) {
                     className: `hw-primary`,
                     disabled: j || !!H,
                     onClick: ct,
-                    children: j ? `處理中…` : `儲存正式工時`,
+                    children: j
+                      ? `處理中…`
+                      : worklogRetryId && !ae
+                        ? `重新儲存這筆工時`
+                        : `儲存工時`,
                   }),
                   ae &&
                     !ae.date_only &&
@@ -21912,20 +21952,10 @@ function ti({ onOpenTask: e }) {
               children: te,
             }),
           H &&
-            (0, K.jsxs)(K.Fragment, {
-              children: [
-                (0, K.jsx)(`button`, {
-                  disabled: j,
-                  onClick: ft,
-                  children: `查回目前正式值，不重送`,
-                }),
-                H.fenceOp &&
-                  (0, K.jsx)(`button`, {
-                    disabled: j,
-                    onClick: ut,
-                    children: `結束同識別操作並查終態`,
-                  }),
-              ],
+            (0, K.jsx)(`button`, {
+              disabled: j,
+              onClick: H.fenceOp ? () => ut({ record: H }) : ft,
+              children: H.fenceOp ? `安全確認雲端結果` : `查回雲端目前值`,
             }),
         ],
       }),
@@ -71396,7 +71426,7 @@ function YR() {
       `正式資料只在本人登入及權限檢查後讀取。尚未登入，沒有預載資料。`,
     );
   const reloadWorkspace = (0, f.useCallback)(({ silent = false } = {}) => {
-    const notice = `正在更新正式資料…`;
+    const notice = `正在更新資料…`;
     v(notice);
     return It()
       .then(() => {
