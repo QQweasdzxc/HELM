@@ -15146,7 +15146,9 @@ async function It({ quietIfUnchanged = false, canApply } = {}) {
     Ot.clear(),
     window.__helmBoardAmounts?.refresh?.(),
     window.dispatchEvent(
-      new CustomEvent(`helm-snapshot-changed`, { detail: { generation: Et } }),
+      new CustomEvent(`helm-snapshot-changed`, {
+        detail: { generation: Et, refreshBoard: quietIfUnchanged },
+      }),
     ),
     quietIfUnchanged ? { changed: true, applied: true } : Dt
   );
@@ -20083,7 +20085,7 @@ function ti({ onOpenTask: e }) {
           (s.download = a.filename.replace(`{YYYYMM}`, v.replace(`-`, ``))),
           s.click(),
           setTimeout(() => URL.revokeObjectURL(s.href), 3e3),
-          P(`已產生 ` + n.length + ` 筆原格式ECP月報。`));
+          P(`已產生 ` + n.length + ` 筆原格式 ECP 工時紀錄。`));
       } catch (e) {
         k(String(e.message || e));
       } finally {
@@ -20386,7 +20388,7 @@ function ti({ onOpenTask: e }) {
             (0, K.jsx)(`button`, {
               disabled: j || !!H,
               onClick: kt,
-              children: `下載 ECP 月報`,
+              children: `下載 ECP 工時紀錄`,
             }),
           ],
         }),
@@ -20559,7 +20561,7 @@ function ti({ onOpenTask: e }) {
             children: [
               (0, K.jsxs)(`section`, {
                 className: `hw-calendar` + (t && C ? ` hw-calendar-open` : ``),
-                "aria-label": `月曆與月報`,
+                "aria-label": `月曆與工時摘要`,
                 children: [
                   (0, K.jsx)(`h2`, { children: `月曆` }),
                   Kt && Bt,
@@ -20875,7 +20877,7 @@ function ti({ onOpenTask: e }) {
               !t &&
                 (0, K.jsx)(`section`, {
                   className: `hw-month-tools`,
-                  "aria-label": `月報與同步工具`,
+                  "aria-label": `工時與同步工具`,
                   children: Ht,
                 }),
               (0, K.jsxs)(`aside`, {
@@ -68868,12 +68870,14 @@ function JR() {
     let e = new AbortController();
     return (Pr(e.signal), () => e.abort());
   }, [Pr]);
-  let Fr = (0, f.useCallback)(async () => {
+  let Fr = (0, f.useCallback)(async ({ quiet = false } = {}) => {
       let e = ++vn.current;
-      le((t) => (t?.operation === `refresh` ? { ...t, requestId: e } : t));
+      !quiet &&
+        le((t) => (t?.operation === `refresh` ? { ...t, requestId: e } : t));
       try {
         let [t, n] = await Promise.all([Si(), ta(yR)]);
         if (e !== vn.current) return;
+        if (quiet && isWorkspaceInteractionActive()) return !1;
         (I(
           t.map((e) =>
             e.id === yR
@@ -68885,11 +68889,15 @@ function JR() {
               : e,
           ),
         ),
-          le((t) =>
-            t?.operation === `refresh` && t.requestId === e ? null : t,
-          ));
+          !quiet &&
+            le((t) =>
+              t?.operation === `refresh` && t.requestId === e ? null : t,
+            ));
+        return !0;
       } catch (t) {
-        e === vn.current &&
+        if (quiet) return !0;
+        !quiet &&
+          e === vn.current &&
           le({
             source: `projects`,
             operation: `refresh`,
@@ -68910,6 +68918,7 @@ function JR() {
             ),
           ]);
         if (n !== yn.current) return;
+        if (t.quiet && isWorkspaceInteractionActive()) return !1;
         (B(GR(i)),
           a !== null && ae(GR(a)),
           I((t) =>
@@ -68923,8 +68932,11 @@ function JR() {
           ),
           H(!0),
           de((e) => (e?.requestId === n ? null : e)));
+        return !0;
       } catch (e) {
+        if (t.quiet) return !0;
         e.name !== `AbortError` &&
+          !t.quiet &&
           n === yn.current &&
           de({ source: `tasks`, requestId: n, message: Ln(e) });
       } finally {
@@ -68932,6 +68944,51 @@ function JR() {
       }
     }, []);
   ((0, f.useEffect)(() => {
+    let active = !0,
+      refreshing = !1,
+      pending = !1,
+      retryTimer = null;
+    let retryWhenIdle = () => {
+      retryTimer = null;
+      if (!active) return;
+      if (isWorkspaceInteractionActive()) {
+        retryTimer = window.setTimeout(retryWhenIdle, 1000);
+        return;
+      }
+      if (refreshing) {
+        pending = !0;
+        return;
+      }
+      refreshing = !0;
+      pending = !1;
+      Promise.all([
+        Fr({ quiet: !0 }),
+        Mn ? Ir(Mn, { quiet: !0, keepArchiveOnError: !0 }) : !0,
+      ])
+        .then((results) => {
+          refreshing = !1;
+          if (active && (pending || results.some((result) => result === !1)))
+            retryTimer = window.setTimeout(retryWhenIdle, 1000);
+        })
+        .catch(() => {
+          refreshing = !1;
+        });
+    };
+    let refreshBoard = (e) => {
+      if (!e.detail?.refreshBoard) return;
+      pending = !0;
+      retryWhenIdle();
+    };
+    return (
+      window.addEventListener(`helm-snapshot-changed`, refreshBoard),
+      () => {
+        active = !1;
+        retryTimer !== null && window.clearTimeout(retryTimer);
+        window.removeEventListener(`helm-snapshot-changed`, refreshBoard);
+      }
+    );
+  }, [Fr, Ir, Mn]),
+    (0, f.useEffect)(() => {
     if (!Mn) {
       (B([]), ae([]), H(!1));
       return;
@@ -72045,11 +72102,7 @@ var helmRepairBinding = installHelmRepair({
   window.__helmPoll = 1;
   setInterval(() => {
     try {
-      if (
-        document.visibilityState !== "visible" ||
-        isWorkspaceInteractionActive()
-      )
-        return;
+      if (document.visibilityState !== "visible") return;
       window.__helmReloadWorkspace?.({ silent: true, background: true });
     } catch {}
   }, 45000);
