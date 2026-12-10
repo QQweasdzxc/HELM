@@ -1001,7 +1001,7 @@ await test('sidebar autohide gives both inline pages the full workspace width', 
 });
 
 const defaultNavOrder = [
-  'fn:全部任務', 'fn:工時與日曆', 'fn:ERP 庫存設備', 'fn:廠商清單', 'fn:金銀島', 'fn:捷徑', 'projects',
+  'fn:全部任務', 'fn:工時與日曆', 'fn:廠商清單', 'fn:金銀島', 'fn:捷徑', 'fn:天眼鑑庫', 'projects',
 ];
 
 function navHandle(page, key) {
@@ -1010,6 +1010,7 @@ function navHandle(page, key) {
 
 async function visibleNavOrder(page) {
   await navHandle(page, 'projects').waitFor();
+  await navHandle(page, 'fn:天眼鑑庫').waitFor();
   return page.locator('aside.tf-nav .helm-nav-handle:visible').evaluateAll((handles) => handles.map((handle) => {
     const row = handle.dataset.navUnit === 'projects'
       ? handle.parentElement : handle;
@@ -1610,6 +1611,7 @@ await test('stage137 儀表板統計狀態與執行中對話在 en 仍顯示中�
 });
 
 async function dragNav(page, key, y) {
+  await navHandle(page, 'fn:天眼鑑庫').waitFor();
   const box = await navHandle(page, key).boundingBox();
   assert.ok(box, key);
   const x = box.x + box.width - 12;
@@ -1628,25 +1630,25 @@ await test('stage116 舊側欄順序相容且載入時不寫入', async () => {
     { expected: defaultNavOrder },
     {
       old: { blocks: ['P', 'F'], fn: ['捷徑', '工時與日曆', '全部任務', 'ERP 庫存設備', '廠商清單', '金銀島'] },
-      expected: ['projects', 'fn:捷徑', 'fn:工時與日曆', 'fn:全部任務', 'fn:ERP 庫存設備', 'fn:廠商清單', 'fn:金銀島'],
+      expected: ['projects', 'fn:捷徑', 'fn:工時與日曆', 'fn:全部任務', 'fn:廠商清單', 'fn:金銀島', 'fn:天眼鑑庫'],
     },
     {
       old: { blocks: ['F', 'P'], fn: ['金銀島', '捷徑', '廠商清單', '工時與日曆', '全部任務'] },
-      expected: ['fn:金銀島', 'fn:捷徑', 'fn:廠商清單', 'fn:工時與日曆', 'fn:全部任務', 'fn:ERP 庫存設備', 'projects'],
+      expected: ['fn:金銀島', 'fn:捷徑', 'fn:廠商清單', 'fn:工時與日曆', 'fn:全部任務', 'fn:天眼鑑庫', 'projects'],
     },
     {
       old: { blocks: ['P', 'F'], fn: ['已移除', 'eyebrow', '廠商清單'] }, cloud: true,
-      expected: ['projects', 'fn:廠商清單', 'fn:全部任務', 'fn:工時與日曆', 'fn:ERP 庫存設備', 'fn:金銀島', 'fn:捷徑'],
+      expected: ['projects', 'fn:廠商清單', 'fn:全部任務', 'fn:工時與日曆', 'fn:金銀島', 'fn:捷徑', 'fn:天眼鑑庫'],
     },
     { legacy: '{', localV2: '{"v":2,"units":[42]}', expected: defaultNavOrder },
     {
       localV2: JSON.stringify({ v: 2, units: ['projects', 'fn:捷徑', 'eyebrow', 'fn:金銀島'] }),
-      expected: ['projects', 'fn:捷徑', 'fn:金銀島', 'fn:全部任務', 'fn:工時與日曆', 'fn:ERP 庫存設備', 'fn:廠商清單'],
+      expected: ['projects', 'fn:捷徑', 'fn:金銀島', 'fn:全部任務', 'fn:工時與日曆', 'fn:廠商清單', 'fn:天眼鑑庫'],
     },
     {
       localV2: JSON.stringify({ v: 2, units: defaultNavOrder }),
       cloudV2: { v: 2, units: ['fn:捷徑', 'eyebrow', 'fn:金銀島', 'projects', 'fn:已移除'] },
-      expected: ['fn:捷徑', 'fn:金銀島', 'fn:全部任務', 'fn:工時與日曆', 'fn:ERP 庫存設備', 'fn:廠商清單', 'projects'],
+      expected: ['fn:捷徑', 'fn:金銀島', 'fn:全部任務', 'fn:工時與日曆', 'fn:廠商清單', 'fn:天眼鑑庫', 'projects'],
     },
   ];
   for (const fixture of cases) {
@@ -1684,7 +1686,7 @@ await test('stage116 跨組拖曳、專案整組移動與重新載入', async ()
     const upsert = page.waitForResponse((response) => response.request().method() === 'POST' && response.url().endsWith('/helm_ui_prefs'));
     await dragNav(page, 'fn:全部任務', (await projectHandle.boundingBox()).y + 2);
     await upsert;
-    const expected = ['fn:全部任務', 'projects', 'fn:工時與日曆', 'fn:ERP 庫存設備', 'fn:廠商清單', 'fn:金銀島', 'fn:捷徑'];
+    const expected = ['fn:全部任務', 'projects', 'fn:工時與日曆', 'fn:廠商清單', 'fn:金銀島', 'fn:捷徑', 'fn:天眼鑑庫'];
     assert.deepEqual(await visibleNavOrder(page), expected);
     assert.deepEqual(await storedNav(page), { v: 2, units: expected });
     assert.deepEqual(await page.evaluate(() => window.navStorageWrites), [navUserKey]);
@@ -1696,12 +1698,12 @@ await test('stage116 跨組拖曳、專案整組移動與重新載入', async ()
     assert.deepEqual(await visibleNavOrder(page), expected);
     assert.equal(writes.length, 1);
 
-    const last = await navHandle(page, 'fn:捷徑').boundingBox();
+    const last = await navHandle(page, 'fn:天眼鑑庫').boundingBox();
     await dragNav(page, 'projects', last.y + last.height);
     assert.equal((await visibleNavOrder(page)).at(-1), 'projects');
     const vendor = await navHandle(page, 'fn:廠商清單').boundingBox();
     await dragNav(page, 'fn:捷徑', vendor.y + 2);
-    const final = ['fn:全部任務', 'fn:工時與日曆', 'fn:ERP 庫存設備', 'fn:捷徑', 'fn:廠商清單', 'fn:金銀島', 'projects'];
+    const final = ['fn:全部任務', 'fn:工時與日曆', 'fn:捷徑', 'fn:廠商清單', 'fn:金銀島', 'fn:天眼鑑庫', 'projects'];
     assert.deepEqual(await visibleNavOrder(page), final);
     await page.reload();
     assert.deepEqual(await visibleNavOrder(page), final);
@@ -1714,7 +1716,7 @@ await test('stage116 跨組拖曳、專案整組移動與重新載入', async ()
     const { page: freshPage } = await open(1375, { tourDone: true, nav: { writes, cloudV2: writes.at(-1).value } });
     try {
       await freshPage.waitForFunction(() =>
-        document.querySelector('[data-nav-unit="fn:捷徑"]')?.parentElement.style.order === '300',
+        document.querySelector('[data-nav-unit="fn:捷徑"]')?.parentElement.style.order === '200',
       );
       assert.deepEqual(await visibleNavOrder(freshPage), final);
       assert.equal(await storedNav(freshPage), null);
@@ -1833,9 +1835,9 @@ await test('stage116 同瀏覽器不同使用者的順序彼此獨立', async ()
     await switchUser(second);
     assert.deepEqual(await visibleNavOrder(page), defaultNavOrder);
     const secondFirst = await navHandle(page, 'fn:全部任務').boundingBox();
-    await dragNav(page, 'fn:ERP 庫存設備', secondFirst.y + 1);
+    await dragNav(page, 'fn:捷徑', secondFirst.y + 1);
     const secondOrder = await storedNav(page, navV2 + ':' + second);
-    assert.equal(secondOrder.units[0], 'fn:ERP 庫存設備');
+    assert.equal(secondOrder.units[0], 'fn:捷徑');
     assert.deepEqual(await storedNav(page), firstOrder);
     assert.equal(await storedNav(page, navV2), null);
     await switchUser(mockUser);
@@ -1850,6 +1852,7 @@ await test('stage116 六種主題的拖曳把手可見且不遮住文字與數�
       const { page } = await open(width, { theme, hasTouch: width === 390, isMobile: width === 390, tourDone: true });
       try {
         await revealSidebar(page);
+        await navHandle(page, 'fn:天眼鑑庫').waitFor();
         await page.mouse.move(0, 0);
         const nav = page.locator('aside.tf-nav');
         const header = nav.locator(':scope > p.helm-eyebrow', { hasText: /^工作$/ });
