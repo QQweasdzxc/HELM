@@ -7,6 +7,7 @@
   var ANON = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImxlbnBiYmh3eHl5Zndndmpjb3pmIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODAyOTM1ODksImV4cCI6MjA5NTg2OTU4OX0.TAFfLoMC8Tqr4r7nlAtsOke3YcjBIBmr5fN1a6iwSFQ';
   var css = '.tf-nav>button.helm-fn{position:relative;}'
     + '.tf-nav>button.helm-fn{padding-right:40px;}'
+    + '.tf-nav>a.helm-erpnext-entry{position:relative;padding-right:40px;}'
     + '.tf-nav details.helm-projects[data-project-group=human]>summary{position:relative;padding-right:34px;}'
     + '.tf-nav .helm-nav-handle{position:absolute;inset:0 0 0 auto;width:52px;cursor:grab;touch-action:none;color:currentColor;}'
     + '.tf-nav .helm-nav-handle::after{content:"\\283F";position:absolute;right:10px;top:50%;transform:translateY(-50%);opacity:.35;font-size:17px;line-height:1;transition:opacity .15s;}'
@@ -40,12 +41,12 @@
     }).catch(function () {});
   }
   function aside() { return document.querySelector('aside.tf-nav'); }
-  function label(b) { return (b.textContent || '').replace(/^[^一-龥A-Za-z0-9]+/, '').replace(/\s+/g, ' ').trim().replace('航行日誌', '工時與日曆'); }
+  function label(b) { return (b.textContent || '').replace(/^[^一-龥A-Za-z0-9]+/, '').replace(/\s+/g, ' ').trim().replace('航行日誌', '工時與日曆').replace('ERP 庫存設備（舊版）', 'ERP 庫存設備'); }
   function parts(a) {
     var kids = [].slice.call(a.children), si = -1, i;
     for (i = 0; i < kids.length; i++) if (kids[i].classList.contains('helm-project-search')) { si = i; break; }
     if (si < 0) return null;
-    var btns = kids.filter(function (k, idx) { return idx < si && k.tagName === 'BUTTON'; });
+    var btns = kids.filter(function (k, idx) { return idx < si && (k.tagName === 'BUTTON' || k.classList.contains('helm-erpnext-entry')); });
     var proj = kids.filter(function (k, idx) { return idx === si || (idx > si && k.matches('.helm-project-navigation, details.helm-projects')); });
     var brand = kids.filter(function (k) { return k.classList.contains('helm-brand'); });
     var foot = kids.filter(function (k) { return k.classList.contains('helm-nav-footer'); });
