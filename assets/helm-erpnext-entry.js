@@ -31,7 +31,8 @@
       a = document.createElement('a');
       a.className = 'helm-fn helm-erpnext-entry';
       a.href = TARGET;
-      nav.appendChild(a);
+      var anchor = nav.querySelector('.helm-project-search') || nav.querySelector('details.helm-projects') || null;
+      if (anchor) nav.insertBefore(a, anchor); else nav.appendChild(a);
     }
     if (a.textContent !== LABEL) a.textContent = LABEL;
     styleEntry(a, nav);
