@@ -1,8 +1,8 @@
-/* HELM sidebar entry: 天眼鑑庫（新版） link into the nav. */
+/* HELM sidebar entry: 天眼鑑庫 link into the nav. */
 (function () {
   if (window.__helmErpNextEntry) return; window.__helmErpNextEntry = 1;
   var TARGET = './erp-next/';
-  var LABEL = '▣　天眼鑑庫（新版）';
+  var LABEL = '▣　天眼鑑庫';
   function relabel(nav) {
     nav.querySelectorAll('a,button').forEach(function (el) {
       if (el.classList.contains('helm-erpnext-entry')) return;
@@ -19,7 +19,6 @@
     a.style.display = 'block';
     a.style.cursor = 'pointer';
     a.style.textDecoration = 'none';
-    a.style.order = '590';
     a.style.boxSizing = 'border-box';
     a.style.width = '100%';
   }
