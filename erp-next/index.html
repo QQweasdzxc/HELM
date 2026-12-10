@@ -32,6 +32,12 @@
 
     .readonly-fields .field textarea{display:block;width:100%;min-height:42px;padding:9px 10px;border:1px solid #e1e7ed;border-radius:9px;background:#f8fafc;color:#26364b;font:inherit;font-size:11px;line-height:1.5;resize:vertical}
     .login-hint{display:block;margin-top:5px;color:#607187;font-size:11px;line-height:1.5}
+    .login-button[hidden], .desktop-preview[hidden], .mobile-preview[hidden] { display:none !important; }
+    .helm-erp-embedded .topbar{display:none}
+    .helm-erp-embedded .preview{max-width:none;margin:12px 0 0;padding:0 12px 16px}
+    .helm-erp-embedded .source-note{max-width:none;margin:10px 0 0;padding:0 12px}
+    .helm-erp-embedded .desktop-preview{min-height:calc(100dvh - 84px)}
+    @media(max-width:760px){.helm-erp-embedded .phone-frame{height:calc(100dvh - 190px);min-height:460px;max-width:none}.helm-erp-embedded .preview{padding:0 4px 76px}}
   </style>
 </head>
 <body>
@@ -39,7 +45,7 @@
     <div class="brand"><div class="brand-mark" aria-hidden="true">TQ</div><div class="brand-copy"><strong>TRQN</strong><span>天眼鑑庫</span></div></div>
     <div class="top-actions">
       <div class="switcher" role="group" aria-label="預覽尺寸"><button type="button" data-mode="mobile" class="active">手機預覽</button><button type="button" data-mode="desktop">電腦預覽</button></div>
-      <a class="login-button" id="loginLink" href="https://qqweasdzxc.github.io/HELM/" target="_blank" rel="noopener" aria-label="前往 TRQN 登入頁面">前往 TRQN 登入</a>
+      <a class="login-button" id="loginLink" data-login="1" hidden href="https://qqweasdzxc.github.io/HELM/" target="_blank" rel="noopener" aria-label="前往 HELM 登入頁面">前往 HELM 登入</a>
       <span class="readonly-badge">預覽版・唯讀</span>
     </div>
   </header>
@@ -837,7 +843,7 @@
   function setMobile(page){state.mobilePage=page;renderMobile();$('mobileScreen').scrollTop=0}
   function setDesktop(page){state.desktopPage=page;renderDesktop();$('desktopScreen').scrollTop=0}
   function sourceBadge(){return state.loaded?'TRQN 工作階段 · 唯讀連線':'示意 · 尚未載入'}
-  function renderSource(){const note=$('sourceNote'),msg=$('sourceMessage'),mobile=$('mobileLive'),desktop=$('desktopLive'),account=$('desktopAccount'),subtitle=$('desktopSubtitle'),session=activeSession();note.classList.toggle('connected',state.loaded);if(state.loaded){msg.innerHTML='已連線<strong>ZG-ERP 現存資料庫</strong>；本頁只讀取資料，操作不會保存。';mobile.textContent='唯讀';mobile.classList.remove('demo');desktop.textContent='TRQN 唯讀連線';desktop.classList.remove('demo');account.textContent='T';subtitle.textContent=session?displaySite(session.site)+'・'+session.status:'TRQN 唯讀資料'}else{const status=state.sessionStale?'登入資料已變更，請重新驗證':state.failureKind==='auth'?'登入資料已失效，請重新驗證':state.failureKind==='network'?'網路讀取失敗，請檢查網路後重試':state.sessionPresent?'資料讀取失敗，請確認登入狀態':'請先登入 TRQN';const login='<a href=\"'+LOGIN_URL+'\" data-login=\"1\" class=\"source-login-link\">前往 TRQN 登入頁面</a>';const loginHint=!state.sessionPresent&&!state.sessionStale?'<span class=\"login-hint\">登入後會自動回到這一頁。</span>':'';msg.innerHTML='<strong>'+esc(status)+'</strong>　'+login+loginHint+(state.loadError&&!state.sessionStale?'　'+esc(state.loadError):'');mobile.textContent='示意';mobile.classList.add('demo');desktop.textContent='示意 · 無資料';desktop.classList.add('demo');account.textContent='—';subtitle.textContent=state.sessionStale?'登入資料已變更，請重新驗證':state.failureKind==='auth'?'登入資料已失效，請重新驗證':state.failureKind==='network'?'網路讀取失敗 · 示意':state.sessionPresent?'讀取失敗 · 示意':'請先登入 TRQN'}}
+  function renderSource(){const note=$('sourceNote'),msg=$('sourceMessage'),mobile=$('mobileLive'),desktop=$('desktopLive'),account=$('desktopAccount'),subtitle=$('desktopSubtitle'),session=activeSession();const signedIn=state.sessionPresent&&!state.sessionStale&&state.failureKind!=='auth';$('loginLink').hidden=signedIn||state.loaded;note.classList.toggle('connected',state.loaded);if(state.loaded){msg.innerHTML='已連線<strong>ZG-ERP 現存資料庫</strong>；本頁只讀取資料，操作不會保存。';mobile.textContent='唯讀';mobile.classList.remove('demo');desktop.textContent='TRQN 唯讀連線';desktop.classList.remove('demo');account.textContent='T';subtitle.textContent=session?displaySite(session.site)+'・'+session.status:'TRQN 唯讀資料'}else{const status=state.sessionStale?'登入資料已變更，請重新驗證':state.failureKind==='auth'?'登入資料已失效，請重新驗證':state.failureKind==='network'?'網路讀取失敗，請檢查網路後重試':state.sessionPresent?'資料讀取失敗，請確認登入狀態':'請先登入 HELM';const login='<a href=\"'+LOGIN_URL+'\" data-login=\"1\" class=\"source-login-link\">前往 HELM 登入頁面</a>';const embedded=document.documentElement.classList.contains('helm-erp-embedded');const loginHint=!signedIn&&!state.sessionStale&&!embedded?'<span class=\"login-hint\">登入後會自動回到這一頁。</span>':'';msg.innerHTML='<strong>'+esc(status)+'</strong>'+loginHint+(state.sessionPresent&&state.loadError&&!state.sessionStale?'　'+esc(state.loadError):'');mobile.textContent='示意';mobile.classList.add('demo');desktop.textContent='示意 · 無資料';desktop.classList.add('demo');account.textContent='—';subtitle.textContent=state.sessionStale?'登入資料已變更，請重新驗證':state.failureKind==='auth'?'登入資料已失效，請重新驗證':state.failureKind==='network'?'網路讀取失敗 · 示意':state.sessionPresent?'讀取失敗 · 示意':'請先登入 HELM'}}
   function metricCard(value,label,detail,tone,icon,action){const tag=action?'button':'div';return'<'+tag+' class="metric '+tone+(action?' metric-button':'')+'"'+(action?' type="button" data-action="'+action+'"':'')+'><div class="metric-top"><span>'+esc(label)+'</span><span>'+icon+'</span></div><strong>'+esc(value)+'</strong><small>'+esc(detail)+'</small></'+tag+'>'}
   function emptyPanel(title,message){return'<div class="card">'+emptyState(title,message)+'</div>'}
   function summaryValue(value){return state.loaded?String(value):'—'}
@@ -903,7 +909,7 @@
     }
     if(!prior)state.authVersion++;
     state.authStamp=active;
-    state.sessionPresent=true;state.sessionStale=false;state.failureKind='';
+    state.sessionPresent=true;state.sessionStale=false;state.failureKind='';renderSource();
     try{
       if(active.expiresAt<Date.now()+120000)active=await canonical.refresh(active,running);
       if(!running())return;
@@ -949,8 +955,14 @@
   function getScanTarget(){if(state.scanTargetOverride)return Object.assign({},state.scanTargetOverride);const selection=currentSeatSelection();if(!selection)return null;const area=window.ErpLocationSeed?.isSite(selection.map.site)?window.ErpLocationSeed.areaTargetForKey?.(selection.map.zone):null;if(area)return Object.assign({},area);const place=JSON.stringify([selection.map.id,selection.map.site,selection.map.zone,Number(selection.seat.number)]);const input=window.ErpPositionInputCore?.reduceInputs((state.raw.seats||[]).slice(1)).current.get(place);return{map:selection.map.id,site:selection.map.site,seat:Number(selection.seat.number),inputEpoch:input?.epoch||''}}
   const scanFlow=window.ErpNextScanFlow.create({state,bridgeUrl:BRIDGE_URL,readAuth:()=>{const active=canonical.snapshot();return canonical.same(state.authStamp,active)&&active.expiresAt>Date.now()?active:null},applyRead:applyAdapterRead,applyScanResult,afterSession:afterSharedSession,render,getTarget:getScanTarget,getZone:()=>state.scanTargetOverride?.zone||currentSeatSelection()?.map.zone||'',});
 
-  render();
-  loadExistingSession();
+  if(window.parent!==window&&new URLSearchParams(location.search).get('embedded')==='1')document.documentElement.classList.add('helm-erp-embedded');
+  const desktopWidth=window.matchMedia('(min-width: 761px)');
+  let manualLayout=false;
+  document.querySelector('.switcher').addEventListener('click',event=>{if(event.target.closest('[data-mode]'))manualLayout=true});
+  const automaticLayout=()=>{if(!manualLayout)setMode(desktopWidth.matches?'desktop':'mobile')};
+  desktopWidth.addEventListener('change',automaticLayout);
+  automaticLayout();
+  void loadExistingSession();
 })();
 
   </script>
