@@ -7,8 +7,10 @@
     var ref = [].slice.call(nav.querySelectorAll('button.helm-fn')).find(function (b) { return (b.textContent || '').indexOf('ERP 庫存設備') >= 0; }) || nav.querySelector('button.helm-fn');
     if (ref) {
       var cs = getComputedStyle(ref);
-      ['padding', 'paddingRight', 'minHeight', 'fontSize', 'fontWeight', 'color', 'borderRadius', 'textAlign', 'lineHeight'].forEach(function (p) { a.style[p] = cs[p]; });
+      ['padding', 'paddingRight', 'minHeight', 'fontSize', 'fontWeight', 'borderRadius', 'textAlign', 'lineHeight'].forEach(function (p) { a.style[p] = cs[p]; });
     }
+    var colorRef = [].slice.call(nav.querySelectorAll('button.helm-fn')).find(function (b) { return !b.classList.contains('active') && b.getAttribute('aria-current') !== 'page'; }) || ref;
+    if (colorRef) a.style.color = getComputedStyle(colorRef).color;
     a.style.display = 'block';
     a.style.cursor = 'pointer';
     a.style.textDecoration = 'none';
