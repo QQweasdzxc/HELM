@@ -1,0 +1,128 @@
+.scan-camera-card .card-heading,
+.scan-manual-card .card-heading {
+  align-items: center;
+}
+
+.scan-camera-viewport {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-height: 190px;
+  overflow: hidden;
+  border: 1px solid #dce5ed;
+  border-radius: 13px;
+  background: #101b2d;
+}
+
+.scan-camera-viewport video {
+  display: none;
+  width: 100%;
+  max-height: 290px;
+  object-fit: cover;
+}
+
+.scan-camera-card.is-live .scan-camera-viewport video {
+  display: block;
+}
+
+.scan-camera-placeholder {
+  color: #e8eef7;
+  font-size: 13px;
+  letter-spacing: .08em;
+}
+
+.scan-camera-card.is-live .scan-camera-placeholder {
+  display: none;
+}
+
+.scan-label {
+  display: block;
+  margin-bottom: 6px;
+  color: #52647c;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.scan-manual-row {
+  display: flex;
+  gap: 8px;
+}
+
+.scan-manual-row input {
+  flex: 1;
+  min-width: 0;
+  border: 1px solid #dce4ed;
+  border-radius: 10px;
+  padding: 10px 11px;
+  background: #fff;
+}
+
+.scan-manual-row button {
+  flex: none;
+}
+
+.field-observation .pill,
+.position-reinput .pill {
+  border: 1px solid #d7e1eb;
+  border-radius: 9px;
+  padding: 8px 10px;
+  background: #f1f6fb;
+  color: #29415c;
+  font-size: 11px;
+  font-weight: 750;
+}
+
+.field-observation .pill.em,
+.position-reinput .pill.em {
+  border-color: #2467ca;
+  background: #2876f0;
+  color: #fff;
+}
+
+.field-observation .pill.sm,
+.position-reinput .pill.sm {
+  padding: 6px 8px;
+  font-size: 10px;
+}
+
+.field-observation .pill:disabled,
+.position-reinput .pill:disabled {
+  cursor: not-allowed;
+  opacity: .55;
+}
+
+.field-observation .small,
+.field-observation .lbl {
+  color: #687a90;
+  font-size: 10px;
+  line-height: 1.55;
+}
+
+.field-observation .warn,
+.position-reinput .warn {
+  color: #a65f10;
+}
+
+.field-observation .inp,
+.position-reinput .inp {
+  min-width: 0;
+  border: 1px solid #dce4ed;
+  border-radius: 8px;
+  padding: 8px 9px;
+  background: #fff;
+  color: #182337;
+  font: inherit;
+}
+
+.field-observation details > summary {
+  cursor: pointer;
+  color: #31435a;
+  font-size: 11px;
+  font-weight: 750;
+}
+
+@media (max-width: 420px) {
+  .scan-camera-viewport {
+    min-height: 160px;
+  }
+}
