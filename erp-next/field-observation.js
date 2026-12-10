@@ -549,6 +549,7 @@
                             value.statusAttempts = (value.statusAttempts || 0) + 1;
                             value.nextAttemptAt = Date.now() + 30000;
                             if (verificationFailed) value.lastError = "再次確認場次與座位暫時失敗，稍後自動查詢。";
+                            else if (!canReconcileUncertain?.() || !canAutoReplayUncertain?.()) value.lastError = "目前畫面不在手機掃描頁，原觀察已保留，回到掃描頁會自動接續。";
                             else if (!readbackMismatch(value) && !/僅自動查詢|原輪已結束|位置已定案/.test(String(value.lastError || ""))) value.lastError = "原場次或位置已變更，僅自動查詢，未補送。";
                             persistCapture(who,value);
                             again = false;
