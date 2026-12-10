@@ -285,13 +285,39 @@ export async function registerErpNextScanSaveTests({ test, browser, origin }) {
       await page.locator('#mobileScreen').getByText('已辨識：力霸飲水機 · RB-1', { exact: false }).waitFor();
       assert.equal(observationPosts.length, 2, '重新掃描已保存 QR 不增加寫入');
 
+      failNextObservation = true;
+      await page.evaluate(() => Object.defineProperty(navigator, 'onLine', { configurable: true, value: false }));
+      await page.locator('#manualScanCode').fill('QR-SMOKE-OBS-SEAT-SWITCH');
+      await page.locator('[data-action="scan-manual-submit"]').click();
+      await page.locator('#mobileScreen').getByText('傳送中（自動重試中）', { exact: true }).waitFor();
+      for (let attempt = 0; attempt < 100 && observationPosts.length < 3; attempt += 1) await page.waitForTimeout(50);
+      const seatSwitchBody = observationPosts.at(-1);
+      await page.locator('[data-action="mobile-back-seats"]').click();
+      await page.locator('[data-select-seat="1"][data-seat-no="2"]').click();
+      await page.locator('[data-action="scan-manual-submit"]').waitFor();
+      await page.locator('#mobileScreen .step-head').getByText('A-02', { exact: true }).waitFor();
+      await page.evaluate(() => {
+        Object.defineProperty(navigator, 'onLine', { configurable: true, value: true });
+        window.dispatchEvent(new Event('online'));
+      });
+      for (let attempt = 0; attempt < 120 && observationPosts.length < 4; attempt += 1) await page.waitForTimeout(50);
+      assert.ok(statusLookups.some(item => item.observationId === seatSwitchBody.observationId), '切換座位後仍以原觀察鍵自動對帳');
+      assert.equal(observationPosts.filter(body => body.observationId === seatSwitchBody.observationId).length, 2, '切換座位後對帳確認未保存，再用同一鍵補送');
+      assert.deepEqual(observationPosts.at(-1), seatSwitchBody, '背景補送沿用原完整 payload');
+      await page.locator('#mobileScreen').getByText('已保存', { exact: true }).waitFor();
+      assert.equal(await page.locator('#mobileScreen .step-head').getByText('A-02', { exact: true }).count(), 1, '背景對帳完成後仍留在使用者目前選取的座位');
+      await page.locator('[data-action="mobile-back-seats"]').click();
+      await page.locator('[data-select-seat="1"][data-seat-no="1"]').click();
+      await page.locator('[data-action="scan-manual-submit"]').waitFor();
+      await page.locator('#mobileScreen .step-head').getByText('A-01', { exact: true }).waitFor();
+
       mismatchNextObservation = true;
       await page.locator('#manualScanCode').fill('QR-SMOKE-OBS-MISMATCH');
       await page.locator('[data-action="scan-manual-submit"]').click();
       await page.locator('#mobileScreen').getByText('已辨識：QR-SMOKE-OBS-MISMATCH', { exact: false }).waitFor();
       await page.locator('#mobileScreen').getByText('傳送中（自動重試中）', { exact: true }).waitFor();
       assert.equal(await page.locator('#mobileScreen').getByText(/結果待查|查保存結果|開啟原草稿/).count(), 0, '回讀不符時也不要求使用者逐筆查詢');
-      for (let attempt = 0; attempt < 100 && observationPosts.length < 3; attempt += 1) await page.waitForTimeout(50);
+      for (let attempt = 0; attempt < 100 && observationPosts.length < 5; attempt += 1) await page.waitForTimeout(50);
       const mismatchBody = observationPosts.at(-1);
       assert.equal(mismatchBody.scanRaw, 'QR-SMOKE-OBS-MISMATCH');
       await page.waitForTimeout(1100);
@@ -304,7 +330,7 @@ export async function registerErpNextScanSaveTests({ test, browser, origin }) {
       await page.locator('#manualScanCode').fill('QR-SMOKE-OBS-HISTORICAL');
       await page.locator('[data-action="scan-manual-submit"]').click();
       await page.locator('#mobileScreen').getByText('已辨識：QR-SMOKE-OBS-HISTORICAL', { exact: false }).waitFor();
-      for (let attempt = 0; attempt < 100 && observationPosts.length < 4; attempt += 1) await page.waitForTimeout(50);
+      for (let attempt = 0; attempt < 100 && observationPosts.length < 6; attempt += 1) await page.waitForTimeout(50);
       const historicalBody = observationPosts.at(-1);
       historicalIds.add(historicalBody.observationId);
       await page.waitForTimeout(1100);
@@ -319,8 +345,8 @@ export async function registerErpNextScanSaveTests({ test, browser, origin }) {
       assert.equal(await page.evaluate(() => Object.keys(localStorage).filter(key => key.startsWith('zg_erp_draft_v1|') && key.split('|')[2] === 'field-observation').length), outboxBeforeNoQrForm, '尚未提交的無 QR 表單不留在本機');
       await page.evaluate(() => Object.defineProperty(navigator, 'onLine', { configurable: true, value: false }));
       await page.locator('.field-observation [data-observation-action="save"]').click();
-      for (let attempt = 0; attempt < 100 && observationPosts.length < 5; attempt += 1) await page.waitForTimeout(50);
-      assert.equal(observationPosts.length, 5, '沒有 QR 的現場觀察也只先送一次');
+      for (let attempt = 0; attempt < 100 && observationPosts.length < 7; attempt += 1) await page.waitForTimeout(50);
+      assert.equal(observationPosts.length, 7, '沒有 QR 的現場觀察也只先送一次');
       const noQrBody = observationPosts.at(-1);
       assert.equal(noQrBody.labelStatus, '沒有QR');
       await page.locator('#mobileScreen').getByText('傳送中（自動重試中）', { exact: true }).waitFor();
@@ -328,8 +354,8 @@ export async function registerErpNextScanSaveTests({ test, browser, origin }) {
         Object.defineProperty(navigator, 'onLine', { configurable: true, value: true });
         window.dispatchEvent(new Event('online'));
       });
-      for (let attempt = 0; attempt < 120 && observationPosts.length < 6; attempt += 1) await page.waitForTimeout(50);
-      assert.equal(observationPosts.length, 6, `網路恢復後沒有 QR 的待查也自動補送 ${JSON.stringify({statusLookups:statusLookups.filter(item=>item.observationId===noQrBody.observationId), posts:observationPosts.filter(body=>body.observationId===noQrBody.observationId).length})}`);
+      for (let attempt = 0; attempt < 120 && observationPosts.length < 8; attempt += 1) await page.waitForTimeout(50);
+      assert.equal(observationPosts.length, 8, `網路恢復後沒有 QR 的待查也自動補送 ${JSON.stringify({statusLookups:statusLookups.filter(item=>item.observationId===noQrBody.observationId), posts:observationPosts.filter(body=>body.observationId===noQrBody.observationId).length})}`);
       assert.deepEqual(observationPosts.at(-1), noQrBody, '沒有 QR 的重送沿用同一觀察鍵與原始 payload');
       assert.ok(statusLookups.some(item => item.observationId === noQrBody.observationId));
       await page.locator('#mobileScreen').getByText('已保存', { exact: true }).waitFor();
@@ -384,13 +410,13 @@ export async function registerErpNextScanSaveTests({ test, browser, origin }) {
       await page.locator('[data-action="scan-manual-submit"]').waitFor();
       await page.evaluate(() => window.__resolveStaleDecode([{ isValid: true, text: 'QR-SMOKE-STALE-SEAT', format: 'QRCode' }]));
       await page.waitForTimeout(150);
-      assert.equal(observationPosts.length, 8, '相機在舊座位解碼中的結果於切換座位後丟棄');
+      assert.equal(observationPosts.length, 10, '相機在舊座位解碼中的結果於切換座位後丟棄');
       assert.equal(await page.locator('#mobileScreen').getByText('QR-SMOKE-STALE-SEAT', { exact: false }).count(), 0, '舊座位相機結果不顯示在新座位');
 
       const posts = requests.filter(item => item.method === 'POST');
       const actionTabs = posts.map(({ action, tab }) => `${action}:${tab}`).sort();
       assert.deepEqual([...new Set(actionTabs)], ['field-observation:現場觀察', 'position-inventory:座位圖', 'scan-intent:資產', 'shared-session:盤點場次'].sort());
-      assert.equal(posts.filter(item => item.action === 'field-observation').length, 8, 'QR重掃不重複；不確定結果只按規則用原鍵補送');
+      assert.equal(posts.filter(item => item.action === 'field-observation').length, 10, 'QR重掃不重複；不確定結果只按規則用原鍵補送');
       assert.equal(posts.filter(item => item.action === 'scan-intent').length, 1, '相機重複掃描同一序號只保存一次');
       assert.equal(posts.some(item => ['append', 'update', 'delete', 'position-input', 'seat-event'].includes(item.action)), false);
       const statusRequests = requests.filter(item => item.action === 'observation-status');

@@ -296,6 +296,7 @@
             const pending=entries[0]?.payload.values;let context;try{context=s()}catch{}
             const saved=A(context).sort((left,right)=>String(right[11]||'').localeCompare(String(left[11]||'')))[0];
             if(pending&&(!saved||Date.parse(pending.capturedAt||'')>=Date.parse(saved[11]||'')))return '<p class="hint blue" role="status">傳送中（自動重試中）</p>';
+            if(/^已保存/.test(d))return '<p class="hint green" role="status">已保存</p>';
             return saved?'<p class="hint green" role="status">已保存</p>':'';
         }
         function S(t = false) {
@@ -411,44 +412,46 @@
                 reservationToken:value.reservationToken
             };
         }
-        async function mayReplayAfterMiss(value, who, status) {
-            const hasStablePayload = value.autoCapture === true || value.requestPayload?.observationId === value.observationId;
-            if (!canReconcileUncertain?.() || !canAutoReplayUncertain?.() || status?.found || status?.stale || status?.historical || readbackMismatch(value) || /僅自動查詢|原輪已結束|位置已定案/.test(String(value?.lastError || ""))) return false;
-            if (value.localAccount !== who || !hasStablePayload || !["sending", "uncertain"].includes(value.state)) return false;
-            let current;
-            try { current = s(); } catch {}
-            if (!current || n() !== who || current.sessionId !== value.sessionId || current.zone !== value.zone || !sameTarget(current.seatTarget, value.seatTarget)) return false;
-            if (current.sessionUnsynced?.() || current.seatTarget?.inventoryClosed || current.seatTarget?.inventoryReview || current.seatTarget?.inventoryRequired) return false;
+        async function capturePlaceAllowsSend(value, who) {
+            if (n() !== who || value.localAccount !== who) return false;
+            if (value.seatTarget?.inventoryClosed || value.seatTarget?.inventoryReview || value.seatTarget?.inventoryRequired) return false;
             const isArea = value.seatTarget?.kind === "area" && !value.inputEpoch;
-            if (isArea) {
-                const expected = t.ErpLocationSeed?.areaTargetForKey?.(value.zone);
-                if (!expected || expected.site !== value.seatTarget.site || expected.map !== value.seatTarget.map || expected.seat !== value.seatTarget.seat) return false;
-            } else if (!value.inputEpoch || current.seatTarget?.inputEpoch !== value.inputEpoch) return false;
-
             const [sessions, seats] = await Promise.all([a._readFull("sessions"), a._readFull("seats")]);
             if (n() !== who) return false;
             const active = sessions.rows.filter(row => row[0] === value.sessionId && row[10] === "進行中" && row[13] === "erp-shared-round-v1");
             if (active.length !== 1 || active[0][1] !== value.seatTarget.site) return false;
-            if (isArea) return true;
+            if (isArea) {
+                const expected = t.ErpLocationSeed?.areaTargetForKey?.(value.zone);
+                return !!expected && expected.site === value.seatTarget.site && expected.map === value.seatTarget.map && expected.seat === value.seatTarget.seat;
+            }
             const place = JSON.stringify([value.seatTarget.map, active[0][1], value.zone, Number(value.seatTarget.seat)]);
             const input = t.ErpPositionInputCore?.reduceInputs(seats.rows).current.get(place);
             return !!(input?.inventory === true && input.epoch === value.inputEpoch && input.sessionId === value.sessionId && !input.closed);
         }
+        let startupContextRestoreAttempted = false;
         function restoreAutomaticContext(who) {
+            if (startupContextRestoreAttempted) return true;
+            if (!a.seatReady) return true;
             let current;
             try { current = s(); } catch {}
-            if (current?.sessionId) return true;
-            const pending = allDrafts().map(entry => entry.payload.values).filter(value => value.autoCapture === true && ["queued","sending","uncertain"].includes(value.state) && !value.rejectedLegacy);
-            if (!pending.length) return true;
-            if (pending.some(value => value.localAccount !== who)) { d = "原觀察帳號不符，已保留原內容，沒有自動送出或切換位置。"; return false; }
-            if (typeof i !== "function") return true;
+            if (current?.seatTarget) { startupContextRestoreAttempted = true; return true; }
+            const pending = allDrafts().map(entry => entry.payload.values).filter(value => value.autoCapture === true && ["queued","sending","uncertain"].includes(value.state) && !value.rejectedLegacy && value.localAccount === who);
+            if (!pending.length) { startupContextRestoreAttempted = true; return true; }
+            if (typeof i !== "function") { startupContextRestoreAttempted = true; return true; }
             try {
                 i(copy(pending[0]));
                 const restored = s();
                 if (n() !== who || restored?.sessionId !== pending[0].sessionId || restored.zone !== pending[0].zone || !sameTarget(restored.seatTarget,pending[0].seatTarget)) throw Error("原場次或位置無法一致核對");
-                o();
-                return true;
-            } catch (error) { d = error.message; return true; }
+            } catch (error) { d = error.message; }
+            startupContextRestoreAttempted = true;
+            o();
+            return true;
+        }
+        async function mayReplayAfterMiss(value, who, status) {
+            const hasStablePayload = value.autoCapture === true || value.requestPayload?.observationId === value.observationId;
+            if (!canReconcileUncertain?.() || !canAutoReplayUncertain?.() || status?.found || status?.stale || status?.historical || readbackMismatch(value) || /僅自動查詢|原輪已結束|位置已定案/.test(String(value?.lastError || ""))) return false;
+            if (value.localAccount !== who || !hasStablePayload || !["sending", "uncertain"].includes(value.state)) return false;
+            return capturePlaceAllowsSend(value, who);
         }
         async function drainQueue() {
             if (queueRunning) return;
@@ -483,39 +486,6 @@
                     if (n() !== who) break;
                     const value = copy(entry.payload.values);
                     if ((value.localAccount && value.localAccount !== who) || value.rejectedLegacy || value.state === "blocked") continue;
-                    let ctx;
-                    try { ctx = s(); } catch {}
-                    if (typeof i === "function" && ["queued","sending","uncertain"].includes(value.state) && (!ctx?.sessionId || ctx.sessionId !== value.sessionId || ctx.zone !== value.zone || !sameTarget(ctx.seatTarget,value.seatTarget))) {
-                        try { i(copy(value)); ctx = s(); } catch {}
-                    }
-                    if (!ctx?.sessionId || ctx.sessionId !== value.sessionId) {
-                        if (!["queued","sending","uncertain"].includes(value.state) || !canReconcileUncertain?.()) { again = true; continue; }
-                        if ((value.nextAttemptAt || 0) > Date.now()) { again = true; continue; }
-                        value.state = "uncertain";
-                        if (!persistCapture(who,value)) { d = "本機保存失敗，沒有重送；請保留此頁。"; continue; }
-                        try {
-                            const status = await lookupCapture(value,who);
-                            if (status?.found || status?.stale || n() !== who) continue;
-                            value.nextAttemptAt = Date.now() + 30000;
-                            if (status?.historical) {
-                                value.lastError = "原輪已結束或位置已定案，僅自動查詢，未補送。";
-                                value.remoteAbsentHistorical = true;
-                                if ((value.statusAttempts = (value.statusAttempts || 0) + 1) >= 5) { value.state = "blocked"; value.requiresAction = "return-seats"; }
-                            } else value.lastError = "目前場次與原觀察不同，僅自動查詢，未補送。";
-                            persistCapture(who,value);
-                            again = false;
-                            o();
-                        } catch (error) {
-                            if (n() === who) {
-                                value.nextAttemptAt = Date.now() + 30000;
-                                value.lastError = error.message;
-                                value.statusAttempts = (value.statusAttempts || 0) + 1;
-                                persistCapture(who,value);
-                                again = false;
-                            }
-                        }
-                        continue;
-                    }
                     if (value.state === "queued" && (value.nextAttemptAt || 0) > Date.now()) { again = true; continue; }
                     if (["sending", "uncertain"].includes(value.state) && (value.nextAttemptAt || 0) > Date.now()) continue;
                     // A reload of a POST in flight is unknown, never a fresh send.
@@ -574,14 +544,18 @@
                     if (value.state !== "queued") continue;
                     let attempted = false;
                     try {
-                        await ctx.sessionWrite;
+                        if ((value.transmitAttempts || 0) > 0 && !canAutoReplayUncertain?.()) continue;
+                        if (!await capturePlaceAllowsSend(value,who)) {
+                            if (n() === who) {
+                                value.nextAttemptAt = Date.now() + 30000;
+                                value.lastError = "原場次或位置尚未確認，稍後自動再試。";
+                                persistCapture(who,value);
+                            }
+                            continue;
+                        }
                         if (n() !== who) break;
-                        let current;
-                        try { current = s(); } catch {}
-                        if (!current || current.sessionId !== value.sessionId) { again = true; continue; }
                         const latest = allDrafts().find(item => item.entity === value.observationId)?.payload?.values;
                         if (!latest || latest.state !== "queued" || latest.localAccount !== who) continue;
-                        if (ctx.sessionUnsynced?.() || current.sessionUnsynced?.()) { again = true; continue; }
                         value.operationId = value.operationId || a.newOperationId?.();
                         value.reservationToken = value.reservationToken || crypto.randomUUID();
                         value.transmitAttempts = (value.transmitAttempts || 0) + 1;
