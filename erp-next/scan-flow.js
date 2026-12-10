@@ -95,6 +95,7 @@
     let cameraTimer = null;
     let cameraCanvas = null;
     let cameraBusy = false;
+    let cameraGeneration = 0;
     let cameraDeduper = null;
     let cameraError = '';
     let scanMessage = '';
@@ -330,7 +331,6 @@
       const isArea = intent.seatTarget?.kind === 'area' && area?.site === row[1] && area?.map === intent.seatTarget.map && area?.seat === intent.seatTarget.seat;
       const map = root.ErpSeatCore?.reduce(store.seatRows || []).maps.find(item => item.id === intent.seatTarget?.map && item.site === row[1] && item.zone === intent.zone);
       if (!isArea && !map?.seats.some(item => Number(item.number) === Number(intent.seatTarget?.seat))) throw Error('原平面圖或座位尚未核實，草稿保留。');
-      if (state.inventorySession && state.inventorySession.id !== intent.sessionId) throw Error('目前另有盤點場次，保留兩邊草稿，請先核對後再接續。');
       state.inventorySession = Object.assign({}, session, { shared: true });
       state.selectedSite = session.site;
       state.scanTargetOverride = isArea ? Object.assign({}, area) : null;
@@ -363,8 +363,10 @@
       context,
       drafts,
       account,
+      describeScannedAsset,
       render: onObservationRender,
-      canReconcileUncertain: () => state.loaded && state.sessionPresent && !state.sessionStale && state.mode === 'mobile' && state.mobilePage === 'scan' && root.document.visibilityState === 'visible' && root.navigator.onLine !== false,
+      canReconcileUncertain: () => state.mode === 'mobile' && state.mobilePage === 'scan' && state.loaded && state.sessionPresent && !state.sessionStale && root.document.visibilityState === 'visible' && root.navigator.onLine !== false,
+      canAutoReplayUncertain: () => state.mode === 'mobile' && state.mobilePage === 'scan' && state.loaded && state.sessionPresent && !state.sessionStale && root.document.visibilityState === 'visible' && root.navigator.onLine !== false,
       recover: restoreObservation,
       recoverShared: recoverSharedObservation,
     });
@@ -412,6 +414,26 @@
       return state.records.some(item => item.sessionId === sessionId && item.code === code);
     }
 
+    function describeScannedAsset(raw) {
+      const value = String(raw || '');
+      const matches = [...new Map((state.assets || []).filter(asset => asset.code === value || asset.serial === value).map(asset => [asset.code, asset])).values()];
+      if (matches.length !== 1) return value;
+      const asset = matches[0];
+      return [asset.name || asset.code, asset.model].filter(Boolean).join(' · ') || value;
+    }
+
+    function cameraContextKey() {
+      const target = options.getTarget();
+      return JSON.stringify([
+        currentAuthVersion(), currentAccount(), state.inventorySession?.id || '', zoneFor(target),
+        target?.kind || 'seat', target?.map || '', target?.seat ?? '', target?.inputEpoch || '',
+      ]);
+    }
+
+    function cameraContextIsCurrent(generation, contextKey) {
+      return generation === cameraGeneration && !!cameraStream && state.mode === 'mobile' && state.mobilePage === 'scan' && !root.document.hidden && cameraContextKey() === contextKey;
+    }
+
     async function scan(raw, format, source) {
       const value = String(raw || '').trim();
       if (!value) return { ok: false, message: '請輸入掃描內容。' };
@@ -424,7 +446,8 @@
       if (source === 'manual' || /^(qr_code|QRCode)$/i.test(format || '')) {
         const duplicate = fieldObservation.isDuplicate(value, { sessionId: session.id, zone, seatTarget: target });
         fieldObservation.capture(value, { sessionId: session.id, zone, seatTarget: target });
-        scanMessage = duplicate ? '這台已掃過，不重複新增。' : '已辨識並接續保存；請看下方回讀狀態。';
+        const deviceLabel = describeScannedAsset(value);
+        scanMessage = '已辨識：' + deviceLabel;
         options.render();
         return { ok: true, duplicate };
       }
@@ -437,7 +460,7 @@
       }
       const asset = matches[0];
       if (alreadyRecorded(session.id, asset.code)) {
-        scanMessage = '這台已在本次場次掃到，不重複保存。';
+        scanMessage = describeScannedAsset(value) + ' · 已保存';
         options.render();
         return { ok: true, duplicate: true };
       }
@@ -451,7 +474,7 @@
           scanRaw: value,
           scanFormat: format || '未知碼別',
         });
-        scanMessage = '已讀回保存 ' + asset.code + '。';
+        scanMessage = '已保存：' + describeScannedAsset(value) + '（' + asset.code + '）。';
         options.render();
         return { ok: true, result };
       } catch (error) {
@@ -462,13 +485,20 @@
     }
 
     async function startCamera() {
+      const generation = ++cameraGeneration;
+      const contextKey = cameraContextKey();
       cameraError = '';
       if (!state.loaded || !state.inventorySession) { cameraError = '請先加入共同盤點。'; options.render(); return; }
       if (!root.navigator?.mediaDevices?.getUserMedia) { cameraError = '此瀏覽器無法開啟相機，請改用手動輸入。'; options.render(); return; }
       if (!root.ZXingWASM) { cameraError = '相機辨識元件未載入，請改用手動輸入。'; options.render(); return; }
       root.ZXingWASM.setZXingModuleOverrides?.({ locateFile: file => file.endsWith('.wasm') ? new URL('vendor/zxing_reader.wasm', root.location.href).href : file });
       try {
-        cameraStream = await root.navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false });
+        const stream = await root.navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false });
+        if (generation !== cameraGeneration || cameraContextKey() !== contextKey || state.mode !== 'mobile' || state.mobilePage !== 'scan') {
+          for (const track of stream.getTracks()) track.stop();
+          return;
+        }
+        cameraStream = stream;
         cameraDeduper = root.ErpScanCore?.makePresenceDeduper(1500) || null;
         cameraCanvas = root.document.createElement('canvas');
         cameraError = '';
@@ -486,6 +516,8 @@
     async function readCameraFrame() {
       const video = root.document.getElementById('scanCameraVideo');
       if (!cameraStream || !video || root.document.hidden || cameraBusy || video.readyState < 2 || state.mode !== 'mobile' || state.mobilePage !== 'scan') return;
+      const generation = cameraGeneration;
+      const contextKey = cameraContextKey();
       cameraBusy = true;
       try {
         const width = video.videoWidth;
@@ -500,6 +532,7 @@
           tryHarder: true,
           maxNumberOfSymbols: 1,
         });
+        if (!cameraContextIsCurrent(generation, contextKey)) return;
         const detected = results.find(item => item.isValid);
         if (detected && detected.text && (!cameraDeduper || cameraDeduper.accept(detected.text))) {
           scanMessage = '已辨識 ' + String(detected.format || '條碼') + '，正在處理。';
@@ -522,6 +555,7 @@
     }
 
     function stopCamera(update) {
+      cameraGeneration += 1;
       if (cameraTimer) clearInterval(cameraTimer);
       cameraTimer = null;
       if (cameraStream) for (const track of cameraStream.getTracks()) track.stop();
@@ -576,7 +610,11 @@
       scan,
       loadObservations,
       observationHtml,
-      observationAction: (action, id) => fieldObservation.action(action, id),
+      observationAction: (action, id) => {
+        const result = fieldObservation.action(action, id);
+        if (action === 'return-seats' && result) { state.mobilePage = 'seats'; options.render(); }
+        return result;
+      },
       observationField: (name, value) => fieldObservation.field(name, value),
       startCamera,
       stopCamera,

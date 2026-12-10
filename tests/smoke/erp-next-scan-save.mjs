@@ -19,6 +19,10 @@ function assetRow() {
   return ['EQ-SMOKE-01', '測試話機', 'T54W', 'SN-SMOKE-01', SITE, ZONE, '測試保管人', '測試專案', '使用中', 'Yealink', '台灣', '話機', '', '', '', '', '', '來源', '', '測試帳號', '', '測試部門', '', '', '', ''];
 }
 
+function labelAssetRow() {
+  return ['EQ-SMOKE-02', '力霸飲水機', 'RB-1', 'QR-SMOKE-OBS-01', SITE, ZONE, '測試保管人', '測試專案', '使用中', '力霸', '台灣', '飲水機', '', '', '', '', '', '來源', '', '測試帳號', '', '測試部門', '', '', '', ''];
+}
+
 function mapRows() {
   const map = {
     schema: 1,
@@ -26,8 +30,14 @@ function mapRows() {
     sourceSheet: 'A區',
     width: 100,
     height: 60,
-    cells: [{ ref: 'A1', x: 0, y: 0, w: 80, h: 48, fill: '#e1f5ed', ink: '#182337', text: 'A-01' }],
-    seats: [{ number: 1, code: 'A-01', rawLabel: 'A-01', ref: 'A1', x: 0, y: 0, w: 80, h: 48, sourceText: '', sourceOccupant: '', occupantRef: '', nearbySource: [] }],
+    cells: [
+      { ref: 'A1', x: 0, y: 0, w: 80, h: 24, fill: '#e1f5ed', ink: '#182337', text: 'A-01' },
+      { ref: 'A2', x: 0, y: 30, w: 80, h: 24, fill: '#e1f5ed', ink: '#182337', text: 'A-02' },
+    ],
+    seats: [
+      { number: 1, code: 'A-01', rawLabel: 'A-01', ref: 'A1', x: 0, y: 0, w: 80, h: 24, sourceText: '', sourceOccupant: '', occupantRef: '', nearbySource: [] },
+      { number: 2, code: 'A-02', rawLabel: 'A-02', ref: 'A2', x: 0, y: 30, w: 80, h: 24, sourceText: '', sourceOccupant: '', occupantRef: '', nearbySource: [] },
+    ],
   };
   return [['map-smoke-01', 'map', MAP, SITE, ZONE, '', '', JSON.stringify(map), '', '測試帳號']];
 }
@@ -40,12 +50,12 @@ function corsHeaders() {
   };
 }
 
-function inputPlace() {
-  return { map: MAP, site: SITE, zone: ZONE, seat: 1, sessionId: SESSION };
+function inputPlace(seat = 1) {
+  return { map: MAP, site: SITE, zone: ZONE, seat, sessionId: SESSION };
 }
 
-function inventoryView(current = null) {
-  return { place: inputPlace(), current, latestFinalized: null, legacySource: null, rounds: current ? [current] : [], issues: [], comparison: null };
+function inventoryView(current = null, place = inputPlace()) {
+  return { place, current, latestFinalized: null, legacySource: null, rounds: current ? [current] : [], issues: [], comparison: null };
 }
 
 export async function registerErpNextScanSaveTests({ test, browser, origin }) {
@@ -80,12 +90,16 @@ export async function registerErpNextScanSaveTests({ test, browser, origin }) {
     const statusLookups = [];
     let failNextObservation = true;
     let mismatchNextObservation = false;
+    let rejectNextObservation = false;
+    let failNextPositionOpen = false;
+    const cancelledPositionOpens = new Set();
+    const positionStatusLookups = [];
     const historicalIds = new Set();
     let sessionRows = [];
     let seatRows = mapRows();
     let records = [];
     const reads = {
-      '資產': { header: ASSET_HEADER, rows: [assetRow()] },
+      '資產': { header: ASSET_HEADER, rows: [assetRow(), labelAssetRow()] },
       '盤點場次': { header: SESSION_HEADER, rows: sessionRows },
       '盤點紀錄': { header: RECORD_HEADER, rows: records },
       '座位圖': { header: SEAT_HEADER, rows: seatRows },
@@ -127,7 +141,17 @@ export async function registerErpNextScanSaveTests({ test, browser, origin }) {
         assert.ok(result, `收到非預期 read 分頁：${tab}`);
         return route.fulfill({ json: result, headers: corsHeaders() });
       }
-      if (method === 'GET' && action === 'inventory-read') return route.fulfill({ json: { ok: true, view: inventoryView() }, headers: corsHeaders() });
+      if (method === 'GET' && action === 'inventory-read') {
+        const place = inputPlace(Number(url.searchParams.get('seat') || 1));
+        return route.fulfill({ json: { ok: true, view: inventoryView(null, place) }, headers: corsHeaders() });
+      }
+      if (method === 'GET' && action === 'inventory-status') {
+        const eventId = url.searchParams.get('eventId');
+        positionStatusLookups.push(eventId);
+        if (cancelledPositionOpens.has(eventId)) return route.fulfill({ json: { ok: true, found: false, cancelled: true }, headers: corsHeaders() });
+        const row = seatRows.find(item => item[0] === eventId);
+        return route.fulfill({ json: { ok: true, found: !!row, row: row || null, view: null }, headers: corsHeaders() });
+      }
       if (method === 'GET' && action === 'observation-status' && tab === '現場觀察') {
         const observationId = url.searchParams.get('observationId');
         statusLookups.push({ observationId, url: request.url() });
@@ -144,11 +168,20 @@ export async function registerErpNextScanSaveTests({ test, browser, origin }) {
       }
       if (method === 'POST' && action === 'position-inventory' && tab === '座位圖') {
         const body = request.postDataJSON();
+        if (body.action === 'open' && failNextPositionOpen) {
+          failNextPositionOpen = false;
+          return route.abort('failed');
+        }
+        if (body.action === 'cancel') {
+          cancelledPositionOpens.add(body.originalId);
+          return route.fulfill({ json: { ok: true, row: [body.eventId, 'inventory-cancel', body.map, body.site, body.zone, body.seat, '', JSON.stringify({ schema: 1, originalId: body.originalId }), new Date().toISOString(), ACCOUNT] }, headers: corsHeaders() });
+        }
         const stamp = new Date().toISOString();
         const row = [body.eventId, 'inventory-open', body.map, body.site, body.zone, body.seat, '', JSON.stringify({ schema: 1, epoch: body.eventId, sessionId: body.sessionId, confirmed: true, previous: '' }), stamp, ACCOUNT];
         seatRows = [...seatRows, row];
         reads['座位圖'].rows = seatRows;
-        return route.fulfill({ json: { ok: true, row, view: inventoryView({ id: body.eventId, sealed: false, items: [], revision: 1, baselineId: '' }) }, headers: corsHeaders() });
+        const place = inputPlace(Number(body.seat));
+        return route.fulfill({ json: { ok: true, row, view: inventoryView({ id: body.eventId, sealed: false, items: [], revision: 1, baselineId: '' }, place) }, headers: corsHeaders() });
       }
       if (method === 'POST' && action === 'field-observation' && tab === '現場觀察') {
         const body = request.postDataJSON();
@@ -162,6 +195,10 @@ export async function registerErpNextScanSaveTests({ test, browser, origin }) {
           const wrongRow = makeObservationRow(body);
           wrongRow[7] = body.scanRaw + '-回讀不同';
           return route.fulfill({ json: { ok: true, duplicate: false, row: wrongRow, warnings: [] }, headers: corsHeaders() });
+        }
+        if (rejectNextObservation) {
+          rejectNextObservation = false;
+          return route.fulfill({ status: 422, json: { ok: false, error: { code: 'INVALID_OBSERVATION', message: '攔截測試明確拒絕' } }, headers: corsHeaders() });
         }
         const existing = observations.find(row => row[1] === body.sessionId && row[4] === body.seatTarget.map && Number(row[5]) === Number(body.seatTarget.seat) && row[7] === body.scanRaw && row[15] === body.inputEpoch);
         if (existing) return route.fulfill({ json: { ok: true, duplicate: true, row: existing }, headers: corsHeaders() });
@@ -198,32 +235,63 @@ export async function registerErpNextScanSaveTests({ test, browser, origin }) {
       await page.locator('[data-action="open-seat-inventory"]').click();
       await page.locator('[data-action="scan-manual-submit"]').waitFor();
 
+      await page.locator('[data-action="mobile-back-seats"]').click();
+      await page.locator('[data-select-seat="1"][data-seat-no="2"]').click();
+      await page.locator('[data-action="open-seat-inventory"]').waitFor();
+      failNextPositionOpen = true;
+      page.once('dialog', dialog => dialog.accept());
+      await page.locator('[data-action="open-seat-inventory"]').click();
+      await page.locator('[data-position-input="status"]').waitFor();
+      assert.equal(await page.locator('[data-position-input="status"], [data-position-input="cancel"]').count(), 2, '位置開始回應遺失時顯示既有查詢與封鎖恢復動作');
+      assert.equal(await page.locator('[data-action="open-seat-inventory"]').isDisabled(), true, '待查時不會重送位置開始操作');
+      page.once('dialog', dialog => dialog.accept());
+      await page.locator('[data-position-input="cancel"]').click();
+      for (let attempt = 0; attempt < 100 && (await page.locator('[data-position-input="status"]').count()); attempt += 1) await page.waitForTimeout(50);
+      assert.ok(positionStatusLookups.length, '封鎖前先查詢原位置操作結果');
+      await page.locator('[data-action="open-seat-inventory"]').waitFor();
+      page.once('dialog', dialog => dialog.accept());
+      await page.locator('[data-action="open-seat-inventory"]').click();
+      await page.locator('[data-action="scan-manual-submit"]').waitFor();
+      await page.locator('[data-action="mobile-back-seats"]').click();
+      await page.locator('[data-select-seat="1"][data-seat-no="1"]').click();
+      await page.locator('[data-action="scan-manual-submit"]').waitFor();
+
       await page.evaluate(() => Object.defineProperty(navigator, 'onLine', { configurable: true, value: false }));
       await page.locator('#manualScanCode').fill('QR-SMOKE-OBS-01');
       await page.locator('[data-action="scan-manual-submit"]').click();
-      await page.getByText('結果待查・自動對帳中，原觀察鍵保留', { exact: false }).waitFor();
+      await page.locator('#mobileScreen').getByText('已辨識：力霸飲水機 · RB-1', { exact: false }).waitFor();
+      await page.locator('#mobileScreen').getByText('傳送中（自動重試中）', { exact: true }).waitFor();
+      assert.equal(await page.locator('#mobileScreen').getByText(/未送出草稿|待核實草稿|結果待查|查保存結果|開啟原草稿/).count(), 0, '使用者看不到可管理的傳送草稿或待查按鈕');
+      for (let attempt = 0; attempt < 100 && observationPosts.length < 1; attempt += 1) await page.waitForTimeout(50);
       assert.equal(observationPosts.length, 1, '首次不確定請求只嘗試一次');
       const firstUnknown = observationPosts[0];
-      await page.evaluate(() => {
-        Object.defineProperty(navigator, 'onLine', { configurable: true, value: true });
-        window.dispatchEvent(new Event('online'));
-      });
+      assert.equal(await page.evaluate(() => Object.keys(localStorage).filter(key => key.startsWith('zg_erp_draft_v1|') && key.split('|')[2] === 'field-observation').length), 1, '傳送中的觀察只留一份內部緩衝');
+      await page.reload();
+      await page.locator('.source-note.connected').waitFor();
+      await page.locator('#mobileScreen').getByText('傳送中（自動重試中）', { exact: true }).waitFor();
       for (let attempt = 0; attempt < 120 && observationPosts.length < 2; attempt += 1) await page.waitForTimeout(50);
       assert.equal(observationPosts.length, 2, '網路恢復後未自動補送');
-      await page.getByText('已保存原位置的現場觀察，待核實，不算舊帳已盤。', { exact: false }).waitFor();
+      for (let attempt = 0; attempt < 80 && !(await page.locator('#mobileScreen').innerText()).includes('已保存'); attempt += 1) await page.waitForTimeout(100);
+      assert.match(await page.locator('#mobileScreen').innerText(), /已保存/, '重整後回讀保存狀態：');
       assert.equal(observationPosts.length, 2, '網路恢復後查明未保存，自動以原鍵補送');
       assert.deepEqual(observationPosts[1], firstUnknown, '自動補送沿用完整相同 payload、觀察鍵及傳輸識別');
       assert.ok(statusLookups.some(item => item.observationId === firstUnknown.observationId), '補送前先呼叫唯讀 observation-status');
+      assert.equal(await page.evaluate(() => Object.keys(localStorage).filter(key => key.startsWith('zg_erp_draft_v1|') && key.split('|')[2] === 'field-observation').length), 0, '回讀保存後清除內部緩衝');
+      await page.locator('#mobileScreen').getByText('1號座位 · 力霸飲水機 · RB-1 · 已保存', { exact: false }).waitFor();
       assert.ok(requests.some(item => item.method === 'GET' && item.action === 'read' && item.tab === '盤點場次'));
       assert.ok(requests.some(item => item.method === 'GET' && item.action === 'read' && item.tab === '座位圖'));
       await page.locator('#manualScanCode').fill('QR-SMOKE-OBS-01');
       await page.locator('[data-action="scan-manual-submit"]').click();
-      await page.getByText('這台已掃過，不重複新增。', { exact: true }).waitFor();
+      await page.locator('#mobileScreen').getByText('已辨識：力霸飲水機 · RB-1', { exact: false }).waitFor();
+      assert.equal(observationPosts.length, 2, '重新掃描已保存 QR 不增加寫入');
 
       mismatchNextObservation = true;
       await page.locator('#manualScanCode').fill('QR-SMOKE-OBS-MISMATCH');
       await page.locator('[data-action="scan-manual-submit"]').click();
-      await page.getByText('回讀不符，僅自動查詢', { exact: false }).first().waitFor();
+      await page.locator('#mobileScreen').getByText('已辨識：QR-SMOKE-OBS-MISMATCH', { exact: false }).waitFor();
+      await page.locator('#mobileScreen').getByText('傳送中（自動重試中）', { exact: true }).waitFor();
+      assert.equal(await page.locator('#mobileScreen').getByText(/結果待查|查保存結果|開啟原草稿/).count(), 0, '回讀不符時也不要求使用者逐筆查詢');
+      for (let attempt = 0; attempt < 100 && observationPosts.length < 3; attempt += 1) await page.waitForTimeout(50);
       const mismatchBody = observationPosts.at(-1);
       assert.equal(mismatchBody.scanRaw, 'QR-SMOKE-OBS-MISMATCH');
       await page.waitForTimeout(1100);
@@ -235,7 +303,7 @@ export async function registerErpNextScanSaveTests({ test, browser, origin }) {
       failNextObservation = true;
       await page.locator('#manualScanCode').fill('QR-SMOKE-OBS-HISTORICAL');
       await page.locator('[data-action="scan-manual-submit"]').click();
-      await page.locator('.field-observation').getByText('QR-SMOKE-OBS-HISTORICAL', { exact: false }).waitFor();
+      await page.locator('#mobileScreen').getByText('已辨識：QR-SMOKE-OBS-HISTORICAL', { exact: false }).waitFor();
       for (let attempt = 0; attempt < 100 && observationPosts.length < 4; attempt += 1) await page.waitForTimeout(50);
       const historicalBody = observationPosts.at(-1);
       historicalIds.add(historicalBody.observationId);
@@ -246,23 +314,39 @@ export async function registerErpNextScanSaveTests({ test, browser, origin }) {
       assert.equal(observationPosts.filter(body => body.observationId === historicalBody.observationId).length, 1, '舊輪待查不自動補送');
 
       failNextObservation = true;
+      const outboxBeforeNoQrForm = await page.evaluate(() => Object.keys(localStorage).filter(key => key.startsWith('zg_erp_draft_v1|') && key.split('|')[2] === 'field-observation').length);
       await page.locator('.field-observation [data-observation-action="new"]').click();
+      assert.equal(await page.evaluate(() => Object.keys(localStorage).filter(key => key.startsWith('zg_erp_draft_v1|') && key.split('|')[2] === 'field-observation').length), outboxBeforeNoQrForm, '尚未提交的無 QR 表單不留在本機');
       await page.evaluate(() => Object.defineProperty(navigator, 'onLine', { configurable: true, value: false }));
       await page.locator('.field-observation [data-observation-action="save"]').click();
       for (let attempt = 0; attempt < 100 && observationPosts.length < 5; attempt += 1) await page.waitForTimeout(50);
       assert.equal(observationPosts.length, 5, '沒有 QR 的現場觀察也只先送一次');
       const noQrBody = observationPosts.at(-1);
       assert.equal(noQrBody.labelStatus, '沒有QR');
-      await page.locator('.field-observation').getByText('尚未確認保存，原座位與觀察鍵已保留', { exact: false }).waitFor();
+      await page.locator('#mobileScreen').getByText('傳送中（自動重試中）', { exact: true }).waitFor();
       await page.evaluate(() => {
         Object.defineProperty(navigator, 'onLine', { configurable: true, value: true });
         window.dispatchEvent(new Event('online'));
       });
       for (let attempt = 0; attempt < 120 && observationPosts.length < 6; attempt += 1) await page.waitForTimeout(50);
-      assert.equal(observationPosts.length, 6, '網路恢復後沒有 QR 的待查也自動補送');
+      assert.equal(observationPosts.length, 6, `網路恢復後沒有 QR 的待查也自動補送 ${JSON.stringify({statusLookups:statusLookups.filter(item=>item.observationId===noQrBody.observationId), posts:observationPosts.filter(body=>body.observationId===noQrBody.observationId).length})}`);
       assert.deepEqual(observationPosts.at(-1), noQrBody, '沒有 QR 的重送沿用同一觀察鍵與原始 payload');
       assert.ok(statusLookups.some(item => item.observationId === noQrBody.observationId));
-      await page.getByText('已保存原位置的現場觀察，待核實，不算舊帳已盤。', { exact: false }).waitFor();
+      await page.locator('#mobileScreen').getByText('已保存', { exact: true }).waitFor();
+
+      rejectNextObservation = true;
+      await page.locator('#manualScanCode').fill('QR-SMOKE-OBS-REJECT');
+      await page.locator('[data-action="scan-manual-submit"]').click();
+      await page.locator('#mobileScreen').getByText('需處理', { exact: true }).waitFor();
+      const rejectedBody = observationPosts.at(-1);
+      assert.equal(await page.locator('#mobileScreen [data-observation-action="status"], #mobileScreen [data-observation-action="retry-precheck"], #mobileScreen [data-observation-action="retry-transmission"], #mobileScreen [data-observation-action="return-seats"]').count(), 1, '明確拒絕時只提供一個處理動作');
+      assert.equal(await page.locator('#mobileScreen').getByText(/結果待查|未送出草稿|待核實草稿|開啟原草稿/).count(), 0, '拒絕狀態使用簡短文案');
+      await page.locator('#mobileScreen [data-observation-action="retry-transmission"]').click();
+      for (let attempt = 0; attempt < 100 && !statusLookups.some(item => item.observationId === rejectedBody.observationId); attempt += 1) await page.waitForTimeout(50);
+      for (let attempt = 0; attempt < 100 && observationPosts.filter(body => body.observationId === rejectedBody.observationId).length < 2; attempt += 1) await page.waitForTimeout(50);
+      assert.ok(statusLookups.some(item => item.observationId === rejectedBody.observationId), '使用者要求重試時，先只讀確認保存狀態');
+      assert.equal(observationPosts.filter(body => body.observationId === rejectedBody.observationId).length, 2, '明確動作才會用同一鍵重試');
+      assert.deepEqual(observationPosts.filter(body => body.observationId === rejectedBody.observationId)[1], rejectedBody, '明確動作沿用相同 payload');
 
       await page.evaluate(() => {
         Object.defineProperty(navigator.mediaDevices, 'getUserMedia', { configurable: true, value: async () => new MediaStream() });
@@ -282,13 +366,31 @@ export async function registerErpNextScanSaveTests({ test, browser, origin }) {
         };
       });
       await page.locator('[data-action="scan-camera-start"]').click();
-      await page.getByText('已讀回保存 EQ-SMOKE-01。', { exact: true }).waitFor();
+      await page.getByText('已保存：測試話機 · T54W（EQ-SMOKE-01）。', { exact: true }).waitFor();
       await page.locator('[data-action="scan-camera-stop"]').click();
+
+      await page.evaluate(() => {
+        window.__decoderStarted = false;
+        window.__resolveStaleDecode = null;
+        window.ZXingWASM.readBarcodes = () => new Promise(resolve => {
+          window.__decoderStarted = true;
+          window.__resolveStaleDecode = resolve;
+        });
+      });
+      await page.locator('[data-action="scan-camera-start"]').click();
+      await page.waitForFunction(() => window.__decoderStarted === true);
+      await page.locator('[data-action="mobile-back-seats"]').click();
+      await page.locator('[data-select-seat="1"][data-seat-no="2"]').click();
+      await page.locator('[data-action="scan-manual-submit"]').waitFor();
+      await page.evaluate(() => window.__resolveStaleDecode([{ isValid: true, text: 'QR-SMOKE-STALE-SEAT', format: 'QRCode' }]));
+      await page.waitForTimeout(150);
+      assert.equal(observationPosts.length, 8, '相機在舊座位解碼中的結果於切換座位後丟棄');
+      assert.equal(await page.locator('#mobileScreen').getByText('QR-SMOKE-STALE-SEAT', { exact: false }).count(), 0, '舊座位相機結果不顯示在新座位');
 
       const posts = requests.filter(item => item.method === 'POST');
       const actionTabs = posts.map(({ action, tab }) => `${action}:${tab}`).sort();
       assert.deepEqual([...new Set(actionTabs)], ['field-observation:現場觀察', 'position-inventory:座位圖', 'scan-intent:資產', 'shared-session:盤點場次'].sort());
-      assert.equal(posts.filter(item => item.action === 'field-observation').length, 6, 'QR重掃不重複；不確定結果只按規則用原鍵補送');
+      assert.equal(posts.filter(item => item.action === 'field-observation').length, 8, 'QR重掃不重複；不確定結果只按規則用原鍵補送');
       assert.equal(posts.filter(item => item.action === 'scan-intent').length, 1, '相機重複掃描同一序號只保存一次');
       assert.equal(posts.some(item => ['append', 'update', 'delete', 'position-input', 'seat-event'].includes(item.action)), false);
       const statusRequests = requests.filter(item => item.action === 'observation-status');
@@ -316,6 +418,9 @@ export async function registerErpNextScanSaveTests({ test, browser, origin }) {
       assert.equal(observed.body.localAccount, ACCOUNT);
       assert.equal(observed.body.seatTarget.map, MAP);
       assert.equal(observed.body.seatTarget.seat, 1);
+      assert.equal(observed.body.scanRaw, 'QR-SMOKE-OBS-01', '名稱顯示不改掃描原文 payload');
+      assert.equal(observed.body.serial, '', '名稱顯示不把清冊欄位寫進觀察 payload');
+      assert.equal(observed.body.model, '', '名稱顯示不改觀察型號欄位');
       const savedRow = observations.find(row => row[0] === observed.body.observationId);
       assert.equal(savedRow.length, 16, '現場觀察回讀列沿用 16 欄既有格式');
       assert.equal(savedRow[0], observed.body.observationId);
