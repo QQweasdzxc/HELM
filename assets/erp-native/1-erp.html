@@ -1,0 +1,44 @@
+<header class="topbar">
+    <div class="brand"><div class="brand-mark" aria-hidden="true">TQ</div><div class="brand-copy"><strong>TRQN</strong><span>天眼鑑庫</span></div></div>
+    <div class="top-actions">
+      <div class="switcher" role="group" aria-label="預覽尺寸"><button type="button" data-mode="mobile" class="active">手機預覽</button><button type="button" data-mode="desktop">電腦預覽</button></div>
+      <a class="login-button" id="loginLink" data-login="1" hidden href="https://qqweasdzxc.github.io/HELM/" target="_blank" rel="noopener" aria-label="前往 HELM 登入頁面">前往 HELM 登入</a>
+      <span class="readonly-badge">預覽版・唯讀</span>
+    </div>
+  </header>
+  <div class="source-note" id="sourceNote"><div class="source-note-inner"><i class="dot" aria-hidden="true"></i><span id="sourceMessage">目前沒有載入資料；登入後會以唯讀方式讀取試算表。</span></div></div>
+  <main class="preview">
+    <section id="mobilePreview" class="mobile-preview" aria-label="手機預覽">
+      <div class="phone-frame">
+        <div class="phone-status"><span>TRQN</span><span class="sys-icons">●●●  ▰</span></div>
+        <div class="mobile-head"><div class="m-title"><div class="brand-mark" aria-hidden="true">TQ</div><div><strong>天眼鑑庫</strong><small>TRQN · 預覽版・唯讀</small></div></div><span class="live-chip demo" id="mobileLive">示意</span></div>
+        <section id="mobileScreen" class="mobile-content" aria-live="polite"></section>
+        <nav class="mobile-tabs" aria-label="手機主要分頁">
+          <button type="button" data-mnav="today" class="active"><span class="tab-icon">⌂</span><span>今天</span></button>
+          <button type="button" data-mnav="inventory"><span class="tab-icon">▦</span><span>盤點</span></button>
+          <button type="button" data-mnav="inbound"><span class="tab-icon">↔</span><span>收發</span></button>
+          <button type="button" data-mnav="equipment"><span class="tab-icon">▣</span><span>設備</span></button>
+        </nav>
+      </div>
+    </section>
+    <section id="desktopPreview" class="desktop-preview" aria-label="電腦預覽" hidden>
+      <aside class="sidebar">
+        <div class="sidebar-brand"><div class="brand-mark">TQ</div><div><strong>天眼鑑庫</strong><span>TRQN · 唯讀預覽</span></div></div>
+        <div class="nav-caption">工作台</div>
+        <nav aria-label="電腦側邊導覽">
+          <button type="button" data-dnav="today" class="active"><span class="nav-icon">⌂</span>今天</button>
+          <button type="button" data-dnav="results"><span class="nav-icon">▤</span>盤點結果</button>
+          <button type="button" data-dnav="equipment"><span class="nav-icon">▣</span>設備</button>
+          <button type="button" data-dnav="inbound"><span class="nav-icon">↔</span>進出貨</button>
+          <button type="button" data-dnav="map"><span class="nav-icon">⌖</span>地圖</button>
+          <button type="button" data-dnav="settings"><span class="nav-icon">⚙</span>設定</button>
+        </nav>
+        <div class="sidebar-bottom">TRQN<br>資料僅供查詢<br>畫面操作不會保存</div>
+      </aside>
+      <div class="desktop-main">
+        <header class="desktop-head"><div><h1 id="desktopHeading">天眼鑑庫</h1><p id="desktopSubtitle">尚未載入試算表資料</p></div><div class="desktop-head-right"><span class="live-chip demo" id="desktopLive">示意資料</span><span class="account-chip" id="desktopAccount">示</span></div></header>
+        <section id="desktopScreen" class="desktop-content" aria-live="polite"></section>
+      </div>
+    </section>
+  </main>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
