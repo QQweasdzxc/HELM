@@ -151,7 +151,7 @@
   function assetRows(){const q=state.assetSearch.trim().toLowerCase();return state.assets.filter(a=>!q||[a.code,a.serial,a.name,a.model,a.owner,a.site,a.zone].some(v=>String(v||'').toLowerCase().includes(q)))}
   function currentSeatSelection(){if(!state.selectedSeat)return null;const map=getMap(state.selectedSeat.mapId);if(!map)return null;const seat=(map.seats||[]).find(s=>Number(s.number)===Number(state.selectedSeat.number));return seat?{map,seat,asset:assetAtSeat(map,seat)}:null}
   function showToast(message){const el=$('toast');el.textContent=message;el.classList.add('show');clearTimeout(showToast.timer);showToast.timer=setTimeout(()=>el.classList.remove('show'),2400)}
-  function setMode(mode){state.mode=mode;$('mobilePreview').hidden=mode!=='mobile';$('desktopPreview').hidden=mode!=='desktop';document.querySelectorAll('.switcher [data-mode]').forEach(el=>el.classList.toggle('active',el.dataset.mode===mode))}
+  function setMode(mode){state.mode=mode;$('mobilePreview').hidden=mode!=='mobile';$('desktopPreview').hidden=mode!=='desktop';document.querySelectorAll('.switcher [data-mode]').forEach(el=>el.classList.toggle('active',el.dataset.mode===mode));if(mode==='mobile')renderMobile();else renderDesktop()}
   function setMobile(page){state.mobilePage=page;renderMobile();$('mobileScreen').scrollTop=0}
   function setDesktop(page){state.desktopPage=page;renderDesktop();$('desktopScreen').scrollTop=0}
   function sourceBadge(){return state.loaded?'TRQN 工作階段 · 唯讀連線':'示意 · 尚未載入'}
