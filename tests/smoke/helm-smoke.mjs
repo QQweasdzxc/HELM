@@ -7,11 +7,12 @@ import { resolve, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const { chromium } = await import(process.env.PLAYWRIGHT_MODULE || 'playwright-core');
+import { registerErpNextScanSaveTests } from './erp-next-scan-save.mjs';
 const repo = fileURLToPath(new URL('../..', import.meta.url));
 const types = { html: 'text/html', css: 'text/css', js: 'text/javascript', mjs: 'text/javascript', svg: 'image/svg+xml', json: 'application/json', png: 'image/png', webmanifest: 'application/json' };
 const server = http.createServer(async (req, res) => {
   let p = decodeURIComponent(new URL(req.url, 'http://x').pathname);
-  if (p === '/') p = '/index.html';
+  if (p === '/' || p.endsWith('/')) p += 'index.html';
   try {
     const data = await readFile(join(repo, p));
     res.writeHead(200, { 'content-type': types[p.split('.').at(-1)] || 'application/octet-stream' });
@@ -4946,6 +4947,8 @@ await test('stage140 載入提示使用白話文案且主 bundle 與可讀副本
     assert.ok(!source.includes(' 原紀錄…'));
   }
 });
+
+await registerErpNextScanSaveTests({ test, browser, origin });
 
 await browser.close();
 server.close();
