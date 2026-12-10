@@ -15408,7 +15408,20 @@ function Ht(e, t) {
           let n = await e.json();
           if (o !== Et || !Ne(s) || (await Ft(n.access_token), Et !== o + 1))
             throw Error(`登入已取消`);
-          (await Ie(n, s), sn(n.access_token), t());
+          (await Ie(n, s),
+            sn(n.access_token),
+            t(),
+            (() => {
+              try {
+                let u = localStorage.getItem("trqn_login_return_v1");
+                if (u && u.indexOf(location.origin + "/HELM/erp-next/") === 0) {
+                  localStorage.removeItem("trqn_login_return_v1");
+                  setTimeout(() => {
+                    location.replace(u);
+                  }, 800);
+                }
+              } catch (e) {}
+            })());
         } catch (t) {
           (Et === o + 1 && Mt(), e(String(t)));
         }
@@ -16773,6 +16786,18 @@ var dn = n((e) => {
     t.exports = dn();
   }),
   K = fn();
+function requestProjectContextMenu(e, t) {
+  if (!e || !t) return;
+  let n = t.getBoundingClientRect(),
+    r = e.id === `local` ? 52 : 84,
+    i = Math.max(8, Math.min(window.innerWidth - 195, n.left - 195)),
+    a = Math.max(8, Math.min(window.innerHeight - r - 8, n.top));
+  window.dispatchEvent(
+    new CustomEvent(`helm-project-context-request`, {
+      detail: { project: e, x: i, y: a },
+    }),
+  );
+}
 function pn({ projects: e, filter: t, selected: n, onOpen: r, visible: i }) {
   let [a, o] = (0, f.useState)(!1),
     [s, c] = (0, f.useState)(() => it()),
@@ -16976,6 +17001,12 @@ function pn({ projects: e, filter: t, selected: n, onOpen: r, visible: i }) {
         (e.stopPropagation(),
         (b.current = { id: n, x: e.clientX, y: e.clientY }));
     },
+    projectMenu = (t, n) => {
+      t &&
+        (n.preventDefault(),
+        n.stopPropagation(),
+        requestProjectContextMenu(t, n.currentTarget));
+    },
     ee = (e, n) => {
       if (t) return;
       let r = g.current;
@@ -17086,6 +17117,15 @@ function pn({ projects: e, filter: t, selected: n, onOpen: r, visible: i }) {
                                 (0, K.jsx)(`span`, { children: e.name }),
                                 (0, K.jsx)(`small`, { children: e.issueCount }),
                               ],
+                            }),
+                            (0, K.jsx)(`button`, {
+                              className: `helm-project-menu-button`,
+                              type: `button`,
+                              "aria-label": `更多專案選項：` + e.name,
+                              title: `更多專案選項：` + e.name,
+                              onPointerDown: (t) => t.stopPropagation(),
+                              onClick: (t) => projectMenu(e, t),
+                              children: `⋯`,
                             }),
                             (0, K.jsx)(`button`, {
                               className: `helm-project-grip`,
@@ -68671,6 +68711,16 @@ function JR() {
       );
     }, [Mt]),
     (0, f.useEffect)(() => {
+      function e(e) {
+        let { project: t, x: n, y: r } = e.detail ?? {};
+        t && openProjectContextMenu(t, n, r);
+      }
+      return (
+        window.addEventListener(`helm-project-context-request`, e),
+        () => window.removeEventListener(`helm-project-context-request`, e)
+      );
+    }, []),
+    (0, f.useEffect)(() => {
       (dn(null), Or());
     }, [L, Or]),
     (0, f.useEffect)(() => {
@@ -69969,6 +70019,9 @@ function JR() {
     let t = Vf(window.location.href, e, null);
     window.history.replaceState(null, ``, t);
   }
+  function openProjectContextMenu(e, t, n) {
+    e && Nt({ project: e, x: t, y: n });
+  }
   async function fa(e) {
     if (!Ct) {
       (Tt(e.id), U(null));
@@ -70321,38 +70374,68 @@ function JR() {
                                                   className: `project-menu-divider`,
                                                   role: `separator`,
                                                 }),
-                                              (0, K.jsxs)(`button`, {
-                                                type: `button`,
-                                                role: `menuitemradio`,
-                                                "aria-checked": e.id === L,
-                                                disabled: Ct !== null,
-                                                onContextMenu: (t) => {
-                                                  (t.preventDefault(),
-                                                    Nt({
-                                                      project: e,
-                                                      x: t.clientX,
-                                                      y: t.clientY,
-                                                    }));
-                                                },
-                                                onClick: () => {
-                                                  e.id === L ? kt(!1) : fa(e);
-                                                },
+                                              (0, K.jsxs)(`div`, {
+                                                className: `project-menu-row`,
                                                 children: [
-                                                  (0, K.jsx)(dL, {
-                                                    className: `project-avatar`,
-                                                    name: `projectFolder`,
-                                                  }),
-                                                  (0, K.jsx)(`span`, {
-                                                    children: e.name,
-                                                  }),
-                                                  e.id === L &&
-                                                    (0, K.jsx)(`span`, {
-                                                      className: `project-menu-check`,
-                                                      "aria-hidden": `true`,
-                                                      children: (0, K.jsx)(q, {
-                                                        name: `check`,
+                                                  (0, K.jsxs)(`button`, {
+                                                    className: `project-menu-project`,
+                                                    type: `button`,
+                                                    role: `menuitemradio`,
+                                                    "aria-checked": e.id === L,
+                                                    disabled: Ct !== null,
+                                                    onContextMenu: (t) => {
+                                                      (t.preventDefault(),
+                                                        openProjectContextMenu(
+                                                          e,
+                                                          t.clientX,
+                                                          t.clientY,
+                                                        ));
+                                                    },
+                                                    onClick: () => {
+                                                      e.id === L
+                                                        ? kt(!1)
+                                                        : fa(e);
+                                                    },
+                                                    children: [
+                                                      (0, K.jsx)(dL, {
+                                                        className: `project-avatar`,
+                                                        name: `projectFolder`,
                                                       }),
-                                                    }),
+                                                      (0, K.jsx)(`span`, {
+                                                        children: e.name,
+                                                      }),
+                                                      e.id === L &&
+                                                        (0, K.jsx)(`span`, {
+                                                          className: `project-menu-check`,
+                                                          "aria-hidden": `true`,
+                                                          children: (0, K.jsx)(
+                                                            q,
+                                                            { name: `check` },
+                                                          ),
+                                                        }),
+                                                    ],
+                                                  }),
+                                                  (0, K.jsx)(`button`, {
+                                                    className: `project-menu-more`,
+                                                    type: `button`,
+                                                    role: `menuitem`,
+                                                    "aria-label": u(
+                                                      `更多專案選項：${e.name}`,
+                                                      `More options for project: ${e.name}`,
+                                                    ),
+                                                    "aria-haspopup": `menu`,
+                                                    "aria-expanded":
+                                                      Mt?.project.id === e.id,
+                                                    onClick: (t) => {
+                                                      (t.preventDefault(),
+                                                        t.stopPropagation(),
+                                                        requestProjectContextMenu(
+                                                          e,
+                                                          t.currentTarget,
+                                                        ));
+                                                    },
+                                                    children: `⋯`,
+                                                  }),
                                                 ],
                                               }),
                                             ],
@@ -71048,23 +71131,24 @@ function JR() {
                   children: u(`重新命名`, `Rename project`),
                 }),
               }),
-              (0, K.jsxs)(`button`, {
-                className: `context-menu-item is-danger`,
-                type: `button`,
-                role: `menuitem`,
-                onClick: () => ba(Mt.project),
-                children: [
-                  (0, K.jsx)(`span`, {
-                    className: `context-menu-icon`,
-                    "aria-hidden": `true`,
-                    children: (0, K.jsx)(vm, { color: `currentColor` }),
-                  }),
-                  (0, K.jsx)(`span`, {
-                    className: `context-menu-label`,
-                    children: u(`刪除專案`, `Delete project`),
-                  }),
-                ],
-              }),
+              Mt.project.id !== yR &&
+                (0, K.jsxs)(`button`, {
+                  className: `context-menu-item is-danger`,
+                  type: `button`,
+                  role: `menuitem`,
+                  onClick: () => ba(Mt.project),
+                  children: [
+                    (0, K.jsx)(`span`, {
+                      className: `context-menu-icon`,
+                      "aria-hidden": `true`,
+                      children: (0, K.jsx)(vm, { color: `currentColor` }),
+                    }),
+                    (0, K.jsx)(`span`, {
+                      className: `context-menu-label`,
+                      children: u(`刪除專案`, `Delete project`),
+                    }),
+                  ],
+                }),
             ],
           }),
         __rp &&
@@ -71653,7 +71737,7 @@ function YR() {
         for (let e of At().projects)
           c = Math.max(
             c,
-            a(e.name, o) + a(String(e.issueCount), `12px sans-serif`) + 114,
+            a(e.name, o) + a(String(e.issueCount), `12px sans-serif`) + 162,
           );
         for (let e of n.querySelectorAll(
           `:scope>button,.helm-nav-footer button,.helm-nav-footer a,.helm-projects summary`,

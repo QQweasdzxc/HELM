@@ -1589,6 +1589,84 @@ await test('stage137 原生所有專案下拉仍可重新命名與刪除', async
   } finally { await page.close(); }
 });
 
+await test('stage137 下拉與側欄專案更多選項共用同一選單', async () => {
+  for (const width of [390, 1440]) {
+    const { page, errors } = await open(width, {
+      path: '/?project=local',
+      displayConfig: projectDisplayConfig(),
+      issues: [{ ...localIssue, project_id: null }],
+      locale: 'zh-TW', tourDone: true,
+      hasTouch: width === 390, isMobile: width === 390,
+    });
+    const switcher = page.locator('.header-project-button');
+    const switcherMenu = page.locator('.header-project-menu');
+    const projectContext = () => page.locator('[data-project-context-menu]');
+    const assertActionSize = async (button) => {
+      const box = await button.boundingBox();
+      assert.ok(box && box.width >= 44 && box.height >= 44, `expected a 44px target at ${width}px`);
+    };
+    const assertTextBeforeAction = async (text, button) => {
+      const [textBox, buttonBox] = await Promise.all([text.boundingBox(), button.boundingBox()]);
+      assert.ok(textBox && buttonBox && textBox.x + textBox.width <= buttonBox.x, `project name overlaps its menu button at ${width}px`);
+    };
+    try {
+      await switcher.click();
+      await switcherMenu.waitFor();
+      assert.equal(
+        await switcherMenu.locator('.project-menu-row').count(),
+        await switcherMenu.locator('.project-menu-more').count(),
+      );
+      const headerProjectMenu = switcherMenu.getByRole('menuitem', { name: '更多專案選項：第二專案' });
+      await headerProjectMenu.waitFor();
+      await assertActionSize(headerProjectMenu);
+      await assertTextBeforeAction(
+        switcherMenu.getByRole('menuitemradio', { name: '測試專案', exact: true }).locator('span').first(),
+        switcherMenu.getByRole('menuitem', { name: '更多專案選項：測試專案' }),
+      );
+      const selectedUrl = page.url();
+      await headerProjectMenu.click();
+      await projectContext().waitFor();
+      assert.deepEqual(await projectContext().getByRole('menuitem').allTextContents(), ['重新命名', '刪除專案']);
+      assert.equal(page.url(), selectedUrl);
+      await page.keyboard.press('Escape');
+
+      await switcher.click();
+      await switcherMenu.getByRole('menuitem', { name: '更多專案選項：未指定專案' }).click();
+      await projectContext().waitFor();
+      assert.deepEqual(await projectContext().getByRole('menuitem').allTextContents(), ['重新命名']);
+      assert.equal(await projectContext().getByRole('menuitem', { name: '刪除專案', exact: true }).count(), 0);
+      assert.equal(page.url(), selectedUrl);
+      await page.keyboard.press('Escape');
+
+      await revealSidebar(page);
+      assert.equal(
+        await page.locator('aside.tf-nav .helm-project-item').count(),
+        await page.locator('aside.tf-nav .helm-project-menu-button').count(),
+      );
+      const projectRow = page.locator(`[data-project-row="${firstProjectId}"]`);
+      const sidebarProjectMenu = projectRow.locator('.helm-project-menu-button');
+      await sidebarProjectMenu.waitFor();
+      await assertActionSize(sidebarProjectMenu);
+      await assertTextBeforeAction(projectRow.locator('.helm-project-link > span'), sidebarProjectMenu);
+      await sidebarProjectMenu.click();
+      await projectContext().waitFor();
+      assert.deepEqual(await projectContext().getByRole('menuitem').allTextContents(), ['重新命名', '刪除專案']);
+      assert.equal(page.url(), selectedUrl);
+      await page.keyboard.press('Escape');
+
+      const localRow = await localSidebarRow(page);
+      const sidebarLocalMenu = localRow.locator('.helm-project-menu-button');
+      await assertActionSize(sidebarLocalMenu);
+      await sidebarLocalMenu.click();
+      await projectContext().waitFor();
+      assert.deepEqual(await projectContext().getByRole('menuitem').allTextContents(), ['重新命名']);
+      assert.equal(await projectContext().getByRole('menuitem', { name: '刪除專案', exact: true }).count(), 0);
+      assert.equal(page.url(), selectedUrl);
+      assert.deepEqual(errors, []);
+    } finally { await page.close(); }
+  }
+});
+
 await test('stage137 儀表板統計狀態與執行中對話在 en 仍顯示中文', async () => {
   const { page } = await open(1440, {
     path: '/?lang=en', issues: [localIssue], displayConfig: projectDisplayConfig(),
