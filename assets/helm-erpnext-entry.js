@@ -35,6 +35,7 @@
       if (anchor) nav.insertBefore(a, anchor); else nav.appendChild(a);
     }
     if (a.textContent !== LABEL) a.textContent = LABEL;
+    if (!a.__erpnextClick) { a.__erpnextClick = 1; a.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); window.location.href = TARGET; }); }
     styleEntry(a, nav);
     return true;
   }
