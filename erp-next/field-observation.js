@@ -368,6 +368,20 @@
         let queueTimer = null, queueRunning = false, forcedStatusAt = 0;
         const copy = value => JSON.parse(JSON.stringify(value));
         const persistCapture = (who, value) => !!r?.put(who, "field-observation", value.observationId, {values:copy(value),base:{}})?.saved;
+        function clearTransmissionIds(value) {
+            delete value.operationId;
+            delete value.reservationToken;
+            if (value.requestPayload?.observationId === value.observationId) {
+                delete value.requestPayload.operationId;
+                delete value.requestPayload.reservationToken;
+            }
+        }
+        function syncRequestPayloadIds(value) {
+            if (value.autoCapture !== true && value.requestPayload?.observationId === value.observationId) {
+                value.requestPayload.operationId = value.operationId;
+                value.requestPayload.reservationToken = value.reservationToken;
+            }
+        }
         function scheduleQueue(delay = 0) {
             if (queueTimer !== null) clearTimeout(queueTimer);
             queueTimer = setTimeout(() => { queueTimer = null; void drainQueue(); }, delay);
@@ -561,6 +575,7 @@
                         if (!latest || latest.state !== "queued" || latest.localAccount !== who) continue;
                         value.operationId = value.operationId || a.newOperationId?.();
                         value.reservationToken = value.reservationToken || crypto.randomUUID();
+                        syncRequestPayloadIds(value);
                         value.transmitAttempts = (value.transmitAttempts || 0) + 1;
                         value.sendStartedAt = Date.now();
                         value.state = "sending";
@@ -584,8 +599,7 @@
                         }
                         if (((response.status === 409 && body.error?.code === "RECORD_BUSY") || (response.status === 503 && body.error?.code === "OBSERVATION_PRECHECK_UNAVAILABLE")) && body.error?.details?.observationWriteState === "not-started") {
                             const precheck = body.error.code === "OBSERVATION_PRECHECK_UNAVAILABLE";
-                            delete value.operationId;
-                            delete value.reservationToken;
+                            clearTransmissionIds(value);
                             if(precheck && (value.precheckAttempts = (value.precheckAttempts || 0) + 1) >= 5){
                                 value.state="blocked";value.precheckUnsent=true;
                                 value.requiresAction="retry-precheck";
@@ -602,8 +616,7 @@
                             continue;
                         }
                         if (response.status === 503 && body.error?.code === "OBSERVATION_PRECHECK_BLOCKED" && body.error?.details?.observationWriteState === "not-started") {
-                            delete value.operationId;
-                            delete value.reservationToken;
+                            clearTransmissionIds(value);
                             value.state = "blocked";
                             value.precheckUnsent = true;
                             value.requiresAction = "retry-precheck";

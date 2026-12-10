@@ -89,6 +89,7 @@ export async function registerErpNextScanSaveTests({ test, browser, origin }) {
     const observationPosts = [];
     const statusLookups = [];
     let failNextObservation = true;
+    let busyNextObservation = false;
     let mismatchNextObservation = false;
     let rejectNextObservation = false;
     let failNextPositionOpen = false;
@@ -196,6 +197,10 @@ export async function registerErpNextScanSaveTests({ test, browser, origin }) {
         if (failNextObservation) {
           failNextObservation = false;
           return route.abort('failed');
+        }
+        if (busyNextObservation) {
+          busyNextObservation = false;
+          return route.fulfill({ status: 409, json: { ok: false, error: { code: 'RECORD_BUSY', message: '攔截測試暫時忙碌', details: { observationWriteState: 'not-started' } } }, headers: corsHeaders() });
         }
         if (mismatchNextObservation) {
           mismatchNextObservation = false;
@@ -383,6 +388,36 @@ export async function registerErpNextScanSaveTests({ test, browser, origin }) {
       assert.ok(statusLookups.some(item => item.observationId === noQrBody.observationId));
       await page.locator('#mobileScreen').getByText('已保存', { exact: true }).waitFor();
 
+      failNextObservation = true;
+      await page.evaluate(() => Object.defineProperty(navigator, 'onLine', { configurable: true, value: false }));
+      await page.locator('.field-observation [data-observation-action="new"]').click();
+      await page.locator('.field-observation [data-observation-action="save"]').click();
+      for (let attempt = 0; attempt < 100 && observationPosts.length < 10; attempt += 1) await page.waitForTimeout(50);
+      const busyNoQrFirst = observationPosts.at(-1);
+      assert.equal(busyNoQrFirst.labelStatus, '沒有QR');
+      busyNextObservation = true;
+      await page.evaluate(() => {
+        Object.defineProperty(navigator, 'onLine', { configurable: true, value: true });
+        window.dispatchEvent(new Event('online'));
+      });
+      for (let attempt = 0; attempt < 120 && observationPosts.filter(body => body.observationId === busyNoQrFirst.observationId).length < 3; attempt += 1) await page.waitForTimeout(50);
+      const busyNoQrPosts = observationPosts.filter(body => body.observationId === busyNoQrFirst.observationId);
+      assert.equal(busyNoQrPosts.length, 3, `伺服器明確回覆未開始後，無 QR 觀察可自動接續重試 ${JSON.stringify({posts:busyNoQrPosts,buffer:await page.evaluate(()=>Object.keys(localStorage).filter(key=>key.startsWith('zg_erp_draft_v1|')&&key.split('|')[2]==='field-observation').map(key=>JSON.parse(localStorage.getItem(key)).payload.values))})}`);
+      assert.deepEqual(
+        Object.fromEntries(Object.entries(busyNoQrPosts[0]).filter(([key]) => !['operationId', 'reservationToken'].includes(key))),
+        Object.fromEntries(Object.entries(busyNoQrPosts[1]).filter(([key]) => !['operationId', 'reservationToken'].includes(key))),
+        '對帳確認未保存後的第一次補送保留原 payload'
+      );
+      assert.deepEqual(
+        Object.fromEntries(Object.entries(busyNoQrPosts[1]).filter(([key]) => !['operationId', 'reservationToken'].includes(key))),
+        Object.fromEntries(Object.entries(busyNoQrPosts[2]).filter(([key]) => !['operationId', 'reservationToken'].includes(key))),
+        '確定未開始的重試保留同 observationId 與原資料欄位'
+      );
+      assert.notEqual(busyNoQrPosts[1].operationId, busyNoQrPosts[2].operationId);
+      assert.notEqual(busyNoQrPosts[1].reservationToken, busyNoQrPosts[2].reservationToken);
+      for (let attempt = 0; attempt < 80 && !(await page.locator('#mobileScreen').innerText()).includes('已保存'); attempt += 1) await page.waitForTimeout(100);
+      assert.ok((await page.locator('#mobileScreen').innerText()).includes('已保存'), `未顯示保存狀態 ${JSON.stringify({text:await page.locator('#mobileScreen').innerText(),buffer:await page.evaluate(()=>Object.keys(localStorage).filter(key=>key.startsWith('zg_erp_draft_v1|')&&key.split('|')[2]==='field-observation').map(key=>JSON.parse(localStorage.getItem(key)).payload.values))})}`);
+
       rejectNextObservation = true;
       await page.locator('#manualScanCode').fill('QR-SMOKE-OBS-REJECT');
       await page.locator('[data-action="scan-manual-submit"]').click();
@@ -433,13 +468,13 @@ export async function registerErpNextScanSaveTests({ test, browser, origin }) {
       await page.locator('[data-action="scan-manual-submit"]').waitFor();
       await page.evaluate(() => window.__resolveStaleDecode([{ isValid: true, text: 'QR-SMOKE-STALE-SEAT', format: 'QRCode' }]));
       await page.waitForTimeout(150);
-      assert.equal(observationPosts.length, 11, '相機在舊座位解碼中的結果於切換座位後丟棄');
+      assert.equal(observationPosts.length, 14, '相機在舊座位解碼中的結果於切換座位後丟棄');
       assert.equal(await page.locator('#mobileScreen').getByText('QR-SMOKE-STALE-SEAT', { exact: false }).count(), 0, '舊座位相機結果不顯示在新座位');
 
       const posts = requests.filter(item => item.method === 'POST');
       const actionTabs = posts.map(({ action, tab }) => `${action}:${tab}`).sort();
       assert.deepEqual([...new Set(actionTabs)], ['field-observation:現場觀察', 'position-inventory:座位圖', 'scan-intent:資產', 'shared-session:盤點場次'].sort());
-      assert.equal(posts.filter(item => item.action === 'field-observation').length, 11, 'QR重掃不重複；不確定結果只按規則用原鍵補送');
+      assert.equal(posts.filter(item => item.action === 'field-observation').length, 14, 'QR重掃不重複；不確定結果只按規則用原鍵補送');
       assert.equal(posts.filter(item => item.action === 'scan-intent').length, 1, '相機重複掃描同一序號只保存一次');
       assert.equal(posts.some(item => ['append', 'update', 'delete', 'position-input', 'seat-event'].includes(item.action)), false);
       const statusRequests = requests.filter(item => item.action === 'observation-status');
