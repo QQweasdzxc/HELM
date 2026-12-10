@@ -7,7 +7,7 @@
         '"': "&quot;",
         "'": "&#39;"
     }[t]));
-    function a({store: a, context: s, drafts: r, account: n, render: o, recover: i, recoverShared: joinShared, canReconcileUncertain, canAutoReplayUncertain, describeScannedAsset}) {
+    function a({store: a, context: s, drafts: r, account: n, render: o, recover: i, recoverShared: joinShared, canReconcileUncertain, canAutoReplayUncertain, canTransmitObservation, describeScannedAsset}) {
         let l = null, c = false, d = "", u = [], f = n();
         const p = () => {
             if (f !== n()) {
@@ -544,6 +544,7 @@
                     if (value.state !== "queued") continue;
                     let attempted = false;
                     try {
+                        if (!(canTransmitObservation?.() ?? canAutoReplayUncertain?.())) continue;
                         if ((value.transmitAttempts || 0) > 0 && !canAutoReplayUncertain?.()) continue;
                         if (!await capturePlaceAllowsSend(value,who)) {
                             if (n() === who) {
