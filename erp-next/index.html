@@ -147,7 +147,7 @@
   function siteNames(){const names=new Set();state.sites.forEach(s=>names.add(s.site));state.assets.forEach(a=>a.site&&names.add(a.site));state.seatMaps.forEach(m=>m.site&&names.add(m.site));return[...names]}
   function displaySite(site){return({'台北重北':'台北・重慶北','台北永春':'台北・永春','桃園蘆竹':'桃園・蘆竹・航空城堡'})[site]||site||'未標示據點'}
   function todayKey(){const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
-  function parseWhen(s){const str=String(s||''),m=str.match(/(\d{4})[-\/](\d{1,2})[-\/](\d{1,2})(?:[T ](\d{1,2}):(\d{2}))?(?::(\d{2}))?(Z|[+-]\d{2}:?\d{2})?/);if(!m)return null;let d;if(m[4]===undefined)d=new Date(+m[1],+m[2]-1,+m[3]);else if(m[7])d=new Date(str);else d=new Date(+m[1],+m[2]-1,+m[3],+m[4],+m[5]);return isNaN(d)?null:d}
+  function parseWhen(s){const str=String(s||''),m=str.match(/(\d{4})[-\/](\d{1,2})[-\/](\d{1,2})(?:[T ](\d{1,2}):(\d{2}))?(?::(\d{2}))?(?:\.\d+)?(Z|[+-]\d{2}:?\d{2})?/);if(!m)return null;let d;if(m[4]===undefined)d=new Date(+m[1],+m[2]-1,+m[3]);else if(m[7])d=new Date(str);else d=new Date(+m[1],+m[2]-1,+m[3],+m[4],+m[5]);return isNaN(d)?null:d}
   function dateOf(s){const d=parseWhen(s);return d?d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'):''}
   function timeOf(s){const d=parseWhen(s);return d&&s&&/[T ]\d{1,2}:/.test(String(s))?String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0'):''}
   function floorSortKey(zone){const z=String(zone||'');let m=z.match(/B\s*(\d+)\s*F/i);if(m)return -Number(m[1]);m=z.match(/(\d+)\s*F/i);if(m)return Number(m[1]);return 0}
