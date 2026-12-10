@@ -367,6 +367,7 @@
       render: onObservationRender,
       canReconcileUncertain: () => state.mode === 'mobile' && state.mobilePage === 'scan' && state.loaded && state.sessionPresent && !state.sessionStale && root.document.visibilityState === 'visible' && root.navigator.onLine !== false,
       canAutoReplayUncertain: () => state.mode === 'mobile' && state.mobilePage === 'scan' && state.loaded && state.sessionPresent && !state.sessionStale && root.document.visibilityState === 'visible' && root.navigator.onLine !== false,
+      canTransmitObservation: () => state.mode === 'mobile' && state.mobilePage === 'scan' && state.loaded && state.sessionPresent && !state.sessionStale && root.document.visibilityState === 'visible',
       recover: restoreObservation,
       recoverShared: recoverSharedObservation,
     });
