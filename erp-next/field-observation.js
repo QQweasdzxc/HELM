@@ -447,6 +447,7 @@
             o();
             return true;
         }
+        const canStartTransmission = () => canTransmitObservation?.() ?? canAutoReplayUncertain?.();
         async function mayReplayAfterMiss(value, who, status) {
             const hasStablePayload = value.autoCapture === true || value.requestPayload?.observationId === value.observationId;
             if (!canReconcileUncertain?.() || !canAutoReplayUncertain?.() || status?.found || status?.stale || status?.historical || readbackMismatch(value) || /僅自動查詢|原輪已結束|位置已定案/.test(String(value?.lastError || ""))) return false;
@@ -544,7 +545,7 @@
                     if (value.state !== "queued") continue;
                     let attempted = false;
                     try {
-                        if (!(canTransmitObservation?.() ?? canAutoReplayUncertain?.())) continue;
+                        if (!canStartTransmission()) continue;
                         if ((value.transmitAttempts || 0) > 0 && !canAutoReplayUncertain?.()) continue;
                         if (!await capturePlaceAllowsSend(value,who)) {
                             if (n() === who) {
@@ -555,6 +556,7 @@
                             continue;
                         }
                         if (n() !== who) break;
+                        if (!canStartTransmission()) continue;
                         const latest = allDrafts().find(item => item.entity === value.observationId)?.payload?.values;
                         if (!latest || latest.state !== "queued" || latest.localAccount !== who) continue;
                         value.operationId = value.operationId || a.newOperationId?.();
@@ -572,7 +574,7 @@
                             attempted = true;
                             const payload = value.autoCapture === true ? fieldObservationPayload(value) : copy(value.requestPayload);
                             if (!payload || payload.observationId !== value.observationId || payload.operationId !== value.operationId || payload.reservationToken !== value.reservationToken) throw Error("原觀察 payload 無法核對，保留待查，不重送。");
-                            response = await a._fetchAuth(a._url("field-observation","現場觀察"), {method:"POST",headers:a._authHeaders({"content-type":"application/json"}),signal:controller.signal,body:JSON.stringify(payload)}, () => n() === who);
+                            response = await a._fetchAuth(a._url("field-observation","現場觀察"), {method:"POST",headers:a._authHeaders({"content-type":"application/json"}),signal:controller.signal,body:JSON.stringify(payload)}, () => n() === who && canStartTransmission());
                             body = await response.json();
                         } finally { clearTimeout(timeout); }
                         if (n() !== who) break;
