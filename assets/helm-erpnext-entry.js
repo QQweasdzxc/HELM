@@ -3,13 +3,6 @@
   if (window.__helmErpNextEntry) return; window.__helmErpNextEntry = 1;
   var TARGET = './erp-next/';
   var LABEL = '▣　天眼鑑庫';
-  function relabel(nav) {
-    nav.querySelectorAll('a,button').forEach(function (el) {
-      if (el.classList.contains('helm-erpnext-entry')) return;
-      var t = el.textContent || '';
-      if (t.indexOf('ERP 庫存設備') >= 0 && t.indexOf('舊版') < 0) el.textContent = t.replace('ERP 庫存設備', 'ERP 庫存設備（舊版）');
-    });
-  }
   function styleEntry(a, nav) {
     var ref = [].slice.call(nav.querySelectorAll('button.helm-fn')).find(function (b) { return (b.textContent || '').indexOf('ERP 庫存設備') >= 0; }) || nav.querySelector('button.helm-fn');
     if (ref) {
@@ -25,7 +18,6 @@
   function ensure() {
     var nav = document.querySelector('.tf-nav');
     if (!nav) return false;
-    relabel(nav);
     var a = nav.querySelector('.helm-erpnext-entry');
     if (!a) {
       a = document.createElement('a');
