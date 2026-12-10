@@ -113,6 +113,7 @@
   function unitMap(p) {
     var units = new Map();
     p.btns.forEach(function (button) {
+      if ((button.textContent || '').indexOf('ERP 庫存設備') >= 0) { button.style.display = 'none'; return; }
       button.classList.add('helm-fn');
       units.set('fn:' + label(button), { children: [button], row: button });
     });
