@@ -2,23 +2,40 @@
 (function () {
   if (window.__helmErpNextEntry) return; window.__helmErpNextEntry = 1;
   var TARGET = './erp-next/';
+  var LABEL = '▣　天眼鑑庫（新版）';
   function relabel(nav) {
     nav.querySelectorAll('a,button').forEach(function (el) {
+      if (el.classList.contains('helm-erpnext-entry')) return;
       var t = el.textContent || '';
       if (t.indexOf('ERP 庫存設備') >= 0 && t.indexOf('舊版') < 0) el.textContent = t.replace('ERP 庫存設備', 'ERP 庫存設備（舊版）');
     });
+  }
+  function styleEntry(a, nav) {
+    var ref = nav.querySelector('button.helm-fn');
+    if (ref) {
+      var cs = getComputedStyle(ref);
+      ['padding', 'paddingRight', 'minHeight', 'fontSize', 'fontWeight', 'color', 'borderRadius', 'textAlign', 'lineHeight'].forEach(function (p) { a.style[p] = cs[p]; });
+    }
+    a.style.display = 'block';
+    a.style.cursor = 'pointer';
+    a.style.textDecoration = 'none';
+    a.style.order = '590';
+    a.style.boxSizing = 'border-box';
+    a.style.width = '100%';
   }
   function ensure() {
     var nav = document.querySelector('.tf-nav');
     if (!nav) return false;
     relabel(nav);
-    if (nav.querySelector('.helm-erpnext-entry')) return true;
-    var a = document.createElement('a');
-    a.className = 'helm-fn helm-erpnext-entry';
-    a.href = TARGET;
-    a.textContent = '天眼鑑庫（新版）';
-    a.style.textDecoration = 'none';
-    nav.appendChild(a);
+    var a = nav.querySelector('.helm-erpnext-entry');
+    if (!a) {
+      a = document.createElement('a');
+      a.className = 'helm-fn helm-erpnext-entry';
+      a.href = TARGET;
+      nav.appendChild(a);
+    }
+    if (a.textContent !== LABEL) a.textContent = LABEL;
+    styleEntry(a, nav);
     return true;
   }
   function boot() {
