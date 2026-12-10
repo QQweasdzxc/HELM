@@ -12,6 +12,10 @@
     a.textContent = '天眼鑑庫（新版）';
     a.style.textDecoration = 'none';
     nav.appendChild(a);
+    nav.querySelectorAll('a,button').forEach(function (el) {
+      var t = el.textContent || '';
+      if (t.indexOf('ERP 庫存設備') >= 0 && t.indexOf('舊版') < 0) el.textContent = t.replace('ERP 庫存設備', 'ERP 庫存設備（舊版）');
+    });
     return true;
   }
   function boot() {
