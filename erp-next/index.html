@@ -86,18 +86,682 @@
   <script src="./position-input-core.js"></script>
   <script src="./position-input.js"></script>
   <script src="./field-observation.js"></script>
-  <script src="./scan-flow.js"></script>
+  <script>
+(function(root){
+  'use strict';
+  const key = 'zhuge_ai_os_google_auth_session_v1';
+  const epochKey = 'trqn_helm_signed_out_v1';
+  const lockName = 'trqn-canonical-session-v1';
+  function claims(token) {
+    try {
+      const part = String(token).split('.')[1];
+      const c = JSON.parse(atob(part.replace(/-/g, '+').replace(/_/g, '/')));
+      return typeof c.sub === 'string' && c.sub && typeof c.session_id === 'string' && c.session_id && Number.isFinite(c.exp) ? c : null;
+    } catch { return null; }
+  }
+  function create({storage, locks, renew}) {
+    function snapshot() {
+      const epoch=storage.getItem(epochKey), raw=storage.getItem(key);
+      let sess;
+      try { sess=JSON.parse(raw); } catch { return null; }
+      const c=claims(sess?.access_token);
+      if (!c || (sess._trqn_epoch ?? null)!==epoch || (sess.user?.id && sess.user.id!==c.sub)) return null;
+      return { key, raw, sess, token:sess.access_token, epoch, id:c.sub, sessionId:c.session_id, account:String(c.email||c.sub).toLowerCase(), expiresAt:c.exp*1000 };
+    }
+    function same(a,b) { return !!a && !!b && a.epoch===b.epoch && a.id===b.id && a.sessionId===b.sessionId; }
+    async function refresh(before, needed=()=>true) {
+      if (!before || !locks?.request) return null;
+      return locks.request(lockName,async()=>{
+        if (!needed()) return null;
+        const active=snapshot();
+        if (!same(before,active)) return null;
+        if (active.raw!==before.raw && active.expiresAt>Date.now()+120000) return active;
+        if (!active.sess.refresh_token) return null;
+        const data=await renew(active.sess.refresh_token);
+        const current=snapshot(), c=claims(data?.access_token);
+        if (!needed() || !same(active,current) || current.raw!==active.raw || !c || c.sub!==active.id || c.session_id!==active.sessionId || c.exp*1000<=Date.now() || typeof data.refresh_token!=='string' || !data.refresh_token || (data.user?.id && data.user.id!==active.id)) return null;
+        storage.setItem(key,JSON.stringify({...active.sess,...data,expires_at:c.exp*1000,_trqn_epoch:active.epoch}));
+        const after=snapshot(); return same(active,after) ? after : null;
+      });
+    }
+    return Object.freeze({snapshot,same,refresh});
+  }
+  root.ErpCanonicalSession=Object.freeze({key,epochKey,create});
+})(globalThis);
+  </script>
+  <script>
+(function (root) {
+  'use strict';
+
+  const PROTOCOL = 'shared-round-v1';
+  const SHARED_MARKER = 'erp-shared-round-v1';
+  const TAB_NAMES = Object.freeze({
+    assets: '資產',
+    sessions: '盤點場次',
+    records: '盤點紀錄',
+    seats: '座位圖',
+    observations: '現場觀察',
+  });
+
+  function accountOf(session) {
+    const user = session && (session.user || session);
+    const id = user && (user.email || user.id || user.sub || user.uid);
+    return id ? String(id).toLowerCase() : '';
+  }
+
+  function operationId() {
+    const random = crypto.randomUUID().replace(/-/g, '');
+    const time = Date.now().toString(16).padStart(12, '0');
+    return time.slice(0, 8) + '-' + time.slice(8) + '-7' + random.slice(13, 16) + '-' + random.slice(16, 20) + '-' + random.slice(20);
+  }
+
+  function createDraftStore(storage) {
+    const prefix = 'zg_erp_draft_v1';
+    const encode = value => encodeURIComponent(String(value == null ? '' : value));
+    const keyOf = (account, kind, entity) => prefix + '|' + encode(account) + '|' + encode(kind) + '|' + encode(entity);
+
+    function put(account, kind, entity, payload) {
+      if (!storage || !account || !kind || !entity) return { saved: false, reason: 'no-account' };
+      try {
+        storage.setItem(keyOf(account, kind, entity), JSON.stringify({
+          v: 1,
+          account: String(account),
+          kind,
+          entity: String(entity),
+          savedAt: Date.now(),
+          payload,
+        }));
+        return { saved: true };
+      } catch {
+        return { saved: false, reason: 'storage-failed' };
+      }
+    }
+
+    function get(account, kind, entity) {
+      if (!storage || !account) return null;
+      let raw;
+      try { raw = storage.getItem(keyOf(account, kind, entity)); } catch { return null; }
+      if (!raw) return null;
+      try {
+        const value = JSON.parse(raw);
+        if (!value || value.v !== 1 || value.account !== String(account) || value.kind !== kind || String(value.entity) !== String(entity)) return null;
+        return value;
+      } catch { return null; }
+    }
+
+    function discard(account, kind, entity) {
+      if (!storage || !account) return;
+      try { storage.removeItem(keyOf(account, kind, entity)); } catch {}
+    }
+
+    function list(account, kind) {
+      const out = [];
+      if (!storage || !account) return out;
+      const prefixKey = prefix + '|' + encode(account) + '|' + (kind ? encode(kind) + '|' : '');
+      let length = 0;
+      try { length = storage.length; } catch { return out; }
+      for (let index = 0; index < length; index += 1) {
+        let key;
+        try { key = storage.key(index); } catch { continue; }
+        if (!key || !key.startsWith(prefixKey)) continue;
+        const parts = key.split('|');
+        try {
+          const value = get(account, decodeURIComponent(parts[2]), decodeURIComponent(parts[3]));
+          if (value) out.push(value);
+        } catch {}
+      }
+      return out;
+    }
+
+    return Object.freeze({ put, get, discard, list });
+  }
+
+  function create(options) {
+    const state = options.state;
+    const drafts = createDraftStore(root.localStorage);
+    let fieldObservation = null;
+    let positionInput = null;
+    let observationReadBusy = false;
+    let lastObservationStamp = '';
+    let cameraStream = null;
+    let cameraTimer = null;
+    let cameraCanvas = null;
+    let cameraBusy = false;
+    let cameraGeneration = 0;
+    let cameraDeduper = null;
+    let cameraError = '';
+    let scanMessage = '';
+    let loadingSeatMap = false;
+    let bridgeActor = '';
+
+    function currentAccount() {
+      return state.authAccount || accountOf(state.authSession);
+    }
+
+    function currentAuthVersion() {
+      return state.authVersion;
+    }
+
+    function tokenHeaders(base, token) {
+      return Object.assign({}, base || {}, {
+        'x-zg-erp-protocol': PROTOCOL,
+        Authorization: 'Bearer ' + token,
+      });
+    }
+
+    const store = {
+      _scanIntents: new Map(),
+      _writeGeneration: 0,
+      _pendingCount: 0,
+      newOperationId: operationId,
+      get actor() { return bridgeActor || currentAccount(); },
+      set actor(value) { bridgeActor = String(value || ''); },
+      get seatReady() { return !!(state.loaded && Array.isArray(state.raw.seats)); },
+      get seatRows() { return Array.isArray(state.raw.seats) ? state.raw.seats.slice(1).map(row => row.slice()) : []; },
+      _authHeaders(base) {
+        const headers = Object.assign({}, base || {}, { 'x-zg-erp-protocol': PROTOCOL });
+        if (state.token) headers.Authorization = 'Bearer ' + state.token;
+        return headers;
+      },
+      _url(action, tab) {
+        const name = TAB_NAMES[tab] || tab;
+        return options.bridgeUrl + '?action=' + action + '&tab=' + encodeURIComponent(name);
+      },
+      async _fetchAuth(url, init, canSend) {
+        const authVersion = currentAuthVersion();
+        const safe = () => state.loaded && state.sessionPresent && !state.sessionStale && state.authVersion === authVersion && (!canSend || canSend());
+        if (!safe()) throw Error('登入資料已變更，沒有送出原操作。');
+
+        let request = Object.assign({}, init || {});
+        const method = String(request.method || 'GET').toUpperCase();
+        request.headers = Object.assign({}, request.headers || {});
+        if (method === 'POST') {
+          let payload;
+          try { payload = JSON.parse(request.body || '{}'); } catch { throw Error('保存內容格式不符，沒有送出。'); }
+          payload.operationId = payload.operationId || operationId();
+          payload.reservationToken = payload.reservationToken || crypto.randomUUID();
+          request.body = JSON.stringify(payload);
+        }
+
+        const active = options.readAuth?.();
+        if (!active?.token || !active.id || !active.sessionId || !safe()) throw Error('登入驗證資料已失效，沒有送出。');
+        const headers = tokenHeaders(request.headers, active.token);
+        const response = await fetch(url, Object.assign({}, request, { headers }));
+        const after = options.readAuth?.();
+        if (!safe() || !after || after.id !== active.id || after.sessionId !== active.sessionId || after.epoch !== active.epoch) {
+          throw Error('登入資料已變更，請查詢原操作結果。');
+        }
+        return response;
+      },
+      async _readFull(tab) {
+        const response = await this._fetchAuth(this._url('read', tab), { method: 'GET', headers: this._authHeaders() });
+        if (!response || !response.ok) {
+          const error = Error('現存資料庫讀取失敗（' + (TAB_NAMES[tab] || tab) + ' · HTTP ' + (response && response.status || 0) + '）');
+          error.status = response && response.status;
+          throw error;
+        }
+        const body = await response.json();
+        if (!body || !Array.isArray(body.header) || !Array.isArray(body.rows)) throw Error('bridge 回應格式不符（' + (TAB_NAMES[tab] || tab) + '）');
+        if (body.actor) this.actor = String(body.actor);
+        options.applyRead(TAB_NAMES[tab] || tab, { header: body.header, rows: body.rows });
+        return { header: body.header, rows: body.rows };
+      },
+      async loadSeatMap(canContinue) {
+        if (loadingSeatMap) return;
+        loadingSeatMap = true;
+        try {
+          const result = await this._readFull('seats');
+          if (canContinue && !canContinue()) return;
+          return result;
+        } finally { loadingSeatMap = false; }
+      },
+      async joinSharedSession(site) {
+        if (!state.loaded || !state.token || !site) throw Error('請先登入並選擇據點。');
+        const response = await this._fetchAuth(this._url('shared-session', 'sessions'), {
+          method: 'POST',
+          headers: this._authHeaders({ 'content-type': 'application/json' }),
+          body: JSON.stringify({ site }),
+        });
+        let body = await response.json();
+        if (!response.ok || body.ok !== true) {
+          if (response.status === 409 && body.error?.code === 'RECORD_BUSY') {
+            const fresh = await this._readFull('sessions');
+            const matches = fresh.rows.filter(row => row[1] === site && row[10] === '進行中' && row[13] === SHARED_MARKER);
+            if (matches.length === 1) body = { ok: true, row: matches[0], joined: true };
+            else throw Error('其他人正在開始共同盤點；尚未進入，請稍後再按開始。');
+          } else throw Error(body.error?.message || '共同盤點尚未確認，請查詢後再進入。');
+        }
+        const row = body.row;
+        if (!Array.isArray(row) || row.length < 14 || row[1] !== site || row[10] !== '進行中' || row[13] !== SHARED_MARKER) throw Error('共同盤點回讀不符，未進入掃描。');
+        const session = {
+          id: String(row[0] || ''), site: String(row[1] || ''), zone: String(row[2] || ''),
+          project: String(row[7] || ''), operator: String(row[8] || ''), startedAt: String(row[9] || ''),
+          status: String(row[10] || ''), shared: true, joined: body.joined === true,
+          department: String(row[12] || ''), raw: Object.fromEntries((state.raw.sessions?.[0] || []).map((header, index) => [header, row[index]])),
+        };
+        options.afterSession(session, row);
+        return session;
+      },
+      async scanIntentVerified(intent) {
+        const key = intent.sessionId + ':' + intent.code;
+        if (this._scanIntents.has(key)) {
+          const previous = this._scanIntents.get(key);
+          throw Object.assign(Error(previous.rejectedRound ? '原輪已拒絕保存，請重新進入共同盤點，勿重試舊輪' : '此筆掃描結果待查，輸入已保留，不可重送'), { rejectedRound: !!previous.rejectedRound });
+        }
+        const operation = operationId();
+        this._scanIntents.set(key, Object.assign({}, intent, { operation }));
+        this._writeGeneration += 1;
+        this._pendingCount += 1;
+        try {
+          const response = await this._fetchAuth(this._url('scan-intent', 'assets'), {
+            method: 'POST',
+            headers: this._authHeaders({ 'content-type': 'application/json' }),
+            body: JSON.stringify(Object.assign({}, intent, { operationId: operation })),
+          });
+          const body = await response.json();
+          if (!response.ok || body.ok !== true) {
+            const error = Error(body.error?.message || '掃描尚未保存，保留輸入');
+            error.safeToRetry = body.error?.code === 'RECORD_BUSY';
+            error.rejectedRound = response.status === 409 && body.error?.code === 'JOIN_CURRENT_SHARED_ROUND';
+            if (error.rejectedRound) this._scanIntents.get(key).rejectedRound = true;
+            if (error.safeToRetry) this._scanIntents.delete(key);
+            throw error;
+          }
+          if (!Array.isArray(body.asset) || !Array.isArray(body.record) || body.asset[0] !== intent.code || body.record[0] !== intent.sessionId || body.record[1] !== intent.code || !Number.isInteger(body.assetRow) || !Number.isInteger(body.recordRow)) throw Error('掃描保存結果待查，保留輸入且不可重送');
+          options.applyScanResult(body, intent);
+          this._scanIntents.delete(key);
+          return body;
+        } finally { this._pendingCount -= 1; }
+      },
+    };
+
+    function zoneFor(target) {
+      if (target && target.zone) return target.zone;
+      return options.getZone();
+    }
+
+    function account() { return currentAccount(); }
+
+    function enrichedTarget() {
+      const target = options.getTarget();
+      if (!target) return null;
+      if (target.kind === 'area') return Object.assign({}, target, { inputEpoch: '', inventoryRequired: false, inventoryClosed: false, inventoryReview: false });
+      if (!positionInput) return Object.assign({}, target, { inventoryRequired: true });
+      const zone = zoneFor(target);
+      const place = { map: target.map, site: target.site, zone, seat: Number(target.seat), sessionId: state.inventorySession?.id || '' };
+      const status = positionInput.state(place);
+      return Object.assign({}, target, {
+        inputEpoch: positionInput.epoch(place) || target.inputEpoch || '',
+        inventoryRequired: !status?.inventory,
+        inventoryClosed: !!status?.closed,
+        inventoryReview: !!positionInput.isPreview(place),
+      });
+    }
+
+    function context() {
+      const target = enrichedTarget();
+      return {
+        sessionId: state.inventorySession?.id || '',
+        zone: zoneFor(target),
+        seatTarget: target,
+        sessionWrite: Promise.resolve(),
+        sessionUnsynced: () => false,
+      };
+    }
+
+    function placeForCurrentTarget() {
+      const target = options.getTarget();
+      if (!target || target.kind === 'area') return null;
+      return {
+        map: target.map,
+        site: target.site,
+        zone: zoneFor(target),
+        seat: Number(target.seat),
+        sessionId: state.inventorySession?.id || '',
+        savedStamp: fieldObservation?.savedStamp?.({ map: target.map, seat: target.seat }) || '',
+      };
+    }
+
+    function currentTargetStamp() {
+      const target = options.getTarget();
+      return target && fieldObservation ? fieldObservation.savedStamp(target) : '';
+    }
+
+    function onObservationRender() {
+      if (fieldObservation && !observationReadBusy && !fieldObservation.hasPending()) {
+        const stamp = currentTargetStamp();
+        if (stamp !== lastObservationStamp) {
+          lastObservationStamp = stamp;
+          queueMicrotask(() => { void loadObservations(); });
+        }
+      }
+      options.render();
+    }
+
+    function restoreObservation(intent) {
+      const row = (state.raw.sessions || []).slice(1).find(item => item[0] === intent.sessionId);
+      const session = state.sessions.find(item => item.id === intent.sessionId);
+      if (!row || row[13] !== SHARED_MARKER || row[10] === '已結束' || !session) throw Error('原場次尚未確認或已結束，草稿保留；可先查保存結果。');
+      const area = root.ErpLocationSeed?.areaTargetForKey?.(intent.zone);
+      const isArea = intent.seatTarget?.kind === 'area' && area?.site === row[1] && area?.map === intent.seatTarget.map && area?.seat === intent.seatTarget.seat;
+      const map = root.ErpSeatCore?.reduce(store.seatRows || []).maps.find(item => item.id === intent.seatTarget?.map && item.site === row[1] && item.zone === intent.zone);
+      if (!isArea && !map?.seats.some(item => Number(item.number) === Number(intent.seatTarget?.seat))) throw Error('原平面圖或座位尚未核實，草稿保留。');
+      state.inventorySession = Object.assign({}, session, { shared: true });
+      state.selectedSite = session.site;
+      state.scanTargetOverride = isArea ? Object.assign({}, area) : null;
+      state.selectedSeat = isArea ? null : { mapId: map.id, number: Number(intent.seatTarget.seat) };
+      state.mobilePage = 'scan';
+      options.render();
+    }
+
+    async function recoverSharedObservation(intent) {
+      const area = root.ErpLocationSeed?.areaTargetForKey?.(intent.zone);
+      const isArea = intent.seatTarget?.kind === 'area' && area?.map === intent.seatTarget.map && area?.seat === intent.seatTarget.seat;
+      const map = root.ErpSeatCore?.reduce(store.seatRows || []).maps.find(item => item.id === intent.seatTarget?.map && item.zone === intent.zone);
+      const site = isArea ? area.site : map?.site;
+      if (!store.seatReady || !(isArea || map?.seats.some(item => Number(item.number) === Number(intent.seatTarget.seat)))) throw Error('原位置尚未核實，草稿保留');
+      if (state.inventorySession && state.inventorySession.id !== intent.sessionId && state.inventorySession.site !== site) throw Error('目前另有其他據點盤點，保留草稿，未轉輪');
+      const before = account();
+      const session = await store.joinSharedSession(site);
+      if (account() !== before) throw Error('帳號已切換，原稿保留，未接續畫面');
+      state.inventorySession = session;
+      state.selectedSite = site;
+      state.scanTargetOverride = isArea ? Object.assign({}, area) : null;
+      state.selectedSeat = isArea ? null : { mapId: map.id, number: Number(intent.seatTarget.seat) };
+      state.mobilePage = 'scan';
+      options.render();
+      return { sessionId: session.id, zone: intent.zone, seatTarget: isArea ? Object.assign({}, area) : { map: map.id, seat: Number(intent.seatTarget.seat), inputEpoch: intent.seatTarget.inputEpoch || '' } };
+    }
+
+    fieldObservation = root.ErpFieldObservation.create({
+      store,
+      context,
+      drafts,
+      account,
+      describeScannedAsset,
+      render: onObservationRender,
+      canReconcileUncertain: () => state.mode === 'mobile' && state.mobilePage === 'scan' && state.loaded && state.sessionPresent && !state.sessionStale && root.document.visibilityState === 'visible' && root.navigator.onLine !== false,
+      canAutoReplayUncertain: () => state.mode === 'mobile' && state.mobilePage === 'scan' && state.loaded && state.sessionPresent && !state.sessionStale && root.document.visibilityState === 'visible' && root.navigator.onLine !== false,
+      canTransmitObservation: () => state.mode === 'mobile' && state.mobilePage === 'scan' && state.loaded && state.sessionPresent && !state.sessionStale && root.document.visibilityState === 'visible',
+      recover: restoreObservation,
+      recoverShared: recoverSharedObservation,
+    });
+
+    positionInput = root.ErpPositionInput.create({
+      store,
+      account,
+      drafts,
+      changed: async changed => {
+        if (changed?.reset) fieldObservation.positionReset();
+        await loadObservations();
+      },
+      render: options.render,
+      viewPlace: () => {},
+    });
+
+    async function loadObservations() {
+      if (!fieldObservation || !state.loaded || !account()) return;
+      observationReadBusy = true;
+      try {
+        await fieldObservation.load();
+        lastObservationStamp = currentTargetStamp();
+      } finally { observationReadBusy = false; }
+    }
+
+    async function ensureSession(site) {
+      if (!state.loaded || !state.token || !site) throw Error('請先登入並選擇有效據點。');
+      if (state.inventorySession?.site === site && state.inventorySession.status === '進行中') return state.inventorySession;
+      const session = await store.joinSharedSession(site);
+      state.inventorySession = session;
+      scanMessage = session.joined ? '已接續目前共同盤點。' : '已加入目前共同盤點。';
+      await loadObservations();
+      options.render();
+      return session;
+    }
+
+    async function openCurrentPosition() {
+      const place = placeForCurrentTarget();
+      if (!place || !place.sessionId) throw Error('請先選擇座位並加入共同盤點。');
+      await positionInput.act('open', place);
+      options.render();
+    }
+
+    function alreadyRecorded(sessionId, code) {
+      return state.records.some(item => item.sessionId === sessionId && item.code === code);
+    }
+
+    function describeScannedAsset(raw) {
+      const value = String(raw || '');
+      const matches = [...new Map((state.assets || []).filter(asset => asset.code === value || asset.serial === value).map(asset => [asset.code, asset])).values()];
+      if (matches.length !== 1) return value;
+      const asset = matches[0];
+      return [asset.name || asset.code, asset.model].filter(Boolean).join(' · ') || value;
+    }
+
+    function cameraContextKey() {
+      const target = options.getTarget();
+      return JSON.stringify([
+        currentAuthVersion(), currentAccount(), state.inventorySession?.id || '', zoneFor(target),
+        target?.kind || 'seat', target?.map || '', target?.seat ?? '', target?.inputEpoch || '',
+      ]);
+    }
+
+    function cameraContextIsCurrent(generation, contextKey) {
+      return generation === cameraGeneration && !!cameraStream && state.mode === 'mobile' && state.mobilePage === 'scan' && !root.document.hidden && cameraContextKey() === contextKey;
+    }
+
+    async function scan(raw, format, source) {
+      const value = String(raw || '').trim();
+      if (!value) return { ok: false, message: '請輸入掃描內容。' };
+      const target = options.getTarget();
+      const zone = zoneFor(target);
+      const session = state.inventorySession;
+      if (!state.loaded || !state.token || !session || session.site !== state.selectedSite) throw Error('請先加入目前據點的共同盤點。');
+      if (!target || !zone) throw Error('請先從真實座位圖選擇有效位置。');
+
+      if (source === 'manual' || /^(qr_code|QRCode)$/i.test(format || '')) {
+        const duplicate = fieldObservation.isDuplicate(value, { sessionId: session.id, zone, seatTarget: target });
+        fieldObservation.capture(value, { sessionId: session.id, zone, seatTarget: target });
+        const deviceLabel = describeScannedAsset(value);
+        scanMessage = '已辨識：' + deviceLabel;
+        options.render();
+        return { ok: true, duplicate };
+      }
+
+      const matches = [...new Map(state.assets.filter(asset => asset.code === value || asset.serial === value).map(asset => [asset.code, asset])).values()];
+      if (matches.length !== 1) {
+        scanMessage = matches.length ? '同一條碼符合多台設備，尚未入帳。' : '清冊中找不到這組序號，尚未入帳。';
+        options.render();
+        return { ok: false, message: scanMessage };
+      }
+      const asset = matches[0];
+      if (alreadyRecorded(session.id, asset.code)) {
+        scanMessage = describeScannedAsset(value) + ' · 已保存';
+        options.render();
+        return { ok: true, duplicate: true };
+      }
+      try {
+        const result = await store.scanIntentVerified({
+          sessionId: session.id,
+          code: asset.code,
+          zone,
+          seatTarget: target,
+          scanSource: 'vendor',
+          scanRaw: value,
+          scanFormat: format || '未知碼別',
+        });
+        scanMessage = '已保存：' + describeScannedAsset(value) + '（' + asset.code + '）。';
+        options.render();
+        return { ok: true, result };
+      } catch (error) {
+        scanMessage = error.message + (error.safeToRetry ? '' : '；結果待查時不要重送。');
+        options.render();
+        throw error;
+      }
+    }
+
+    async function startCamera() {
+      const generation = ++cameraGeneration;
+      const contextKey = cameraContextKey();
+      cameraError = '';
+      if (!state.loaded || !state.inventorySession) { cameraError = '請先加入共同盤點。'; options.render(); return; }
+      if (!root.navigator?.mediaDevices?.getUserMedia) { cameraError = '此瀏覽器無法開啟相機，請改用手動輸入。'; options.render(); return; }
+      if (!root.ZXingWASM) { cameraError = '相機辨識元件未載入，請改用手動輸入。'; options.render(); return; }
+      root.ZXingWASM.setZXingModuleOverrides?.({ locateFile: file => file.endsWith('.wasm') ? new URL('vendor/zxing_reader.wasm', root.location.href).href : file });
+      try {
+        const stream = await root.navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false });
+        if (generation !== cameraGeneration || cameraContextKey() !== contextKey || state.mode !== 'mobile' || state.mobilePage !== 'scan') {
+          for (const track of stream.getTracks()) track.stop();
+          return;
+        }
+        cameraStream = stream;
+        cameraDeduper = root.ErpScanCore?.makePresenceDeduper(1500) || null;
+        cameraCanvas = root.document.createElement('canvas');
+        cameraError = '';
+        options.render();
+        attachCamera();
+        if (cameraTimer) clearInterval(cameraTimer);
+        cameraTimer = setInterval(() => { void readCameraFrame(); }, 700);
+      } catch (error) {
+        cameraError = error && error.name === 'NotAllowedError' ? '相機權限被拒絕，可改用手動輸入。' : error && error.name === 'NotFoundError' ? '找不到可用的相機鏡頭，可改用手動輸入。' : '相機開啟失敗，可改用手動輸入。';
+        stopCamera(false);
+        options.render();
+      }
+    }
+
+    async function readCameraFrame() {
+      const video = root.document.getElementById('scanCameraVideo');
+      if (!cameraStream || !video || root.document.hidden || cameraBusy || video.readyState < 2 || state.mode !== 'mobile' || state.mobilePage !== 'scan') return;
+      const generation = cameraGeneration;
+      const contextKey = cameraContextKey();
+      cameraBusy = true;
+      try {
+        const width = video.videoWidth;
+        const height = video.videoHeight;
+        if (!width || !height) return;
+        cameraCanvas.width = width;
+        cameraCanvas.height = height;
+        const context = cameraCanvas.getContext('2d', { willReadFrequently: true });
+        context.drawImage(video, 0, 0, width, height);
+        const results = await root.ZXingWASM.readBarcodes(context.getImageData(0, 0, width, height), {
+          formats: ['QRCode', 'Code128', 'Code39', 'EAN13', 'EAN8', 'ITF', 'DataMatrix', 'PDF417', 'Aztec'],
+          tryHarder: true,
+          maxNumberOfSymbols: 1,
+        });
+        if (!cameraContextIsCurrent(generation, contextKey)) return;
+        const detected = results.find(item => item.isValid);
+        if (detected && detected.text && (!cameraDeduper || cameraDeduper.accept(detected.text))) {
+          scanMessage = '已辨識 ' + String(detected.format || '條碼') + '，正在處理。';
+          options.render();
+          await scan(detected.text, detected.format, 'camera');
+        }
+      } catch (error) {
+        cameraError = '相機辨識暫時失敗，尚未保存；可重新開啟相機或手動輸入。';
+        options.render();
+      } finally { cameraBusy = false; }
+    }
+
+    function attachCamera() {
+      reconcileUncertain(false);
+      if (state.mode !== 'mobile' || state.mobilePage !== 'scan') { stopCamera(false); return; }
+      const video = root.document.getElementById('scanCameraVideo');
+      if (!video || !cameraStream) return;
+      if (video.srcObject !== cameraStream) video.srcObject = cameraStream;
+      video.play().catch(() => {});
+    }
+
+    function stopCamera(update) {
+      cameraGeneration += 1;
+      if (cameraTimer) clearInterval(cameraTimer);
+      cameraTimer = null;
+      if (cameraStream) for (const track of cameraStream.getTracks()) track.stop();
+      cameraStream = null;
+      cameraDeduper = null;
+      if (update) options.render();
+    }
+
+    let lastAutomaticReconcileAt = 0;
+    function reconcileUncertain(force) {
+      const now = Date.now();
+      if (typeof fieldObservation.reconcileUncertain !== 'function') return;
+      if (!force && now - lastAutomaticReconcileAt < 30000) return;
+      lastAutomaticReconcileAt = now;
+      fieldObservation.reconcileUncertain(!!force);
+    }
+
+    root.setInterval(() => reconcileUncertain(true), 30000);
+    root.addEventListener('online', () => reconcileUncertain(true));
+    root.document.addEventListener('visibilitychange', () => {
+      if (root.document.visibilityState === 'visible') reconcileUncertain(true);
+    });
+
+    function authChanged() {
+      stopCamera(false);
+      state.inventorySession = null;
+      state.scanTargetOverride = null;
+      scanMessage = '';
+      cameraError = '';
+      lastObservationStamp = '';
+    }
+
+    function observationHtml() {
+      return fieldObservation.scanHtml() + fieldObservation.html();
+    }
+
+    return Object.freeze({
+      store,
+      drafts,
+      fieldObservation,
+      positionInput,
+      account,
+      target: options.getTarget,
+      targetForObservation: enrichedTarget,
+      placeForCurrentTarget,
+      positionNotice: () => {
+        const place = placeForCurrentTarget();
+        return place ? positionInput.notice(place) : null;
+      },
+      ensureSession,
+      openCurrentPosition,
+      scan,
+      loadObservations,
+      observationHtml,
+      observationAction: (action, id) => {
+        const result = fieldObservation.action(action, id);
+        if (action === 'return-seats' && result) { state.mobilePage = 'seats'; options.render(); }
+        return result;
+      },
+      observationField: (name, value) => fieldObservation.field(name, value),
+      startCamera,
+      stopCamera,
+      attachCamera,
+      authChanged,
+      reconcileUncertain,
+      cameraActive: () => !!cameraStream,
+      cameraError: () => cameraError,
+      scanMessage: () => scanMessage,
+      setScanMessage: value => { scanMessage = value; },
+    });
+  }
+
+  root.ErpNextScanFlow = Object.freeze({ create, accountOf, createDraftStore });
+})(window);
+  </script>
   <script>
 (function(){
   'use strict';
   const BRIDGE_URL='https://lenpbbhwxyyfwgvjcozf.supabase.co/functions/v1/zg-ledger-bridge';
   const SUPABASE_URL='https://lenpbbhwxyyfwgvjcozf.supabase.co';
   const SUPABASE_ANON_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImxlbnBiYmh3eHl5Zndndmpjb3pmIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODAyOTM1ODksImV4cCI6MjA5NTg2OTU4OX0.TAFfLoMC8Tqr4r7nlAtsOke3YcjBIBmr5fN1a6iwSFQ';
-  const SESSION_KEYS=['zhuge_ai_os_google_auth_session_v1','zhuge_ai_os_session_v1'];
-  const SESSION_EPOCH_KEY='trqn_helm_signed_out_v1';
+  // The release flag can stop this ERP login path without restoring multi-session fallback.
+  const ERP_CANONICAL_LOGIN_V1=true;
+  const canonical=window.ErpCanonicalSession.create({storage:localStorage,locks:navigator.locks,renew:async refreshToken=>{
+    const response=await fetch(SUPABASE_URL+'/auth/v1/token?grant_type=refresh_token',{method:'POST',headers:{apikey:SUPABASE_ANON_KEY,'Content-Type':'application/json'},body:JSON.stringify({refresh_token:refreshToken}),credentials:'omit',cache:'no-store',signal:AbortSignal.timeout(15000)});
+    return response.ok ? response.json() : null;
+  }});
   const LOGIN_URL='https://qqweasdzxc.github.io/HELM/';
   const READ_TABS={assets:'資產',seats:'座位圖',sessions:'盤點場次',observations:'現場觀察',records:'盤點紀錄',movements:'流轉紀錄',sites:'位置表'};
-  const state={mode:'mobile',mobilePage:'today',desktopPage:'today',loaded:false,loadError:'',failureKind:'',token:null,sessionPresent:false,sessionStale:false,sessionName:'',requestGeneration:0,authVersion:0,authSession:null,authSessions:[],authAccount:'',inventorySession:null,scanTargetOverride:null,selectedSite:'',mapSite:'',selectedMapId:'',selectedSeat:null,selectedAsset:'',assetSearch:'',statusFilter:'all',filter:'all',assets:[],sessions:[],observations:[],records:[],movements:[],batches:[],sites:[],seatMaps:[],seatBindings:[],raw:{}};
+  const state={mode:'mobile',mobilePage:'today',desktopPage:'today',loaded:false,loadError:'',failureKind:'',token:null,sessionPresent:false,sessionStale:false,sessionName:'',requestGeneration:0,authVersion:0,authSession:null,authAccount:'',inventorySession:null,scanTargetOverride:null,selectedSite:'',mapSite:'',selectedMapId:'',selectedSeat:null,selectedAsset:'',assetSearch:'',statusFilter:'all',filter:'all',assets:[],sessions:[],observations:[],records:[],movements:[],batches:[],sites:[],seatMaps:[],seatBindings:[],raw:{}};
   const $=id=>document.getElementById(id);
   const esc=value=>String(value==null?'':value).replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
   const emptyState=(title,message)=>'<div class="empty-state"><span class="eyebrow demo">示意</span><strong>'+esc(title)+'</strong>'+esc(message)+'</div>';
@@ -221,18 +885,44 @@
   function renderDesktopSettings(){const sites=siteNames();return'<div class="page-title"><div><div class="page-kicker">偏好設定</div><h2>設定</h2><p>帳號、據點與資料來源的唯讀摘要。</p></div><span class="eyebrow">唯讀</span></div><div class="card"><div class="card-heading"><h3>據點</h3><span class="subtle">'+sites.length+' 個來源據點</span></div><div class="source-list">'+(sites.length?sites.map(site=>'<div><span>來源據點</span><strong>'+esc(site)+'</strong></div>').join(''): '<div><span>據點</span><strong>尚未載入</strong></div>')+'</div></div><div class="card"><div class="card-heading"><h3>據點與區域</h3><span class="subtle">座位圖唯讀預覽</span></div><p class="small-note">'+state.seatMaps.length+' 張來源座位圖。</p><button class="soft-button" data-dnav="seat-upload">座位圖上傳預覽　›</button></div><div class="card"><div class="card-heading"><h3>帳號</h3><span class="status-tag '+(state.loaded?'good':'muted')+'">'+(state.loaded?'TRQN 已登入':'尚未登入')+'</span></div><div class="account-row"><div class="account-avatar">T</div><div><strong style="font-size:12px">'+(state.loaded?(state.sessionName||'TRQN 帳號'):'尚未連線')+'</strong><div class="small-note">登入狀態沿用目前 TRQN 工作階段</div></div></div></div><div class="card"><div class="card-heading"><h3>資料來源</h3><span class="eyebrow '+(state.loaded?'':'demo')+'">'+(state.loaded?'唯讀連線':'示意')+'</span></div><div class="source-list"><div><span>試算表</span><strong>ZG-ERP 現存資料庫</strong></div><div><span>讀取方式</span><strong>TRQN 工作階段 · bridge 唯讀</strong></div><div><span>載入狀態</span><strong>'+esc(sourceBadge())+'</strong></div></div><p class="tagline" style="margin:10px 0 0">本頁只讀取表格；所有資料維護按鈕停用。</p></div>'}
   function renderDesktop(){const page=state.desktopPage,labels={today:'今天',results:'盤點結果',decision:'要決定',equipment:'設備清單',history:'設備履歷',edit:'設備編輯',inbound:'進貨與入庫',outbound:'出貨',return:'歸倉庫',repair:'報修與維修',map:'地圖',settings:'設定','seat-upload':'座位圖上傳'};let html='';if(page==='today')html=renderDesktopToday();else if(page==='results')html=renderDesktopResults();else if(page==='decision')html=renderDesktopDecision();else if(page==='equipment')html=renderDesktopEquipment();else if(page==='history')html=renderDesktopHistory();else if(page==='edit')html=renderDesktopEdit();else if(page==='inbound')html=renderDesktopInbound();else if(page==='outbound'||page==='return'||page==='repair')html=desktopMovementPage(page);else if(page==='map')html=renderDesktopMap();else if(page==='seat-upload')html=renderDesktopSeatUpload();else html=renderDesktopSettings();$('desktopScreen').innerHTML=html;$('desktopHeading').textContent=page==='today'?'天眼鑑庫':labels[page]||'天眼鑑庫';document.querySelectorAll('[data-dnav]').forEach(el=>el.classList.toggle('active',el.dataset.dnav===(page==='today'?'today':page==='results'||page==='decision'?'results':page==='equipment'||page==='history'||page==='edit'?'equipment':page==='inbound'||page==='outbound'||page==='return'||page==='repair'?'inbound':page==='map'?'map':'settings')))}
   function render(){renderSource();renderMobile();renderDesktop()}
-  function failToEmpty(error,kind){state.loaded=false;state.loadError=String(error&&error.message||'讀取失敗');state.failureKind=kind||(error&&(error.name==='TypeError'||/Failed to fetch/i.test(error.message||''))?'network':'read');state.token=null;state.inventorySession=null;state.scanTargetOverride=null;state.authSession=null;state.authSessions=[];state.authAccount='';state.assets=[];state.sessions=[];state.observations=[];state.records=[];state.movements=[];state.batches=[];state.sites=[];state.seatMaps=[];state.seatBindings=[];state.raw={};state.selectedAsset='';state.selectedSeat=null;render()}
-  function zhugeSessionEntries(){const entries=[],epoch=localStorage.getItem(SESSION_EPOCH_KEY)??null;for(const key of SESSION_KEYS){try{const sess=JSON.parse(localStorage.getItem(key)||'null');if(sess&&(sess._trqn_epoch??null)===epoch)entries.push({key,sess})}catch{}}return entries}
-  function parseSessionValue(raw){try{return raw?JSON.parse(raw):null}catch(e){return null}}
-  function tokenExpiring(sess){const at=sess&&sess.expires_at;if(!at)return false;return Number(at)<Date.now()+90000}
-  async function refreshSessionToken(entry){const rt=entry.sess&&entry.sess.refresh_token;if(!rt)return null;try{const response=await fetch(SUPABASE_URL+'/auth/v1/token?grant_type=refresh_token',{method:'POST',headers:{apikey:SUPABASE_ANON_KEY,'Content-Type':'application/json'},body:JSON.stringify({refresh_token:rt})});if(!response.ok)return null;const data=await response.json();if(!data||!data.access_token)return null;const merged=Object.assign({},entry.sess,{access_token:data.access_token,refresh_token:data.refresh_token||rt,expires_in:data.expires_in,expires_at:data.expires_at?data.expires_at*1000:Date.now()+(data.expires_in||3600)*1000,token_type:data.token_type||entry.sess.token_type});try{localStorage.setItem(entry.key,JSON.stringify(merged))}catch(e){}entry.sess=merged;return merged.access_token}catch(e){return null}}
+  function failToEmpty(error,kind){state.loaded=false;state.loadError=String(error&&error.message||'讀取失敗');state.failureKind=kind||(error&&(error.name==='TypeError'||/Failed to fetch/i.test(error.message||''))?'network':'read');state.token=null;state.inventorySession=null;state.scanTargetOverride=null;state.authSession=null;state.authAccount='';state.assets=[];state.sessions=[];state.observations=[];state.records=[];state.movements=[];state.batches=[];state.sites=[];state.seatMaps=[];state.seatBindings=[];state.raw={};state.selectedAsset='';state.selectedSeat=null;render()}
   let refreshTimer=null;
-  function scheduleTokenRefresh(){if(refreshTimer)clearTimeout(refreshTimer);const sess=state.authSession;const at=sess&&sess.expires_at?Number(sess.expires_at):0;const wait=at?Math.max(30000,at-Date.now()-120000):1800000;refreshTimer=setTimeout(()=>{if(!state.sessionStale)loadExistingSession()},wait)}
-  function zhugeAccessToken(sess){return sess&&(sess.access_token||sess.session&&sess.session.access_token||sess.data&&sess.data.access_token)||null}
+  function tokenExpiring(){return (state.authStamp?.expiresAt||0)<Date.now()+120000}
+  function scheduleTokenRefresh(){if(refreshTimer)clearTimeout(refreshTimer);refreshTimer=setTimeout(()=>{if(!state.sessionStale)void loadExistingSession()},Math.min(1800000,Math.max(30000,(state.authStamp?.expiresAt||0)-Date.now()-120000)))}
+  function sessionCurrent(stamp){return canonical.same(stamp,canonical.snapshot())}
+  function applySession(stamp){state.authStamp=stamp;state.authSession=stamp.sess;state.authAccount=stamp.account;state.token=stamp.token;state.sessionName=String(stamp.sess.user?.email||stamp.sess.email||stamp.sess.name||'')}
   async function readBridgeTab(token,tab){const url=BRIDGE_URL+'?action=read&tab='+encodeURIComponent(tab);const response=await fetch(url,{method:'GET',headers:{Authorization:'Bearer '+token,'x-zg-erp-protocol':'shared-round-v1'}});if(!response.ok){const error=Error('唯讀資料讀取失敗（'+tab+' · HTTP '+response.status+'）');error.status=response.status;throw error}const body=await response.json();if(!body||!Array.isArray(body.header)||!Array.isArray(body.rows))throw Error('唯讀資料回應格式不符（'+tab+'）');return[body.header,...body.rows]}
-  async function loadBridgeData(token,generation){const keys=Object.keys(READ_TABS),results=await Promise.allSettled(keys.map(key=>readBridgeTab(token,READ_TABS[key]))),rejected=results.filter(result=>result.status==='rejected'),authError=rejected.find(result=>result.reason&&result.reason.status===401);if(authError)throw authError.reason;if(rejected.length)throw rejected[0].reason;const values=results.map(result=>result.value),raw={};keys.forEach((key,i)=>raw[key]=values[i]);const parsedMaps=parseSeatMaps(raw.seats);if(generation!==state.requestGeneration||state.sessionStale||!state.sessionPresent)return;state.raw=raw;state.assets=parseAssets(raw.assets);state.sessions=parseSessions(raw.sessions);state.observations=parseObservations(raw.observations);state.records=parseRecords(raw.records);state.movements=parseMovements(raw.movements);state.batches=[];state.sites=parseSites(raw.sites);state.seatMaps=parsedMaps.maps;state.seatBindings=parsedMaps.bindings;state.loaded=true;state.loadError='';state.failureKind='';const names=siteNames();if(!names.includes(state.selectedSite))state.selectedSite=names.find(name=>name==='桃園蘆竹')||names[0]||'';state.selectedAsset='';state.selectedSeat=null;render();showToast('已唯讀載入目前資料')}
-  function sessionName(sess){const user=sess&&sess.user||{};return String(sess&&(sess.name||sess.email)||user.email||user.name||'')}
-  async function loadExistingSession(){const entries=zhugeSessionEntries();if(!entries.length){state.authVersion++;state.authSessions=[];state.authSession=null;state.authAccount='';state.sessionPresent=false;state.inventorySession=null;state.failureKind='';render();return}const generation=++state.requestGeneration;state.authVersion++;state.sessionPresent=true;state.sessionStale=false;state.failureKind='';const candidates=entries.map(entry=>({entry,token:zhugeAccessToken(entry.sess)})).filter(candidate=>candidate.token);state.authSessions=candidates;if(!candidates.length){failToEmpty(Error('登入資料沒有可用的 access_token'),'read');return}for(const candidate of candidates){if(generation!==state.requestGeneration||state.sessionStale)return;state.sessionKey=candidate.entry.key;state.authSession=candidate.entry.sess;state.authAccount=window.ErpNextScanFlow.accountOf(candidate.entry.sess);state.sessionName=sessionName(candidate.entry.sess);if(tokenExpiring(candidate.entry.sess)){const renewed=await refreshSessionToken(candidate.entry);if(renewed)candidate.token=renewed}state.token=candidate.token;try{await loadBridgeData(candidate.token,generation);if(scanFlow)void scanFlow.loadObservations();scheduleTokenRefresh();return}catch(error){if(generation!==state.requestGeneration||state.sessionStale)return;if(error&&error.status===401){const fresh=parseSessionValue(localStorage.getItem(candidate.entry.key));const freshToken=zhugeAccessToken(fresh);let retryToken=freshToken&&freshToken!==candidate.token?freshToken:null;if(!retryToken)retryToken=await refreshSessionToken(candidate.entry);if(retryToken){candidate.token=retryToken;const freshSess=parseSessionValue(localStorage.getItem(candidate.entry.key));if(freshSess){candidate.entry.sess=freshSess;state.authSession=freshSess}state.token=retryToken;try{await loadBridgeData(retryToken,generation);if(scanFlow)void scanFlow.loadObservations();scheduleTokenRefresh();return}catch(error2){if(generation!==state.requestGeneration||state.sessionStale)return;if(error2&&error2.status===401)continue;failToEmpty(error2,error2&&(error2.name==='TypeError'||/Failed to fetch/i.test(error2.message||''))?'network':'read');return}}continue}failToEmpty(error,error&&(error.name==='TypeError'||/Failed to fetch/i.test(error.message||''))?'network':'read');return}}if(generation===state.requestGeneration&&!state.sessionStale)failToEmpty(Error('可用登入資料均遭拒（HTTP 401）'),'auth')}
+  async function loadBridgeData(token,generation){const keys=Object.keys(READ_TABS),results=await Promise.allSettled(keys.map(key=>readBridgeTab(token,READ_TABS[key]))),rejected=results.filter(result=>result.status==='rejected'),authError=rejected.find(result=>result.reason&&result.reason.status===401);if(authError)throw authError.reason;if(rejected.length)throw rejected[0].reason;const values=results.map(result=>result.value),raw={};keys.forEach((key,i)=>raw[key]=values[i]);const parsedMaps=parseSeatMaps(raw.seats);if(generation!==state.requestGeneration||state.sessionStale||!state.sessionPresent||!sessionCurrent(state.authStamp))return;state.raw=raw;state.assets=parseAssets(raw.assets);state.sessions=parseSessions(raw.sessions);state.observations=parseObservations(raw.observations);state.records=parseRecords(raw.records);state.movements=parseMovements(raw.movements);state.batches=[];state.sites=parseSites(raw.sites);state.seatMaps=parsedMaps.maps;state.seatBindings=parsedMaps.bindings;state.loaded=true;state.loadError='';state.failureKind='';const names=siteNames();if(!names.includes(state.selectedSite))state.selectedSite=names.find(name=>name==='桃園蘆竹')||names[0]||'';state.selectedAsset='';state.selectedSeat=null;render();showToast('已唯讀載入目前資料')}
+  async function loadExistingSession(){
+    const generation=++state.requestGeneration, prior=state.authStamp;
+    let active=ERP_CANONICAL_LOGIN_V1?canonical.snapshot():null;
+    const running=()=>generation===state.requestGeneration&&!state.sessionStale;
+    if(!active){scanFlow.authChanged();state.authVersion++;state.sessionPresent=false;state.sessionStale=!!prior;failToEmpty(Error('請重新登入 HELM'),'none');return}
+    if(prior&&!canonical.same(prior,active)){
+      scanFlow.authChanged();state.authVersion++;state.authStamp=null;state.sessionPresent=false;state.sessionStale=true;failToEmpty(Error('登入帳號已變更，請重新開啟天眼鑑庫'),'auth');return;
+    }
+    if(!prior)state.authVersion++;
+    state.authStamp=active;
+    state.sessionPresent=true;state.sessionStale=false;state.failureKind='';
+    try{
+      if(active.expiresAt<Date.now()+120000)active=await canonical.refresh(active,running);
+      if(!running())return;
+      if(!active||!sessionCurrent(active))throw Object.assign(Error('登入已變更或到期，請重新登入'),{status:401});
+      applySession(active);
+      try{await loadBridgeData(active.token,generation)}catch(error){
+        if(error.status!==401||!running()||!sessionCurrent(active))throw error;
+        active=await canonical.refresh(active,running);
+        if(!active||!running()||!sessionCurrent(active))throw error;
+        applySession(active);await loadBridgeData(active.token,generation);
+      }
+      if(!running()||!sessionCurrent(active))return;
+      void scanFlow.loadObservations();scheduleTokenRefresh();
+    }catch(error){
+      if(!running())return;
+      if(error.status===401){scanFlow.authChanged();state.authVersion++;}
+      failToEmpty(error,error.status===401?'auth':error.name==='TypeError'?'network':'read');
+    }
+  }
   function runReadOnlyAction(){showToast('預覽版不會寫入')}
   function searchMobile(){state.assetSearch=($('mobileSearch')||{}).value||'';state.selectedAsset='';renderMobile()}
   function searchDesktop(){state.assetSearch=($('desktopSearch')||{}).value||'';renderDesktop()}
@@ -243,13 +933,21 @@
   document.addEventListener('input',event=>{if(event.target.id==='mobileSearch'||event.target.id==='desktopSearch')state.assetSearch=event.target.value});
   document.addEventListener('click',function(event){const link=event.target.closest('a[data-login]');if(!link)return;try{localStorage.setItem('trqn_login_return_v1',location.href)}catch(e){}});
   document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible'&&state.sessionPresent&&(state.failureKind==='auth'||tokenExpiring(state.authSession)))loadExistingSession()});
-  window.addEventListener('storage',function(event){if(event.key===null||SESSION_KEYS.includes(event.key)||event.key===SESSION_EPOCH_KEY){scanFlow.authChanged();if(SESSION_KEYS.includes(event.key)&&event.newValue){const oldS=parseSessionValue(event.oldValue),newS=parseSessionValue(event.newValue);if(newS&&(!oldS||(oldS._trqn_epoch||null)===(newS._trqn_epoch||null))){state.requestGeneration++;state.sessionStale=false;state.loadError='';state.failureKind='';loadExistingSession();return}}state.requestGeneration++;state.sessionStale=true;state.sessionPresent=false;failToEmpty(Error('登入資料已變更，請重新驗證'))}});
+  window.addEventListener('storage',function(event){
+    if(event.key!==null&&event.key!==window.ErpCanonicalSession.key&&event.key!==window.ErpCanonicalSession.epochKey)return;
+    const now=ERP_CANONICAL_LOGIN_V1?canonical.snapshot():null;
+    if(state.authStamp&&canonical.same(state.authStamp,now)){applySession(now);return;}
+    scanFlow.authChanged();state.authVersion++;state.requestGeneration++;
+    state.sessionStale=true;state.sessionPresent=false;state.authStamp=null;
+    if(refreshTimer)clearTimeout(refreshTimer);
+    failToEmpty(Error('登入資料已變更，請重新開啟天眼鑑庫'),'auth');
+  });
   function applyAdapterRead(tab,result){const key={"資產":'assets',"盤點場次":'sessions',"盤點紀錄":'records',"座位圖":'seats',"現場觀察":'observations',"位置表":'sites',"流轉紀錄":'movements'}[tab];if(!key)return;state.raw[key]=[result.header.slice(),...result.rows.map(row=>row.slice())];if(key==='assets')state.assets=parseAssets(state.raw.assets);else if(key==='sessions')state.sessions=parseSessions(state.raw.sessions);else if(key==='records')state.records=parseRecords(state.raw.records);else if(key==='observations')state.observations=parseObservations(state.raw.observations);else if(key==='sites')state.sites=parseSites(state.raw.sites);else if(key==='movements')state.movements=parseMovements(state.raw.movements);else if(key==='seats'){const parsed=parseSeatMaps(state.raw.seats);state.seatMaps=parsed.maps;state.seatBindings=parsed.bindings}}
   function putBridgeRow(key,rowNumber,row){const values=state.raw[key]||(state.raw[key]=[]),index=Number(rowNumber)-1;if(index>0&&Number.isInteger(index)){while(values.length<=index)values.push([]);values[index]=row.slice()}else values.push(row.slice())}
   function applyScanResult(body,intent){putBridgeRow('assets',body.assetRow,body.asset);putBridgeRow('records',body.recordRow,body.record);if(body.binding&&Array.isArray(state.raw.seats)&&!state.raw.seats.some(row=>row[0]===body.binding[0]))state.raw.seats.push(body.binding.slice());state.assets=parseAssets(state.raw.assets);state.records=parseRecords(state.raw.records);const parsed=parseSeatMaps(state.raw.seats||[]);state.seatMaps=parsed.maps;state.seatBindings=parsed.bindings}
   function afterSharedSession(session,row){state.inventorySession=session;const rows=Array.isArray(state.raw.sessions)?state.raw.sessions:[];const existing=rows.findIndex((item,index)=>index>0&&item[0]===session.id);if(existing>0)rows[existing]=row.slice();else rows.push(row.slice());state.raw.sessions=rows;state.sessions=parseSessions(rows);state.selectedSite=session.site}
   function getScanTarget(){if(state.scanTargetOverride)return Object.assign({},state.scanTargetOverride);const selection=currentSeatSelection();if(!selection)return null;const area=window.ErpLocationSeed?.isSite(selection.map.site)?window.ErpLocationSeed.areaTargetForKey?.(selection.map.zone):null;if(area)return Object.assign({},area);const place=JSON.stringify([selection.map.id,selection.map.site,selection.map.zone,Number(selection.seat.number)]);const input=window.ErpPositionInputCore?.reduceInputs((state.raw.seats||[]).slice(1)).current.get(place);return{map:selection.map.id,site:selection.map.site,seat:Number(selection.seat.number),inputEpoch:input?.epoch||''}}
-  const scanFlow=window.ErpNextScanFlow.create({state,bridgeUrl:BRIDGE_URL,applyRead:applyAdapterRead,applyScanResult,afterSession:afterSharedSession,render,getTarget:getScanTarget,getZone:()=>state.scanTargetOverride?.zone||currentSeatSelection()?.map.zone||'',});
+  const scanFlow=window.ErpNextScanFlow.create({state,bridgeUrl:BRIDGE_URL,readAuth:()=>{const active=canonical.snapshot();return canonical.same(state.authStamp,active)&&active.expiresAt>Date.now()?active:null},applyRead:applyAdapterRead,applyScanResult,afterSession:afterSharedSession,render,getTarget:getScanTarget,getZone:()=>state.scanTargetOverride?.zone||currentSeatSelection()?.map.zone||'',});
 
   render();
   loadExistingSession();
