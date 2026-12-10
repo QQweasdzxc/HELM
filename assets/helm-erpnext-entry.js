@@ -11,7 +11,7 @@
     });
   }
   function styleEntry(a, nav) {
-    var ref = nav.querySelector('button.helm-fn');
+    var ref = [].slice.call(nav.querySelectorAll('button.helm-fn')).find(function (b) { return (b.textContent || '').indexOf('ERP 庫存設備') >= 0; }) || nav.querySelector('button.helm-fn');
     if (ref) {
       var cs = getComputedStyle(ref);
       ['padding', 'paddingRight', 'minHeight', 'fontSize', 'fontWeight', 'color', 'borderRadius', 'textAlign', 'lineHeight'].forEach(function (p) { a.style[p] = cs[p]; });
