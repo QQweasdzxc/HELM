@@ -90,6 +90,8 @@ function HelmIssueDetailAmount({issueId, text}) {
   const status = (0, f.useSyncExternalStore)(store.subscribe, store.status);
   const amountInput = (0, f.useRef)(null);
   const kindInput = (0, f.useRef)(null);
+  const recvStatusInput = (0, f.useRef)(null);
+  const recvDateInput = (0, f.useRef)(null);
   const dirty = (0, f.useRef)(false);
   const [saving, setSaving] = (0, f.useState)(false);
   const [message, setMessage] = (0, f.useState)("");
@@ -99,11 +101,16 @@ function HelmIssueDetailAmount({issueId, text}) {
     : status === "loading" ? text("載入中…", "Loading…") : "";
   const amountLabel = text("金額", "Amount");
   const kindLabel = text("金額類型", "Amount type");
+  const recvStatusLabel = text("收款狀態", "Receipt status");
+  const recvDateLabel = text("實收日", "Received date");
 
   (0, f.useLayoutEffect)(() => {
     if (status !== "ready" || dirty.current) return;
     amountInput.current.value = row?.amount ?? "";
     kindInput.current.value = store.displayKind(row?.amount_kind) ?? "";
+    const recvSettled = Number(row?.received_amount) > 0;
+    recvStatusInput.current.value = recvSettled ? "received" : "";
+    recvDateInput.current.value = row?.received_at ? String(row.received_at).slice(0, 10) : (recvSettled ? new Date().toISOString().slice(0, 10) : "");
   }, [row, status]);
 
   function edit() {
@@ -133,6 +140,15 @@ function HelmIssueDetailAmount({issueId, text}) {
         p_amount: amount,
         p_amount_kind: kind,
       });
+      if (kind === "應收") {
+        const received = recvStatusInput.current.value === "received";
+        const recvDate = recvDateInput.current.value || new Date().toISOString().slice(0, 10);
+        await window.__helmInvestRpc("helm_issue_set_receipt_v1", {
+          p_issue_id: issueId,
+          p_received_amount: received ? amount : null,
+          p_received_at: received ? recvDate : null,
+        });
+      }
       dirty.current = false;
       store.refresh();
       setMessage(text("已儲存", "Saved"));
@@ -156,6 +172,17 @@ function HelmIssueDetailAmount({issueId, text}) {
         (0, K.jsx)("option", {value: "應付", children: text("應付", "Payable")}),
         ]}),
     ]}),
+    (0, K.jsxs)("label", {className: "detail-property-row helm-detail-amount-row", children: [
+      (0, K.jsx)("span", {className: "detail-property-label", children: recvStatusLabel}),
+      (0, K.jsxs)("select", {ref: recvStatusInput, "aria-label": recvStatusLabel, disabled, onChange: edit, children: [
+        (0, K.jsx)("option", {value: "", children: text("未收", "Unreceived")}),
+        (0, K.jsx)("option", {value: "received", children: text("已收", "Received")}),
+      ]}),
+    ]}),
+    (0, K.jsxs)("label", {className: "detail-property-row helm-detail-amount-row", children: [
+      (0, K.jsx)("span", {className: "detail-property-label", children: recvDateLabel}),
+      (0, K.jsx)("input", {ref: recvDateInput, type: "date", "aria-label": recvDateLabel, disabled, onInput: edit}),
+    ]}),
     (0, K.jsxs)("div", {className: "helm-detail-amount-actions", children: [
       (0, K.jsx)("button", {className: "button secondary", type: "button", disabled, onClick: save, children: text("儲存", "Save")}),
       (0, K.jsx)("span", {role: "status", children: readMessage || message}),
@@ -166,15 +193,22 @@ function HelmIssueAmountBadge({ issueId }) {
   const amounts = window.__helmBoardAmounts;
   const row = (0, f.useSyncExternalStore)(amounts.subscribe, () => amounts.get(issueId));
   const amount = Number(row?.amount);
-  if (!Number.isFinite(amount) || amount === 0) return null;
+  if (!Number.isFinite(amount)) return null;
 
   const kind = amounts.displayKind(row.amount_kind);
-  const label = [kind, row.currency, amount.toLocaleString("zh-TW", { maximumFractionDigits: 20 })]
-    .filter(Boolean).join(" ");
+  const received = kind === "應收" ? Math.max(Number(row?.received_amount) || 0, 0) : 0;
+  const remaining = Math.max(amount - received, 0);
+  const settled = kind === "應收" && received > 0 && remaining === 0;
+  if (amount === 0 && !settled) return null;
+  const label = settled
+    ? "已收齊"
+    : [kind, row.currency, (kind === "應收" ? remaining : amount).toLocaleString("zh-TW", { maximumFractionDigits: 20 })]
+        .filter(Boolean).join(" ");
   return (0, K.jsx)("button", {
     type: "button",
     className: "helm-issue-amount-badge",
     "data-kind": kind,
+    "data-settled": settled ? "true" : void 0,
     "aria-label": label + "，開啟金銀島應收",
     title: label,
     onClick: (event) => {
