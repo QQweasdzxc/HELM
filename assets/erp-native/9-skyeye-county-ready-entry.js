@@ -4,7 +4,7 @@
   var TARGET = './erp-next/';
   var LABEL = '▣　天眼鑑庫';
   var BASE = './assets/erp-native/';
-  var SCRIPTS = ['8-scan-core.js', '5-location-seed.js', '10-seat-core.js', '6-position-input-core.js', '2-skyeye-seal-position.js', '4-field-observation.js', '11-session.js', '10-skyeye-inventory-flow.js', '4-skyeye-county-ready-app.js'];
+  var SCRIPTS = ['8-scan-core.js', '5-location-seed.js', '10-seat-core.js', '6-position-input-core.js', '2-skyeye-seal-position.js', '4-field-observation.js', '11-session.js', '10-skyeye-inventory-flow.js', '7-skyeye-county-ready-app.js'];
   var VER = '?v=5';
   var OPEN = 'helm-erpnext-open';
   var mount, activeEntry, built = null, loaded = false;
@@ -13,7 +13,7 @@
     status.replaceChildren();
     var title=document.createElement('h2');title.textContent='天眼鑑庫';status.appendChild(title);
     var copy=document.createElement('p');copy.textContent=failed?'天眼鑑庫畫面未能載入。請重試。':'正在載入天眼鑑庫…';status.appendChild(copy);
-    if(failed){var retry=document.createElement('button');retry.type='button';retry.textContent='重新載入';retry.onclick=function(){location.reload();};status.appendChild(retry);}
+    if(failed){var retry=document.createElement('button');retry.type='button';retry.textContent='重新載入';retry.style.cssText='padding:8px 13px;border-radius:8px;border:1px solid currentColor;color:inherit;background:transparent;cursor:pointer;font:inherit';retry.onclick=function(){location.reload();};status.appendChild(retry);}
   }
   function stopCamera() {
     var r = window.__erpR;
@@ -47,7 +47,7 @@
     built = fetch(BASE + '6-skyeye-inventory.html' + VER).then(function (r) { if(!r.ok)throw Error('template');return r.text(); }).then(function (markup) {
       var root=frame.host.attachShadow({mode:'open'});
       var statusSlot=document.createElement('slot');root.appendChild(statusSlot);
-      var link=document.createElement('link');link.rel='stylesheet';link.href=BASE+'5-skyeye-county-ready.css'+VER;
+      var link=document.createElement('link');link.rel='stylesheet';link.href=BASE+'8-skyeye-county-ready.css'+VER;
       var app=document.createElement('div');app.className='erp-app helm-erp-embedded';app.style.display='none';app.innerHTML=markup;
       frame.host.__erpApp=app;window.__erpR=root;
       var styled=new Promise(function(ok,fail){link.onload=ok;link.onerror=fail;});root.append(link,app);
