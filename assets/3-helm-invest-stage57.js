@@ -304,7 +304,10 @@
   }
 
   /* ---- 任務卡金額 (stage93: merged from helm-receivables-stage53b; same RPCs, same sidecar table) ---- */
-  var TC = {tasks:[], only:true, filter:'', busy:false};
+  var TC = {tasks:[], only:true, unrecv:false, filter:'', busy:false};
+  function tcReceived(x){ var r = Number(x.received_amount); return Number.isFinite(r) && r > 0 ? r : 0; }
+  function tcRemaining(x){ var a = Number(x.amount); if (!Number.isFinite(a)) return 0; return Math.max(a - tcReceived(x), 0); }
+  function tcRecvDate(x){ return x.received_at ? String(x.received_at).slice(0, 10) : ''; }
   var TC_KINDS = ['應收','應付'];
   var TC_STATUS = {backlog:'Backlog', todo:'To do', in_progress:'In progress', in_review:'In review', blocked:'Blocked', done:'完成', cancelled:'已取消'};
   async function tcLoad(root){
@@ -351,6 +354,11 @@
       tr.querySelector('[data-f=kind]').value = draft.kind;
     });
   }
+  function tcStatusBadge(x){
+    if (displayKind(x.amount_kind) !== '應收' || x.amount == null) return '';
+    if (tcRemaining(x) > 0) return ' <span class="tc-badge tc-badge-recv">未收</span>';
+    return ' <span class="tc-badge tc-badge-done">已收' + (tcRecvDate(x) ? ' ' + esc(tcRecvDate(x)) : '') + '</span>';
+  }
   function tcRow(x){
     var label = 'TQ-' + (x.number == null ? '?' : x.number) + ' · ' + (x.title || '(無標題)');
     var kind = displayKind(x.amount_kind);
@@ -358,7 +366,7 @@
     var amt = x.amount == null ? '' : String(x.amount);
     var sub = [TC_STATUS[x.status] || x.status || '', x.project_title || ''].filter(Boolean).join(' · ');
     return '<tr data-id="' + esc(x.id) + '" style="border-top:1px solid rgba(24,224,255,.1);">' +
-      '<td style="padding:8px 10px;color:#cfeff5;font-size:13px;max-width:280px;word-break:break-all;">' + esc(label) +
+      '<td style="padding:8px 10px;color:#cfeff5;font-size:13px;max-width:280px;word-break:break-all;">' + esc(label) + tcStatusBadge(x) +
         '<div style="color:#5f8a96;font-size:11px;">' + esc(sub) + '</div></td>' +
       '<td style="padding:8px 6px;"><input data-f="amount" type="number" step="any" value="' + esc(amt) + '" placeholder="金額" style="width:110px;background:#04121b;border:1px solid rgba(24,224,255,.3);border-radius:6px;color:#cfeff5;padding:6px 8px;font-size:13px;"></td>' +
       '<td style="padding:8px 6px;"><select data-f="kind" style="background:#04121b;border:1px solid rgba(24,224,255,.3);border-radius:6px;color:#cfeff5;padding:6px 8px;font-size:13px;">' + kindOpts + '</select></td>' +
@@ -373,14 +381,17 @@
   function tcPaint(root){
     var box = root.querySelector('[data-hi-tcamt]');
     if (!box) return;
-    var t = {應收:0, 應付:0};
+    var t = {未收:0, 已收:0, 應付:0};
     TC.tasks.forEach(function(x){
       var kind = displayKind(x.amount_kind);
-      if (x.amount != null && TC_KINDS.includes(kind)) t[kind] += Number(x.amount);
+      if (x.amount == null || !TC_KINDS.includes(kind)) return;
+      if (kind === '應收') { t.未收 += tcRemaining(x); t.已收 += tcReceived(x); }
+      else t.應付 += Number(x.amount);
     });
     var ft = TC.filter.trim().toLowerCase();
     var rows = TC.tasks.filter(function(x){
       if (TC.only && x.amount == null) return false;
+      if (TC.unrecv && displayKind(x.amount_kind) === '應收' && tcRemaining(x) <= 0) return false;
       if (ft) {
         var hay = ('tq-' + (x.number||'') + ' ' + (x.title||'') + ' ' + (x.project_title||'')).toLowerCase();
         if (hay.indexOf(ft) < 0) return false;
@@ -389,12 +400,14 @@
     });
     box.innerHTML =
       '<div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px;">' +
-        tcStat('應收合計', fmt(t.應收), '#18e0ff') +
-        tcStat('應付合計', fmt(t.應付), '#ff8a3d') +
+        tcStat('未收合計', fmt(t.未收), 'var(--accent)') +
+        tcStat('已收合計', fmt(t.已收), 'var(--success)') +
+        tcStat('應付合計', fmt(t.應付), 'var(--warning)') +
       '</div>' +
       '<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:10px;">' +
         '<input data-f="filter" type="text" placeholder="搜尋 TQ 代號、標題或專案" value="' + esc(TC.filter) + '" style="flex:1 1 180px;background:#04121b;border:1px solid rgba(24,224,255,.3);border-radius:8px;color:#cfeff5;padding:7px 10px;font-size:13px;">' +
         '<label style="color:#9fd8e3;font-size:12px;display:flex;align-items:center;gap:5px;cursor:pointer;"><input data-f="only" type="checkbox"' + (TC.only ? ' checked' : '') + '> 只看有金額</label>' +
+        '<label style="color:#9fd8e3;font-size:12px;display:flex;align-items:center;gap:5px;cursor:pointer;"><input data-f="unrecv" type="checkbox"' + (TC.unrecv ? ' checked' : '') + '> 只看未收</label>' +
         '<button type="button" data-f="reload" style="background:none;border:1px solid rgba(24,224,255,.35);color:#9fd8e3;border-radius:8px;font-size:12px;padding:6px 12px;cursor:pointer;">重新整理</button>' +
       '</div>' +
       '<div data-f="msg"' + (TC.msg ? '' : ' hidden') + ' style="color:#ff8a3d;font-size:12px;margin-bottom:8px;">' + esc(TC.msg) + '</div>' +
@@ -406,6 +419,7 @@
       '</tbody></table></div>';
     box.querySelector('[data-f=filter]').addEventListener('input', function(e){ TC.filter = e.target.value; tcPaint(root); var f = box.querySelector('[data-f=filter]'); f.focus(); f.setSelectionRange(f.value.length, f.value.length); });
     box.querySelector('[data-f=only]').addEventListener('change', function(e){ TC.only = e.target.checked; tcPaint(root); });
+    box.querySelector('[data-f=unrecv]').addEventListener('change', function(e){ TC.unrecv = e.target.checked; tcPaint(root); });
     box.querySelector('[data-f=reload]').addEventListener('click', function(){ tcLoad(root); });
     var msg = box.querySelector('[data-f=msg]');
     function showMessage(text){
@@ -900,7 +914,7 @@
     var sum = {}; cur.forEach(function(p){ var c = p.currency || '?'; sum[c] = (sum[c]||0) + Number(p.invested_cost||0); });
     var realized = {}; pos.forEach(function(p){ var c = p.currency || '?'; realized[c] = (realized[c]||0) + Number(p.realized_pnl||0); });
     var tcRecvCount = 0, tcRecv = 0, tcError = '';
-    try { var tcList = await rpc('helm_issue_amounts_v1', {}); tcList.forEach(function(x){ var amount = Number(x.amount); if (x.amount != null && amount > 0 && displayKind(x.amount_kind) === '應收') { tcRecvCount++; tcRecv += amount; } }); } catch (e) { tcError = '任務卡應收合計：' + e.message; }
+    try { var tcList = await rpc('helm_issue_amounts_v1', {}); tcList.forEach(function(x){ var amount = Number(x.amount); if (x.amount != null && amount > 0 && displayKind(x.amount_kind) === '應收' && tcRemaining(x) > 0) { tcRecvCount++; tcRecv += tcRemaining(x); } }); } catch (e) { tcError = '任務卡應收合計：' + e.message; }
     var act = subs.filter(function(x){ return x.active; });
     var expired = act.filter(function(x){ return daysUntil(x.next_renewal_on) < 0; }).length;
     var soon = act.filter(function(x){ var d = daysUntil(x.next_renewal_on); return d >= 0 && d <= 30; }).length;
