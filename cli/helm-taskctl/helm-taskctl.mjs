@@ -172,6 +172,12 @@ function requireShape(value, field, label) {
   return value[field];
 }
 
+function canonicalStatus(status, workspace) {
+  const d = workspace.display;
+  const enabled = d?.workspace_id === '01a1247f-520e-78eb-aa58-0a0e458185f6' && Number.isFinite(Date.parse(d.start_rollout_at)) && workspace.statuses.some(x=>x.key==='backlog' && x.name==='未開始');
+  return enabled && (status === 'todo' || status === '未開始') ? 'backlog' : status;
+}
+
 function isSupportedStatus(status, workspace) {
   return STATUSES.has(status) || workspace.statuses.some((item) => item.key === status);
 }
@@ -389,7 +395,7 @@ async function runCommand(parsed, client, stdout) {
       issues = requireShape(archive, "archived_issues", "archived issues");
     }
     if (options.project) issues = issues.filter((issue) => (issue.project_id ?? "local") === options.project);
-    if (options.status) issues = issues.filter((issue) => issue.status === options.status);
+    if (options.status) issues = issues.filter((issue) => issue.status === (options.archived ? options.status : canonicalStatus(options.status, workspace)));
     printResult(issues.map((issue) => issueView(issue, workspace.prefix)), { json, stdout });
     return 0;
   }
@@ -399,9 +405,9 @@ async function runCommand(parsed, client, stdout) {
     validateOptions(options, ["title", "description", "status", "priority", "project", "start-date", "due-date", "json", "help"]);
     const title = requireOption(options, "title").trim();
     if (!title) throw new TaskctlError("--title cannot be empty.");
-    const status = options.status ?? "todo";
     const priority = options.priority ?? "none";
     const workspace = await loadWorkspace(client);
+    const status = canonicalStatus(options.status ?? "todo", workspace);
     if (!isSupportedStatus(status, workspace)) throw new TaskctlError(`Unsupported status '${status}'.`);
     if (!PRIORITIES.has(priority)) throw new TaskctlError(`Unsupported priority '${priority}'.`);
     const projectId = options.project === "local" ? null : options.project ?? null;
@@ -575,7 +581,7 @@ async function runCommand(parsed, client, stdout) {
     validateOptions(options, allowed);
     let patch = {};
     if (action === "status" || action === "move") {
-      const status = options.status ?? options.value;
+      const status = canonicalStatus(options.status ?? options.value, workspace);
       if (!status || !isSupportedStatus(status, workspace)) throw new TaskctlError("Supply a supported --status value.");
       const expected = workspace.issues
         .filter((item) => (item.project_id ?? null) === (issue.project_id ?? null) && (item.id === issue.id || item.status === status))
