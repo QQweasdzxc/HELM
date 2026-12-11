@@ -355,7 +355,7 @@
     });
   }
   function tcStatusBadge(x){
-    if (displayKind(x.amount_kind) !== '應收' || x.amount == null) return '';
+    if (displayKind(x.amount_kind) !== '應收' || !(Number(x.amount) > 0)) return '';
     if (tcRemaining(x) > 0) return ' <span class="tc-badge tc-badge-recv">未收</span>';
     return ' <span class="tc-badge tc-badge-done">已收' + (tcRecvDate(x) ? ' ' + esc(tcRecvDate(x)) : '') + '</span>';
   }
