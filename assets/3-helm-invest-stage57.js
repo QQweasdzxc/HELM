@@ -278,29 +278,12 @@
 
   async function loadReceivables(root){
     var status = root.querySelector('[data-hi-status]');
-    try {
-      var recv = await q('investment_receivables?select=amount,currency,counterparty,reason,occurred_on,status,task_ref,note&order=occurred_on.desc');
-      if (!isActiveTab(root, 'recv')) return;
-      function statusLabel(v){ var k=String(v||'').toLowerCase(); if(COLL[k]||COLL[v]) return '已收'; if(k==='pending'||v==='待收') return '待收'; return v||'—'; }
-      var recvRows = recv.map(function(r){
-        return tds([
-          '<b>'+esc(r.counterparty||'—')+'</b><br><small class="hi-dim">'+esc(r.reason||'')+'</small>',
-          fmt(r.amount,0)+' '+esc(r.currency||'TWD'),
-          esc(r.occurred_on||'—'),
-          esc(statusLabel(r.status)),
-          r.task_ref ? '<small class="hi-dim">'+esc(r.task_ref)+'</small>' : '—'
-        ]);
-      });
-      root.querySelector('[data-hi-main]').innerHTML =
-        '<h3 id="hi-recv">應收款</h3>'+
-        '<h4 class="hi-sub">既有應收登記（金銀島舊資料 · 唯讀）</h4>'+ table(['對象／事由','金額','日期','狀態','關聯任務'], recvRows)+
-        '<h4 class="hi-sub">任務卡金額（應收／應付 · 可編輯，存在獨立小表，不動卡片本身）</h4>'+
-        '<div data-hi-tcamt><p class="hi-status">讀取中…</p></div>';
-      status.textContent = '已更新 · ' + new Date().toLocaleTimeString('zh-TW', {hour:'2-digit', minute:'2-digit'});
-      tcLoad(root);
-    } catch (e) {
-      if (isActiveTab(root, 'recv')) status.textContent = e.message || '讀取失敗';
-    }
+    root.querySelector('[data-hi-main]').innerHTML =
+      '<h3 id="hi-recv" style="margin:4px 0 6px;font-size:17px;font-weight:600;letter-spacing:.01em;">應收／應付</h3>'+
+      '<div class="hi-note" style="color:#8fb3bd;opacity:1;">檢視頁：款項一律在任務卡片的款項區編輯。</div>'+
+      '<div data-hi-tcamt><p class="hi-status">讀取中…</p></div>';
+    status.textContent = '已更新 · ' + new Date().toLocaleTimeString('zh-TW', {hour:'2-digit', minute:'2-digit'});
+    tcLoad(root);
   }
 
   /* ---- 任務卡金額 (stage93: merged from helm-receivables-stage53b; same RPCs, same sidecar table) ---- */
@@ -359,24 +342,32 @@
     if (tcRemaining(x) > 0) return ' <span class="tc-badge tc-badge-recv">未收</span>';
     return ' <span class="tc-badge tc-badge-done">已收' + (tcRecvDate(x) ? ' ' + esc(tcRecvDate(x)) : '') + '</span>';
   }
+  function tcStatusLabel(v){
+    if (TC_STATUS[v]) return TC_STATUS[v];
+    if (!v || /^[a-z0-9_]{16,}$/i.test(String(v))) return '';
+    return v;
+  }
   function tcRow(x){
     var label = 'TQ-' + (x.number == null ? '?' : x.number) + ' · ' + (x.title || '(無標題)');
     var kind = displayKind(x.amount_kind);
-    var kindOpts = '<option value="">—</option>' + TC_KINDS.map(function(k){ return '<option value="' + k + '"' + (kind === k ? ' selected' : '') + '>' + k + '</option>'; }).join('');
-    var amt = x.amount == null ? '' : String(x.amount);
-    var sub = [TC_STATUS[x.status] || x.status || '', x.project_title || ''].filter(Boolean).join(' · ');
-    return '<tr data-id="' + esc(x.id) + '" style="border-top:1px solid rgba(24,224,255,.1);">' +
-      '<td style="padding:8px 10px;color:#cfeff5;font-size:13px;max-width:280px;word-break:break-all;">' + esc(label) + tcStatusBadge(x) +
-        '<div style="color:#5f8a96;font-size:11px;">' + esc(sub) + '</div></td>' +
-      '<td style="padding:8px 6px;"><input data-f="amount" type="number" step="any" value="' + esc(amt) + '" placeholder="金額" style="width:110px;background:#04121b;border:1px solid rgba(24,224,255,.3);border-radius:6px;color:#cfeff5;padding:6px 8px;font-size:13px;"></td>' +
-      '<td style="padding:8px 6px;"><select data-f="kind" style="background:#04121b;border:1px solid rgba(24,224,255,.3);border-radius:6px;color:#cfeff5;padding:6px 8px;font-size:13px;">' + kindOpts + '</select></td>' +
-      '<td style="padding:8px 6px;"><button type="button" data-f="save" style="background:#ff8a3d;border:none;color:#08131a;border-radius:6px;font-size:12px;font-weight:600;padding:6px 12px;cursor:pointer;">儲存</button></td>' +
+    var closed = kind === '應收' && Number(x.amount) > 0 && tcRemaining(x) <= 0;
+    var sub = [tcStatusLabel(x.status), x.project_title || ''].filter(Boolean).join(' · ');
+    var amtCell = x.amount == null
+      ? '<td style="padding:12px 10px 12px 6px;text-align:right;color:#5f8a96;font-size:14px;">—</td>'
+      : '<td class="tc-num" style="padding:12px 10px 12px 6px;text-align:right;font-size:14px;color:' + (closed ? '#5f8a96' : '#cfeff5') + ';">' + esc(fmt(x.amount)) + '</td>';
+    var kindCell = closed
+      ? '<td style="padding:12px 6px;white-space:nowrap;"><span class="tc-badge tc-badge-done">已收' + (tcRecvDate(x) ? ' ' + esc(tcRecvDate(x)) : '') + '</span></td>'
+      : '<td style="padding:12px 6px;white-space:nowrap;color:#cfeff5;font-size:13px;">' + esc(kind || '—') + '</td>';
+    return '<tr data-id="' + esc(x.id) + '" style="border-top:1px solid rgba(24,224,255,.08);">' +
+      '<td style="padding:12px 10px;color:#cfeff5;font-size:14px;line-height:1.4;max-width:280px;word-break:break-all;">' + esc(label) + tcStatusBadge(x) +
+        '<div style="color:#8fb3bd;font-size:12px;margin-top:2px;">' + esc(sub) + '</div></td>' +
+      amtCell + kindCell +
     '</tr>';
   }
   function tcStat(label, value, color){
     return '<div style="flex:1 1 120px;background:#0a1b26;border:1px solid rgba(24,224,255,.25);border-radius:10px;padding:10px 14px;">' +
       '<div style="color:#5f8a96;font-size:12px;">' + esc(label) + '</div>' +
-      '<div style="color:' + color + ';font-size:18px;font-weight:600;">' + esc(value) + '</div></div>';
+      '<div class="tc-num" style="color:' + color + ';font-size:18px;font-weight:600;">' + esc(value) + '</div></div>';
   }
   function tcPaint(root){
     var box = root.querySelector('[data-hi-tcamt]');
@@ -404,8 +395,8 @@
         tcStat('已收合計', fmt(t.已收), 'var(--success)') +
         tcStat('應付合計', fmt(t.應付), 'var(--warning)') +
       '</div>' +
-      '<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:10px;">' +
-        '<input data-f="filter" type="text" placeholder="搜尋 TQ 代號、標題或專案" value="' + esc(TC.filter) + '" style="flex:1 1 180px;background:#04121b;border:1px solid rgba(24,224,255,.3);border-radius:8px;color:#cfeff5;padding:7px 10px;font-size:13px;">' +
+      '<div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:12px;">' +
+        '<input data-f="filter" type="text" placeholder="搜尋 TQ 代號、標題或專案" value="' + esc(TC.filter) + '" style="flex:1 1 180px;background:#04121b;border:1px solid rgba(24,224,255,.3);border-radius:8px;color:#cfeff5;padding:10px 12px;font-size:14px;">' +
         '<label style="color:#9fd8e3;font-size:12px;display:flex;align-items:center;gap:5px;cursor:pointer;"><input data-f="only" type="checkbox"' + (TC.only ? ' checked' : '') + '> 只看有金額</label>' +
         '<label style="color:#9fd8e3;font-size:12px;display:flex;align-items:center;gap:5px;cursor:pointer;"><input data-f="unrecv" type="checkbox"' + (TC.unrecv ? ' checked' : '') + '> 只看未收</label>' +
         '<button type="button" data-f="reload" style="background:none;border:1px solid rgba(24,224,255,.35);color:#9fd8e3;border-radius:8px;font-size:12px;padding:6px 12px;cursor:pointer;">重新整理</button>' +
@@ -413,9 +404,9 @@
       '<div data-f="msg"' + (TC.msg ? '' : ' hidden') + ' style="color:#ff8a3d;font-size:12px;margin-bottom:8px;">' + esc(TC.msg) + '</div>' +
       '<div style="max-height:46vh;overflow:auto;border:1px solid rgba(24,224,255,.15);border-radius:10px;">' +
       '<table style="width:100%;border-collapse:collapse;"><thead><tr style="color:#5f8a96;font-size:12px;text-align:left;">' +
-        '<th style="padding:8px 10px;">任務卡</th><th style="padding:8px 6px;">金額</th><th style="padding:8px 6px;">類型</th><th style="padding:8px 6px;"></th>' +
+        '<th style="padding:8px 10px;">任務卡</th><th style="padding:8px 10px 8px 6px;text-align:right;">金額</th><th style="padding:8px 6px;">類型</th>' +
       '</tr></thead><tbody>' +
-        (rows.length ? rows.map(tcRow).join('') : '<tr><td colspan="4" style="padding:16px;color:#9fd8e3;font-size:13px;line-height:1.7;">' + (TC.only && !TC.filter.trim() ? '目前還沒有任何任務卡填過金額。要新增，請先取消勾選右上方「只看有金額」，在卡片後面輸入金額、選類型，再按「儲存」。' : '沒有符合的任務卡') + '</td></tr>') +
+        (rows.length ? rows.map(tcRow).join('') : '<tr><td colspan="3" style="padding:16px;color:#9fd8e3;font-size:13px;line-height:1.7;">' + (TC.only && !TC.filter.trim() ? '目前還沒有任何任務卡填過金額。' : '沒有符合的任務卡') + '</td></tr>') +
       '</tbody></table></div>';
     box.querySelector('[data-f=filter]').addEventListener('input', function(e){ TC.filter = e.target.value; tcPaint(root); var f = box.querySelector('[data-f=filter]'); f.focus(); f.setSelectionRange(f.value.length, f.value.length); });
     box.querySelector('[data-f=only]').addEventListener('change', function(e){ TC.only = e.target.checked; tcPaint(root); });
@@ -427,31 +418,6 @@
       msg.textContent = text;
       msg.hidden = !text;
     }
-    box.querySelectorAll('button[data-f=save]').forEach(function(btn){
-      btn.addEventListener('click', async function(){
-        var tr = btn.closest('tr');
-        var id = tr.getAttribute('data-id');
-        var amountInput = tr.querySelector('input[data-f=amount]');
-        var amtRaw = amountInput.value.trim();
-        var kind = tr.querySelector('select[data-f=kind]').value;
-        var amt = amtRaw === '' ? null : Number(amtRaw);
-        if (amountInput.validity.badInput || isNaN(amt)) { showMessage('金額要是數字。'); return; }
-        if ((amt == null) !== (kind === '')) { showMessage('金額和類型要一起填，或一起清空。'); return; }
-        btn.disabled = true; showMessage('儲存中…');
-        try {
-          await rpc('helm_issue_set_amount_v1', {p_issue_id: id, p_amount: amt, p_amount_kind: kind === '' ? null : kind});
-          window.__helmBoardAmounts.refresh();
-          var it = TC.tasks.find(function(x){ return x.id === id; });
-          if (it) { it.amount = amt; it.amount_kind = kind === '' ? null : kind; }
-          TC.msg = '';
-        } catch (e2) {
-          btn.disabled = false;
-          showMessage(e2.message || '儲存失敗');
-          return;
-        }
-        tcPaint(root);
-      });
-    });
   }
 
 
@@ -667,7 +633,7 @@
       + '#helm-invest-overlay .hi-head h2{margin:0;font-size:18px;color:#3fd9ff;flex:1}'
       + '#helm-invest-overlay .hi-status{font-size:12px;opacity:.75}'
       + '#helm-invest-overlay [data-hi-main]{flex:1;min-height:0;overflow:auto;padding:14px 18px 40px}'
-      + '#helm-invest-overlay .hi-note{font-size:12px;opacity:.65;margin-bottom:10px}'
+      + '#helm-invest-overlay .hi-note{font-size:12px;opacity:.65;margin-bottom:10px}'+ '#helm-invest-overlay [data-hi-tcamt] thead th{position:sticky;top:0;background:var(--bg,#04121a);font-weight:600;z-index:1}'+ '#helm-invest-overlay [data-hi-tcamt] tbody tr{transition:background .12s ease}'+ '#helm-invest-overlay [data-hi-tcamt] tbody tr:hover{background:rgba(63,217,255,.05)}'+ '#helm-invest-overlay [data-hi-tcamt] .tc-num{font-variant-numeric:tabular-nums}'+ '#helm-invest-overlay [data-hi-tcamt] .tc-badge{margin-left:6px}'+ '#helm-invest-overlay [data-hi-tcamt] input[type=text]:focus-visible,#helm-invest-overlay [data-hi-tcamt] button:focus-visible,#helm-invest-overlay [data-hi-tcamt] input[type=checkbox]:focus-visible{outline:2px solid #3fd9ff;outline-offset:2px}'+ '@media (max-width:600px){#helm-invest-overlay [data-hi-tcamt] input[data-f=filter]{font-size:16px}#helm-invest-overlay [data-hi-tcamt] label{display:flex;align-items:center;min-height:44px}#helm-invest-overlay [data-hi-tcamt] button[data-f=reload]{min-height:44px}}'
       + '#helm-invest-overlay .hi-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;margin-bottom:16px}'
       + '#helm-invest-overlay .hi-card{background:#0b2230;border:1px solid rgba(63,217,255,.3);border-radius:10px;padding:12px 14px;display:flex;flex-direction:column;gap:4px}'
       + '#helm-invest-overlay .hi-card small{font-size:12px;opacity:.7}'
