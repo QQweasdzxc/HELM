@@ -741,7 +741,7 @@ html body #helm-settings summary:focus-visible {
     min-height: 44px;
   }
 
-  html #helm-settings :is(input[type="text"], select, .hs-btn, .hs-pk-btn, .hs-sw input) {
+  html #helm-settings :is(input[type="text"], select, .hs-btn, .hs-pk-btn) {
     height: 44px !important;
     min-height: 44px !important;
   }
