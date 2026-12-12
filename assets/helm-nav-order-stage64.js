@@ -155,6 +155,14 @@
         ic.textContent = first.textContent.charAt(0);
         first.textContent = first.textContent.slice(1);
         row.insertBefore(ic, first);
+        var cv = wrapIcons.cv || (wrapIcons.cv = document.createElement('canvas').getContext('2d'));
+        var ics = getComputedStyle(ic);
+        cv.font = ics.fontWeight + ' ' + ics.fontSize + ' ' + ics.fontFamily;
+        var iw = cv.measureText(ic.textContent).width;
+        if (iw > 0 && Math.abs(iw - 14) > 0.5) {
+          var k = Math.min(14 / iw, 1.6);
+          if (Math.abs(k - 1) > 0.04) ic.style.transform = 'scale(' + k.toFixed(3) + ')';
+        }
       }
     });
   }
