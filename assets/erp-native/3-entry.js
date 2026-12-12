@@ -7,7 +7,14 @@
   var SCRIPTS = ['8-scan-core.js', '5-location-seed.js', '10-seat-core.js', '6-position-input-core.js', '2-skyeye-seal-position.js', '4-field-observation.js', '11-session.js', '10-skyeye-inventory-flow.js', '1-skyeye-county-list.js'];
   var VER = '?v=5';
   var OPEN = 'helm-erpnext-open';
-  var mount, activeEntry, built = null, loaded = false;
+  var mount, activeEntry, built = null, loaded = false, disposeQuery = null;
+  function closeQuery(){ if(disposeQuery){ disposeQuery(); disposeQuery=null; } }
+  function attachQuery(frame){
+    if(!frame.host.isConnected||disposeQuery||!window.HelmInventoryQuery)return;
+    var app=frame.host.__erpApp;
+    if(!app||!app.hasAttribute('data-skyeye-ready'))return;
+    try{ disposeQuery=window.HelmInventoryQuery.attach(app); }catch{}
+  }
   function loadNotice(host, failed) {
     var status=host.querySelector('.skyeye-entry-status');
     status.replaceChildren();
@@ -21,6 +28,7 @@
     if (b) b.click();
   }
   var clean = function () {
+    closeQuery();
     if (mount) { stopCamera(); mount.remove(); }
     document.documentElement.classList.remove(OPEN);
     if (activeEntry) activeEntry.removeAttribute('aria-current');
@@ -51,6 +59,7 @@
       var app=document.createElement('div');app.className='erp-app helm-erp-embedded';app.style.display='none';app.innerHTML=markup;
       frame.host.__erpApp=app;window.__erpR=root;
       var styled=new Promise(function(ok,fail){link.onload=ok;link.onerror=fail;});root.append(link,app);
+      if(window.HelmInventoryQuery){var styleLink=document.createElement('link');styleLink.rel='stylesheet';styleLink.href=BASE+'12-helm-inventory-query.css?v=2';root.append(styleLink); }
       return styled.then(function(){return SCRIPTS.reduce(function(p,n){return p.then(function(){return loadScript(n);});},Promise.resolve());}).then(function(){
         if(!app.hasAttribute('data-skyeye-ready'))throw Error('init');
         frame.status.remove();app.style.removeProperty('display');loaded=true;
@@ -82,7 +91,7 @@
     mount=frame.host;
     board.parentElement.insertBefore(mount,board.nextSibling);
     document.documentElement.classList.add(OPEN);
-    void build(frame);
+    void build(frame).then(function(){attachQuery(frame);},function(){});
     return true;
   }
   document.addEventListener('click', function (event) {
@@ -90,6 +99,7 @@
   }, true);
   function wipe() { var was = loaded; clean(); if (was) location.reload(); }
   window.addEventListener('tf-auth-ended', wipe);
+  window.addEventListener('helm-inventory-query-access-changed',function(){closeQuery();if(mount&&window.__helmSkyeyeFrame)attachQuery(window.__helmSkyeyeFrame);});
   window.addEventListener('storage', function (event) { if (event.key === null || event.key === 'trqn_helm_signed_out_v1') wipe(); });
 
   function styleEntry(a, nav) {
