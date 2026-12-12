@@ -38,6 +38,21 @@
     .helm-erp-embedded .source-note{max-width:none;margin:10px 0 0;padding:0 12px}
     .helm-erp-embedded .desktop-preview{min-height:calc(100dvh - 84px)}
     @media(max-width:760px){.helm-erp-embedded .phone-frame{height:calc(100dvh - 190px);min-height:460px;max-width:none}.helm-erp-embedded .preview{padding:0 4px 76px}}
+
+    /* 手機原生呈現：拿掉預覽手機框與預覽版標示（資料與行為不變） */
+    @media(max-width:760px){
+      body{display:flex;flex-direction:column;height:100dvh;overflow:hidden}
+      .topbar .switcher,.topbar .readonly-badge{display:none}
+      .source-note{flex:none;margin:10px 12px 0;padding:0}
+      .preview{flex:1;min-height:0;margin:0;padding:0;display:flex;flex-direction:column}
+      .mobile-preview{flex:1;min-height:0;display:flex}
+      .phone-frame{flex:1;min-height:0;height:auto;width:100%;max-width:none;border:0;border-radius:0;box-shadow:none;display:flex;flex-direction:column}
+      .phone-status{display:none}
+      .mobile-head{flex:none}
+      .mobile-head small{display:none}
+      .mobile-content{flex:1;min-height:0;height:auto}
+      .mobile-tabs{position:static;flex:none}
+    }
   </style>
 </head>
 <body>
