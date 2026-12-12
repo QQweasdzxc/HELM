@@ -8,7 +8,7 @@
   var css = '.tf-nav>button.helm-fn{position:relative;}'
     + '.tf-nav>button.helm-fn{padding-right:40px;}'
     + '.tf-nav>a.helm-erpnext-entry{position:relative;padding-right:40px;margin-top:0;margin-bottom:0;}'
-    + '.tf-nav .helm-ic{display:inline-block;width:20px;text-align:center;}'
+    + '.tf-nav .helm-ic{display:inline-block;width:20px;text-align:center;position:relative;}.tf-nav .helm-ic>svg{position:absolute;inset:50% auto auto 50%;width:14px;height:14px;transform:translate(-50%,-50%);pointer-events:none;overflow:visible;}.tf-nav .helm-ic>span{color:transparent;}'
     + '.tf-nav details.helm-projects[data-project-group=human]>summary{position:relative;padding-right:34px;}'
     + '.tf-nav .helm-nav-handle{position:absolute;inset:0 0 0 auto;width:52px;cursor:grab;touch-action:none;color:currentColor;}'
     + '.tf-nav .helm-nav-handle::after{content:"\\283F";position:absolute;right:10px;top:50%;transform:translateY(-50%);opacity:.35;font-size:17px;line-height:1;transition:opacity .15s;}'
@@ -146,24 +146,41 @@
       units.get(key).children.forEach(function (el, i) { el.style.order = String(index * 100 + i); });
     });
   }
+  var navIcons = {
+    '▤': 'M.75 .75H15.25V15.25H.75ZM4 5H12M4 8H12M4 11H12',
+    '▦': 'M.75 .75H15.25V15.25H.75ZM5.5 1V15M10.5 1V15M1 5.5H15M1 10.5H15',
+    '▩': 'M.75 .75H15.25V15.25H.75ZM4 5L5 4M4 10L10 4M6 13L13 6M11 13L13 11',
+    '◈': 'M8 .75L15.25 8 8 15.25 .75 8ZM8 4.7L11.3 8 8 11.3 4.7 8Z',
+    '⧉': 'M.75 .75H10.75V10.75H.75ZM5.25 5.25H15.25V15.25H5.25Z',
+    '▣': 'M.75 .75H15.25V15.25H.75ZM4.75 4.75H11.25V11.25H4.75Z',
+    '⚙': 'M13.219 6.612L15.198 7.132L15.250 8.000L15.198 8.868L13.219 9.388L12.672 10.708L13.703 12.476L13.127 13.127L12.476 13.703L10.708 12.672L9.388 13.219L8.868 15.198L8.000 15.250L7.132 15.198L6.612 13.219L5.292 12.672L3.524 13.703L2.873 13.127L2.297 12.476L3.328 10.708L2.781 9.388L0.802 8.868L0.750 8.000L0.802 7.132L2.781 6.612L3.328 5.292L2.297 3.524L2.873 2.873L3.524 2.297L5.292 3.328L6.612 2.781L7.132 0.802L8.000 0.750L8.868 0.802L9.388 2.781L10.708 3.328L12.476 2.297L13.127 2.873L13.703 3.524L12.672 5.292ZM10 8a2 2 0 1 0-4 0 2 2 0 1 0 4 0Z'
+  };
   function wrapIcons(a) {
     [].slice.call(a.querySelectorAll('button.helm-fn, a.helm-erpnext-entry, .helm-nav-footer button')).forEach(function (row) {
       var first = row.firstChild;
-      if (first && first.nodeType === 3 && /^[^一-龥A-Za-z0-9]/.test(first.textContent)) {
-        var ic = document.createElement('span');
-        ic.className = 'helm-ic';
-        ic.textContent = first.textContent.charAt(0);
-        first.textContent = first.textContent.slice(1);
-        row.insertBefore(ic, first);
-        var cv = wrapIcons.cv || (wrapIcons.cv = document.createElement('canvas').getContext('2d'));
-        var ics = getComputedStyle(ic);
-        cv.font = ics.fontWeight + ' ' + ics.fontSize + ' ' + ics.fontFamily;
-        var iw = cv.measureText(ic.textContent).width;
-        if (iw > 0 && Math.abs(iw - 14) > 0.5) {
-          var k = Math.min(14 / iw, 1.6);
-          if (Math.abs(k - 1) > 0.04) ic.style.transform = 'scale(' + k.toFixed(3) + ')';
-        }
+      if (!first || first.nodeType !== 3 || !/^[^一-龥A-Za-z0-9]/.test(first.textContent)) return;
+      var glyph = first.textContent.charAt(0), ic = document.createElement('span');
+      ic.className = 'helm-ic';
+      if (Object.prototype.hasOwnProperty.call(navIcons, glyph)) {
+        var ns = 'http://www.w3.org/2000/svg';
+        var text = document.createElement('span'), svg = document.createElementNS(ns, 'svg'), path = document.createElementNS(ns, 'path');
+        text.textContent = glyph;
+        svg.setAttribute('viewBox', '0 0 16 16');
+        svg.setAttribute('aria-hidden', 'true');
+        svg.setAttribute('focusable', 'false');
+        path.setAttribute('d', navIcons[glyph]);
+        path.setAttribute('fill', 'none');
+        path.setAttribute('stroke', 'currentColor');
+        path.setAttribute('stroke-width', '1.5');
+        path.setAttribute('stroke-linejoin', 'round');
+        path.setAttribute('stroke-linecap', 'round');
+        svg.appendChild(path);
+        ic.append(text, svg);
+      } else {
+        ic.textContent = glyph;
       }
+      first.textContent = first.textContent.slice(1);
+      row.insertBefore(ic, first);
     });
   }
   function apply(a, active) {
