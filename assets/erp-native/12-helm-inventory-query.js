@@ -2,6 +2,7 @@
   'use strict';
   const registry = root.ErpCanonicalSession;
   if (!registry || root.HelmInventoryQuery) return;
+  root.HelmInventoryQueryConfig=root.HelmInventoryQueryConfig||{endpoint:'https://lenpbbhwxyyfwgvjcozf.supabase.co/functions/v1/zg-ledger-bridge',canShow:function(){return true;}};
   const ui = document.createElement.bind(document);
   const el=(tag,text)=>{const n=ui(tag);if(text!==undefined)n.textContent=String(text);return n;};
   const pathKey=/^[a-z0-9-]{1,48}$/;
