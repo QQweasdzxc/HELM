@@ -8,6 +8,7 @@
   var css = '.tf-nav>button.helm-fn{position:relative;}'
     + '.tf-nav>button.helm-fn{padding-right:40px;}'
     + '.tf-nav>a.helm-erpnext-entry{position:relative;padding-right:40px;margin-top:0;margin-bottom:0;}'
+    + '.tf-nav .helm-ic{display:inline-block;width:20px;text-align:center;}'
     + '.tf-nav details.helm-projects[data-project-group=human]>summary{position:relative;padding-right:34px;}'
     + '.tf-nav .helm-nav-handle{position:absolute;inset:0 0 0 auto;width:52px;cursor:grab;touch-action:none;color:currentColor;}'
     + '.tf-nav .helm-nav-handle::after{content:"\\283F";position:absolute;right:10px;top:50%;transform:translateY(-50%);opacity:.35;font-size:17px;line-height:1;transition:opacity .15s;}'
@@ -145,9 +146,22 @@
       units.get(key).children.forEach(function (el, i) { el.style.order = String(index * 100 + i); });
     });
   }
+  function wrapIcons(a) {
+    [].slice.call(a.querySelectorAll('button.helm-fn, a.helm-erpnext-entry, .helm-nav-footer button')).forEach(function (row) {
+      var first = row.firstChild;
+      if (first && first.nodeType === 3 && /^[^一-龥A-Za-z0-9]/.test(first.textContent)) {
+        var ic = document.createElement('span');
+        ic.className = 'helm-ic';
+        ic.textContent = first.textContent.charAt(0);
+        first.textContent = first.textContent.slice(1);
+        row.insertBefore(ic, first);
+      }
+    });
+  }
   function apply(a, active) {
     var p = parts(a);
     if (!p) return null;
+    wrapIcons(a);
     var units = unitMap(p), keys = orderedKeys(units, active);
     p.brand.forEach(function (el) { el.style.order = '-1'; });
     p.foot.forEach(function (el) { el.style.order = '5000'; });
