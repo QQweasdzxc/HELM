@@ -377,6 +377,7 @@
     }
 
     async function ensureSession(site) {
+      if(pendingClosure(site))throw Error('上一個共同場次的結束結果待查，請先到盤點結果查詢。');
       if (!state.loaded || !state.token || !site) throw Error('請先登入並選擇有效據點。');
       if (state.inventorySession?.site === site && state.inventorySession.status === '進行中') return state.inventorySession;
       const session = await store.joinSharedSession(site);
@@ -385,6 +386,43 @@
       await loadObservations();
       options.render();
       return session;
+    }
+
+    let closingShared = false;
+    function pendingClosure(site){return drafts.list(account(),'shared-round-close').map(x=>x.payload?.values).find(x=>x?.site===site&&x.sessionId)||null;}
+    async function finishSharedRound(checkOnly) {
+      if(closingShared)return;
+      const pending=pendingClosure(state.selectedSite), joined=state.inventorySession, who=account(), version=currentAuthVersion();
+      const round=checkOnly&&pending?{id:pending.sessionId,site:pending.site}:joined;
+      if(!who||!round||round.site!==state.selectedSite||(!checkOnly&&(!round.shared||round.status!=='進行中')))throw Error('請先回到此據點目前的共同場次。');
+      const safe=()=>account()===who&&currentAuthVersion()===version&&state.selectedSite===round.site&&(checkOnly?pendingClosure(round.site)?.sessionId===round.id:state.inventorySession?.id===round.id);
+      const marker=drafts.get(who,'shared-round-close',round.id);
+      if(!checkOnly && marker)throw Error('結束結果待查，請先查詢，不重送。');
+      if(!checkOnly && (fieldObservation.hasPending()||store._pendingCount||drafts.list(who,'position-input').some(x=>x.payload?.values?.sessionId===round.id)))throw Error('還有未完成或待查的保存，請先核對，不能結束共同盤點。');
+      if(!checkOnly && !root.confirm('確定這個據點所有人都已完成本輪盤點？結束後舊紀錄保留，下次會建立新一輪。'))return;
+      const rowMatches=row=>Array.isArray(row)&&row[0]===round.id&&row[1]===round.site&&row[13]===SHARED_MARKER;
+      const closed=row=>rowMatches(row)&&row[10]==='已結束'&&!!row[11];
+      closingShared=true;stopCamera(false);options.render();
+      try {
+        let row;
+        if(checkOnly){
+          const result=await store._readFull('sessions');if(!safe())return;
+          const hits=result.rows.filter(rowMatches);
+          if(hits.length!==1)throw Error('尚未核實此場次，保留原操作，不重送。');
+          row=hits[0];
+          if(row[10]==='進行中'){throw Error('場次仍顯示進行中，尚未確認原結束操作。請保留畫面核對，不重送。');}
+        } else {
+          if(!drafts.put(who,'shared-round-close',round.id,{values:{site:round.site,sessionId:round.id}}).saved)throw Error('無法保存查詢依據，未送出結束操作。');
+          const result=await store._fetchAuth(store._url('close-shared-session','sessions'),{method:'POST',headers:store._authHeaders({'content-type':'application/json'}),body:JSON.stringify({sessionId:round.id,site:round.site,confirmed:true})},safe);
+          const body=await result.json();if(!safe())return;
+          if(!result.ok||body.ok!==true)throw Error(body.error?.message||'結束結果待查，請先查詢原場次，不重送。');
+          row=body.row;
+        }
+        if(!closed(row))throw Error('結束回讀與原場次不符，請查詢原場次，不重送。');
+        drafts.discard(who,'shared-round-close',round.id);
+        options.afterSession({...round,shared:true,status:'已結束'},row);
+        scanMessage='本輪共同盤點已結束，舊紀錄保留。';
+      } finally {closingShared=false;if(account()===who&&currentAuthVersion()===version)options.render();}
     }
 
     async function openCurrentPosition() {
@@ -419,12 +457,13 @@
     }
 
     async function scan(raw, format, source) {
+      if(closingShared||drafts.get(account(),'shared-round-close',state.inventorySession?.id))throw Error('本輪結束結果待查，不會再送出掃描。');
       const value = String(raw || '').trim();
       if (!value) return { ok: false, message: '請輸入掃描內容。' };
       const target = options.getTarget();
       const zone = zoneFor(target);
       const session = state.inventorySession;
-      if (!state.loaded || !state.token || !session || session.site !== state.selectedSite) throw Error('請先加入目前據點的共同盤點。');
+      if (!state.loaded || !state.token || !session || session.status!=='進行中' || session.site !== state.selectedSite) throw Error('請先加入目前據點的共同盤點。');
       if (!target || !zone) throw Error('請先從真實座位圖選擇有效位置。');
 
       if (source === 'manual' || /^(qr_code|QRCode)$/i.test(format || '')) {
@@ -474,7 +513,10 @@
       cameraError = '';
       if (!state.loaded || !state.inventorySession) { cameraError = '請先加入共同盤點。'; options.render(); return; }
       if (!root.navigator?.mediaDevices?.getUserMedia) { cameraError = '此瀏覽器無法開啟相機，請改用手動輸入。'; options.render(); return; }
-      if (!root.ZXing) { cameraError = '相機辨識元件未載入，請改用手動輸入。'; options.render(); return; }
+      try { await options.loadDecoder?.(); } catch {}
+      if(generation!==cameraGeneration||cameraContextKey()!==contextKey)return;
+      if (!root.ZXingWASM) { cameraError = '相機辨識元件未載入，請改用手動輸入。'; options.render(); return; }
+      root.ZXingWASM.setZXingModuleOverrides?.({ locateFile: file => file.endsWith('.wasm') ? new URL('./erp-next/vendor/zxing_reader.wasm', root.location.href).href : file });
       try {
         const stream = await root.navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false });
         if (generation !== cameraGeneration || cameraContextKey() !== contextKey || state.mode !== 'mobile' || state.mobilePage !== 'scan') {
@@ -497,7 +539,7 @@
     }
 
     async function readCameraFrame() {
-      const video = window.__erpR.getElementById('scanCameraVideo');
+      const video = root.__erpR.getElementById('scanCameraVideo');
       if (!cameraStream || !video || root.document.hidden || cameraBusy || video.readyState < 2 || state.mode !== 'mobile' || state.mobilePage !== 'scan') return;
       const generation = cameraGeneration;
       const contextKey = cameraContextKey();
@@ -510,21 +552,13 @@
         cameraCanvas.height = height;
         const context = cameraCanvas.getContext('2d', { willReadFrequently: true });
         context.drawImage(video, 0, 0, width, height);
-        let detected;
-        try {
-          const frame = context.getImageData(0, 0, width, height);
-          const luminance = new Uint8ClampedArray(width * height);
-          for (let i = 0, j = 0; j < luminance.length; i += 4, j++) luminance[j] = (frame.data[i] + 2 * frame.data[i+1] + frame.data[i+2]) >> 2;
-          const source = new root.ZXing.RGBLuminanceSource(luminance, width, height);
-          const bitmap = new root.ZXing.BinaryBitmap(new root.ZXing.HybridBinarizer(source));
-          const reader = new root.ZXing.MultiFormatReader();
-          const formatLabels = {QR_CODE:'QRCode',CODE_128:'Code128',CODE_39:'Code39',EAN_13:'EAN13',EAN_8:'EAN8',ITF:'ITF',DATA_MATRIX:'DataMatrix',PDF_417:'PDF417',AZTEC:'Aztec'};
-          const formats = Object.keys(formatLabels).map(name => root.ZXing.BarcodeFormat[name]);
-          const hints = new Map([[root.ZXing.DecodeHintType.POSSIBLE_FORMATS, formats],[root.ZXing.DecodeHintType.TRY_HARDER,true]]);
-          const result = reader.decode(bitmap,hints);
-          detected = {text:result.getText(),format:formatLabels[root.ZXing.BarcodeFormat[result.getBarcodeFormat()]]};
-        } catch (error) { if (!(error instanceof root.ZXing.NotFoundException || error instanceof root.ZXing.ChecksumException || error instanceof root.ZXing.FormatException)) throw error; }
+        const results = await root.ZXingWASM.readBarcodes(context.getImageData(0, 0, width, height), {
+          formats: ['QRCode', 'Code128', 'Code39', 'EAN13', 'EAN8', 'ITF', 'DataMatrix', 'PDF417', 'Aztec'],
+          tryHarder: true,
+          maxNumberOfSymbols: 1,
+        });
         if (!cameraContextIsCurrent(generation, contextKey)) return;
+        const detected = results.find(item => item.isValid);
         if (detected && detected.text && (!cameraDeduper || cameraDeduper.accept(detected.text))) {
           scanMessage = '已辨識 ' + String(detected.format || '條碼') + '，正在處理。';
           options.render();
@@ -597,6 +631,9 @@
         return place ? positionInput.notice(place) : null;
       },
       ensureSession,
+      finishSharedRound,
+      pendingClosure,
+      closingShared: () => closingShared,
       openCurrentPosition,
       scan,
       loadObservations,

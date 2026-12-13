@@ -270,3 +270,8 @@
 .helm-erp-embedded .scan-manual-row input{min-width:0;min-height:44px;background:var(--erp-card);color:var(--ink)}
 .helm-erp-embedded .toast{bottom:calc(var(--skyeye-bottom-safe) + 70px);max-width:calc(100% - 32px);border:1px solid #79869a}
 }
+
+.skyeye-version{padding:6px 16px 8px;flex:none;align-self:stretch;text-align:right;color:var(--muted,#687582);font-size:12px;line-height:1.4;font-variant-numeric:tabular-nums}
+@media(min-width:761px){.skyeye-version{padding-inline:20px}}
+.helm-erp-embedded .desktop-main>.skyeye-version{order:3}
+@media(max-width:760px){.helm-erp-embedded .skyeye-version{min-height:28px}.helm-erp-embedded #toast{bottom:148px}}

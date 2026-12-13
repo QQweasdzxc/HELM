@@ -1,13 +1,43 @@
 /* HELM sidebar entry: 天眼鑑庫 link into the nav. */
 (function () {
   if (window.__helmErpNextEntry) return; window.__helmErpNextEntry = 1;
-  var TARGET = './erp-next/';
+  var TARGET = './';
   var LABEL = '▣　天眼鑑庫';
   var BASE = './assets/erp-native/';
-  var SCRIPTS = ['8-scan-core.js', '5-location-seed.js', '10-seat-core.js', '6-position-input-core.js', '2-skyeye-seal-position.js', '4-field-observation.js', '11-session.js', '3-10-skyeye-inventory-flow-r1.js', '1-skyeye-county-list.js'];
-  var VER = '?v=6';
+  var SCRIPTS = ['8-scan-core.js', '5-location-seed.js', '10-seat-core.js', '6-position-input-core.js', '2-skyeye-seal-position.js', '4-field-observation.js', '3-10-skyeye-inventory-flow-r1.js', '13-map-sheet-core.js', '13-map-sheet-view.js', '13-castle-mount.js', '14-skyeye-version.js', '1-skyeye-county-list.js'];
+  var VER = '?v=8';
   var OPEN = 'helm-erpnext-open';
   var mount, activeEntry, built = null, loaded = false, disposeQuery = null;
+  var sessionLoader, gatePending, gateStamp, gateAllowed = false, gateGeneration=0;
+  var featureUrl='https://lenpbbhwxyyfwgvjcozf.supabase.co/rest/v1/rpc/helm_feature_allowed_v1';
+  // Public browser key, used only to call the current user's existing feature check.
+  var apiKey='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImxlbnBiYmh3eHl5Zndndmpjb3pmIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODAyOTM1ODksImV4cCI6MjA5NTg2OTU4OX0.TAFfLoMC8Tqr4r7nlAtsOke3YcjBIBmr5fN1a6iwSFQ';
+  function authSnapshot(){return window.ErpCanonicalSession?.create({storage:localStorage})?.snapshot()||null;}
+  function stamp(x){return x&&x.expiresAt>Date.now()?JSON.stringify([x.id,x.sessionId,x.epoch]):'';}
+  function removeEntry(){var node=document.querySelector('.helm-erpnext-entry');if(node)node.remove();}
+  function revoke(){gateGeneration++;gatePending=null;gateAllowed=false;removeEntry();if(mount)clean();}
+  function checkGate(force){
+    if(!document.querySelector('section.tf-board:not(#helm-erpnext)')){revoke();return Promise.resolve(false);}
+    if(!sessionLoader)sessionLoader=loadScript('11-session.js');
+    return sessionLoader.then(async function(){
+      var active=authSnapshot(), key=stamp(active);
+      if(!key){revoke();return false;}
+      if(gateStamp!==key){revoke();gateStamp=key;}
+      if(gatePending)return gatePending;
+      if(!force&&gateAllowed)return true;
+      var generation=gateGeneration;
+      var request=(async function(){
+        try{
+          var res=await fetch(featureUrl,{method:'POST',headers:{apikey:apiKey,Authorization:'Bearer '+active.token,'Content-Type':'application/json'},body:JSON.stringify({p_feature:'skyeye'}),cache:'no-store',credentials:'omit',signal:AbortSignal.timeout(6500)});
+          var enabled=res.ok&&await res.json()===true;
+          if(generation!==gateGeneration||gateStamp!==key||stamp(authSnapshot())!==key)return false;
+          if(!enabled){revoke();return false;}
+          gateAllowed=true;ensure();return true;
+        }catch(e){if(generation===gateGeneration&&gateStamp===key)revoke();return false;}
+      })();
+      gatePending=request;return request.finally(function(){if(gatePending===request)gatePending=null;});
+    }).catch(function(){revoke();return false;});
+  }
   function closeQuery(){ if(disposeQuery){ disposeQuery(); disposeQuery=null; } }
   function attachQuery(frame){
     if(!frame.host.isConnected||disposeQuery||!window.HelmInventoryQuery)return;
@@ -43,6 +73,16 @@
       document.head.appendChild(s);
     });
   }
+  let decoder;
+  window.__helmLoadSkyeyeDecoder = function(){
+    if(window.ZXingWASM)return Promise.resolve();
+    if(!decoder)decoder=new Promise(function(ok,fail){
+      var script=document.createElement('script');script.src='./erp-next/vendor/zxing-reader-3.1.6.js';
+      script.onload=function(){if(window.ZXingWASM)ok();else{decoder=null;fail(Error('decoder'));}};
+      script.onerror=function(){decoder=null;fail(Error('decoder'));};document.head.appendChild(script);
+    });
+    return decoder;
+  };
   function createHost() {
     var host=document.createElement('section');
     host.id='helm-erpnext';host.className='tf-board';host.setAttribute('aria-label','天眼鑑庫');
@@ -59,13 +99,13 @@
       var app=document.createElement('div');app.className='erp-app helm-erp-embedded';app.style.display='none';app.innerHTML=markup;
       frame.host.__erpApp=app;window.__erpR=root;
       var styled=new Promise(function(ok,fail){link.onload=ok;link.onerror=fail;});root.append(link,app);
+      var mapStyles=document.createElement('link');mapStyles.rel='stylesheet';mapStyles.href=BASE+'13-map-sheet.css?v=1';root.append(mapStyles);
       if(window.HelmInventoryQuery){var styleLink=document.createElement('link');styleLink.rel='stylesheet';styleLink.href=BASE+'12-helm-inventory-query.css?v=2';root.append(styleLink); }
       return styled.then(function(){return SCRIPTS.reduce(function(p,n){return p.then(function(){return loadScript(n);});},Promise.resolve());}).then(function(){
         if(!app.hasAttribute('data-skyeye-ready'))throw Error('init');
         frame.status.remove();app.style.removeProperty('display');loaded=true;
-        var narrow = window.matchMedia('(max-width: 760px)'), cameraRequested = false;
-        function prepareCamera(){ if(narrow.matches&&!cameraRequested){cameraRequested=true;void loadScript('4-zxing-js-0.23.0.min.js').catch(function(){cameraRequested=false;});} }
-        narrow.addEventListener('change',prepareCamera);prepareCamera();
+        window.HelmSkyeyeVersion.apply(root,document.querySelector('meta[name="helm-pages-build"]')?.content);
+
       });
     });
     var timer;
@@ -73,7 +113,7 @@
     return built;
   }
   function open(entry) {
-    if (!document.querySelector('section.tf-board')) return false;
+    if (!gateAllowed||stamp(authSnapshot())!==gateStamp||!document.querySelector('section.tf-board')) return false;
     if (mount && mount.isConnected) return true;
     clean();
     if (!document.getElementById('helm-erpnext-layout')) {
@@ -106,9 +146,14 @@
     try { sessionStorage.setItem(THEME_RETURN, '1'); } catch (e) {}
   }, true);
   function wipe() { try { sessionStorage.removeItem(THEME_RETURN); } catch (e) {} var was = loaded; clean(); if (was) location.reload(); }
-  window.addEventListener('tf-auth-ended', wipe);
+  window.addEventListener('tf-auth-ended', function(){revoke();wipe();});
+  window.addEventListener('helm-skyeye-denied',revoke);
+  window.addEventListener('focus',function(){void checkGate(true);});
+  document.addEventListener('visibilitychange',function(){if(!document.hidden)void checkGate(true);});
   window.addEventListener('helm-inventory-query-access-changed',function(){closeQuery();if(mount&&window.__helmSkyeyeFrame)attachQuery(window.__helmSkyeyeFrame);});
-  window.addEventListener('storage', function (event) { if (event.key === null || event.key === 'trqn_helm_signed_out_v1') wipe(); });
+  window.addEventListener('storage', function (event) {
+    if(event.key===null||event.key==='trqn_helm_signed_out_v1'||(event.key==='zhuge_ai_os_google_auth_session_v1'&&stamp(authSnapshot())!==gateStamp)){revoke();wipe();if(event.key==='zhuge_ai_os_google_auth_session_v1')void checkGate(true);}
+  });
 
   function styleEntry(a, nav) {
     var ref = [].slice.call(nav.querySelectorAll('button.helm-fn')).find(function (b) { return (b.textContent || '').indexOf('ERP 庫存設備') >= 0; }) || nav.querySelector('button.helm-fn');
@@ -126,7 +171,7 @@
   }
   function ensure() {
     var nav = document.querySelector('.tf-nav');
-    if (!nav) return false;
+    if (!nav||!gateAllowed||stamp(authSnapshot())!==gateStamp) return false;
     var a = nav.querySelector('.helm-erpnext-entry');
     if (!a) {
       a = document.createElement('a');
@@ -136,7 +181,7 @@
       if (anchor) nav.insertBefore(a, anchor); else nav.appendChild(a);
     }
     if (a.textContent !== LABEL) a.textContent = LABEL;
-    if (!a.__erpnextClick) { a.__erpnextClick = 1; a.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); if (e.target.closest('.helm-nav-handle')) return; open(a); }); }
+    if (!a.__erpnextClick) { a.__erpnextClick = 1; a.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); if (e.target.closest('.helm-nav-handle')) return; void checkGate(true).then(function(ok){if(ok&&a.isConnected)open(a);}); }); }
     styleEntry(a, nav);
     return true;
   }
@@ -151,14 +196,15 @@
     },250);
   }
   function boot() {
-    if (ensure()) { restoreAfterTheme(); watch(); return; }
-    var tries = 0, t = setInterval(function () {
-      tries++;
-      if (ensure() || tries > 40) { clearInterval(t); restoreAfterTheme(); watch(); }
-    }, 250);
-  }
-  function watch() {
-    new MutationObserver(function () { if (mount && (!mount.isConnected || !document.querySelector('section.tf-board:not(#helm-erpnext)'))) clean(); ensure(); }).observe(document.body, { childList: true, subtree: true });
+    var seenBoard=false;
+    function verifyNewBoard(){
+      var present=Boolean(document.querySelector('section.tf-board:not(#helm-erpnext)'));
+      if(!present){if(seenBoard)revoke();seenBoard=false;return;}
+      if(!seenBoard){seenBoard=true;void checkGate(false).then(function(ok){if(ok)restoreAfterTheme();});}
+      else if(gateAllowed&&!document.querySelector('.helm-erpnext-entry'))ensure();
+    }
+    verifyNewBoard();
+    new MutationObserver(function(){if(mount&&!mount.isConnected)clean();verifyNewBoard();}).observe(document.body,{childList:true,subtree:true});
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
 })();

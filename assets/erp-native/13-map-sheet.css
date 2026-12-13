@@ -1,0 +1,44 @@
+.castle-workbook-map{display:block;min-width:0;padding:16px 20px 0;color:inherit}
+.castle-workbook-map h2{font-size:24px;margin:0 0 12px}
+.hm-controls,.hm-seats{display:flex;flex-wrap:wrap;align-items:end;gap:8px}
+.hm-content{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:12px;align-items:start}
+.hm-content>p{grid-column:1/-1}
+.hm-nav,.hm-detail{border:1px solid var(--line,#838991);border-radius:12px;padding:14px;min-width:0;background:var(--erp-card,transparent)}
+.hm-content h3,.hm-content h4{margin:0 0 8px;font-size:17px;overflow-wrap:anywhere}
+.hm-content h4{margin-top:15px;font-size:15px}
+.hm-content ul{padding-inline-start:22px;margin:0 0 12px;overflow-wrap:anywhere}
+.hm-content p,.hm-feedback{margin:8px 0;font-size:14px}
+.hm-feedback:empty{min-height:0}
+.castle-workbook-map label{display:grid;gap:5px;font-size:14px;font-weight:600;max-width:100%}
+.castle-workbook-map select,.castle-workbook-map button,.castle-workbook-map textarea{border:1px solid var(--line,#838991);border-radius:8px;min-height:44px;min-width:44px;padding:6px 10px;max-width:100%;background:var(--bg,#fafafa);color:inherit;font:inherit}
+.castle-workbook-map :is(select,button,textarea,.hm-sheet-scroll):focus-visible{outline:2px solid currentColor;outline-offset:2px}
+.castle-workbook-map .hm-seats button[aria-pressed=true]{outline:2px solid currentColor;font-weight:700}
+.hm-seats{margin-top:10px}.hm-detail button{margin-top:6px}.hm-detail textarea{min-height:82px}
+.hm-sheet-tools{display:flex;flex-wrap:wrap;gap:6px}.hm-sheet-tools button[aria-pressed=true]{outline:2px solid #39729f;outline-offset:-2px;font-weight:700}
+.hm-sheet-scroll{overflow:hidden;border:1px solid var(--line,#838991);border-radius:8px;margin-top:10px;background:#fff;color:#1d2633}
+.hm-sheet-scroll.hm-sheet-zoomed{overflow:auto;max-height:64vh}.hm-sheet-viewport{position:relative;overflow:hidden}.hm-sheet{position:absolute;top:0;left:0;transform-origin:top left}.hm-sheet .hm-cell{position:absolute;display:grid;place-items:center;overflow:hidden;white-space:pre-line;font-size:12px;line-height:1.15;text-align:center;padding:0;min-height:0;min-width:0;border:0;border-radius:0;box-sizing:border-box}
+.hm-sheet button.hm-cell{color:#122438;background:#fff;box-shadow:inset 0 0 0 1px #39729f}
+.hm-sheet button.hm-cell[aria-pressed=true]{outline:2px solid #24578c;outline-offset:-2px}
+@media(max-width:760px){.castle-workbook-map{padding-inline:16px}.hm-content{grid-template-columns:minmax(0,1fr)}.hm-sheet-scroll.hm-sheet-zoomed{max-height:58vh}}
+.hm-detail h3{scroll-margin-top:64px}
+
+.hm-detail-head{display:flex;align-items:start;justify-content:space-between;flex-wrap:wrap;gap:12px}
+.hm-detail-head .hm-detail-kicker{font-size:13px;font-weight:700;margin:0 0 4px}
+.hm-detail-head h3{font-size:25px;font-weight:800;margin:0}
+.hm-seat-identity .hm-seat-location{margin:4px 0 0}
+.castle-workbook-map .hm-scan-action{align-self:center;margin:0;background:#17496b;border-color:#17496b;color:#fff;font-weight:700}
+.castle-workbook-map .hm-scan-action:focus-visible{outline:2px solid #7fb5db;outline-offset:2px}
+.hm-detail-group{margin-top:14px;padding-top:12px;border-top:1px solid var(--line,#838991);overflow-wrap:anywhere}
+.hm-detail-group h4{margin:0 0 8px;font-weight:750}
+.hm-detail-group h5{font-size:14px;margin:12px 0 4px}
+.hm-content .hm-equipment-list{padding:0;margin:0;list-style:none}
+.hm-equipment-list li+li{border-top:1px solid var(--line,#838991);margin-top:7px;padding-top:7px}
+.hm-equipment-row{display:grid;gap:2px}.hm-equipment-row small{font-size:12px}
+.hm-content .hm-inventory-state{display:inline-block;border:1px solid var(--line,#838991);border-radius:99px;margin:0;padding:3px 10px;font-size:13px;font-weight:700}
+@media(max-width:760px){.hm-detail-head{display:grid;gap:10px}.castle-workbook-map .hm-scan-action{width:100%}}
+.hm-seat-summary{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.hm-seat-count:not(:empty){display:inline-block;padding:3px 8px;border:1px solid #39729f;border-radius:99px;font-size:13px;font-weight:750}
+.hm-sheet button.hm-cell[aria-pressed=true]{z-index:1;color:#102e48;background:#d8edfc;box-shadow:inset 0 0 0 3px #17496b;outline:2px solid #17496b;outline-offset:-2px;font-weight:800}
+@media(max-width:760px){.castle-workbook-map{padding:6px 0 0}.castle-workbook-map h2{font-size:21px}.hm-nav,.hm-detail{padding:10px}}
+
+.castle-workbook-map .hm-scan-action:disabled{opacity:.58;cursor:default}

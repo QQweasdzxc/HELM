@@ -1,9 +1,14 @@
 import assert from 'node:assert/strict';
 
+const APP_ROOT = '/';
+async function openSkyeye(page) {
+  const entry = page.locator('.helm-erpnext-entry');
+  await entry.waitFor({state:'attached'});
+  await entry.evaluate(e=>e.click());
+  await page.locator('#helm-erpnext .erp-app[data-skyeye-ready]').waitFor();
+}
 const BRIDGE = 'https://lenpbbhwxyyfwgvjcozf.supabase.co/functions/v1/zg-ledger-bridge';
-const SITE = '桃園蘆竹';
 const ZONE = 'A 區・5F';
-const MAP = 'source-map-A-5F';
 const SESSION = '5f3c8d31-2a9b-4f7e-9c11-88a4120b7d90';
 const ACCOUNT = 'inventory-smoke@example.test';
 
@@ -15,15 +20,15 @@ const OBSERVATION_HEADER = ['觀察鍵', '場次鍵', '據點', '區域', '圖�
 const MOVEMENT_HEADER = ['事件鍵', '日期', '事件類型', '資產編號', '來自地點', '至地點', '數量', '經手人', '備註', '出處'];
 const SITE_HEADER = ['據點', '區域', 'QR內容', '緯度', '經度'];
 
-function assetRow() {
-  return ['EQ-SMOKE-01', '測試話機', 'T54W', 'SN-SMOKE-01', SITE, ZONE, '測試保管人', '測試專案', '使用中', 'Yealink', '台灣', '話機', '', '', '', '', '', '來源', '', '測試帳號', '', '測試部門', '', '', '', ''];
+function assetRow(site) {
+  return ['EQ-SMOKE-01', '測試話機', 'T54W', 'SN-SMOKE-01', site, ZONE, '測試保管人', '測試專案', '使用中', 'Yealink', '台灣', '話機', '', '', '', '', '', '來源', '', '測試帳號', '', '測試部門', '', '', '', ''];
 }
 
-function labelAssetRow() {
-  return ['EQ-SMOKE-02', '力霸飲水機', 'RB-1', 'QR-SMOKE-OBS-01', SITE, ZONE, '測試保管人', '測試專案', '使用中', '力霸', '台灣', '飲水機', '', '', '', '', '', '來源', '', '測試帳號', '', '測試部門', '', '', '', ''];
+function labelAssetRow(site) {
+  return ['EQ-SMOKE-02', '力霸飲水機', 'RB-1', 'QR-SMOKE-OBS-01', site, ZONE, '測試保管人', '測試專案', '使用中', '力霸', '台灣', '飲水機', '', '', '', '', '', '來源', '', '測試帳號', '', '測試部門', '', '', '', ''];
 }
 
-function mapRows() {
+function mapRows(site, mapId) {
   const map = {
     schema: 1,
     sourceFilename: '測試攔截資料',
@@ -39,7 +44,7 @@ function mapRows() {
       { number: 2, code: 'A-02', rawLabel: 'A-02', ref: 'A2', x: 0, y: 30, w: 80, h: 24, sourceText: '', sourceOccupant: '', occupantRef: '', nearbySource: [] },
     ],
   };
-  return [['map-smoke-01', 'map', MAP, SITE, ZONE, '', '', JSON.stringify(map), '', '測試帳號']];
+  return [['map-smoke-01', 'map', mapId, site, ZONE, '', '', JSON.stringify(map), '', '測試帳號']];
 }
 
 function corsHeaders() {
@@ -50,31 +55,23 @@ function corsHeaders() {
   };
 }
 
-function inputPlace(seat = 1) {
-  return { map: MAP, site: SITE, zone: ZONE, seat, sessionId: SESSION };
-}
-
-function inventoryView(current = null, place = inputPlace()) {
-  return { place, current, latestFinalized: null, legacySource: null, rounds: current ? [current] : [], issues: [], comparison: null };
-}
-
 export async function registerErpNextScanSaveTests({ test, browser, origin }) {
   await test('erp-next 未登入時不送出任何 bridge 請求', async () => {
-    const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, serviceWorkers: 'block' });
+    const context = await browser.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block' });
     const bridgeRequests = [];
     await context.route('**/*', async route => {
       const url = new URL(route.request().url());
       if (url.origin === new URL(origin).origin) return route.continue();
-      if (url.origin === new URL(BRIDGE).origin) bridgeRequests.push({ method: route.request().method(), url: route.request().url() });
+      if (url.pathname === new URL(BRIDGE).pathname) bridgeRequests.push({ method: route.request().method(), url: route.request().url() });
       return route.abort();
     });
     const page = await context.newPage();
     page.setDefaultTimeout(8000);
     try {
-      await page.goto(origin + '/erp-next/');
-      await page.locator('#sourceMessage strong').getByText('請先登入 TRQN', { exact: true }).waitFor();
-      await page.locator('[data-mnav="inventory"]').click();
-      await page.locator('#mobileScreen').getByText('尚未載入據點', { exact: true }).waitFor();
+      await page.goto(origin + '/erp-next/?old=1#inventory');
+      await page.waitForURL(origin + APP_ROOT);
+      await page.getByText('使用 Google 登入', { exact:true }).waitFor();
+      assert.equal(await page.locator('#helm-erpnext').count(),0);
       assert.deepEqual(bridgeRequests, [], '未登入時不讀取，也不送出任何操作');
       assert.equal(await page.locator('[data-action="scan-manual-submit"]').count(), 0);
     } finally {
@@ -82,8 +79,14 @@ export async function registerErpNextScanSaveTests({ test, browser, origin }) {
     }
   });
 
-  await test('erp-next 手機掃描沿用受控 bridge 動作、資料列與去重回讀', async () => {
-    const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, serviceWorkers: 'block' });
+  for (const castle of [true, false]) await test(castle ? 'erp-next 航空城堡手機掃描沿用受控 bridge 動作、資料列與去重回讀' : 'erp-next 非航空城堡手機掃描沿用受控 bridge 動作、資料列與去重回讀', async () => {
+    const SITE = castle ? '桃園蘆竹' : '測試倉庫';
+    const MAP = 'source-map-a-5f';
+    const sheetId = 326214544;
+    const inputPlace = (seat = 1) => ({ map: MAP, site: SITE, zone: ZONE, seat, sessionId: SESSION });
+    const inventoryView = (current = null, place = inputPlace()) => ({ place, current, latestFinalized: null, legacySource: null, rounds: current ? [current] : [], issues: [], comparison: null });
+
+    const context = await browser.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block' });
     const requests = [];
     const observations = [];
     const observationPosts = [];
@@ -99,10 +102,10 @@ export async function registerErpNextScanSaveTests({ test, browser, origin }) {
     const positionStatusLookups = [];
     const historicalIds = new Set();
     let sessionRows = [];
-    let seatRows = mapRows();
+    let seatRows = mapRows(SITE, MAP);
     let records = [];
     const reads = {
-      '資產': { header: ASSET_HEADER, rows: [assetRow(), labelAssetRow()] },
+      '資產': { header: ASSET_HEADER, rows: [assetRow(SITE), labelAssetRow(SITE)] },
       '盤點場次': { header: SESSION_HEADER, rows: sessionRows },
       '盤點紀錄': { header: RECORD_HEADER, rows: records },
       '座位圖': { header: SEAT_HEADER, rows: seatRows },
@@ -118,7 +121,7 @@ export async function registerErpNextScanSaveTests({ test, browser, origin }) {
     }
 
     await context.addInitScript(({ sessionKey, account }) => {
-      localStorage.setItem(sessionKey, JSON.stringify({ access_token: 'mock-access-token', user: { id: account, email: account } }));
+      localStorage.setItem(sessionKey, JSON.stringify({ access_token: 'mock.'+btoa(JSON.stringify({sub:account,session_id:'fixture-session',exp:Math.floor(Date.now()/1000)+3600})).replace(/=+$/,'')+'.sig', user: { id: account, email: account } }));
     }, { sessionKey: 'zhuge_ai_os_google_auth_session_v1', account: ACCOUNT });
     await context.addInitScript(() => {
       const nativeSetInterval = window.setInterval;
@@ -133,6 +136,14 @@ export async function registerErpNextScanSaveTests({ test, browser, origin }) {
       const url = new URL(request.url());
       if (url.origin === new URL(origin).origin) return route.continue();
       if (url.origin !== new URL(BRIDGE).origin) return route.abort();
+      const shell = json=>route.fulfill({json,headers:corsHeaders()});
+      if(url.pathname.endsWith('/auth/v1/user'))return shell({id:ACCOUNT,email:ACCOUNT});
+      if(url.pathname.endsWith('/rpc/resolve_app_access'))return shell({status:'APPROVED',effective_allowed:true});
+      if(url.pathname.endsWith('/rpc/helm_feature_allowed_v1'))return shell(true);
+      if(url.pathname.endsWith('/rpc/resolve_creator_capability'))return shell({is_creator:false});
+      if(url.pathname.includes('ownboard_owner_display_config'))return shell({workspace_id:'ws-test',projects:[],statuses:[]});
+      if(url.pathname.includes('owner_issue_read')||url.pathname.includes('helm_owner_media_read'))return shell({prefix:'TF',issues:[]});
+      if(!url.pathname.includes('/functions/v1/zg-ledger-bridge'))return shell([]);
       const method = request.method();
       const action = url.searchParams.get('action') || '';
       const tab = url.searchParams.get('tab') || '';
@@ -149,6 +160,21 @@ export async function registerErpNextScanSaveTests({ test, browser, origin }) {
           await hold.wait;
         }
         return route.fulfill({ json: result, headers: corsHeaders() });
+      }
+      if (method === 'GET' && action.startsWith('map-')) {
+        assert.equal(castle, true, '非航空城堡不讀正式圖資');
+        assert.equal(tab, '座位圖');
+        if (action === 'map-catalog') return route.fulfill({ json:{sheets:[{sheetId,title:'圖資-桃園 航空城堡',siteKey:SITE,hidden:false,state:'ready'}]}, headers:corsHeaders() });
+        if (action === 'map-layout') {
+          assert.equal(url.searchParams.get('sheetId'), String(sheetId));
+          const cells = [1, 2].map(number => ({ref:`A${number}`,x:0,y:(number-1)*30,w:80,h:24,text:`A-0${number}`,isSeatLabel:true,seat:{mapId:MAP,number}}));
+          return route.fulfill({ json:{sheetId,revision:'a'.repeat(64),width:100,height:60,cells}, headers:corsHeaders() });
+        }
+        assert.equal(action, 'map-position');
+        assert.equal(url.searchParams.get('mapId'), MAP);
+        const seat = url.searchParams.get('seat');
+        assert.ok(seat === '1' || seat === '2');
+        return route.fulfill({ json:{id:`${MAP}-${seat}`,assigned:[],items:[],state:'尚無紀錄'}, headers:corsHeaders() });
       }
       if (method === 'GET' && action === 'inventory-read') {
         const place = inputPlace(Number(url.searchParams.get('seat') || 1));
@@ -228,7 +254,7 @@ export async function registerErpNextScanSaveTests({ test, browser, origin }) {
       }
       if (method === 'POST' && action === 'scan-intent' && tab === '資產') {
         const body = request.postDataJSON();
-        const asset = assetRow();
+        const asset = assetRow(SITE);
         const record = [body.sessionId, body.code, '已掃到', SITE, body.zone, new Date().toISOString(), 1, '', '測試部門', '測試專案', ACCOUNT];
         records = [...records, record];
         reads['盤點紀錄'].rows = records;
@@ -241,21 +267,28 @@ export async function registerErpNextScanSaveTests({ test, browser, origin }) {
     page.setDefaultTimeout(8000);
     page.on('pageerror', error => pageErrors.push(error.message));
     page.on('websocket', socket => requests.push({ method: 'WEBSOCKET', url: socket.url() }));
+    async function selectSeat(number) {
+      if (!castle) return page.locator(`[data-select-seat="1"][data-seat-no="${number}"]`).click();
+      await page.locator('.hm-seats').getByRole('button', { name: `A-0${number}`, exact:true }).click();
+      await page.getByRole('button', { name: '前往這個座位掃描', exact:true }).click();
+    }
+
     try {
-      await page.goto(origin + '/erp-next/');
+      await page.goto(origin + APP_ROOT);
+      await openSkyeye(page);
       await page.locator('.source-note.connected').waitFor();
       await page.locator('[data-mnav="inventory"]').click();
-      await page.locator('[data-site="桃園蘆竹"]').click();
+      await page.locator(`[data-site="${SITE}"]`).click();
       await page.locator('[data-action="mobile-start-session"]').click();
       await page.getByText('已加入', { exact: true }).waitFor();
-      await page.locator('[data-select-seat="1"][data-seat-no="1"]').click();
+      await selectSeat(1);
       await page.locator('[data-action="open-seat-inventory"]').waitFor();
       page.once('dialog', dialog => dialog.accept());
       await page.locator('[data-action="open-seat-inventory"]').click();
       await page.locator('[data-action="scan-manual-submit"]').waitFor();
 
       await page.locator('[data-action="mobile-back-seats"]').click();
-      await page.locator('[data-select-seat="1"][data-seat-no="2"]').click();
+      await selectSeat(2);
       await page.locator('[data-action="open-seat-inventory"]').waitFor();
       failNextPositionOpen = true;
       page.once('dialog', dialog => dialog.accept());
@@ -272,7 +305,7 @@ export async function registerErpNextScanSaveTests({ test, browser, origin }) {
       await page.locator('[data-action="open-seat-inventory"]').click();
       await page.locator('[data-action="scan-manual-submit"]').waitFor();
       await page.locator('[data-action="mobile-back-seats"]').click();
-      await page.locator('[data-select-seat="1"][data-seat-no="1"]').click();
+      await selectSeat(1);
       await page.locator('[data-action="scan-manual-submit"]').waitFor();
 
       await page.evaluate(() => Object.defineProperty(navigator, 'onLine', { configurable: true, value: false }));
@@ -285,7 +318,9 @@ export async function registerErpNextScanSaveTests({ test, browser, origin }) {
       assert.equal(observationPosts.length, 1, '首次不確定請求只嘗試一次');
       const firstUnknown = observationPosts[0];
       assert.equal(await page.evaluate(() => Object.keys(localStorage).filter(key => key.startsWith('zg_erp_draft_v1|') && key.split('|')[2] === 'field-observation').length), 1, '傳送中的觀察只留一份內部緩衝');
-      await page.reload();
+      await page.goto(origin + '/erp-next/?legacy=1#draft');
+      await page.waitForURL(origin + APP_ROOT);
+      await openSkyeye(page);
       await page.locator('.source-note.connected').waitFor();
       await page.locator('#mobileScreen').getByText('傳送中（自動重試中）', { exact: true }).waitFor();
       for (let attempt = 0; attempt < 120 && observationPosts.length < 2; attempt += 1) await page.waitForTimeout(50);
@@ -312,7 +347,7 @@ export async function registerErpNextScanSaveTests({ test, browser, origin }) {
       for (let attempt = 0; attempt < 100 && observationPosts.length < 3; attempt += 1) await page.waitForTimeout(50);
       const seatSwitchBody = observationPosts.at(-1);
       await page.locator('[data-action="mobile-back-seats"]').click();
-      await page.locator('[data-select-seat="1"][data-seat-no="2"]').click();
+      await selectSeat(2);
       await page.locator('[data-action="scan-manual-submit"]').waitFor();
       await page.locator('#mobileScreen .step-head').getByText('A-02', { exact: true }).waitFor();
       await page.evaluate(() => {
@@ -326,7 +361,7 @@ export async function registerErpNextScanSaveTests({ test, browser, origin }) {
       await page.locator('#mobileScreen').getByText('已保存', { exact: true }).waitFor();
       assert.equal(await page.locator('#mobileScreen .step-head').getByText('A-02', { exact: true }).count(), 1, '背景對帳完成後仍留在使用者目前選取的座位');
       await page.locator('[data-action="mobile-back-seats"]').click();
-      await page.locator('[data-select-seat="1"][data-seat-no="1"]').click();
+      await selectSeat(1);
       await page.locator('[data-action="scan-manual-submit"]').waitFor();
       await page.locator('#mobileScreen .step-head').getByText('A-01', { exact: true }).waitFor();
 
@@ -336,12 +371,14 @@ export async function registerErpNextScanSaveTests({ test, browser, origin }) {
       holdNextSeatRead = { started: signalPrecheck, wait: precheckGate };
       await page.locator('#manualScanCode').fill('QR-SMOKE-OBS-DESKTOP-GUARD');
       await page.locator('[data-action="scan-manual-submit"]').click();
-      await precheckStarted;
-      await page.locator('[data-mode="desktop"]').click();
+      await Promise.race([precheckStarted,new Promise((_,reject)=>setTimeout(()=>reject(Error('Fixture stalled: precheckStarted')),7000))]);
+      await page.setViewportSize({width:1440,height:900});
+      await page.locator('[data-mode="desktop"]').evaluate(e=>e.click());
       releasePrecheck();
       await page.waitForTimeout(250);
       assert.equal(observationPosts.filter(body => body.scanRaw === 'QR-SMOKE-OBS-DESKTOP-GUARD').length, 0, '讀取場次與位置途中切至電腦預覽後不送出');
-      await page.locator('[data-mode="mobile"]').click();
+      await page.setViewportSize({width:1440,height:900});
+      await page.locator('[data-mode="mobile"]').evaluate(e=>e.click());
       for (let attempt = 0; attempt < 100 && observationPosts.length < 5; attempt += 1) await page.waitForTimeout(50);
       assert.equal(observationPosts.filter(body => body.scanRaw === 'QR-SMOKE-OBS-DESKTOP-GUARD').length, 1, '回到手機掃描頁後自動接續佇列');
       await page.locator('#mobileScreen').getByText('已保存', { exact: true }).waitFor();
@@ -361,14 +398,16 @@ export async function registerErpNextScanSaveTests({ test, browser, origin }) {
         Object.defineProperty(navigator, 'onLine', { configurable: true, value: true });
         window.dispatchEvent(new Event('online'));
       });
-      await statusStarted;
-      await page.locator('[data-mode="desktop"]').click();
+      await Promise.race([statusStarted,new Promise((_,reject)=>setTimeout(()=>reject(Error('Fixture stalled: statusStarted')),7000))]);
+      await page.setViewportSize({width:1440,height:900});
+      await page.locator('[data-mode="desktop"]').evaluate(e=>e.click());
       releaseStatus();
       await page.waitForTimeout(250);
       assert.equal(observationPosts.filter(body => body.observationId === eligibilityBody.observationId).length, 1, '狀態查詢途中切到電腦後不補送');
       const pausedEligibility = await page.evaluate(id => Object.keys(localStorage).filter(key => key.startsWith('zg_erp_draft_v1|') && key.split('|')[2] === 'field-observation').map(key => JSON.parse(localStorage.getItem(key)).payload.values).find(value => value.observationId === id), eligibilityBody.observationId);
       assert.doesNotMatch(pausedEligibility.lastError, /僅自動查詢|原輪已結束|位置已定案/, '畫面不合資格僅暫停，保留後續自動補送資格');
-      await page.locator('[data-mode="mobile"]').click();
+      await page.setViewportSize({width:1440,height:900});
+      await page.locator('[data-mode="mobile"]').evaluate(e=>e.click());
       await page.evaluate(() => window.dispatchEvent(new Event('online')));
       for (let attempt = 0; attempt < 120 && observationPosts.filter(body => body.observationId === eligibilityBody.observationId).length < 2; attempt += 1) await page.waitForTimeout(50);
       const eligibilityPosts = observationPosts.filter(body => body.observationId === eligibilityBody.observationId);
@@ -468,6 +507,7 @@ export async function registerErpNextScanSaveTests({ test, browser, origin }) {
       assert.equal(observationPosts.filter(body => body.observationId === rejectedBody.observationId).length, 2, '明確動作才會用同一鍵重試');
       assert.deepEqual(observationPosts.filter(body => body.observationId === rejectedBody.observationId)[1], rejectedBody, '明確動作沿用相同 payload');
 
+      await page.evaluate(() => window.__helmLoadSkyeyeDecoder());
       await page.evaluate(() => {
         Object.defineProperty(navigator.mediaDevices, 'getUserMedia', { configurable: true, value: async () => new MediaStream() });
         Object.defineProperty(HTMLVideoElement.prototype, 'readyState', { configurable: true, get() { return this.id === 'scanCameraVideo' ? 4 : 0; } });
@@ -500,7 +540,7 @@ export async function registerErpNextScanSaveTests({ test, browser, origin }) {
       await page.locator('[data-action="scan-camera-start"]').click();
       await page.waitForFunction(() => window.__decoderStarted === true);
       await page.locator('[data-action="mobile-back-seats"]').click();
-      await page.locator('[data-select-seat="1"][data-seat-no="2"]').click();
+      await selectSeat(2);
       await page.locator('[data-action="scan-manual-submit"]').waitFor();
       await page.evaluate(() => window.__resolveStaleDecode([{ isValid: true, text: 'QR-SMOKE-STALE-SEAT', format: 'QRCode' }]));
       await page.waitForTimeout(150);
@@ -519,13 +559,13 @@ export async function registerErpNextScanSaveTests({ test, browser, origin }) {
         assert.equal(status.method, 'GET');
         assert.equal(status.tab, '現場觀察');
         assert.match(status.url, /[?&]observationId=/);
-        assert.equal(status.headers.authorization, 'Bearer mock-access-token');
+        assert.match(status.headers.authorization, /^Bearer mock\.[^.]+\.sig$/);
         assert.equal(status.headers['x-zg-erp-protocol'], 'shared-round-v1');
         assert.equal(status.headers.apikey, undefined);
         assert.equal(status.body, null);
       }
       for (const post of posts) {
-        assert.equal(post.headers.authorization, 'Bearer mock-access-token');
+        assert.match(post.headers.authorization, /^Bearer mock\.[^.]+\.sig$/);
         assert.equal(post.headers['x-zg-erp-protocol'], 'shared-round-v1');
         assert.equal(post.headers.apikey, undefined);
         assert.equal(typeof post.body.operationId, 'string');

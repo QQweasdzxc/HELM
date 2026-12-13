@@ -4951,6 +4951,7 @@ await test('stage140 載入提示使用白話文案且主 bundle 與可讀副本
   }
 });
 
+await test('erp-next 版本時間使用同一發布的 Pages 成功時間而非目前時間', async () => { await import('./skyeye-version.mjs'); });
 await registerErpNextScanSaveTests({ test, browser, origin });
 
 await browser.close();
