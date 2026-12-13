@@ -67,7 +67,7 @@
   function loadScript(name) {
     return new Promise(function (ok, fail) {
       var s = document.createElement('script');
-      s.src = BASE + name + VER;
+      s.src = BASE + name + (name === '1-skyeye-county-list.js' ? '?v=9' : VER);
       s.onload = ok;
       s.onerror = function () { fail(new Error(name)); };
       document.head.appendChild(s);
