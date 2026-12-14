@@ -268,6 +268,14 @@
         nav.append(seatButtons);
         if (!maps.length) nav.append(el('p', '此據點沒有已登記的座位圖。'));
       }
+      if(api.registeredReadback&&diagram){
+        const drawn=new Set(verifiedCells().filter(c=>c.target).map(c=>c.target.map.id+':'+c.target.number));
+        const additional=maps.flatMap(map=>map.seats.filter(s=>!drawn.has(map.id+':'+s.number)).map(s=>({map,s}))).filter(x=>core.registeredSeat(model.maps,site,x.map.id,x.s.number));
+        if(additional.length){const list=el('details','','hm-extra-seats'),summary=el('summary','其他已登記座位（'+additional.length+'）');
+         const targets=el('div','','hm-seats');for(const {map,s} of additional)targets.append(button(label(s),()=>api.registeredReadback(map.id,s.number)));
+         list.append(summary,el('p','這些座位已正式登記，但沒有可核對的圖上位置；可看紀錄，不開放從這裡掃描。'),targets);nav.insertBefore(list,nav.querySelector('.hm-sheet-frame'));
+        }
+      }
       content.append(nav, detail(model));
       if (previousScroll) root.requestAnimationFrame(() => content.querySelector('.hm-sheet-scroll')?.scrollTo(...previousScroll));
     }

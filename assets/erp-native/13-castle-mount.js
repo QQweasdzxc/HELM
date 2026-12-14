@@ -21,7 +21,7 @@
     if(!response.ok||!current())throw Object.assign(Error('map read'),{status:response.status});
     const body=await response.json();if(!current())throw Object.assign(Error('session'),{status:401});return body;
    };
-   const api=root.HelmMapSheetView.mount(mapHost,{fixedSite:SITE,fixedSheet:SHEET,current,read,openLabel:mode==='desktop'?(desktopOpen?'查看這個座位的盤點明細':''):'前往這個座位掃描',model:()=>({maps:state.seatMaps,loaded:current(),sites:[SITE]}),siteLabel:label,
+   const api=root.HelmMapSheetView.mount(mapHost,{fixedSite:SITE,fixedSheet:SHEET,current,read,registeredReadback:mode==='desktop'&&root.matchMedia('(min-width: 900px)').matches?(id,num)=>{const target=root.HelmMapSheetCore.registeredSeat(state.seatMaps,SITE,id,num);if(target&&current())onSelect(id,num,'desktop');}:null,openLabel:mode==='desktop'?(desktopOpen?'查看這個座位的盤點明細':''):'前往這個座位掃描',model:()=>({maps:state.seatMaps,loaded:current(),sites:[SITE]}),siteLabel:label,
     async scan(id,num,cell,still){
      if(!cell||cell.sheetId!==SHEET||!current()||!still())throw Error('unregistered');
      const fresh=await read('map-layout',{sheetId:SHEET});
