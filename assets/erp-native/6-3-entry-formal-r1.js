@@ -7,7 +7,7 @@
   var SCRIPTS = ['8-scan-core.js', '5-location-seed.js', '10-seat-core.js', '6-position-input-core.js', '2-skyeye-seal-position.js', '4-field-observation.js', '3-10-skyeye-inventory-flow-r1.js', '13-map-sheet-core.js', '13-map-sheet-view.js', '13-castle-mount.js', '14-skyeye-version.js', '1-skyeye-county-list.js'];
   var VER = '?v=8';
   var OPEN = 'helm-erpnext-open';
-  var mount, activeEntry, built = null, loaded = false, disposeQuery = null;
+  var mount, activeEntry, built = null, loaded = false;
   var sessionLoader, gatePending, gateStamp, gateAllowed = false, gateGeneration=0;
   var featureUrl='https://lenpbbhwxyyfwgvjcozf.supabase.co/rest/v1/rpc/helm_feature_allowed_v1';
   // Public browser key, used only to call the current user's existing feature check.
@@ -38,13 +38,6 @@
       gatePending=request;return request.finally(function(){if(gatePending===request)gatePending=null;});
     }).catch(function(){revoke();return false;});
   }
-  function closeQuery(){ if(disposeQuery){ disposeQuery(); disposeQuery=null; } }
-  function attachQuery(frame){
-    if(!frame.host.isConnected||disposeQuery||!window.HelmInventoryQuery)return;
-    var app=frame.host.__erpApp;
-    if(!app||!app.hasAttribute('data-skyeye-ready'))return;
-    try{ disposeQuery=window.HelmInventoryQuery.attach(app); }catch{}
-  }
   function loadNotice(host, failed) {
     var status=host.querySelector('.skyeye-entry-status');
     status.replaceChildren();
@@ -58,7 +51,6 @@
     if (b) b.click();
   }
   var clean = function () {
-    closeQuery();
     if (mount) { stopCamera(); mount.remove(); }
     document.documentElement.classList.remove(OPEN);
     if (activeEntry) activeEntry.removeAttribute('aria-current');
@@ -67,7 +59,7 @@
   function loadScript(name) {
     return new Promise(function (ok, fail) {
       var s = document.createElement('script');
-      s.src = BASE + name + (name === '1-skyeye-county-list.js' ? '?v=9' : VER);
+      s.src = BASE + name + (['1-skyeye-county-list.js','13-castle-mount.js','13-map-sheet-view.js'].includes(name) ? '?v=11' : VER);
       s.onload = ok;
       s.onerror = function () { fail(new Error(name)); };
       document.head.appendChild(s);
@@ -100,7 +92,7 @@
       frame.host.__erpApp=app;window.__erpR=root;
       var styled=new Promise(function(ok,fail){link.onload=ok;link.onerror=fail;});root.append(link,app);
       var mapStyles=document.createElement('link');mapStyles.rel='stylesheet';mapStyles.href=BASE+'13-map-sheet.css?v=1';root.append(mapStyles);
-      if(window.HelmInventoryQuery){var styleLink=document.createElement('link');styleLink.rel='stylesheet';styleLink.href=BASE+'12-helm-inventory-query.css?v=3';root.append(styleLink); }
+      if(window.HelmInventoryQuery){var styleLink=document.createElement('link');styleLink.rel='stylesheet';styleLink.href=BASE+'12-helm-inventory-query.css?v=4';root.append(styleLink); }
       return styled.then(function(){return SCRIPTS.reduce(function(p,n){return p.then(function(){return loadScript(n);});},Promise.resolve());}).then(function(){
         if(!app.hasAttribute('data-skyeye-ready'))throw Error('init');
         frame.status.remove();app.style.removeProperty('display');loaded=true;
@@ -134,7 +126,7 @@
     mount=frame.host;
     board.parentElement.insertBefore(mount,board.nextSibling);
     document.documentElement.classList.add(OPEN);
-    void build(frame).then(function(){attachQuery(frame);},function(){});
+    void build(frame).catch(function(){});
     return true;
   }
   document.addEventListener('click', function (event) {
@@ -150,7 +142,6 @@
   window.addEventListener('helm-skyeye-denied',revoke);
   window.addEventListener('focus',function(){void checkGate(true);});
   document.addEventListener('visibilitychange',function(){if(!document.hidden)void checkGate(true);});
-  window.addEventListener('helm-inventory-query-access-changed',function(){closeQuery();if(mount&&window.__helmSkyeyeFrame)attachQuery(window.__helmSkyeyeFrame);});
   window.addEventListener('storage', function (event) {
     if(event.key===null||event.key==='trqn_helm_signed_out_v1'||(event.key==='zhuge_ai_os_google_auth_session_v1'&&stamp(authSnapshot())!==gateStamp)){revoke();wipe();if(event.key==='zhuge_ai_os_google_auth_session_v1')void checkGate(true);}
   });
