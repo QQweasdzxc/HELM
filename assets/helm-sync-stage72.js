@@ -146,14 +146,13 @@
       var reload = window.__helmReloadWorkspace;
       if (typeof reload !== 'function') return (stat.lastResult = 'nohook');
       stat.changes++;
-      return quietRefresh(reload, s);
+      return window.HelmRefresh.run('workspace','background',()=>quietRefresh(reload,s),{key:'fingerprint',busy:busy,join:true});
     });
   }
 
-  setInterval(function () { tick('interval'); }, INTERVAL);
+  window.HelmRefresh.every(INTERVAL,()=>tick('interval'));
   setTimeout(function () { tick('init'); }, 4000); /* 啟動先建基線，免得錯過載入後第一個變動 */
-  document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') tick('visible'); });
-  window.addEventListener('focus', function () { tick('focus'); });
+  window.HelmRefresh.onReturn(tick);
   window.__helmSyncStatus = function () { /* 驗證用 */
     return { intervalMin: INTERVAL_MIN, checks: stat.checks, skips: stat.skips, changes: stat.changes, refreshes: stat.refreshes, lastResult: stat.lastResult, lastAt: stat.lastAt };
   };

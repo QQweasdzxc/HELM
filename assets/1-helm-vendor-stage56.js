@@ -189,14 +189,32 @@
 
   async function load(root, force){
     var status = root.querySelector('[data-hv-status]');
+    var generation=(root.__vendorReadGeneration||0)+1;root.__vendorReadGeneration=generation;
+    var current=()=>root.isConnected&&root.__vendorReadGeneration===generation;
     status.textContent = '讀取中…';
     try {
-      rows = await loadRows(status);
+      var next = await window.HelmRefresh.run('vendors',force?'manual':'open',()=>loadRows(status),{current});
+      if(!current()||!next)return;
+      rows = next;
       status.textContent = '已更新 · ' + new Date().toLocaleTimeString('zh-TW', {hour:'2-digit', minute:'2-digit'});
       render(root);
     } catch (e) {
-      status.textContent = e.message || '讀取失敗';
+      if(current())status.textContent = e.message || '讀取失敗';
     }
+  }
+
+  async function quietLoad(root, reason){
+    if (!root.isConnected) return;
+    var generation=(root.__vendorReadGeneration||0)+1;root.__vendorReadGeneration=generation;
+    var current=function(){return root.isConnected&&root.__vendorReadGeneration===generation;};
+    var next;
+    try {
+      next = await window.HelmRefresh.run('vendors', reason, function(){ return loadRows(null); }, {current:current, join:true, maxAgeMs: reason==='background' ? undefined : window.HelmRefresh.cadenceMs});
+    } catch (e) { return; } /* 背景更新失敗保留目前清單，下次再試 */
+    if (!current() || !next) return;
+    rows = next;
+    root.querySelector('[data-hv-status]').textContent = '已更新 · ' + new Date().toLocaleTimeString('zh-TW', {hour:'2-digit', minute:'2-digit'});
+    render(root);
   }
 
   function ensureStyle(){
@@ -356,6 +374,8 @@
 
   var closeVendor = null;
   var vendorRoot = null;
+  var vendorRefreshTimer = 0;
+  var vendorOffReturn = function(){};
   window.__helmVendorOpen = function () {
     ensureStyle();
     closeDrawer();
@@ -384,6 +404,8 @@
       return openInvest.apply(this, arguments);
     }
     var closeAll = closeVendor = function(){
+      clearInterval(vendorRefreshTimer);
+      vendorOffReturn();
       document.removeEventListener('click', closeOnNav, true);
       if (window.__helmInvestOpen === openInvestFromVendor) window.__helmInvestOpen = openInvest;
       unmount();
@@ -405,5 +427,7 @@
       if (row) openForm(root, 'edit', row);
     });
     load(root);
+    vendorRefreshTimer = window.HelmRefresh.every(window.HelmRefresh.cadenceMs, function(){ void quietLoad(root, 'background'); });
+    vendorOffReturn = window.HelmRefresh.onReturn(function(reason){ void quietLoad(root, reason); });
   };
 })();

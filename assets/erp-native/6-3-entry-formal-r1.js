@@ -59,7 +59,7 @@
   function loadScript(name) {
     return new Promise(function (ok, fail) {
       var s = document.createElement('script');
-      s.src = BASE + name + (['1-skyeye-county-list.js','13-castle-mount.js','13-map-sheet-view.js'].includes(name) ? '?v=11' : VER);
+      s.src = BASE + name + (['1-skyeye-county-list.js','13-castle-mount.js','13-map-sheet-view.js'].includes(name) ? '?v=13' : VER);
       s.onload = ok;
       s.onerror = function () { fail(new Error(name)); };
       document.head.appendChild(s);
