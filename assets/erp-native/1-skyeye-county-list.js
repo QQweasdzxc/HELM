@@ -231,7 +231,7 @@
   function sessionCurrent(stamp){return canonical.same(stamp,canonical.snapshot())}
   function applySession(stamp){state.authStamp=stamp;state.authSession=stamp.sess;state.authAccount=stamp.account;state.token=stamp.token;state.sessionName=String(stamp.sess.user?.email||stamp.sess.email||stamp.sess.name||'')}
   async function readBridgeTab(token,tab){const url=BRIDGE_URL+'?action=read&tab='+encodeURIComponent(tab);const response=await fetch(url,{method:'GET',headers:{Authorization:'Bearer '+token,'x-zg-erp-protocol':'shared-round-v1'}});if(!response.ok){const error=Error('唯讀資料讀取失敗（'+tab+' · HTTP '+response.status+'）');error.status=response.status;throw error}const body=await response.json();if(!body||!Array.isArray(body.header)||!Array.isArray(body.rows))throw Error('唯讀資料回應格式不符（'+tab+'）');return[body.header,...body.rows]}
-  async function loadBridgeData(token,generation){const keys=Object.keys(READ_TABS),results=await Promise.allSettled(keys.map(key=>readBridgeTab(token,READ_TABS[key]))),rejected=results.filter(result=>result.status==='rejected'),authError=rejected.find(result=>result.reason&&result.reason.status===401);if(authError)throw authError.reason;if(rejected.length)throw rejected[0].reason;const values=results.map(result=>result.value),raw={};keys.forEach((key,i)=>raw[key]=values[i]);const parsedMaps=parseSeatMaps(raw.seats);if(generation!==state.requestGeneration||state.sessionStale||!state.sessionPresent||!sessionCurrent(state.authStamp))return;state.raw=raw;state.assets=parseAssets(raw.assets);state.sessions=parseSessions(raw.sessions);state.observations=parseObservations(raw.observations);state.records=parseRecords(raw.records);state.movements=parseMovements(raw.movements);state.batches=[];state.sites=parseSites(raw.sites);state.seatMaps=parsedMaps.maps;state.seatBindings=parsedMaps.bindings;state.loaded=true;state.loadError='';state.failureKind='';const names=siteNames();if(!names.includes(state.selectedSite))state.selectedSite=names.find(name=>name==='桃園蘆竹')||names[0]||'';state.selectedAsset='';state.selectedSeat=null;render();showToast('已唯讀載入目前資料')}
+  async function loadBridgeData(token,generation){const wasLoaded=state.loaded;const keys=Object.keys(READ_TABS),results=await window.HelmRefresh.run('skyeye','session-data',()=>Promise.allSettled(keys.map(key=>readBridgeTab(token,READ_TABS[key]))),{current:()=>generation===state.requestGeneration&&!state.sessionStale,skipped:[]}),rejected=results.filter(result=>result.status==='rejected'),authError=rejected.find(result=>result.reason&&result.reason.status===401);if(authError)throw authError.reason;if(rejected.length)throw rejected[0].reason;if(results.length!==keys.length)return;const values=results.map(result=>result.value),raw={};keys.forEach((key,i)=>raw[key]=values[i]);const parsedMaps=parseSeatMaps(raw.seats);if(generation!==state.requestGeneration||state.sessionStale||!state.sessionPresent||!sessionCurrent(state.authStamp))return;state.raw=raw;state.assets=parseAssets(raw.assets);state.sessions=parseSessions(raw.sessions);state.observations=parseObservations(raw.observations);state.records=parseRecords(raw.records);state.movements=parseMovements(raw.movements);state.batches=[];state.sites=parseSites(raw.sites);state.seatMaps=parsedMaps.maps;state.seatBindings=parsedMaps.bindings;state.loaded=true;state.loadError='';state.failureKind='';const names=siteNames();if(!names.includes(state.selectedSite))state.selectedSite=names.find(name=>name==='桃園蘆竹')||names[0]||'';if(!wasLoaded){state.selectedAsset='';state.selectedSeat=null;render();}else if(state.mode==='desktop'&&['today','results'].includes(state.desktopPage)&&!window.__erpR.activeElement?.matches('input,textarea,select,[contenteditable]')){renderSource();renderDesktop();}else renderSource();}
   async function loadExistingSession(){
     const generation=++state.requestGeneration, prior=state.authStamp;
     let active=ERP_CANONICAL_LOGIN_V1?canonical.snapshot():null;
@@ -300,6 +300,22 @@
   const automaticLayout=()=>{if(!manualLayout)setMode(desktopWidth.matches?'desktop':'mobile')};
   desktopWidth.addEventListener('change',automaticLayout);
   automaticLayout();
+  async function backgroundSessionSync(){
+    if(!state.sessionPresent||state.sessionStale||!state.authStamp||!state.loaded)return;
+    const active=canonical.snapshot();
+    if(!active||!canonical.same(state.authStamp,active))return;
+    const generation=state.requestGeneration;
+    try{
+      let current=active;
+      if(current.expiresAt<Date.now()+120000)current=await canonical.refresh(current,()=>generation===state.requestGeneration&&!state.sessionStale);
+      if(!current||generation!==state.requestGeneration||state.sessionStale||!sessionCurrent(current))return;
+      applySession(current);
+      await loadBridgeData(current.token,generation);
+    }catch(e){/* 背景更新失敗保留目前資料，下次輪詢或手動重讀再試 */}
+  }
+  const skyeyeVisible=()=>!!(window.__erpR&&window.__erpR.isConnected&&window.__erpR.getClientRects().length);
+  window.HelmRefresh.every(window.HelmRefresh.cadenceMs,()=>window.HelmRefresh.run('skyeye','background',()=>backgroundSessionSync(),{current:skyeyeVisible,join:true}));
+  window.HelmRefresh.onReturn(reason=>window.HelmRefresh.run('skyeye',reason,()=>backgroundSessionSync(),{current:skyeyeVisible,join:true,maxAgeMs:window.HelmRefresh.cadenceMs}));
   void loadExistingSession();
   window.__erpR.querySelector('.helm-erp-embedded').setAttribute('data-skyeye-ready','');
 })();

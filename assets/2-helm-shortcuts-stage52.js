@@ -95,7 +95,7 @@
   }
 
   window.__helmShortcutsOpen = function () {
-    if (overlay) { overlay.style.display = 'flex'; return; }
+    if (overlay) { overlay.style.display = 'flex'; void window.HelmRefresh.run('shortcuts','open',()=>{var body=overlay.querySelector('[data-helm-shortcut-body]');if(body&&!Array.from(body.querySelectorAll('input')).some(x=>x.value))render(body);}); return; }
     overlay = document.createElement('div');
     overlay.id = 'helm-shortcuts-overlay';
     overlay.style.cssText = 'position:fixed;inset:0;background:rgba(2,8,12,.72);z-index:9999;display:flex;align-items:center;justify-content:center;padding:20px;';
@@ -108,12 +108,27 @@
     head.innerHTML = '<span style="color:#18e0ff;font-size:16px;font-weight:600;letter-spacing:.08em;">⧉　捷徑</span>' +
       '<button type="button" aria-label="關閉" style="background:none;border:none;color:#9fd8e3;font-size:18px;cursor:pointer;">✕</button>';
     head.querySelector('button').addEventListener('click', function () { overlay.style.display = 'none'; });
-    var body = document.createElement('div');
+    var body = document.createElement('div');body.setAttribute('data-helm-shortcut-body','');
     panel.appendChild(head); panel.appendChild(body);
     overlay.appendChild(panel);
     overlay.addEventListener('click', function (e) { if (e.target === overlay) overlay.style.display = 'none'; });
     document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && overlay) overlay.style.display = 'none'; });
     document.body.appendChild(overlay);
-    render(body);
+    void window.HelmRefresh.run('shortcuts','open',()=>render(body),{current:()=>body.isConnected});
+    function quietRender(){
+      if (!overlay || !overlay.isConnected || overlay.style.display === 'none') return false;
+      var b = overlay.querySelector('[data-helm-shortcut-body]');
+      if (!b || Array.from(b.querySelectorAll('input')).some(function(x){ return x.value; })) return false;
+      render(b);
+      return true;
+    }
+    window.HelmRefresh.every(window.HelmRefresh.cadenceMs, function(){
+      if (!overlay || overlay.style.display === 'none' || !overlay.isConnected) return;
+      void window.HelmRefresh.run('shortcuts','background',quietRender,{current:function(){ return overlay && overlay.isConnected && overlay.style.display !== 'none'; }, join:true});
+    });
+    window.HelmRefresh.onReturn(function(reason){
+      if (!overlay || overlay.style.display === 'none' || !overlay.isConnected) return;
+      void window.HelmRefresh.run('shortcuts',reason,quietRender,{current:function(){ return overlay && overlay.isConnected && overlay.style.display !== 'none'; }, join:true, maxAgeMs:window.HelmRefresh.cadenceMs});
+    });
   };
 })();

@@ -18785,32 +18785,46 @@ function ti({ onOpenTask: e }) {
     }
   }, [G]);
   let Je = `helm.worklog.pending.v1:` + G;
-  async function Ye() {
+  async function Ye(bg) {
     let e = ++He.current,
       t = jt(),
-      n = v;
-    (ne(!0), k(``));
+      n = v,
+      quiet = !!bg;
+    if (!quiet) {
+      (ne(!0), k(``));
+    }
     try {
-      let [r, i] = await Promise.all([$r.month(n), Ut(n)]);
+      let r0 = await window.HelmRefresh.run('voyage',bg||'month',()=>Promise.all([$r.month(n),Ut(n)]),{current:()=>e===He.current&&t===jt()&&Ue.current===n,join:true,maxAgeMs:bg==='focus'||bg==='visible'?window.HelmRefresh.cadenceMs:undefined});
+      if (!r0) return;
+      let [r, i] = r0;
       if (e !== He.current || t !== jt() || Ue.current !== n) return;
       (D(r), ee(ei(i, n).endpoints));
     } catch (t) {
-      e === He.current && k(String(t.message || t));
+      quiet || e !== He.current || k(String(t.message || t));
     } finally {
       e === He.current && ne(!1);
     }
   }
-  ((0, f.useEffect)(
-    () => (
-      D(null),
-      ee([]),
-      Ye(),
-      () => {
-        He.current++;
-      }
-    ),
-    [v, G],
-  ),
+  ((0, f.useEffect)(() => {
+    D(null);
+    ee([]);
+    Ye();
+    let timer = window.HelmRefresh
+        ? window.HelmRefresh.every(window.HelmRefresh.cadenceMs, () => {
+            void Ye('background');
+          })
+        : 0,
+      off = window.HelmRefresh
+        ? window.HelmRefresh.onReturn((reason) => {
+            void Ye(reason);
+          })
+        : () => {};
+    return () => {
+      He.current++;
+      if (timer) clearInterval(timer);
+      off();
+    };
+  }, [v, G]),
     (0, f.useEffect)(() => {
       try {
         let e = localStorage.getItem(Je);
@@ -72101,12 +72115,7 @@ var helmRepairBinding = installHelmRepair({
 (() => {
   if (window.__helmPoll) return;
   window.__helmPoll = 1;
-  setInterval(() => {
-    try {
-      if (document.visibilityState !== "visible") return;
-      window.__helmReloadWorkspace?.({ silent: true, background: true });
-    } catch {}
-  }, 45000);
+  window.HelmRefresh.every(window.HelmRefresh.cadenceMs,()=>window.HelmRefresh.run('workspace','background',()=>window.__helmReloadWorkspace?.({silent:true,background:true}),{key:'workspace-poll',join:true,fetchWhileBusy:true}));
 })();
 (function () {
   if (window.__hdUnloadGuard) return;

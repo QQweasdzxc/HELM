@@ -220,7 +220,7 @@
 
   async function load(root){
     var status = root.querySelector('[data-hi-status]');
-    status.textContent = '讀取中…';
+    if (!hiQuiet) status.textContent = '讀取中…';
     try {
       var pos = await q('investment_current_positions_view?select=symbol,name,market,asset_type,quantity,avg_cost,invested_cost,realized_pnl,currency,position_status&order=market,symbol');
       var recv = await q('investment_receivables?select=amount,currency,status');
@@ -278,6 +278,11 @@
 
   async function loadReceivables(root){
     var status = root.querySelector('[data-hi-status]');
+    if (hiQuiet && root.querySelector('#hi-recv') && root.querySelector('[data-hi-tcamt]')) {
+      status.textContent = '已更新 · ' + new Date().toLocaleTimeString('zh-TW', {hour:'2-digit', minute:'2-digit'});
+      await tcLoad(root);
+      return;
+    }
     root.querySelector('[data-hi-main]').innerHTML =
       '<h3 id="hi-recv" style="margin:4px 0 6px;font-size:17px;font-weight:600;letter-spacing:.01em;">應收／應付</h3>'+
       '<div class="hi-note" style="color:#8fb3bd;opacity:1;">檢視頁：款項一律在任務卡片的款項區編輯。</div>'+
@@ -411,7 +416,7 @@
     box.querySelector('[data-f=filter]').addEventListener('input', function(e){ TC.filter = e.target.value; tcPaint(root); var f = box.querySelector('[data-f=filter]'); f.focus(); f.setSelectionRange(f.value.length, f.value.length); });
     box.querySelector('[data-f=only]').addEventListener('change', function(e){ TC.only = e.target.checked; tcPaint(root); });
     box.querySelector('[data-f=unrecv]').addEventListener('change', function(e){ TC.unrecv = e.target.checked; tcPaint(root); });
-    box.querySelector('[data-f=reload]').addEventListener('click', function(){ tcLoad(root); });
+    box.querySelector('[data-f=reload]').addEventListener('click', function(){ void window.HelmRefresh.run('invest','manual',()=>tcLoad(root),{current:()=>root.isConnected}); });
     var msg = box.querySelector('[data-f=msg]');
     function showMessage(text){
       TC.msg = text;
@@ -601,7 +606,7 @@
   async function loadSubs(root){
     if (!isActiveTab(root, 'subs')) return;
     var status = root.querySelector('[data-hi-status]');
-    status.textContent = '讀取中…';
+    if (!hiQuiet) status.textContent = '讀取中…';
     try {
       SZ.subs = await q('investment_subscriptions?select=*&order=next_renewal_on');
       SZ.cards = await q('investment_gift_cards?select=*&order=created_at');
@@ -698,13 +703,13 @@
   async function loadWatch(root){
     if (!isActiveTab(root, 'watch')) return;
     var main = root.querySelector('[data-hi-main]');
-    main.innerHTML = '<p class="hi-status">讀取中…</p>';
+    if (!hiQuiet) main.innerHTML = '<p class="hi-status">讀取中…</p>';
     try {
       wlState.lists = await q('investment_watchlists?select=id,name,sort&order=sort.asc,created_at.asc');
       if (!wlState.active || !wlState.lists.some(function(l){ return l.id === wlState.active; })) wlState.active = wlState.lists.length ? wlState.lists[0].id : null;
       wlState.items = wlState.active ? await q('investment_watchlist_items?select=id,symbol,note,sort&watchlist_id=eq.' + wlState.active + '&order=sort.asc,created_at.asc') : [];
       if (isActiveTab(root, 'watch')) renderWatch(root);
-    } catch (err) { if (isActiveTab(root, 'watch')) main.innerHTML = '<p class="hi-status">' + esc(err.message) + '</p>'; }
+    } catch (err) { if (!hiQuiet && isActiveTab(root, 'watch')) main.innerHTML = '<p class="hi-status">' + esc(err.message) + '</p>'; }
   }
   function renderWatch(root){
     var main = root.querySelector('[data-hi-main]');
@@ -860,19 +865,18 @@
     Array.prototype.forEach.call(root.querySelectorAll('[data-hi-tab]'), function(b){ b.classList.toggle('on', b.getAttribute('data-hi-tab') === tb); });
     root.querySelector('[data-hi-status]').textContent = '讀取中…';
     root.querySelector('[data-hi-main]').innerHTML = '<p class="hi-status">讀取中…</p>';
-    if (tb === 'subs') { loadSubs(root); return; }
-    if (tb === 'watch') { loadWatch(root); return; }
-    if (tb === 'dash') { loadDash(root); return; }
-    if (tb === 'recv') { loadReceivables(root); return; }
-    load(root);
+    var loader={subs:loadSubs,watch:loadWatch,dash:loadDash,recv:loadReceivables}[tb]||load;
+    void window.HelmRefresh.run('invest','tab',()=>loader(root),{current:()=>root.isConnected&&isActiveTab(root,tb)});
   }
 
   /* stage93: 總覽 dashboard with the three colour blocks (purple 投資 / amber 應收款 / green 訂閱服務). */
   async function loadDash(root){
     var status = root.querySelector('[data-hi-status]');
     var main = root.querySelector('[data-hi-main]');
-    status.textContent = '讀取中…';
-    main.innerHTML = '<p class="hi-status">讀取中…</p>';
+    if (!hiQuiet) {
+      status.textContent = '讀取中…';
+      main.innerHTML = '<p class="hi-status">讀取中…</p>';
+    }
     var pos = [], subs = [], err = '', subsError = '';
     try { pos = await q('investment_current_positions_view?select=symbol,name,market,quantity,invested_cost,realized_pnl,currency,position_status'); } catch (e) { err = e.message; }
     try { subs = await q('investment_subscriptions?select=id,active,next_renewal_on'); } catch (e) { subsError = '訂閱服務：' + e.message; }
@@ -907,6 +911,20 @@
 
   var closeInvest = null;
   var investRoot = null;
+  var hiQuiet = false;
+  var investRefreshTimer = 0;
+  var investOffReturn = function(){};
+
+  function quietReload(root, reason){
+    var on = root.isConnected ? root.querySelector('[data-hi-tab].on') : null;
+    var tb = on && on.getAttribute('data-hi-tab');
+    if (!tb) return;
+    var loader = {subs:loadSubs,watch:loadWatch,dash:loadDash,recv:loadReceivables}[tb] || load;
+    void window.HelmRefresh.run('invest', reason, async function(){
+      hiQuiet = true;
+      try { await loader(root); } finally { hiQuiet = false; }
+    }, {current:function(){ return root.isConnected && isActiveTab(root, tb); }, join:true, maxAgeMs: reason==='background' ? undefined : window.HelmRefresh.cadenceMs});
+  }
   window.__helmInvestOpen = function (tab) {
     ensureStyle();
     closeDrawer();
@@ -925,6 +943,8 @@
       if (button && button !== investButton) closeAll();
     };
     var closeAll = closeInvest = function(){
+      clearInterval(investRefreshTimer);
+      investOffReturn();
       document.removeEventListener('click', closeOnNav, true);
       unmount();
       if (investButton) investButton.removeAttribute('data-helm-invest-current');
@@ -942,5 +962,7 @@
       });
     });
     activate(root, tab === 'recv' ? 'recv' : location.hash === '#subs' ? 'subs' : 'dash');
+    investRefreshTimer = window.HelmRefresh.every(window.HelmRefresh.cadenceMs, function(){ quietReload(root, 'background'); });
+    investOffReturn = window.HelmRefresh.onReturn(function(reason){ quietReload(root, reason); });
   };
 })();
