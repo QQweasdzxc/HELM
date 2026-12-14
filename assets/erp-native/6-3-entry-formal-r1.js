@@ -100,7 +100,7 @@
       frame.host.__erpApp=app;window.__erpR=root;
       var styled=new Promise(function(ok,fail){link.onload=ok;link.onerror=fail;});root.append(link,app);
       var mapStyles=document.createElement('link');mapStyles.rel='stylesheet';mapStyles.href=BASE+'13-map-sheet.css?v=1';root.append(mapStyles);
-      if(window.HelmInventoryQuery){var styleLink=document.createElement('link');styleLink.rel='stylesheet';styleLink.href=BASE+'12-helm-inventory-query.css?v=2';root.append(styleLink); }
+      if(window.HelmInventoryQuery){var styleLink=document.createElement('link');styleLink.rel='stylesheet';styleLink.href=BASE+'12-helm-inventory-query.css?v=3';root.append(styleLink); }
       return styled.then(function(){return SCRIPTS.reduce(function(p,n){return p.then(function(){return loadScript(n);});},Promise.resolve());}).then(function(){
         if(!app.hasAttribute('data-skyeye-ready'))throw Error('init');
         frame.status.remove();app.style.removeProperty('display');loaded=true;
