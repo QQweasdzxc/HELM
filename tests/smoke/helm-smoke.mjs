@@ -13,11 +13,12 @@ const repo = fileURLToPath(new URL('../..', import.meta.url));
 const types = { html: 'text/html', css: 'text/css', js: 'text/javascript', mjs: 'text/javascript', svg: 'image/svg+xml', json: 'application/json', png: 'image/png', webmanifest: 'application/json' };
 const server = http.createServer(async (req, res) => {
   let p = decodeURIComponent(new URL(req.url, 'http://x').pathname);
+  if (p.startsWith('/HELM/')) p=p.slice('/HELM'.length);
   if (p === '/' || p.endsWith('/')) p += 'index.html';
   try {
     const data = await readFile(join(repo, p));
     res.writeHead(200, { 'content-type': types[p.split('.').at(-1)] || 'application/octet-stream' });
-    res.end(data);
+    res.end(p.endsWith('.html') ? data.toString('utf8').replace(/^---\r?\nlayout: null\r?\n---\r?\n/, '') : data);
   } catch { res.writeHead(404); res.end(); }
 }).listen(0);
 const origin = `http://localhost:${server.address().port}`;
