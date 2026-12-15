@@ -181,3 +181,9 @@ label[data-hig90-hide]{display:none !important;}
 @media (prefers-reduced-motion:reduce){.hw-page *{animation-duration:.01ms !important;transition-duration:.01ms !important;}
 }
 
+
+/* Edit worklog duration: one-hour controls without restricting typed decimals. */
+.hw-dialog .hw-hours-step{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:end;gap:6px}
+.hw-dialog .hw-hours-step input{box-sizing:border-box;appearance:textfield;-moz-appearance:textfield;min-height:44px}
+.hw-dialog .hw-hours-step input::-webkit-inner-spin-button,.hw-dialog .hw-hours-step input::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+.hw-dialog .hw-hours-step button{min-width:44px;min-height:44px;margin:0 0 14px;padding:0;font-size:18px;line-height:1}
