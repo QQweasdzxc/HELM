@@ -4810,9 +4810,12 @@ await test('金銀島總覽：任務卡應收讀取失敗時大字與合計顯�
   } finally { await page.close(); }
 });
 
-await test('航行日誌：編輯工時每次增減一小時，仍可儲存 0.5', async () => {
+await test('航行日誌：編輯工時每次增減半小時，仍可儲存 0.5', async () => {
   for (const width of [1440, 390]) {
     const entry = stage140WorklogEntry();
+    if (width === 390) Object.assign(entry, {
+      source: 'ai-card', taskflow_issue_ref: { id: 'i1', workspaceId: '01a1247f-520e-78eb-aa58-0a0e458185f6' },
+    });
     const worklog = { entries: [entry], calls: [], writes: [], fences: [], operations: new Map() };
     const { page, errors } = await open(width, {
       date: entry.work_date, worklog, clockTime: "2026-12-10T00:00:00Z", tourDone: true, locale: 'zh-TW', hasTouch: width < 500,
@@ -4820,22 +4823,22 @@ await test('航行日誌：編輯工時每次增減一小時，仍可儲存 0.5'
     const row = page.locator('.hw-entry').filter({ hasText: entry.title });
     const dialog = page.locator('dialog.hw-dialog[open]');
     const hours = dialog.getByRole('spinbutton', { name: '時數', exact: true });
-    const plus = dialog.getByRole('button', { name: '增加 1 小時' });
-    const minus = dialog.getByRole('button', { name: '減少 1 小時' });
+    const plus = dialog.getByRole('button', { name: '增加 0.5 小時' });
+    const minus = dialog.getByRole('button', { name: '減少 0.5 小時' });
     const value = () => hours.inputValue();
     try {
       await goVoyage(page);
-      await row.getByRole('button').click();
+      await row.getByRole('button', { name: new RegExp(entry.title) }).click();
       assert.equal(await value(), '1');
-      assert.equal(await minus.isDisabled(), true);
-      await plus.click(); assert.equal(await value(), '2');
+      assert.equal(await minus.isDisabled(), false);
+      await plus.click(); assert.equal(await value(), '1.5');
       await minus.click(); assert.equal(await value(), '1');
       await hours.fill('0.5');
       assert.equal(await hours.evaluate(el => el.validity.valid), true);
       assert.equal(await minus.isDisabled(), true);
-      await plus.click(); assert.equal(await value(), '1.5');
+      await plus.click(); assert.equal(await value(), '1');
       await minus.click(); assert.equal(await value(), '0.5');
-      await hours.press('ArrowUp'); assert.equal(await value(), '1.5');
+      await hours.press('ArrowUp'); assert.equal(await value(), '1');
       await hours.press('ArrowDown'); assert.equal(await value(), '0.5');
       await hours.fill('24'); assert.equal(await plus.isDisabled(), true);
       await hours.fill('0.5');
@@ -4851,7 +4854,8 @@ await test('航行日誌：編輯工時每次增減一小時，仍可儲存 0.5'
       assert.equal(worklog.writes[0].p_values.hours, 0.5);
       assert.equal(worklog.writes[0].p_values.ended_at, '2026-12-10T01:30:00.000Z');
       assert.equal(worklog.entries.length, 1);
-      await row.getByRole('button').click();
+      if (width === 390) assert.deepEqual(worklog.entries[0].taskflow_issue_ref, entry.taskflow_issue_ref);
+      await row.getByRole('button', { name: new RegExp(entry.title) }).click();
       assert.equal(await value(), '0.5');
       assert.deepEqual(errors, []);
     } finally { await page.close(); }

@@ -182,7 +182,7 @@ label[data-hig90-hide]{display:none !important;}
 }
 
 
-/* Edit worklog duration: one-hour controls without restricting typed decimals. */
+/* Edit worklog duration: half-hour controls without restricting typed decimals. */
 .hw-dialog .hw-hours-step{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:end;gap:6px}
 .hw-dialog .hw-hours-step input{box-sizing:border-box;appearance:textfield;-moz-appearance:textfield;min-height:44px}
 .hw-dialog .hw-hours-step input::-webkit-inner-spin-button,.hw-dialog .hw-hours-step input::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
