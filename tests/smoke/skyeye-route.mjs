@@ -23,7 +23,7 @@ function corsHeaders() {
   };
 }
 
-async function makeContext(browser, origin, { signedIn = true, gate = () => true } = {}) {
+async function makeContext(browser, origin, { signedIn = true, gate = () => true, appAllowed = true } = {}) {
   const context = await browser.newContext({ viewport: { width: 1375, height: 900 }, serviceWorkers: 'block' });
   const bridgeRequests = [];
   if (signedIn) {
@@ -47,7 +47,7 @@ async function makeContext(browser, origin, { signedIn = true, gate = () => true
     if (url.origin !== new URL(BRIDGE).origin) return route.abort();
     const shell = json => route.fulfill({ json, headers: corsHeaders() });
     if (url.pathname.endsWith('/auth/v1/user')) return shell({ id: ACCOUNT, email: ACCOUNT });
-    if (url.pathname.endsWith('/rpc/resolve_app_access')) return shell({ status: 'APPROVED', effective_allowed: true });
+    if (url.pathname.endsWith('/rpc/resolve_app_access')) return shell({ status: appAllowed?'APPROVED':'REJECTED', effective_allowed: appAllowed });
     if (url.pathname.endsWith('/rpc/helm_feature_allowed_v1')) {
       const g = gate();
       if (g instanceof Error) return route.abort('failed');
@@ -72,46 +72,56 @@ export async function registerSkyeyeRouteTests({ test, browser, origin }) {
   await test('鑑庫網址 /ERP 直接開啟自動進鑑庫，重整後停留', async () => {
     const { context } = await makeContext(browser, origin);
     const page = await context.newPage();
+    const requested=[];page.on('request',r=>requested.push(r.url()));
     page.setDefaultTimeout(12000);
     try {
-      await page.goto(origin + '/ERP/');
+      await page.goto(origin + '/HELM/ERP/');
       await page.locator('#helm-erpnext .erp-app[data-skyeye-ready]').waitFor();
       assert.ok(isErpPath(page), '進入鑑庫後網址維持 /ERP');
       await page.waitForFunction(() => document.querySelector('#helm-erpnext')?.shadowRoot?.textContent.includes('已連線'));
+      assert.equal(await page.locator('aside.tf-nav,#root,section.tf-board:not(#helm-erpnext)').count(),0);
+      assert.ok(!requested.some(u=>/4-helm-board-native-start-name|owner_issue_read|ownboard_owner_display_config/.test(u)));
+      if(process.env.HELM_ROUTE_SCREENSHOTS)await page.screenshot({path:process.env.HELM_ROUTE_SCREENSHOTS+'/helm-standalone-desktop.png',fullPage:true});
+      for(const width of [390,320]){await page.setViewportSize({width,height:850});await page.locator('#mobilePreview').waitFor();assert.equal(await page.locator('aside.tf-nav,#root').count(),0);assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));if(process.env.HELM_ROUTE_SCREENSHOTS)await page.screenshot({path:`${process.env.HELM_ROUTE_SCREENSHOTS}/helm-standalone-${width}.png`,fullPage:true});}
+      await page.setViewportSize({width:1280,height:900});
       await page.reload();
       await page.locator('#helm-erpnext .erp-app[data-skyeye-ready]').waitFor();
       assert.ok(isErpPath(page), '整頁重整後仍停留在鑑庫');
     } finally { await context.close(); }
   });
 
-  await test('鑑庫離開後網址回到主頁，點入口再回到 /ERP', async () => {
-    const { context } = await makeContext(browser, origin);
-    const page = await context.newPage();
-    page.setDefaultTimeout(12000);
-    try {
-      await page.goto(origin + '/ERP/');
+  await test('鑑庫網址與 HELM 內入口共用同版模組、正式資料與顯示', async () => {
+    const {context}=await makeContext(browser,origin);
+    async function inspect(path,embedded){
+      const page=await context.newPage(); const local=[]; const bridge=[]; const gates=[]; const writes=[];
+      page.on('request',r=>{const u=new URL(r.url());if((u.pathname.includes('/erp-native/')&&!u.pathname.endsWith('/15-skyeye-standalone.css'))||u.pathname.endsWith('/helm-refresh-controller.js'))local.push(u.pathname+u.search);
+        if(u.pathname.endsWith('/rpc/resolve_app_access')||u.pathname.endsWith('/rpc/helm_feature_allowed_v1'))gates.push(u.pathname.split('/').pop());
+        if(u.pathname.includes('/zg-ledger-bridge')&&r.method()==='GET')bridge.push(u.search);
+        if(u.pathname.includes('/zg-ledger-bridge')&&r.method()==='POST')writes.push(u.search);});
+      await page.goto(origin+path);if(embedded)await page.locator('.helm-erpnext-entry').click();
       await page.locator('#helm-erpnext .erp-app[data-skyeye-ready]').waitFor();
-      await page.locator('aside.tf-nav button', { hasText: '全部任務' }).first().click();
-      await page.locator('#helm-erpnext').waitFor({ state: 'detached' });
-      assert.ok(!isErpPath(page), '離開鑑庫後網址不再是 /ERP');
-      await page.locator('.helm-erpnext-entry').click();
-      await page.locator('#helm-erpnext .erp-app[data-skyeye-ready]').waitFor();
-      assert.ok(isErpPath(page), '從入口回到鑑庫後網址回到 /ERP');
-    } finally { await context.close(); }
+      await page.waitForFunction(()=>document.querySelector('#helm-erpnext')?.shadowRoot?.getElementById('desktopLive')?.textContent.includes('TRQN 已連線'));
+      const scope=await page.locator('#desktopSubtitle').innerText();
+      assert.match(scope,/航空城堡.*進行中/);
+      await page.locator('#desktopPreview [data-dnav="results"]').first().click();
+      const result=await page.locator('#desktopScreen').innerText(); assert.match(result,/EQ-ROUTE-01/);
+      assert.equal(await page.locator('aside.tf-nav').count(),embedded?1:0);
+      await page.close();return {scope,result,local:[...new Set(local)].sort(),bridge:[...new Set(bridge)].sort(),gates:[...new Set(gates)].sort(),writes};
+    }
+    try {const direct=await inspect('/HELM/ERP/',false),embedded=await inspect('/HELM/',true);assert.deepEqual(direct,embedded);assert.equal(direct.writes.length,0);assert.equal(direct.bridge.filter(q=>q.includes('action=read')).length,7);assert.deepEqual(direct.gates,['helm_feature_allowed_v1','resolve_app_access']);}
+    finally {await context.close();}
   });
 
-  await test('鑑庫網址無權限時不顯示資料且離開 /ERP', async () => {
-    const { context, bridgeRequests } = await makeContext(browser, origin, { gate: () => false });
-    const page = await context.newPage();
-    page.setDefaultTimeout(12000);
-    try {
-      await page.goto(origin + '/ERP/');
-      await page.locator('aside.tf-nav').waitFor();
-      await page.waitForTimeout(2500);
-      assert.equal(await page.locator('#helm-erpnext').count(), 0, '無權限不開鑑庫畫面');
-      assert.ok(!isErpPath(page), '無權限時網址不留 /ERP');
-      assert.deepEqual(bridgeRequests, [], '無權限時不讀取鑑庫資料');
-    } finally { await context.close(); }
+  await test('鑑庫網址無權限時留在獨立頁、不讀資料', async () => {
+    const {context,bridgeRequests}=await makeContext(browser,origin,{gate:()=>false});
+    try {const page=await context.newPage();await page.goto(origin+'/HELM/ERP/');await page.getByText('目前帳號沒有天眼鑑庫權限。',{exact:true}).waitFor();assert.ok(isErpPath(page));assert.equal(await page.locator('aside.tf-nav,#helm-erpnext,#root').count(),0);assert.deepEqual(bridgeRequests,[]);}
+    finally {await context.close();}
+  });
+
+  await test('鑑庫網址未獲 HELM 核准時不讀取鑑庫', async () => {
+    const {context,bridgeRequests}=await makeContext(browser,origin,{appAllowed:false});
+    try {const page=await context.newPage();await page.goto(origin+'/HELM/ERP/');await page.getByText('目前帳號沒有 HELM 使用權限。',{exact:true}).waitFor();assert.ok(isErpPath(page));assert.deepEqual(bridgeRequests,[]);}
+    finally {await context.close();}
   });
 
   await test('鑑庫網址暫時查不到權限時顯示重新確認，恢復後進入', async () => {
@@ -120,7 +130,7 @@ export async function registerSkyeyeRouteTests({ test, browser, origin }) {
     const page = await context.newPage();
     page.setDefaultTimeout(12000);
     try {
-      await page.goto(origin + '/ERP/');
+      await page.goto(origin + '/HELM/ERP/');
       await page.getByText('重新確認權限', { exact: true }).waitFor();
       assert.deepEqual(bridgeRequests, [], '確認權限前不讀取鑑庫資料');
       assert.ok(isErpPath(page), '等待確認時網址維持 /ERP');
@@ -136,7 +146,7 @@ export async function registerSkyeyeRouteTests({ test, browser, origin }) {
     const page = await context.newPage();
     page.setDefaultTimeout(12000);
     try {
-      await page.goto(origin + '/ERP/');
+      await page.goto(origin + '/HELM/ERP/');
       await page.getByText('使用 Google 登入', { exact: true }).waitFor();
       await page.waitForTimeout(1500);
       assert.equal(await page.locator('#helm-erpnext').count(), 0, '未登入不開鑑庫畫面');

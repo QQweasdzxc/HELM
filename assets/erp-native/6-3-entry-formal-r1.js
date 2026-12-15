@@ -39,7 +39,7 @@
   function revoke(){writeParam(false);gateGeneration++;gatePending=null;gateAllowed=false;removeEntry();clean();}
   function checkGate(force){
     if(!document.querySelector('section.tf-board:not(#helm-erpnext)')){if(!hasParam())revoke();return Promise.resolve(false);}
-    if(!sessionLoader)sessionLoader=loadScript('11-session.js');
+    if(!sessionLoader)sessionLoader=window.ErpCanonicalSession?Promise.resolve():loadScript('11-session.js');
     return sessionLoader.then(async function(){
       var active=authSnapshot(), key=stamp(active);
       if(!key){if(!hasParam())revoke();return false;}
@@ -82,7 +82,7 @@
   function loadScript(name) {
     return new Promise(function (ok, fail) {
       var s = document.createElement('script');
-      s.src = BASE + name + (['1-skyeye-county-list.js','13-castle-mount.js','13-map-sheet-view.js'].includes(name) ? '?v=13' : VER);
+      s.src = BASE + name + (name==='11-session.js' ? '?v=5' : ['1-skyeye-county-list.js','13-castle-mount.js','13-map-sheet-view.js'].includes(name) ? '?v=13' : VER);
       s.onload = ok;
       s.onerror = function () { fail(new Error(name)); };
       document.head.appendChild(s);
@@ -172,6 +172,56 @@
     writeParam(true);
     void build(frame).catch(function(){});
     return true;
+  }
+  const standalone = document.getElementById('skyeye-standalone');
+  if (standalone) {
+    let checking=false, frame=null, owner='', generation=0;
+    const session=window.ErpCanonicalSession.create({storage:localStorage,locks:navigator.locks,renew:async token=>{
+      const response=await fetch(new URL('/auth/v1/token?grant_type=refresh_token',featureUrl),{method:'POST',headers:{apikey:apiKey,'Content-Type':'application/json'},body:JSON.stringify({refresh_token:token}),credentials:'omit',cache:'no-store',signal:AbortSignal.timeout(6500)});
+      return response.ok?response.json():null;
+    }});
+    function status(text, login=false){
+      if(frame?.host.isConnected)stopCamera();
+      const box=document.createElement('section');box.className='skyeye-standalone-status';
+      const heading=document.createElement('h1');heading.textContent='天眼鑑庫';
+      const copy=document.createElement('p');copy.textContent=text;copy.setAttribute('role','status');box.append(heading,copy);
+      if(login){const link=document.createElement('a');link.href='./';link.target='_blank';link.rel='noopener';link.textContent='使用 Google 登入';box.append(link);}
+      const retry=document.createElement('button');retry.type='button';retry.textContent='重新確認權限';retry.onclick=()=>void enter();box.append(retry);
+      standalone.replaceChildren(box);
+    }
+    async function gate(name,args,token){
+      const r=await fetch(new URL('/rest/v1/rpc/'+name,featureUrl),{method:'POST',headers:{apikey:apiKey,Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify(args),cache:'no-store',credentials:'omit',signal:AbortSignal.timeout(6500)});
+      if(r.status===401)return 'login';if(r.status===403)return false;if(!r.ok)throw Error('gate');return r.json();
+    }
+    async function enter(){
+      if(checking)return;checking=true;const run=++generation;
+      if(!frame?.host.isConnected)status('正在確認鑑庫權限…');
+      try{
+        let active=session.snapshot();
+        if(active&&active.expiresAt<Date.now()+120000)active=await session.refresh(active,()=>run===generation);
+        if(run!==generation)return;
+        const key=stamp(active),current=()=>run===generation&&stamp(session.snapshot())===key;
+        if(!key){status('請先完成 Google 登入，再回到本頁。',true);return;}
+        const app=await gate('resolve_app_access',{},active.token);if(!current())return;
+        if(app==='login'){status('登入已失效，請重新登入。',true);return;}
+        if(app===false||app?.effective_allowed===false){status('目前帳號沒有 HELM 使用權限。');return;}
+        if(app?.effective_allowed!==true)throw Error('approval');
+        const feature=await gate('helm_feature_allowed_v1',{p_feature:'skyeye'},active.token);if(!current())return;
+        if(feature==='login'){status('登入已失效，請重新登入。',true);return;}
+        if(feature===false){status('目前帳號沒有天眼鑑庫權限。');return;}
+        if(feature!==true)throw Error('feature');
+        if(frame&&owner===key&&frame.host.isConnected)return;
+        if(frame){location.reload();return;}
+        owner=key;frame=createHost();standalone.replaceChildren(frame.host);await build(frame);
+      }catch{if(run===generation)status('暫時無法確認權限或載入鑑庫，請重試。');}
+      finally{checking=false;}
+    }
+    function changed(){++generation;status('登入狀態已變更，正在重新確認。');location.reload();}
+    window.addEventListener('storage',e=>{if(e.key===null||e.key===window.ErpCanonicalSession.epochKey||(e.key===window.ErpCanonicalSession.key&&stamp(session.snapshot())!==owner))changed();});
+    window.addEventListener('helm-skyeye-denied',()=>{++generation;status('目前帳號無法讀取天眼鑑庫。');});
+    window.addEventListener('focus',()=>void enter());
+    document.addEventListener('visibilitychange',()=>{if(!document.hidden)void enter();});
+    void enter();return;
   }
   document.addEventListener('click', function (event) {
     if ((mount||retryHost) && event.target.closest && event.target.closest('aside.tf-nav button, aside.tf-nav a, aside.tf-nav summary') && !event.target.closest('.helm-erpnext-entry, .helm-nav-handle')) { writeParam(false); clean(); }
