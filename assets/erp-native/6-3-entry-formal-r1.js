@@ -7,7 +7,28 @@
   var SCRIPTS = ['8-scan-core.js', '5-location-seed.js', '10-seat-core.js', '6-position-input-core.js', '2-skyeye-seal-position.js', '4-field-observation.js', '3-10-skyeye-inventory-flow-r1.js', '13-map-sheet-core.js', '13-map-sheet-view.js', '13-castle-mount.js', '14-skyeye-version.js', '1-skyeye-county-list.js'];
   var VER = '?v=8';
   var OPEN = 'helm-erpnext-open';
-  var mount, activeEntry, built = null, loaded = false;
+  var mount, retryHost, activeEntry, built = null, loaded = false;
+  /* 天眼鑑庫專用網址：/HELM/ERP（本人 2026-12-14 指定）。ERP/index.html 是主頁複本，只由這個路徑載入。 */
+  function hasParam(){
+    try {
+      return location.pathname.replace(/\/+$/, '').endsWith('/ERP');
+    } catch (e) { return false; }
+  }
+  function writeParam(on){
+    try {
+      var u = new URL(location.href);
+      var path = u.pathname.replace(/\/+$/, '');
+      var isErp = path.endsWith('/ERP');
+      if (on === isErp) return;
+      u.pathname = on ? path + '/ERP' : path.replace(/\/ERP$/, '');
+      history.replaceState(history.state, '', u);
+    } catch (e) {}
+  }
+  function maybeAutoOpen(){
+    if (!hasParam() || mount) return;
+    var entry = document.querySelector('.helm-erpnext-entry');
+    if (entry) open(entry);
+  }
   var sessionLoader, gatePending, gateStamp, gateAllowed = false, gateGeneration=0;
   var featureUrl='https://lenpbbhwxyyfwgvjcozf.supabase.co/rest/v1/rpc/helm_feature_allowed_v1';
   // Public browser key, used only to call the current user's existing feature check.
@@ -15,25 +36,26 @@
   function authSnapshot(){return window.ErpCanonicalSession?.create({storage:localStorage})?.snapshot()||null;}
   function stamp(x){return x&&x.expiresAt>Date.now()?JSON.stringify([x.id,x.sessionId,x.epoch]):'';}
   function removeEntry(){var node=document.querySelector('.helm-erpnext-entry');if(node)node.remove();}
-  function revoke(){gateGeneration++;gatePending=null;gateAllowed=false;removeEntry();if(mount)clean();}
+  function revoke(){writeParam(false);gateGeneration++;gatePending=null;gateAllowed=false;removeEntry();clean();}
   function checkGate(force){
-    if(!document.querySelector('section.tf-board:not(#helm-erpnext)')){revoke();return Promise.resolve(false);}
+    if(!document.querySelector('section.tf-board:not(#helm-erpnext)')){if(!hasParam())revoke();return Promise.resolve(false);}
     if(!sessionLoader)sessionLoader=loadScript('11-session.js');
     return sessionLoader.then(async function(){
       var active=authSnapshot(), key=stamp(active);
-      if(!key){revoke();return false;}
-      if(gateStamp!==key){revoke();gateStamp=key;}
+      if(!key){if(!hasParam())revoke();return false;}
+      if(gateStamp!==key){if(gateStamp)revoke();gateStamp=key;}
       if(gatePending)return gatePending;
       if(!force&&gateAllowed)return true;
       var generation=gateGeneration;
       var request=(async function(){
         try{
           var res=await fetch(featureUrl,{method:'POST',headers:{apikey:apiKey,Authorization:'Bearer '+active.token,'Content-Type':'application/json'},body:JSON.stringify({p_feature:'skyeye'}),cache:'no-store',credentials:'omit',signal:AbortSignal.timeout(6500)});
-          var enabled=res.ok&&await res.json()===true;
+          var enabled=null;try{enabled=await res.json();}catch(e){}
           if(generation!==gateGeneration||gateStamp!==key||stamp(authSnapshot())!==key)return false;
-          if(!enabled){revoke();return false;}
-          gateAllowed=true;ensure();return true;
-        }catch(e){if(generation===gateGeneration&&gateStamp===key)revoke();return false;}
+          if(res.status===401||res.status===403||enabled===false){revoke();return false;}
+          if(enabled!==true){if(hasParam()||mount||retryHost)showRetry();else revoke();return false;}
+          gateAllowed=true;ensure();maybeAutoOpen();return true;
+        }catch(e){if(generation!==gateGeneration||gateStamp!==key)return false;if(hasParam()||mount||retryHost)showRetry();else revoke();return false;}
       })();
       gatePending=request;return request.finally(function(){if(gatePending===request)gatePending=null;});
     }).catch(function(){revoke();return false;});
@@ -52,6 +74,7 @@
   }
   var clean = function () {
     if (mount) { stopCamera(); mount.remove(); }
+    if (retryHost) { retryHost.remove(); retryHost = null; }
     document.documentElement.classList.remove(OPEN);
     if (activeEntry) activeEntry.removeAttribute('aria-current');
     mount = activeEntry = null;
@@ -104,16 +127,36 @@
     Promise.race([built,new Promise(function(_,fail){timer=setTimeout(function(){fail(Error('timeout'));},12000);})]).then(function(){clearTimeout(timer);},function(){clearTimeout(timer);loadNotice(frame.host,true);});
     return built;
   }
-  function open(entry) {
-    if (!gateAllowed||stamp(authSnapshot())!==gateStamp||!document.querySelector('section.tf-board')) return false;
-    if (mount && mount.isConnected) return true;
-    clean();
+  function showRetry(){
+    gateAllowed=false;
+    var board=document.querySelector('section.tf-board:not(#helm-erpnext)');
+    if(!board)return;
+    if(mount){stopCamera();mount.remove();mount=null;}
+    if(retryHost&&retryHost.isConnected)return;
+    installLayout();
+    var frame=createHost();retryHost=frame.host;
+    frame.status.replaceChildren();
+    var title=document.createElement('h2');title.textContent='天眼鑑庫';
+    var copy=document.createElement('p');copy.textContent='暫時無法確認鑑庫權限。確認前不會顯示資料或開放操作。';
+    var retry=document.createElement('button');retry.type='button';retry.textContent='重新確認權限';
+    retry.onclick=function(){retry.disabled=true;void checkGate(true).finally(function(){retry.disabled=false;});};
+    frame.status.append(title,copy,retry);
+    board.parentElement.insertBefore(retryHost,board.nextSibling);
+    document.documentElement.classList.add(OPEN);
+  }
+  function installLayout(){
     if (!document.getElementById('helm-erpnext-layout')) {
       var style = document.createElement('style');
       style.id = 'helm-erpnext-layout';
       style.textContent = 'html.helm-erpnext-open section.tf-board:not(#helm-erpnext){display:none !important}html.helm-erpnext-open #helm-erpnext{display:flex;flex:1 1 auto;min-width:0;min-height:0;overflow:auto}#helm-erpnext{display:none}html.helm-erpnext-open .tf-nav button[aria-current="page"]{background:transparent;color:inherit;font-weight:inherit}html.helm-erpnext-open .tf-nav .helm-erpnext-entry[aria-current="page"]{background:var(--accent-soft,rgba(40,118,240,.12));font-weight:600}@media(max-width:760px){html.helm-erpnext-open #helm-theme-fab{position:relative!important}html.helm-erpnext-open #helm-theme-fab::after{content:"";position:absolute;inset:-9px 0}}';
       document.head.appendChild(style);
     }
+  }
+  function open(entry) {
+    if (!gateAllowed||stamp(authSnapshot())!==gateStamp||!document.querySelector('section.tf-board')) return false;
+    if (mount && mount.isConnected) return true;
+    clean();
+    installLayout();
     var backdrop = document.querySelector('button.helm-backdrop');
     if (backdrop && backdrop.getBoundingClientRect().width > 0) backdrop.click();
     activeEntry = entry;
@@ -126,12 +169,17 @@
     mount=frame.host;
     board.parentElement.insertBefore(mount,board.nextSibling);
     document.documentElement.classList.add(OPEN);
+    writeParam(true);
     void build(frame).catch(function(){});
     return true;
   }
   document.addEventListener('click', function (event) {
-    if (mount && event.target.closest && event.target.closest('aside.tf-nav button, aside.tf-nav a, aside.tf-nav summary') && !event.target.closest('.helm-erpnext-entry, .helm-nav-handle')) clean();
+    if ((mount||retryHost) && event.target.closest && event.target.closest('aside.tf-nav button, aside.tf-nav a, aside.tf-nav summary') && !event.target.closest('.helm-erpnext-entry, .helm-nav-handle')) { writeParam(false); clean(); }
   }, true);
+  window.addEventListener('popstate', function () {
+    if (hasParam()) { if (!mount && !retryHost) void checkGate(true).then(function(ok){ if (ok) maybeAutoOpen(); }); }
+    else if (mount || retryHost) clean();
+  });
   var THEME_RETURN = 'helm.skyeye.return-after-theme';
   document.addEventListener('click', function (event) {
     if (!mount || !event.target.closest || !event.target.closest('.helm-theme-panel button[role="menuitemradio"]')) return;
