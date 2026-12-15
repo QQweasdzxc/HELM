@@ -278,9 +278,9 @@
 
 /* Castle read-only round result; shared by the mobile and desktop views. */
 .castle-results label{display:flex;align-items:center;flex-wrap:wrap;gap:8px;font-weight:600;margin-bottom:12px}
-.castle-results select{max-width:100%;min-width:0;min-height:44px;padding:6px 12px;border:1px solid var(--line,#dce3e8);border-radius:8px;background:var(--card,#fff);color:inherit;font:inherit}
+.castle-results select{max-width:100%;min-width:0;min-height:44px;padding:6px 12px;border:1px solid var(--line,#dce3e8);border-radius:8px;background:#fff;color:#202124;color-scheme:light;font:inherit}
 .castle-results .pill-filter{min-height:44px}.castle-results h3{margin:12px 0 4px}
 .castle-results .data-table{min-width:0}
 .castle-results .data-table th,.castle-results .data-table td{padding:10px 8px}
 
-@media(prefers-color-scheme:dark){.castle-results select{background:var(--card,#212124)}}
+@media(prefers-color-scheme:dark){.castle-results select{background:#212124;color:#f3f4f6;color-scheme:dark}}
