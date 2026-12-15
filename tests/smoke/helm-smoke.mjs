@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 
 const { chromium } = await import(process.env.PLAYWRIGHT_MODULE || 'playwright-core');
 import { registerErpNextScanSaveTests } from './erp-next-scan-save.mjs';
+import { registerSkyeyeRouteTests } from './skyeye-route.mjs';
 const repo = fileURLToPath(new URL('../..', import.meta.url));
 const types = { html: 'text/html', css: 'text/css', js: 'text/javascript', mjs: 'text/javascript', svg: 'image/svg+xml', json: 'application/json', png: 'image/png', webmanifest: 'application/json' };
 const server = http.createServer(async (req, res) => {
@@ -4953,6 +4954,17 @@ await test('stage140 載入提示使用白話文案且主 bundle 與可讀副本
 
 await test('erp-next 版本時間使用同一發布的 Pages 成功時間而非目前時間', async () => { await import('./skyeye-version.mjs'); });
 await registerErpNextScanSaveTests({ test, browser, origin });
+await registerSkyeyeRouteTests({ test, browser, origin });
+
+await test('ERP/index.html 與主頁同步，僅 base、base-uri 與標題三處差異', async () => {
+  const source = await readFile(join(repo, 'index.html'), 'utf8');
+  const expected = source
+    .replace('  <head>\n', '  <head>\n    <base href="../" />\n')
+    .replace("base-uri 'none'", "base-uri 'self'")
+    .replace('<title>TRQN HELM｜舵台</title>', '<title>TRQN HELM｜天眼鑑庫</title>');
+  const actual = await readFile(join(repo, 'ERP/index.html'), 'utf8');
+  assert.equal(actual, expected, 'ERP/index.html 需由 index.html 依三條規則重新產生');
+});
 
 await browser.close();
 server.close();
