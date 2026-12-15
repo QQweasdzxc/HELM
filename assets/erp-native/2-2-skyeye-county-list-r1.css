@@ -284,3 +284,47 @@
 .castle-results .data-table th,.castle-results .data-table td{padding:10px 8px}
 
 @media(prefers-color-scheme:dark){.castle-results select{background:#212124;color:#f3f4f6;color-scheme:dark}}
+
+/* Pair control backgrounds with their text in both the host theme and standalone mode. */
+:host{color-scheme:inherit}
+.erp-app.helm-erp-embedded{
+  --sky-control:light-dark(#edf2f7,#252b32);
+  --sky-control-hover:light-dark(#e0e8f1,#323c47);
+  --sky-control-ink:light-dark(#233143,#ecf2f9);
+  --sky-control-line:light-dark(#8798aa,#718197);
+  --sky-active:light-dark(#dceaff,#263c56);
+  --sky-active-ink:light-dark(#17497e,#c2ddff);
+  --sky-accent:light-dark(#175dab,#a5cbff);
+  --sky-map-mat:light-dark(#e2e8ef,#2c333d);
+}
+.helm-erp-embedded :is(button.secondary-button,button.soft-button,button.big-action,button.location-choice,button.pill-filter,.map-stages span,.map-stages button,.erp-geo-site,.castle-results select),
+.helm-erp-embedded .mobile-content :is(button.secondary-button,button.soft-button,button.big-action,button.location-choice,button.pill-filter,input){
+  color:var(--sky-control-ink);background:var(--sky-control);border:1px solid var(--sky-control-line);
+}
+.helm-erp-embedded :is(button.secondary-button,button.soft-button,button.big-action,button.location-choice,button.pill-filter,.erp-geo-site):hover:not(:disabled){background:var(--sky-control-hover)}
+.helm-erp-embedded :is(.map-stages .active,button.pill-filter.active,.sidebar nav button.active),
+.helm-erp-embedded .mobile-content button.pill-filter.active{
+  color:var(--sky-active-ink);background:var(--sky-active);border-color:var(--sky-control-line);
+}
+.helm-erp-embedded :is(.text-button,.source-login-link){color:var(--sky-accent)}
+.helm-erp-embedded .mobile-content button.text-button{background:transparent;border:1px solid transparent;border-radius:8px;padding-inline:8px;color:var(--sky-accent)}
+.helm-erp-embedded .mobile-content button.text-button:hover{background:var(--sky-control-hover)}
+.helm-erp-embedded :is(.primary-button,.mobile-content button.primary-button){color:#fff;background:#205a9b;border-color:#205a9b}
+.helm-erp-embedded :is(.primary-button,.mobile-content button.primary-button):hover:not(:disabled){background:#194a82}
+.helm-erp-embedded .castle-results select{color-scheme:inherit}
+.helm-erp-embedded .map-stages{gap:7px;margin-bottom:18px}
+.helm-erp-embedded .map-stages :is(span,button){padding:5px 9px;font-size:12px;line-height:1.4}
+.helm-erp-embedded :is(.map-stages button,[data-action="map-back"]){min-height:44px}
+@media(max-width:760px){
+  .erp-app.helm-erp-embedded{background:var(--bg,Canvas);color:var(--text-primary,CanvasText);--ink:var(--text-primary,CanvasText);--muted:var(--text-primary,CanvasText);--erp-card:var(--surface,light-dark(#fff,#20262d))}
+  .helm-erp-embedded .mobile-tabs{background:var(--surface,light-dark(#fff,#20262d))}
+}
+
+.helm-erp-embedded :is(.location-choice.selected,.sidebar nav button.active):hover{background:var(--sky-active)}
+.helm-erp-embedded .location-choice.selected{color:var(--sky-active-ink);background:var(--sky-active);border-color:var(--sky-control-line)}
+.helm-erp-embedded :is(.search-bar .search-input,.search-bar input,.form-grid input,.form-grid select){
+  background:var(--sky-control);color:var(--sky-control-ink);border-color:var(--sky-control-line);
+}
+.helm-erp-embedded .status-tag.good{color:light-dark(#136147,#a5e9cd);background:light-dark(#e4f5ed,#1d3b33)}
+.helm-erp-embedded .status-tag.wait{color:light-dark(#784904,#ffd796);background:light-dark(#fff3dd,#45341d)}
+.helm-erp-embedded .status-tag.muted{color:var(--sky-control-ink);background:var(--sky-control)}

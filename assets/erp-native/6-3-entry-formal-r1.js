@@ -110,11 +110,11 @@
     built = fetch(BASE + '6-skyeye-inventory.html' + VER).then(function (r) { if(!r.ok)throw Error('template');return r.text(); }).then(function (markup) {
       var root=frame.host.attachShadow({mode:'open'});
       var statusSlot=document.createElement('slot');root.appendChild(statusSlot);
-      var link=document.createElement('link');link.rel='stylesheet';link.href=BASE+'2-2-skyeye-county-list-r1.css?v=10';
+      var link=document.createElement('link');link.rel='stylesheet';link.href=BASE+'2-2-skyeye-county-list-r1.css?v=11';
       var app=document.createElement('div');app.className='erp-app helm-erp-embedded';app.style.display='none';app.innerHTML=markup;
       frame.host.__erpApp=app;window.__erpR=root;
       var styled=new Promise(function(ok,fail){link.onload=ok;link.onerror=fail;});root.append(link,app);
-      var mapStyles=document.createElement('link');mapStyles.rel='stylesheet';mapStyles.href=BASE+'13-map-sheet.css?v=1';root.append(mapStyles);
+      var mapStyles=document.createElement('link');mapStyles.rel='stylesheet';mapStyles.href=BASE+'13-map-sheet.css?v=2';root.append(mapStyles);
       if(window.HelmInventoryQuery){var styleLink=document.createElement('link');styleLink.rel='stylesheet';styleLink.href=BASE+'12-helm-inventory-query.css?v=4';root.append(styleLink); }
       return styled.then(function(){return SCRIPTS.reduce(function(p,n){return p.then(function(){return loadScript(n);});},Promise.resolve());}).then(function(){
         if(!app.hasAttribute('data-skyeye-ready'))throw Error('init');
