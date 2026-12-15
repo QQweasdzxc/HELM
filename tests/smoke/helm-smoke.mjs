@@ -4810,6 +4810,54 @@ await test('金銀島總覽：任務卡應收讀取失敗時大字與合計顯�
   } finally { await page.close(); }
 });
 
+await test('航行日誌：編輯工時每次增減一小時，仍可儲存 0.5', async () => {
+  for (const width of [1440, 390]) {
+    const entry = stage140WorklogEntry();
+    const worklog = { entries: [entry], calls: [], writes: [], fences: [], operations: new Map() };
+    const { page, errors } = await open(width, {
+      date: entry.work_date, worklog, clockTime: "2026-12-10T00:00:00Z", tourDone: true, locale: 'zh-TW', hasTouch: width < 500,
+    });
+    const row = page.locator('.hw-entry').filter({ hasText: entry.title });
+    const dialog = page.locator('dialog.hw-dialog[open]');
+    const hours = dialog.getByRole('spinbutton', { name: '時數', exact: true });
+    const plus = dialog.getByRole('button', { name: '增加 1 小時' });
+    const minus = dialog.getByRole('button', { name: '減少 1 小時' });
+    const value = () => hours.inputValue();
+    try {
+      await goVoyage(page);
+      await row.getByRole('button').click();
+      assert.equal(await value(), '1');
+      assert.equal(await minus.isDisabled(), true);
+      await plus.click(); assert.equal(await value(), '2');
+      await minus.click(); assert.equal(await value(), '1');
+      await hours.fill('0.5');
+      assert.equal(await hours.evaluate(el => el.validity.valid), true);
+      assert.equal(await minus.isDisabled(), true);
+      await plus.click(); assert.equal(await value(), '1.5');
+      await minus.click(); assert.equal(await value(), '0.5');
+      await hours.press('ArrowUp'); assert.equal(await value(), '1.5');
+      await hours.press('ArrowDown'); assert.equal(await value(), '0.5');
+      await hours.fill('24'); assert.equal(await plus.isDisabled(), true);
+      await hours.fill('0.5');
+      if (process.env.HELM_HOURS_SCREENSHOTS) {
+        await dialog.screenshot({ path: `${process.env.HELM_HOURS_SCREENSHOTS}-${width}.png` });
+      }
+      assert.equal(worklog.writes.length, 0, 'adjusting the field does not save');
+      await dialog.getByRole('button', { name: '儲存工時', exact: true }).click();
+      await dialog.waitFor({ state: 'hidden' });
+      assert.equal(worklog.writes.length, 1);
+      assert.equal(worklog.writes[0].p_kind, 'entry_update');
+      assert.equal(worklog.writes[0].p_entity, entry.id);
+      assert.equal(worklog.writes[0].p_values.hours, 0.5);
+      assert.equal(worklog.writes[0].p_values.ended_at, '2026-12-10T01:30:00.000Z');
+      assert.equal(worklog.entries.length, 1);
+      await row.getByRole('button').click();
+      assert.equal(await value(), '0.5');
+      assert.deepEqual(errors, []);
+    } finally { await page.close(); }
+  }
+});
+
 await test('stage140 編輯工時逾時：自動查終態、稍後同一筆重試且不重複', async () => {
   const holds = Array.from({ length: 2 }, () => ({
     started: Promise.withResolvers(),
