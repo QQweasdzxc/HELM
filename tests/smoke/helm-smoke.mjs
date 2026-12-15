@@ -40,6 +40,11 @@ function commitWorklogOperation(worklog, body) {
   if (kind === 'entry_update') {
     if (!row || row.updated_at !== expected) return { operation, state: 'conflict' };
     Object.assign(row, values, { updated_at: new Date(Date.parse(row.updated_at) + 1000).toISOString() });
+  } else if (kind === 'timed_task_update') {
+    if (!row?.taskflow_issue_ref || row.updated_at !== expected || row.date_only) return { operation, state: 'conflict' };
+    if (values.hours !== undefined) Object.assign(row, { hours: values.hours, ended_at: new Date(Date.parse(row.started_at) + values.hours * 3600000).toISOString(), taskflow_hours_adjusted: true, time_source: 'manual' });
+    for (const key of ['ecp_task_id','ecp_task_name_snapshot']) if (key in values) row[key] = values[key];
+    row.updated_at = new Date(Date.parse(row.updated_at) + 1000).toISOString();
   } else if (kind === 'entry_create') {
     if (row) {
       const sameValues = Object.entries(values).every(([key, value]) => row[key] === value);
@@ -371,8 +376,13 @@ async function open(width, opts = {}) {
       }
       return route.fulfill({ json: { request_id: body.p_request_id, issue_id: body.p_issue_id, state: 'committed', revision: 2 }, headers: cors });
     }
+    if (opts.titleEdit?.dateReject && p.endsWith('/functions/v1/helm-attachment-v2') && url.searchParams.get('operation')==='list') return route.fulfill({json:{items:[]},headers:cors});
     if (opts.titleEdit && p.endsWith('/rpc/ownboard_owner_issue_basic_update_20261126_v1')) {
       const body = route.request().postDataJSON();
+      if (opts.titleEdit.dateReject && body.p_patch?.due_date !== undefined) {
+        opts.titleEdit.writes.push(body);
+        return route.fulfill({json:{request_id:body.p_request_id,issue_id:body.p_issue_id,state:'terminal_rejected',reason_code:opts.titleEdit.dateReject,effects:'none'},headers:cors});
+      }
       if (body.p_patch?.title !== undefined) {
         opts.titleEdit.writes.push(body);
         opts.titleEdit.committed = true;
@@ -537,6 +547,27 @@ await test('stage132 標題改名回讀落後時重試並顯示正確活動標�
     const extras = await readFile(resolve(repo, 'assets/helm-ui-extras.js'), 'utf8');
     assert.doesNotMatch(extras, /source_event.{0,40}日期/);
   } finally { await page.close(); }
+});
+
+await test('任務日期防遺失：原日期保留並顯示確切拒絕原因', async () => {
+  const issueId='00000000-0000-4000-8000-000000000133';
+  const issue={ id:issueId,number:1,title:'測試任務', status:'todo',priority:'medium',labels:[],revision:1,project_id:'p1',created_at:'2026-12-01T00:00:00Z',start_date:'2026-12-01',due_date:'2026-12-10' };
+  const titleEdit={issue:{...issue},initialTitle:issue.title,writes:[],dateReject:'PWH02'};
+  const {page,errors}=await open(1440,{issues:[issue],syncIssues:[issue],titleEdit,locale:'zh-TW',tourDone:true});
+  try {
+    await page.locator('.task-card-open').first().click();
+    const detail=page.locator('.issue-detail');
+    const due=detail.locator('label').filter({hasText:'截止日期'}).locator('input[type=date]');
+    assert.equal(await due.inputValue(),'2026-12-10');
+    await due.fill('2026-12-01');
+    await page.getByText('日期未變更：起迄合併會移除不同的 ECP 分類，原工時已保留。',{exact:true}).waitFor();
+    assert.equal(await due.inputValue(),'2026-12-10');
+    assert.equal(titleEdit.writes.length,1);
+    assert.deepEqual(titleEdit.writes[0].p_patch,{due_date:'2026-12-01'});
+    assert.equal(await page.locator('.tf-read-notice').filter({hasText:'上次儲存結果待確認'}).count(),0);
+    if(process.env.HELM_LINKED_SAVE_SCREENS) await page.screenshot({path:process.env.HELM_LINKED_SAVE_SCREENS+'-merge-block.png'});
+    assert.deepEqual(errors,[]);
+  } finally {await page.close();}
 });
 
 await test('stage129 背景同步直接重讀、延後忙碌更新並保留看板捲動', async () => {
@@ -4849,10 +4880,10 @@ await test('航行日誌：編輯工時每次增減半小時，仍可儲存 0.5'
       await dialog.getByRole('button', { name: '儲存工時', exact: true }).click();
       await dialog.waitFor({ state: 'hidden' });
       assert.equal(worklog.writes.length, 1);
-      assert.equal(worklog.writes[0].p_kind, 'entry_update');
+      assert.equal(worklog.writes[0].p_kind, width === 390 ? 'timed_task_update' : 'entry_update');
       assert.equal(worklog.writes[0].p_entity, entry.id);
       assert.equal(worklog.writes[0].p_values.hours, 0.5);
-      assert.equal(worklog.writes[0].p_values.ended_at, '2026-12-10T01:30:00.000Z');
+      assert.equal(new Date(worklog.entries[0].ended_at).toISOString(), '2026-12-10T01:30:00.000Z');
       assert.equal(worklog.entries.length, 1);
       if (width === 390) assert.deepEqual(worklog.entries[0].taskflow_issue_ref, entry.taskflow_issue_ref);
       await row.getByRole('button', { name: new RegExp(entry.title) }).click();
@@ -4860,6 +4891,32 @@ await test('航行日誌：編輯工時每次增減半小時，仍可儲存 0.5'
       assert.deepEqual(errors, []);
     } finally { await page.close(); }
   }
+});
+
+await test('連動工時逾時：結果顯示在原表單且草稿保留', async () => {
+  const hold={started:Promise.withResolvers(),release:Promise.withResolvers(),commit:false};
+  const entry={...stage140WorklogEntry(),source:'ai-card',taskflow_issue_ref:{id:'i1',workspaceId:'ws'}};
+  const worklog={entries:[entry],calls:[],writes:[],fences:[],operations:new Map(),writeHolds:[hold]};
+  const {page,errors}=await open(390,{path:'/?view=calendar&date=2026-12-10',skipInitialTaskWait:true,clockTime:'2026-12-10T00:00:00Z',worklog,hasTouch:true,tourDone:true,locale:'zh-TW'});
+  try {
+    await page.locator('.hw-entry').getByRole('button',{name:/每日彙整/}).click();
+    const dialog=page.locator('dialog.hw-dialog[open]');
+    const hours=dialog.getByRole('spinbutton',{name:'時數',exact:true});
+    const save=dialog.getByRole('button',{name:'儲存工時',exact:true});
+    await hours.fill('8');
+    await pauseBrowserClock(page);
+    await save.click();
+    const sent=await hold.started.promise;
+    assert.equal(sent.p_kind,'timed_task_update'); assert.deepEqual(sent.p_values,{hours:8});
+    await dialog.getByText('正在儲存並核對這筆工時…',{exact:true}).waitFor();
+    await page.clock.runFor(15000);
+    await dialog.getByText('未儲存。這筆草稿保留，可重新儲存。',{exact:true}).waitFor();
+    assert.equal(await hours.inputValue(),'8'); assert.equal(await save.isEnabled(),true);
+    assert.equal(worklog.writes.length,1,'no automatic retry'); assert.equal(worklog.fences[0].p_operation,sent.p_operation);
+    assert.equal(worklog.entries[0].hours,1,'original record stays unchanged');
+    if(process.env.HELM_LINKED_SAVE_SCREENS) await dialog.screenshot({path:process.env.HELM_LINKED_SAVE_SCREENS+'-cancelled-390.png'});
+    assert.deepEqual(errors,[]);
+  } finally { hold.release.resolve(); await page.close(); }
 });
 
 await test('stage140 編輯工時逾時：自動查終態、稍後同一筆重試且不重複', async () => {
