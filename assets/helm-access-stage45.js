@@ -52,7 +52,7 @@
     } catch (e) {}
     return null;
   }
-  if (mode === 'ADMIN') mockSeedSwitches();
+  if (mode === 'ADMIN' || mode === 'MEMBER') mockSeedSwitches();
   async function rpc(name, body, token) {
     if (mode) return mockRpc(name, body);
     var r = await realFetch(SB + '/rest/v1/rpc/' + name, {
@@ -84,6 +84,10 @@
             Object.keys(mockSwitches[uid]).forEach(function (fid) { rows.push({ user_id: uid, feature_id: fid, enabled: mockSwitches[uid][fid].enabled, revision: mockSwitches[uid][fid].revision }); });
           });
           return res({ catalog: mockCatalog, members: rows, approved_default_enabled:true });
+        }
+        if (name === 'helm_feature_my_switches_v1') {
+          var myu = mockSwitches.u2 || {};
+          return res(mockCatalog.map(function (f) { var cur = myu[f.feature_id]; return { feature_id: f.feature_id, label: f.label, icon: f.icon, enabled: cur ? cur.enabled === true : true, revision: cur ? cur.revision : 0 }; }));
         }
         if (name === 'helm_feature_admin_set_v1') {
           if (mode !== 'ADMIN') { var fe2 = new Error('access denied'); fe2.status = 403; return rej(fe2); }
@@ -465,6 +469,44 @@
     foot.insertBefore(b, foot.children[1] || null);
     rpc('list_app_access_applications', {}).then(function (rows) { updateBadge(rows.filter(function (r) { return r.status === 'PENDING'; }).length); }).catch(function () {});
   }
+  /* ---------- member feature gate (reads the same central switches; hide-only, server still enforces) ---------- */
+  var FEATURE_NAV = { '\u25a4': 'board', '\u25a6': 'worklog', '\u25a9': 'vendors', '\u25c8': 'investment', '\u29c9': 'shortcuts' };
+  var featureGateRows = null, featureGateEpoch = 0;
+  function applyFeatureGate() {
+    var aside = document.querySelector('aside.tf-nav');
+    if (!aside) return;
+    var bs = aside.querySelectorAll('button');
+    for (var i = 0; i < bs.length; i++) {
+      if (bs[i].id === 'helm-access-open') continue;
+      var t = (bs[i].textContent || '').trim();
+      var f = FEATURE_NAV[t.charAt(0)];
+      if (!f) continue;
+      bs[i].style.display = (featureGateRows && featureGateRows[f] === false) ? 'none' : '';
+    }
+    var pg = aside.querySelector('.helm-projects');
+    if (pg) pg.style.display = (featureGateRows && featureGateRows.projects === false) ? 'none' : '';
+  }
+  function refreshFeatureGate(token) {
+    var turn = ++featureGateEpoch;
+    rpc('helm_feature_my_switches_v1', {}, token).then(function (rows) {
+      if (turn !== featureGateEpoch) return;
+      if (!Array.isArray(rows)) { featureGateRows = null; applyFeatureGate(); return; }
+      var m = {};
+      rows.forEach(function (r) { if (r && typeof r.feature_id === 'string') m[r.feature_id] = r.enabled === true; });
+      featureGateRows = m;
+      applyFeatureGate();
+    }).catch(function () { if (turn === featureGateEpoch) { featureGateRows = null; applyFeatureGate(); } });
+  }
+  window.__helmMyFeatureEnabled = function (f) {
+    if (featureGateRows) return Promise.resolve(featureGateRows[f] !== false);
+    if (!lastToken) return Promise.resolve(null);
+    return rpc('helm_feature_my_switches_v1', {}, lastToken).then(function (rows) {
+      if (!Array.isArray(rows)) return null;
+      var m = null;
+      rows.forEach(function (r) { if (r && r.feature_id === f) m = r.enabled === true; });
+      return m;
+    }).catch(function () { return null; });
+  };
   function ensureLoginHint() {
     var m = document.querySelector('main.helm-auth-brand');
     if (!m || m.querySelector('#helm-access-hint')) return;
@@ -481,7 +523,7 @@
       if (ADMIN_ONLY.indexOf(t) !== -1) bs[i].style.display = 'none';
     }
   }
-  new MutationObserver(function () { ensureEntry(); ensureLoginHint(); applyAdminOnly(); }).observe(document.documentElement, { childList: true, subtree: true });
+  new MutationObserver(function () { ensureEntry(); ensureLoginHint(); applyAdminOnly(); applyFeatureGate(); }).observe(document.documentElement, { childList: true, subtree: true });
 
   async function checkAdmin(token) {
     try { var c = await rpc('resolve_creator_capability', {}, token); isAdmin = !!(c && c.is_creator); } catch (e) { isAdmin = false; }
@@ -493,7 +535,7 @@
     var u = reqUrl(input);
     if (isSb(u)) {
       var b = bearer(init); if (b) lastToken = b;
-      if (u.indexOf('/auth/v1/logout') !== -1) { isAdmin = false; closeWin(); ensureEntry(); }
+      if (u.indexOf('/auth/v1/logout') !== -1) { isAdmin = false; featureGateRows = null; featureGateEpoch++; closeWin(); ensureEntry(); applyFeatureGate(); }
       if (u.indexOf('/rest/v1/rpc/helm_provision_personal_workspace_v1') !== -1 && !mode) {
         var tok = b || lastToken;
         if (tok) {
@@ -505,6 +547,7 @@
           }
           closeOverlay();
           checkAdmin(tok);
+          refreshFeatureGate(tok);
         }
       }
     }
@@ -515,7 +558,7 @@
   if (mode) {
     window.addEventListener('DOMContentLoaded', function () {
       if (mode === 'ADMIN') { isAdmin = true; lastToken = 'mock'; var t = setInterval(function () { ensureEntry(); if (document.getElementById('helm-access-open')) clearInterval(t); }, 300); if (!document.querySelector('.helm-nav-footer')) { var fl = el('button', { id: 'helm-access-open', style: 'position:fixed;left:12px;bottom:12px;z-index:2147481000;' + BTN, onclick: openCaptain }, ['⚙　艦長大小事（測試）']); document.body.appendChild(fl); } }
-      else if (mode === 'MEMBER') { /* normal non-admin member view */ }
+      else if (mode === 'MEMBER') { lastToken = 'mock'; refreshFeatureGate('mock'); }
       else showHeld({ status: mockState.status, email: 'zz-test@example.test', review_note: '測試用留言', access_disabled: mode === 'DISABLED' }, 'mock');
     });
   }
