@@ -85,6 +85,17 @@
           });
           return res({ catalog: mockCatalog, members: rows, approved_default_enabled:true });
         }
+        if (name === 'helm_member_worklog_v1') {
+          mockWorklog = mockWorklog || {};
+          var mu = 'u2', list = (mockWorklog[mu] = mockWorklog[mu] || []);
+          if (body.p_action === 'month') return res({ month: body.p_month, entries: list.filter(function (x) { return x.status !== 'deleted' && String(x.work_date).slice(0, 7) === String(body.p_month).slice(0, 7); }).map(function (x) { return x; }) });
+          if (body.p_action === 'create') { var ne = { id: body.p_entry, user_uuid: mu, title: body.p_title, note: body.p_note || '', work_date: body.p_started_at.slice(0, 10), started_at: body.p_started_at, ended_at: body.p_started_at, hours: body.p_minutes / 60, updated_at: new Date().toISOString(), status: 'completed' }; list.push(ne); return res(ne); }
+          var cur = list.find(function (x) { return x.id === body.p_entry && x.user_uuid === mu && x.status !== 'deleted'; });
+          if (!cur || cur.updated_at !== body.p_expected) { var ce2 = new Error('entry unavailable or changed'); ce2.status = 400; return rej(ce2); }
+          if (body.p_action === 'update') { cur.started_at = body.p_started_at; cur.ended_at = body.p_started_at; cur.hours = body.p_minutes / 60; cur.title = body.p_title; cur.note = body.p_note || ''; cur.updated_at = new Date().toISOString(); return res(cur); }
+          if (body.p_action === 'remove') { cur.status = 'deleted'; cur.updated_at = new Date().toISOString(); return res(cur); }
+          return rej(new Error('invalid operation'));
+        }
         if (name === 'helm_feature_my_switches_v1') {
           var myu = mockSwitches.u2 || {};
           return res(mockCatalog.map(function (f) { var cur = myu[f.feature_id]; return { feature_id: f.feature_id, label: f.label, icon: f.icon, enabled: cur ? cur.enabled === true : true, revision: cur ? cur.revision : 0 }; }));
@@ -507,6 +518,83 @@
       return m;
     }).catch(function () { return null; });
   };
+  /* ---------- member worklog (approved non-creator members log their own hours) ---------- */
+  var mockWorklog = null;
+  function mwCall(body) { return rpc('helm_member_worklog_v1', body, lastToken); }
+  function mwOverlay() { return document.getElementById('helm-member-worklog'); }
+  function mwClose() { var o = mwOverlay(); if (o) o.remove(); }
+  function mwOpen() {
+    if (isAdmin || mwOverlay()) return;
+    var host = document.createElement('section');
+    host.id = 'helm-member-worklog';
+    host.setAttribute('style', 'position:fixed;inset:0;z-index:2147483000;background:var(--bg,#10161d);color:var(--label,#eef4f8);overflow:auto;padding:18px;');
+    host.innerHTML = '';
+    var head = el('div', { style: 'display:flex;align-items:center;gap:10px;max-width:640px;margin:0 auto 12px;' }, [
+      el('h2', { style: 'margin:0;font-size:18px;', text: '航行日誌' }),
+      el('button', { style: 'margin-left:auto;min-height:44px;padding:6px 14px;', text: '關閉', onclick: mwClose })
+    ]);
+    var status = el('p', { role: 'status', style: 'max-width:640px;margin:6px auto;color:#9fb4c4;' });
+    var monthInput = el('input', { type: 'month', style: 'min-height:44px;padding:4px 8px;' });
+    var now = new Date(); monthInput.value = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0');
+    var listEl = el('ul', { style: 'max-width:640px;margin:12px auto;padding:0;list-style:none;' });
+    var form = el('form', { style: 'max-width:640px;margin:12px auto;display:grid;grid-template-columns:1fr 1fr;gap:8px;' });
+    form.innerHTML = '<input type="date" required style="min-height:44px;padding:4px 8px;" />'
+      + '<input type="time" required style="min-height:44px;padding:4px 8px;" />'
+      + '<input type="number" min="1" max="1440" required placeholder="分鐘" style="min-height:44px;padding:4px 8px;" />'
+      + '<input type="text" maxlength="49" required placeholder="工作內容" style="min-height:44px;padding:4px 8px;" />'
+      + '<input type="text" maxlength="2000" placeholder="備註（可空白）" style="grid-column:1/-1;min-height:44px;padding:4px 8px;" />'
+      + '<button type="submit" style="grid-column:1/-1;min-height:44px;">＋ 新增工時</button>';
+    form.children[0].value = monthInput.value + '-01';
+    form.children[1].value = '09:00';
+    function fmtDur(h) { var m = Math.round(Number(h) * 60); return m >= 60 ? (Math.floor(m / 60) + ' 小時' + (m % 60 ? ' ' + m % 60 + ' 分' : '')) : m + ' 分'; }
+    function load() {
+      status.textContent = '讀取中…';
+      mwCall({ p_action: 'month', p_month: monthInput.value + '-01' }).then(function (r) {
+        status.textContent = '';
+        listEl.textContent = '';
+        (r && r.entries || []).forEach(function (x) {
+          var li = el('li', { style: 'display:grid;grid-template-columns:1fr auto;gap:2px 10px;border-top:1px solid #33414f;padding:10px 0;' });
+          li.appendChild(el('strong', { text: (x.work_date || '').slice(0, 10) + ' · ' + x.title }));
+          li.appendChild(el('span', { style: 'color:#9fb4c4;font-size:13px;', text: fmtDur(x.hours) + (x.note ? ' · ' + x.note : '') }));
+          var del = el('button', { style: 'grid-row:1/3;grid-column:2;min-height:36px;', text: '刪除', onclick: function () {
+            if (!confirm('刪除「' + x.title + '」這筆工時？')) return;
+            mwCall({ p_action: 'remove', p_entry: x.id, p_expected: x.updated_at }).then(load).catch(function () { status.textContent = '刪除未完成，請重新整理再試。'; });
+          } });
+          li.appendChild(del);
+          listEl.appendChild(li);
+        });
+        if (!(r && r.entries && r.entries.length)) listEl.appendChild(el('li', { style: 'color:#9fb4c4;padding:10px 0;', text: '這個月還沒有工時。' }));
+      }).catch(function () { status.textContent = '航行日誌目前無法使用，請稍後再試。'; });
+    }
+    monthInput.addEventListener('change', function () { form.children[0].value = monthInput.value + '-01'; load(); });
+    form.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var d = form.children[0].value, t = form.children[1].value, mins = Number(form.children[2].value), title = form.children[3].value, note = form.children[4].value;
+      if (!d || !t || !mins || !title) return;
+      status.textContent = '儲存中…';
+      var startedAt = new Date(d + 'T' + t + ':00+08:00').toISOString();
+      mwCall({ p_action: 'create', p_entry: (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : String(Date.now()), p_started_at: startedAt, p_minutes: mins, p_title: title, p_note: note }).then(function () {
+        form.children[2].value = ''; form.children[3].value = ''; form.children[4].value = '';
+        status.textContent = '已記錄。';
+        load();
+      }).catch(function () { status.textContent = '儲存未完成，請重新整理確認，不要重複送出。'; });
+    });
+    host.appendChild(head); host.appendChild(monthInput); host.appendChild(status); host.appendChild(form); host.appendChild(listEl);
+    document.body.appendChild(host);
+    load();
+  }
+  document.addEventListener('click', function (e) {
+    var other = e.target.closest && e.target.closest('aside.tf-nav > button, aside.tf-nav > a');
+    if (other && (other.textContent || '').trim().charAt(0) !== '\u25a6') mwClose();
+    var b = e.target.closest && e.target.closest('aside.tf-nav > button');
+    if (!b) return;
+    var t = (b.textContent || '').trim();
+    if (t.charAt(0) !== '\u25a6') return;
+    if (isAdmin) return;
+    if (featureGateRows && featureGateRows.worklog === false) return;
+    e.preventDefault(); e.stopPropagation();
+    mwOpen();
+  }, true);
   function ensureLoginHint() {
     var m = document.querySelector('main.helm-auth-brand');
     if (!m || m.querySelector('#helm-access-hint')) return;
@@ -535,7 +623,7 @@
     var u = reqUrl(input);
     if (isSb(u)) {
       var b = bearer(init); if (b) lastToken = b;
-      if (u.indexOf('/auth/v1/logout') !== -1) { isAdmin = false; featureGateRows = null; featureGateEpoch++; closeWin(); ensureEntry(); applyFeatureGate(); }
+      if (u.indexOf('/auth/v1/logout') !== -1) { isAdmin = false; featureGateRows = null; featureGateEpoch++; closeWin(); mwClose(); ensureEntry(); applyFeatureGate(); }
       if (u.indexOf('/rest/v1/rpc/helm_provision_personal_workspace_v1') !== -1 && !mode) {
         var tok = b || lastToken;
         if (tok) {
