@@ -389,7 +389,7 @@
       if (m.status === 'APPROVED' && m.effective_allowed === true && featCatalog.length) {
         featBox = el('section', { class: 'hc-feats', 'aria-label':'各功能開關' });
         featBox.appendChild(el('h3', { class: 'hc-apple-feat-title', text: '各功能開關' }));
-        featBox.appendChild(el('p', { class: 'hc-apple-feat-note', text: '直接調整這位艦員的七項功能，不中斷登入。' }));
+        featBox.appendChild(el('p', { class: 'hc-apple-feat-note', text: '直接調整這位艦員的功能開關，不中斷登入。' }));
         var featList = el('div', { class: 'hc-feat-list' });
         featCatalog.forEach(function (f) {
           var st = (featByUser[m.applicant_user_id] || {})[f.feature_id] || { enabled: approvedDefaultOn, revision: 0 };
