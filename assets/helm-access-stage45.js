@@ -14,7 +14,7 @@
   var isAdmin = false;
   var mockState = { status: mode === 'PENDING' ? 'PENDING' : (mode === 'REJECTED' || mode === 'DISABLED') ? 'REJECTED' : 'NEW', display_name: '', reason: '' };
   var mockNicks = { u2: '乙乙' };
-  var FEATURE_ICONS = { board: '\u25a4', log: '\u25a6', vendors: '\u25a9', investment: '\u25c8', skyeye: '\u25a3', shortcuts: '↗', projects: '◇' };
+  var FEATURE_ICONS = { board: '\u25a4', log: '\u25a6', vendors: '⛵', investment: '\u25c8', skyeye: '\u25a3', shortcuts: '↗', projects: '◇' };
   var mockCatalog = [
     { feature_id: 'board', label: '\u4efb\u52d9\u770b\u677f', icon: 'board' },
     { feature_id: 'worklog', label: '\u822a\u884c\u65e5\u8a8c', icon: 'log' },
@@ -481,7 +481,7 @@
     rpc('list_app_access_applications', {}).then(function (rows) { updateBadge(rows.filter(function (r) { return r.status === 'PENDING'; }).length); }).catch(function () {});
   }
   /* ---------- member feature gate (reads the same central switches; hide-only, server still enforces) ---------- */
-  var FEATURE_NAV = { '\u25a4': 'board', '\u25a6': 'worklog', '\u25a9': 'vendors', '\u25c8': 'investment', '\u29c9': 'shortcuts', '\u2693': 'directory' };
+  var FEATURE_NAV = { '\u25a4': 'board', '\u25a6': 'worklog', '\u25a9': 'vendors', '⛵': 'vendors', '\u25c8': 'investment', '\u29c9': 'shortcuts', '\u2693': 'directory' };
   var featureGateRows = null, featureGateEpoch = 0;
   function dirEnsureNav() {
     var aside = document.querySelector('aside.tf-nav');

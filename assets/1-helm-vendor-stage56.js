@@ -312,7 +312,7 @@
   var openAttr = 'data-helm-vendor-open';
   var currentAttr = 'data-helm-vendor-current';
   function isVendorButton(button){
-    return button.textContent.trim() === '▩　千帆名錄';
+    return /^[▩⛵]\s*千帆名錄$/.test(button.textContent.trim());
   }
 
   function mountVendor(root, closeAll){
