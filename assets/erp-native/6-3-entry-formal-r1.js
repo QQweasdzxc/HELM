@@ -266,6 +266,8 @@
       a = document.createElement('a');
       a.className = 'helm-fn helm-erpnext-entry';
       a.href = TARGET;
+      a.draggable = false;
+      a.addEventListener('dragstart', function (e) { e.preventDefault(); });
       var anchor = nav.querySelector('.helm-project-search') || nav.querySelector('details.helm-projects') || null;
       if (anchor) nav.insertBefore(a, anchor); else nav.appendChild(a);
     }
