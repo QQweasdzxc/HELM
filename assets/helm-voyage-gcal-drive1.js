@@ -484,10 +484,7 @@
     return h('section', { cls: 'hs-card' }, h('h2', { text: '知識庫' }),
       h('p', { cls: 'hs-desc', text: '文件放在你的 Google Drive，系統讀取後列出這個職務的工作；跨文件合併重複的工作，成為航行日誌的工時建議卡。' }),
       h('div', { cls: 'hs-steps' }, h('span', { text: '1 文件放在 Google Drive（原檔不動）' }), h('span', { text: '2 系統讀取列出工作' }), h('span', { text: '3 跨文件合併去重' }), h('span', { text: '4 成為工時建議卡' })),
-      (S.drive && S.drive.status === 'connected')
-        ? h('div', { cls: 'hs-add' }, h('button', { cls: 'hs-btn hs-go hw-primary', disabled: pickerBusy, text: '從 Google Drive 選擇文件', on: { click: pickKnowledge } }), h('span', { cls: 'hs-note', text: '一次最多 5 份；只讀你親自選的檔，不掃整碟。' }))
-        : h('div', { cls: 'hs-note', text: '先連結 Google 雲端硬碟，就能逐檔選擇要讓系統讀取的文件。目前不顯示任何示範資料。' }),
-      (function(){ var m=S.msg.kb; if(!m) return null; var p=h('p',{cls:m.ok?'hs-msg':'hs-msg hs-err',text:m.t}); p.setAttribute('role','status'); return p; })());
+      h('div', { cls: 'hs-note', text: '知識庫這一塊尚未接上資料，會在下一階段完成（先確認 Google Drive 授權）。目前不顯示任何示範資料。' }));
   }
 
   function render() {
