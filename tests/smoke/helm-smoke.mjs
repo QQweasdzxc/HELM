@@ -2682,7 +2682,7 @@ await test('stage104 側欄選取對比、手機列高與桌面外觀按鈕', as
         assert.ok(await nav.evaluate((el) => el.scrollWidth <= el.clientWidth), `drawer fits at ${width}px`);
       } else {
         const appearance = page.locator('.helm-topbar #helm-theme-fab');
-        assert.equal(await appearance.evaluate((el) => getComputedStyle(el).minHeight), '32px');
+        assert.ok(parseFloat(await appearance.evaluate((el) => getComputedStyle(el).minHeight)) >= 44);
         const dimensions = await appearance.evaluate((el) => {
           const { width, height } = el.getBoundingClientRect();
           const originalStyle = el.style.cssText;
