@@ -605,9 +605,44 @@
       listEl.appendChild(li);
     });
     if (dirState.entries && !dirState.entries.length) listEl.appendChild(el('li', { class: 'dir-note', text: '名錄尚未建立，等待艦長匯入。' }));
+    var manageCard = null;
+    if (window.__helmAccessIsAdmin && window.__helmAccessIsAdmin()) {
+      var editing = null;
+      var form = el('form', { class: 'dir-form' });
+      form.innerHTML = '<input type="text" required placeholder="姓名" />'
+        + '<input type="text" placeholder="職稱" />'
+        + '<input type="text" placeholder="部門" />'
+        + '<input type="text" placeholder="電話" />'
+        + '<input type="text" placeholder="信箱" />'
+        + '<input type="text" placeholder="備註" />'
+        + '<button type="submit">新增</button>';
+      form.addEventListener('submit', function (e) {
+        e.preventDefault();
+        var entry = { name: form.children[0].value.trim(), title: form.children[1].value, department: form.children[2].value, phone: form.children[3].value, email: form.children[4].value, note: form.children[5].value };
+        if (!entry.name) return;
+        var body = editing ? { p_action: 'update', p_id: editing, p_entry: entry } : { p_action: 'create', p_entry: entry };
+        rpc('helm_directory_manage_v1', body, lastToken).then(function () { editing = null; form.reset(); form.children[6].textContent = '新增'; dirLoad(); }).catch(function () { dirState.status = '儲存失敗，請稍後再試。'; dirRender(); });
+      });
+      manageCard = el('div', { class: 'dir-card' }, [el('h2', { text: '管理名錄（僅艦長可見）' }), form]);
+      (dirState.entries || []).forEach(function (x, i) {
+        var li = listEl.children[i];
+        if (!li) return;
+        li.appendChild(el('span', {}, [
+          el('button', { type: 'button', style: 'min-height:32px;margin-right:6px;', text: '編輯', onclick: function () {
+            editing = x.id;
+            form.children[0].value = x.name || ''; form.children[1].value = x.title || ''; form.children[2].value = x.department || ''; form.children[3].value = x.phone || ''; form.children[4].value = x.email || ''; form.children[5].value = x.note || '';
+            form.children[6].textContent = '儲存修改';
+          } }),
+          el('button', { type: 'button', style: 'min-height:32px;', text: '刪除', onclick: function () {
+            if (!confirm('刪除「' + x.name + '」？')) return;
+            rpc('helm_directory_manage_v1', { p_action: 'delete', p_id: x.id }, lastToken).then(dirLoad).catch(function () { dirState.status = '刪除失敗，請稍後再試。'; dirRender(); });
+          } })
+        ]));
+      });
+    }
     dirRoot.appendChild(el('main', { class: 'hw-page' }, [
       el('header', { class: 'hw-heading' }, [el('div', {}, [el('h1', { text: '同舟名錄' })])]),
-      msg].concat(importRow ? [importRow] : [], [listEl])));
+      msg].concat(importRow ? [importRow] : [], [listEl], manageCard ? [manageCard] : [])));
   }
   function dirLoad() {
     dirState.status = '讀取中…';
