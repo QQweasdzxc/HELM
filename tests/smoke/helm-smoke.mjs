@@ -525,7 +525,7 @@ async function test(name, fn) {
 await test('calendar fix: empty, private and independent at both widths', async () => {
  const log=[];
  for(const width of [390, 1440]) {
-  const look=width===390 ? 'hig-light':'hig-dark';
+  const look=width===390 ? 'native':'hig-dark';
   const worklog={ entries:[], calls:[], writes:[], fences:[], operations:new Map() };
   const {page,errors}=await open(width,{path:'/?view=calendar&date=2026-12-10', skipInitialTaskWait:true, worklog, boardEnabled:false, captain:false, fixtureUid:'00000000-0000-4000-8000-000000002011', tourDone:true, theme:look,log});
   try {
@@ -569,7 +569,7 @@ await test('calendar fix: disabled worklog is blocked, denied board does not sig
 });
 
 await test('calendar fix: drawer honors HIG tokens on mobile and desktop', async () => {
- for(const width of [320,390,1440]) for(const theme of ['hig-light','hig-dark']) {
+ for(const width of [320,390,1440]) for(const theme of ['native','hig-dark']) {
   const {page,errors}=await open(width,{theme,tourDone:true});
   try{
    await goVoyage(page);
@@ -1959,9 +1959,9 @@ await test('stage116 同瀏覽器不同使用者的順序彼此獨立', async ()
   } finally { await page.close(); }
 });
 
-await test('stage116 六種主題的拖曳把手可見且不遮住文字與數字', async () => {
+await test('stage116 三種主題的拖曳把手可見且不遮住文字與數字', async () => {
   for (const width of [1375, 1024, 390]) {
-    for (const theme of ['native', 'tron', 'harbor', 'night', 'bridge', 'christmas']) {
+    for (const theme of ['native', 'hig-dark', 'christmas']) {
       const { page } = await open(width, { theme, hasTouch: width === 390, isMobile: width === 390, tourDone: true });
       try {
         await revealSidebar(page);
@@ -2222,7 +2222,7 @@ const stage114Issues = stage114PopulatedStatuses.map((status, index) => ({
 for (const width of [1375, 390]) {
   await test(`stage114 看板欄寬與欄距（${width}px）`, async () => {
     const measurements = new Map();
-    for (const theme of ['native', 'tron', 'harbor', 'night', 'bridge', 'christmas']) {
+    for (const theme of ['native', 'hig-dark', 'christmas']) {
       const { page } = await open(width, {
         height: 850, theme, locale: 'zh-TW', tourDone: true, hasTouch: width === 390,
         displayConfig: stage114DisplayConfig, issues: stage114Issues,
@@ -2629,7 +2629,7 @@ await test('stage104 側欄選取對比、手機列高與桌面外觀按鈕', as
   };
   const fontSize = (el) => getComputedStyle(el).fontSize;
 
-  for (const [width, theme] of [[1440, 'native'], [390, 'native'], [768, 'native'], [390, 'night'], [390, 'christmas']]) {
+  for (const [width, theme] of [[1440, 'native'], [390, 'native'], [768, 'native'], [390, 'hig-dark'], [390, 'christmas']]) {
     const { page } = await open(width, { theme, tourDone: true });
     try {
       const mobile = width <= 768;
@@ -3383,7 +3383,7 @@ await test('stage112 桌面側欄可見文字至少 12px（1440px）', async () 
 });
 
 await test('stage97 手機專案分頁與深色捷徑（390px）', async () => {
-  const { page } = await open(390, { theme: 'night' });
+  const { page } = await open(390, { theme: 'hig-dark' });
   try {
     await page.locator('button', { hasText: '☰' }).first().click();
     await page.locator('.helm-project-link', { hasText: '測試專案' }).click();
@@ -3455,7 +3455,35 @@ await test('stage97 桌面看板捲軸、捷徑與總覽停靠（1440px）', asy
   } finally { await page.close(); }
 });
 
-await test('stage117 艦橋白看板欄位標題對比', async () => {
+await test('主題收斂：三種外觀、舊值對應與節慶限定', async () => {
+  const cases = [['tron', 'hig-dark'], ['hig-light', 'native'], ['harbor', 'native'], ['bridge', 'native'], ['night', 'hig-dark'], [undefined, 'native']];
+  for (const [saved, expected] of cases) {
+    const { page } = await open(1375, { theme: saved, tourDone: true });
+    try { assert.equal(await page.locator('html').getAttribute('data-helm-theme'), expected, `legacy ${saved}`); } finally { await page.close(); }
+  }
+  {
+    const { page } = await open(1375, { theme: 'christmas', tourDone: true });
+    try {
+      assert.equal(await page.locator('html').getAttribute('data-helm-theme'), 'christmas');
+      await page.getByRole('button', { name: '切換外觀主題' }).click();
+      const options = page.locator('.helm-theme-panel button[role="menuitemradio"]');
+      assert.equal(await options.count(), 3);
+      assert.deepEqual(await options.locator('b').allTextContents(), ['原生（白）', 'Apple 深色', '節慶-聖誕 · 期間限定 · 使用中']);
+      await page.keyboard.press('Escape');
+    } finally { await page.close(); }
+  }
+  {
+    const { page } = await open(1375, { theme: 'christmas', path: '/?helmdate=2026-07-01', tourDone: true });
+    try {
+      assert.equal(await page.locator('html').getAttribute('data-helm-theme'), 'native', 'christmas outside window falls back');
+      assert.equal(await page.evaluate(() => localStorage.getItem('helm.theme.v2')), 'christmas', 'saved pick kept for next season');
+      await page.getByRole('button', { name: '切換外觀主題' }).click();
+      assert.equal(await page.locator('.helm-theme-panel button[role="menuitemradio"]').count(), 2);
+    } finally { await page.close(); }
+  }
+});
+
+await test('stage117 看板欄位標題對比（三種主題）', async () => {
   const statuses = [
     { key: 'backlog', name: '待辦', category: 'todo' },
     { key: 'todo', name: '待處理', category: 'todo' },
@@ -3475,13 +3503,11 @@ await test('stage117 艦橋白看板欄位標題對比', async () => {
   // Computed heading colors on main, in the status order above.
   const mainColors = {
     native: '93,93,95 113,56,187 11,107,58 70,80,181 27,27,27 36,89,174 173,40,47 27,27,27 27,27,27',
-    tron: '111,165,179 127,240,255 255,138,31 145,154,240 232,251,255 77,255,176 255,90,95 232,251,255 232,251,255',
-    harbor: '93,93,95 113,56,187 11,107,58 70,80,181 34,41,47 36,89,174 173,40,47 34,41,47 34,41,47',
-    night: '143,145,151 153,155,161 228,181,15 145,154,240 238,238,239 83,185,138 239,104,109 238,238,239 238,238,239',
+    'hig-dark': '143,145,151 153,155,161 228,181,15 145,154,240 245,245,247 83,185,138 239,104,109 245,245,247 245,245,247',
     christmas: '143,145,151 153,155,161 228,181,15 145,154,240 238,238,239 83,185,138 239,104,109 238,238,239 238,238,239',
   };
 
-  for (const theme of [...Object.keys(mainColors), 'bridge']) {
+  for (const theme of Object.keys(mainColors)) {
     const { page } = await open(1440, {
       theme, displayConfig, issues, locale: 'zh-TW', tourDone: true, clockTime: '2026-12-25T12:00:00Z',
     });
@@ -3524,15 +3550,7 @@ await test('stage117 艦橋白看板欄位標題對比', async () => {
       const byStatus = new Map(metrics.map((metric) => [metric.status, metric]));
       assert.deepEqual([...byStatus.keys()].sort(), statuses.map(({ key }) => key).sort());
       assert.equal(metrics.length, statuses.length);
-      if (theme === 'bridge') {
-        const adjustedColors = { in_progress: 'rgb(147, 94, 0)', done: 'rgb(0, 106, 166)' };
-        for (const { status, label, ratio, color } of metrics) {
-          const adjustedColor = adjustedColors[status];
-          const minimum = adjustedColor ? 4.6 : 4.5;
-          assert.ok(ratio >= minimum, `${theme} ${label} contrast is ${ratio.toFixed(2)}:1`);
-          if (adjustedColor) assert.equal(color, adjustedColor, label);
-        }
-      } else {
+      {
         const expected = mainColors[theme].split(' ').map((rgb) => `rgb(${rgb.replaceAll(',', ', ')})`);
         assert.deepEqual(statuses.map(({ key }) => byStatus.get(key).color), expected, theme);
       }
@@ -3541,7 +3559,7 @@ await test('stage117 艦橋白看板欄位標題對比', async () => {
 });
 
 await test('stage103 看板欄位對比、桌面字級與工具按鈕', async () => {
-  for (const theme of ['native', 'night', 'christmas']) {
+  for (const theme of ['native', 'hig-dark', 'christmas']) {
     const { page } = await open(1440, { theme });
     try {
       const headings = await page.locator('.board-scroll .column-heading h2').evaluateAll((elements) => {
@@ -4335,10 +4353,10 @@ await test('stage120 廠商清單搜尋、篩選、欄位與新增編輯寫回',
   } finally { await page.close(); }
 });
 
-await test('stage118 金銀島與側欄並存（六種主題，1375px／390px）', async () => {
+await test('stage118 金銀島與側欄並存（三種主題，1375px／390px）', async () => {
   for (const width of [1375, 390]) {
     const mobile = width === 390;
-    for (const theme of ['native', 'tron', 'harbor', 'night', 'bridge', 'christmas']) {
+    for (const theme of ['native', 'hig-dark', 'christmas']) {
       const { page, errors } = await open(width, { theme, hasTouch: mobile, isMobile: mobile, tourDone: true });
       const label = `${theme} at ${width}px`;
       try {
@@ -4374,7 +4392,7 @@ await test('stage118 金銀島與側欄並存（六種主題，1375px／390px）
             && style.zIndex === 'auto';
         }), label);
         const background = await overlay.evaluate((el) => getComputedStyle(el).backgroundColor);
-        assert.equal(background, theme === 'tron' ? 'rgb(4, 18, 26)' : workspace.background, label);
+        assert.equal(background, workspace.background, label);
         if (mobile) {
           assert.ok(await page.locator('.helm-topbar').isVisible(), label);
           assert.equal(await toggle.getAttribute('aria-expanded'), 'false', label);
@@ -4755,8 +4773,8 @@ await test('stage125 詳情金額驗證、明確儲存及共用資料同步', as
   }
 });
 
-await test('stage125 390px 手機六種主題的詳情金額屬性', async () => {
-  for (const theme of ['native', 'tron', 'harbor', 'night', 'bridge', 'christmas']) {
+await test('stage125 390px 手機三種主題的詳情金額屬性', async () => {
+  for (const theme of ['native', 'hig-dark', 'christmas']) {
     const log = [];
     const { page, errors } = await open(390, { theme, hasTouch: true, isMobile: true, locale: 'zh-TW', tourDone: true, taskAmounts: [], log });
     try {
