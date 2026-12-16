@@ -112,6 +112,36 @@ export async function registerSkyeyeRouteTests({ test, browser, origin }) {
     finally {await context.close();}
   });
 
+  await test('HELM 內鑑庫切換外觀後保持內嵌', async () => {
+    for (const width of [1375,390]) {
+      const {context}=await makeContext(browser,origin);
+      const page=await context.newPage(); page.setDefaultTimeout(12000);
+      await page.setViewportSize({width,height:900});
+      try {
+        await page.goto(origin+'/HELM/');
+        await page.locator('aside.tf-nav').waitFor({state:'attached'});
+        if(width===390) await page.locator('button.tf-nav-toggle').click();
+        await page.locator('.helm-erpnext-entry').click();
+        await page.locator('#helm-erpnext .erp-app[data-skyeye-ready]').waitFor();
+        assert.ok(isErpPath(page));
+        const before=await page.evaluate(()=>localStorage.getItem('helm.theme.v2'));
+        await page.getByRole('button',{name:'切換外觀主題'}).click();
+        const choices=page.locator('.helm-theme-panel button[role="menuitemradio"][aria-pressed="false"]');
+        await choices.first().click();
+        await page.locator('aside.tf-nav').waitFor({state:'attached'});
+        await page.locator('#helm-erpnext .erp-app[data-skyeye-ready]').waitFor();
+        assert.ok(isErpPath(page));
+        assert.notEqual(await page.evaluate(()=>localStorage.getItem('helm.theme.v2')),before);
+        assert.equal(await page.locator('#skyeye-standalone').count(),0);
+        assert.equal(await page.locator('.helm-erpnext-entry[aria-current="page"]').count(),1);
+        if(process.env.HELM_ROUTE_SCREENSHOTS) await page.screenshot({path:process.env.HELM_ROUTE_SCREENSHOTS+'/helm-erp-theme-stays-embedded-'+width+'.png'});
+        await page.goto(origin+'/HELM/ERP/');
+        await page.locator('#helm-erpnext .erp-app[data-skyeye-ready]').waitFor();
+        assert.equal(await page.locator('aside.tf-nav').count(),0);
+      } finally {await context.close();}
+    }
+  });
+
   await test('鑑庫網址無權限時留在獨立頁、不讀資料', async () => {
     const {context,bridgeRequests}=await makeContext(browser,origin,{gate:()=>false});
     try {const page=await context.newPage();await page.goto(origin+'/HELM/ERP/');await page.getByText('目前帳號沒有天眼鑑庫權限。',{exact:true}).waitFor();assert.ok(isErpPath(page));assert.equal(await page.locator('aside.tf-nav,#helm-erpnext,#root').count(),0);assert.deepEqual(bridgeRequests,[]);}
