@@ -539,7 +539,7 @@
   var mockWorklog = null;
   /* ---------- shared directory (同舟名錄): one page for all approved members; captain manages via import ---------- */
   var dirRoot = null, dirStyleEl = null, dirNavBtn = null;
-  var dirState = { entries: null, status: '' };
+  var dirState = { entries: null, status: '', sourceDate: '' };
   function dirEnsureStyle() {
     if (dirStyleEl && dirStyleEl.isConnected) return;
     dirStyleEl = document.createElement('style');
@@ -614,7 +614,15 @@
       (dirState.entries || []).forEach(function (x) {
         if (x.name && !out.some(function (e) { return e.name === x.name; })) out.push({ name: x.name, title: x.title || '', department: x.department || '', phone: x.phone || '', email: x.email || '', note: x.note || '' });
       });
-      rpc('helm_directory_import_v1', { p_rows: out }, lastToken).then(function () { dirState.status = ''; dirLoad(); }).catch(function () { dirState.status = '匯入失敗，請稍後再試。'; dirRender(); });
+      var srcDate = '';
+      for (var dr = 0; dr < rows.length && !srcDate; dr++) {
+        for (var dc = 0; dc < (rows[dr] || []).length; dc++) {
+          var m = String(rows[dr][dc] || '').match(/更新日期[：:]\s*(\d{4}[.\-/]\d{1,2}[.\-/]\d{1,2})/);
+          if (m) { srcDate = m[1]; break; }
+        }
+      }
+      if (!srcDate) { var fm = (file.name || '').match(/(20\d{2})[.\-_]?(\d{2})[.\-_]?(\d{2})/); if (fm) srcDate = fm[1] + '.' + fm[2] + '.' + fm[3]; }
+      rpc('helm_directory_import_v1', { p_rows: out, p_source_date: srcDate }, lastToken).then(function () { dirState.status = ''; dirLoad(); }).catch(function () { dirState.status = '匯入失敗，請稍後再試。'; dirRender(); });
     };
     var fr = new FileReader();
     fr.onload = function () {
@@ -633,6 +641,7 @@
     dirRender();
     rpc('helm_directory_read_v1', {}, lastToken).then(function (r) {
       dirState.entries = (r && r.entries) || [];
+      dirState.sourceDate = (r && r.source_date) || '';
       dirState.status = '';
       dirRender();
     }).catch(function () {
@@ -697,7 +706,7 @@
     if (isAdmin) {
       var fi = el('input', { type: 'file', accept: '.xlsx,.xls,.csv', style: 'display:none;' });
       fi.addEventListener('change', function () { if (fi.files && fi.files[0]) dirImport(fi.files[0]); });
-      importRow = el('div', { style: 'margin:4px 0 12px;' }, [
+      importRow = el('div', { style: 'margin:4px 0 12px;display:flex;align-items:center;gap:12px;flex-wrap:wrap;' }, [
         el('button', { type: 'button', style: 'min-height:44px;padding:6px 12px;', text: '匯入 xls 更新名錄', onclick: function () { fi.click(); } }), fi
       ]);
     }
@@ -708,6 +717,7 @@
       msg
     ]);
     if (importRow) main.appendChild(importRow);
+    if (dirState.sourceDate) main.appendChild(el('p', { class: 'dir-note', style: 'margin:0 0 12px;', text: '資料更新日期：' + dirState.sourceDate }));
     main.appendChild(table);
     dirRoot.appendChild(main);
   }
