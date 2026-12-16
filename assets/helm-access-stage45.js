@@ -586,16 +586,37 @@
       '#helm-directory .dir-table tr:last-child td{border-bottom:none;}' +
       '#helm-directory .dir-table tr:nth-child(even) td{background:var(--surface-muted,#f3f3f4);}' +
       '#helm-directory .dir-table .dir-act button{min-height:36px;margin-right:8px;padding:4px 10px;}' +
-      '@media (max-width:480px){' +
-      '#helm-directory .dir-search input{width:100%;}' +
-      '#helm-directory .dir-table table,#helm-directory .dir-table thead,#helm-directory .dir-table tbody,#helm-directory .dir-table th,#helm-directory .dir-table td,#helm-directory .dir-table tr{display:block;}' +
-      '#helm-directory .dir-table thead tr{display:none;}' +
-      '#helm-directory .dir-table tr{margin-bottom:12px;}' +
-      '#helm-directory .dir-table td{text-align:right;padding-left:50%;position:relative;}' +
-      '#helm-directory .dir-table td::before{content:attr(data-label);position:absolute;left:10px;font-weight:700;text-align:left;}' +
+      '#helm-directory .dir-list{display:none;list-style:none;padding:0;margin:0;}' +
+      '#helm-directory .dir-edit{box-sizing:border-box;width:min(440px,calc(100% - 32px));max-height:85dvh;padding:20px;border:1px solid var(--border,#d2d2d7);border-radius:18px;background:var(--surface,#fff);color:var(--text-primary,#1d1d1f);}' +
+      '#helm-directory .dir-edit::backdrop{background:#0008;}' +
+      '#helm-directory .dir-edit label{display:grid;gap:4px;margin:8px 0;font-size:.875rem;}' +
+      '#helm-directory .dir-edit input{box-sizing:border-box;width:100%;min-height:44px;padding:8px 12px;font-size:1rem;border:1px solid var(--border,#d2d2d7);border-radius:10px;background:var(--surface-muted,#f5f5f7);color:inherit;}' +
+      '#helm-directory :is(.dir-edit button,.dir-import button){min-height:44px;padding:8px 12px;}' +
+      '#helm-directory :is(.dir-edit button,.dir-import button,.dir-person .dir-act button){font:inherit;border:1px solid var(--border,#d2d2d7);border-radius:10px;background:var(--surface-muted,#f5f5f7);color:var(--text-primary,#1d1d1f);}' +
+      '#helm-directory .dir-person .dir-act button:last-child{color:var(--danger,#ae1b23);}' +
+      '@media (max-width:680px){' +
+      '#helm-directory{overflow:auto;min-width:0;background:var(--bg,#f5f5f7);}' +
+      '#helm-directory .hw-page{box-sizing:border-box;width:100%;min-width:0;padding:16px 16px max(24px,env(safe-area-inset-bottom));}' +
+      '#helm-directory .hw-heading h1{font-size:1.75rem;line-height:1.2;margin:0;}' +
+      '#helm-directory .dir-msg:empty{display:none;}' +
+      '#helm-directory .dir-search{margin:16px 0;}' +
+      '#helm-directory .dir-search input{box-sizing:border-box;width:100%;max-width:none;}' +
+      '#helm-directory .dir-table{display:none;}' +
+      '#helm-directory .dir-list{display:grid;gap:12px;}' +
+      '#helm-directory .dir-person{box-sizing:border-box;min-width:0;padding:14px 16px;border:1px solid var(--border,#e1e1e1);border-radius:16px;background:var(--surface,#fff);color:var(--text-primary,#1d1d1f);}' +
+      '#helm-directory .dir-person h2{margin:0;font-size:1.125rem;line-height:1.25;font-weight:650;overflow-wrap:anywhere;}' +
+      '#helm-directory .dir-person .dir-meta{margin:4px 0 0;font-size:.875rem;line-height:1.35;color:var(--text-secondary,#555);overflow-wrap:anywhere;}' +
+      '#helm-directory .dir-contacts{margin:10px 0 0;}' +
+      '#helm-directory .dir-contact{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:44px;border-top:1px solid var(--border,#e1e1e1);}' +
+      '#helm-directory .dir-contact dt{font-size:.875rem;color:var(--text-secondary,#555);}' +
+      '#helm-directory .dir-contact dd{margin:0;font-variant-numeric:tabular-nums;text-align:right;overflow-wrap:anywhere;}' +
+      '#helm-directory .dir-contact a{display:inline-flex;align-items:center;min-height:44px;padding-inline:4px;color:var(--accent-hover,var(--accent,#0057c7));text-decoration:underline;text-underline-offset:.17em;white-space:nowrap;}' +
+      '#helm-directory .dir-contact a:focus-visible{outline:2px solid currentColor;outline-offset:2px;border-radius:4px;}' +
+      '#helm-directory .dir-act{display:flex;gap:8px;}' +
+      '#helm-directory td.dir-act{display:table-cell;}' +
+      '#helm-directory .dir-person .dir-act{margin-top:6px;}' +
+      '#helm-directory .dir-person .dir-act button{min-height:44px;padding:8px 12px;}' +
       '}' +
-      '#helm-directory .dir-list{list-style:none;margin:12px 0 0;padding:0;max-width:760px;}' +
-      '#helm-directory .dir-list li{display:grid;grid-template-columns:1fr auto;gap:2px 12px;border-top:1px solid var(--border,#e1e1e1);padding:10px 0;}' +
       '#helm-directory .dir-note{color:var(--text-secondary,#5d5d5f);font-size:13px;}';
     (document.head || document.documentElement).appendChild(dirStyleEl);
   }
@@ -685,7 +706,7 @@
     var msg = el('p', { class: 'dir-msg', role: 'status', text: dirState.status });
     var importRow = null;
     var isAdmin = window.__helmAccessIsAdmin && window.__helmAccessIsAdmin();
-    var searchInput = el('input', { type: 'text', placeholder: '搜索（電話 / 名字 / 手機號碼）…', 'aria-label': '搜索' });
+    var searchInput = el('input', { type: 'search', placeholder: '搜尋姓名、分機或手機號碼', 'aria-label': '搜尋同舟名錄' });
     var table = el('table', { class: 'dir-table' });
     var thead = el('thead', {});
     var headRow = el('tr', {});
@@ -693,49 +714,95 @@
     if (isAdmin) headRow.appendChild(el('th', { text: '管理' }));
     thead.appendChild(headRow);
     var tbody = el('tbody', {});
-    var editing = null;
-    var form = null;
-    function rowCells(x) {
-      var parts = String(x.phone || '').split(' · ');
-      var tr = el('tr', {});
-      tr.appendChild(el('td', { 'data-label': '職稱', text: x.title || '' }));
-      tr.appendChild(el('td', { 'data-label': '姓名', text: x.name || '' }));
-      tr.appendChild(el('td', { 'data-label': '英文名', text: x.note || '' }));
-      tr.appendChild(el('td', { 'data-label': '分機', text: parts[0] || '' }));
-      tr.appendChild(el('td', { 'data-label': '手機號碼', text: parts[1] || '' }));
-      if (isAdmin) {
-        tr.appendChild(el('td', { class: 'dir-act', 'data-label': '管理' }, [
-          el('button', { type: 'button', text: '編輯', onclick: function () {
-            editing = x.id;
-            form.children[0].value = x.name || ''; form.children[1].value = x.title || ''; form.children[2].value = x.department || ''; form.children[3].value = x.phone || ''; form.children[4].value = x.email || ''; form.children[5].value = x.note || '';
-            form.children[6].textContent = '儲存修改';
-          } }),
-          el('button', { type: 'button', text: '刪除', onclick: function () {
-            if (!confirm('刪除「' + x.name + '」這筆資料？')) return;
-            rpc('helm_directory_manage_v1', { p_action: 'delete', p_id: x.id }, lastToken).then(dirLoad).catch(function () { dirState.status = '刪除失敗，請稍後再試。'; dirRender(); });
-          } })
-        ]));
-      }
+    var cards = el('ul', { class: 'dir-list', role: 'list', 'aria-label': '同舟名錄' });
+    var editDialog = null;
+    function phones(x) {
+      var p = String(x.phone || '').split(' · ');
+      var ext = (p[0] || '').trim(), mobile = (p[1] || '').trim();
+      if (!mobile && /^09[0-9]{8}$/.test(ext.replace(/[()\s-]/g, ''))) { mobile = ext; ext = ''; }
+      return [ext, mobile];
+    }
+    function contact(label, value) {
+      var dial = value.replace(/[()\s.-]/g, '');
+      var node = /^\+?[0-9]{7,15}$/.test(dial) ? el('a', { href: 'tel:' + dial, text: value, 'aria-label': '撥打' + label + ' ' + value }) : value;
+      return el('div', { class: 'dir-contact' }, [el('dt', { text: label }), el('dd', {}, [node])]);
+    }
+    function editEntry(x) {
+      if (editDialog) return;
+      var fields = [['name', '姓名'], ['title', '職稱'], ['department', '部門'], ['phone', '電話（分機 · 手機號碼）'], ['email', '電子郵件'], ['note', '英文名']];
+      var form = el('form', {}), inputs = {};
+      var feedback = el('p', { role: 'status', class: 'dir-note' });
+      var save = el('button', { type: 'submit', text: '儲存修改' });
+      var cancel = el('button', { type: 'button', text: '取消', onclick: function () { editDialog.close(); } });
+      editDialog = el('dialog', { class: 'dir-edit', 'aria-labelledby': 'dir-edit-heading' }, [el('h2', { id: 'dir-edit-heading', text: '編輯聯絡人' }), form]);
+      editDialog.addEventListener('close', function () { editDialog.remove(); editDialog = null; });
+      fields.forEach(function (f) {
+        var input = el('input', { name: f[0], type: 'text', value: x[f[0]] || '' });
+        if (f[0] === 'name') input.required = true;
+        inputs[f[0]] = input;
+        form.appendChild(el('label', {}, [f[1], input]));
+      });
+      form.appendChild(feedback);
+      form.appendChild(el('div', { class: 'dir-act' }, [cancel, save]));
+      form.addEventListener('submit', function (e) {
+        e.preventDefault();
+        var entry = {};
+        fields.forEach(function (f) { entry[f[0]] = inputs[f[0]].value.trim(); });
+        if (!entry.name) { feedback.textContent = '請輸入姓名。'; return; }
+        save.disabled = cancel.disabled = true;
+        feedback.textContent = '儲存中…';
+        rpc('helm_directory_manage_v1', { p_action: 'update', p_id: x.id, p_entry: entry }, lastToken).then(function () {
+          if (editDialog) editDialog.close(); dirLoad();
+        }).catch(function () { feedback.textContent = '儲存失敗，請稍後再試。'; save.disabled = cancel.disabled = false; });
+      });
+      dirRoot.appendChild(editDialog); editDialog.showModal();
+    }
+    function actions(x, tag) {
+      return el(tag, { class: 'dir-act' }, [
+        el('button', { type: 'button', text: '編輯', 'aria-label': '編輯 ' + x.name, onclick: function () { editEntry(x); } }),
+        el('button', { type: 'button', text: '刪除', 'aria-label': '刪除 ' + x.name, onclick: function () {
+          if (!confirm('刪除「' + x.name + '」這筆資料？')) return;
+          rpc('helm_directory_manage_v1', { p_action: 'delete', p_id: x.id }, lastToken).then(dirLoad).catch(function () { dirState.status = '刪除失敗，請稍後再試。'; dirRender(); });
+        } })
+      ]);
+    }
+    function rowCells(x, parts) {
+      var tr = el('tr', {}, [x.title, x.name, x.note, parts[0], parts[1]].map(function (v) { return el('td', { text: v || '' }); }));
+      if (isAdmin) tr.appendChild(actions(x, 'td'));
       return tr;
     }
+    function personCard(x, parts) {
+      var card = el('li', { class: 'dir-person' }, [el('h2', { text: x.name || '未命名' })]);
+      if (x.title) card.appendChild(el('p', { class: 'dir-meta', text: x.title }));
+      if (x.note) card.appendChild(el('p', { class: 'dir-meta', text: x.note }));
+      var rows = [parts[0] ? contact('分機', parts[0]) : null, parts[1] ? contact('手機號碼', parts[1]) : null];
+      if (rows.some(Boolean)) card.appendChild(el('dl', { class: 'dir-contacts' }, rows));
+      if (isAdmin) card.appendChild(actions(x, 'div'));
+      return card;
+    }
     function renderRows(filter) {
-      tbody.textContent = '';
-      var q = (filter || '').toLowerCase();
+      tbody.textContent = ''; cards.textContent = '';
+      var q = (filter || '').trim().toLowerCase(), digits = /^[0-9+().\s-]+$/.test(q) ? q.replace(/[^0-9]/g, '') : '';
+      var tr = document.createDocumentFragment(), list = document.createDocumentFragment();
       (dirState.entries || []).forEach(function (x) {
-        if (q) {
-          var hay = ((x.name || '') + ' ' + (x.phone || '') + ' ' + (x.note || '') + ' ' + (x.title || '')).toLowerCase();
-          if (hay.indexOf(q) === -1) return;
-        }
-        tbody.appendChild(rowCells(x));
+        var parts = phones(x);
+        var hay = [x.name, x.phone, x.note, x.title].join(' ').toLowerCase();
+        if (q && hay.indexOf(q) === -1 && !(digits && parts.some(function (part) { return part.replace(/[^0-9]/g, '').indexOf(digits) !== -1; }))) return;
+        tr.appendChild(rowCells(x, parts)); list.appendChild(personCard(x, parts));
       });
-      if (!tbody.children.length) tbody.appendChild(el('tr', {}, [el('td', { colspan: isAdmin ? '6' : '5', class: 'dir-note', text: (dirState.entries && dirState.entries.length) ? '沒有符合的資料。' : '名錄尚未建立，等待艦長匯入。' })]));
+      if (!tr.childNodes.length && !dirState.status) {
+        var empty = (dirState.entries && dirState.entries.length) ? '沒有符合的資料。' : '名錄尚未建立，等待艦長匯入。';
+        tr.appendChild(el('tr', {}, [el('td', { colspan: isAdmin ? '6' : '5', class: 'dir-note', text: empty })]));
+        list.appendChild(el('li', { class: 'dir-note', text: empty }));
+      }
+      tbody.appendChild(tr); cards.appendChild(list);
     }
     searchInput.addEventListener('input', function () { renderRows(searchInput.value); });
     table.appendChild(thead); table.appendChild(tbody);
     if (isAdmin) {
       var fi = el('input', { type: 'file', accept: '.xlsx,.xls,.csv', style: 'display:none;' });
       fi.addEventListener('change', function () { if (fi.files && fi.files[0]) dirImport(fi.files[0]); });
-      importRow = el('div', { style: 'margin:4px 0 12px;display:flex;align-items:center;gap:12px;flex-wrap:wrap;' }, [
+      importRow = el('div', { class: 'dir-import', style: 'margin:4px 0 12px;display:flex;align-items:center;gap:12px;flex-wrap:wrap;' }, [
         el('button', { type: 'button', style: 'min-height:44px;padding:6px 12px;', text: '匯入 xls 更新名錄', onclick: function () { fi.click(); } }), fi
       ]);
     }
@@ -747,7 +814,7 @@
     ]);
     if (importRow) main.appendChild(importRow);
     if (dirState.sourceDate) main.appendChild(el('p', { class: 'dir-note', style: 'margin:0 0 12px;', text: '資料更新日期：' + dirState.sourceDate }));
-    main.appendChild(table);
+    main.appendChild(table); main.appendChild(cards);
     dirRoot.appendChild(main);
   }
   function dirOpen() {
