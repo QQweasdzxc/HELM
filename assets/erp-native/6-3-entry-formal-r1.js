@@ -233,7 +233,15 @@
   var THEME_RETURN = 'helm.skyeye.return-after-theme';
   document.addEventListener('click', function (event) {
     if (!mount || !event.target.closest || !event.target.closest('.helm-theme-panel button[role="menuitemradio"]')) return;
-    try { sessionStorage.setItem(THEME_RETURN, '1'); } catch (e) {}
+    try {
+      // Opened from HELM means the visible /ERP URL is only a history update.
+      // The theme's normal reload must reload the shell, not the direct ERP page.
+      var returnUrl = new URL(location.href);
+      if (!returnUrl.pathname.replace(/\/+$/, '').endsWith('/ERP')) return;
+      returnUrl.pathname = returnUrl.pathname.replace(/\/ERP\/?$/, '/');
+      sessionStorage.setItem(THEME_RETURN, '1');
+      history.replaceState(history.state, '', returnUrl);
+    } catch (e) {}
   }, true);
   function wipe() { try { sessionStorage.removeItem(THEME_RETURN); } catch (e) {} var was = loaded; clean(); if (was) location.reload(); }
   window.addEventListener('tf-auth-ended', function(){revoke();wipe();});
