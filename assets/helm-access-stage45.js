@@ -481,11 +481,27 @@
     rpc('list_app_access_applications', {}).then(function (rows) { updateBadge(rows.filter(function (r) { return r.status === 'PENDING'; }).length); }).catch(function () {});
   }
   /* ---------- member feature gate (reads the same central switches; hide-only, server still enforces) ---------- */
-  var FEATURE_NAV = { '\u25a4': 'board', '\u25a6': 'worklog', '\u25a9': 'vendors', '\u25c8': 'investment', '\u29c9': 'shortcuts' };
+  var FEATURE_NAV = { '\u25a4': 'board', '\u25a6': 'worklog', '\u25a9': 'vendors', '\u25c8': 'investment', '\u29c9': 'shortcuts', '\u2693': 'directory' };
   var featureGateRows = null, featureGateEpoch = 0;
+  function dirEnsureNav() {
+    var aside = document.querySelector('aside.tf-nav');
+    if (!aside) return;
+    var btn = document.getElementById('helm-directory-nav');
+    if (!btn) {
+      btn = el('button', { id: 'helm-directory-nav', type: 'button', text: '\u2693\u3000同舟名錄' });
+      btn.addEventListener('click', function (e) {
+        if (featureGateRows && featureGateRows.directory === false) return;
+        e.preventDefault(); e.stopPropagation();
+        dirOpen();
+      });
+      var foot = aside.querySelector('.helm-nav-footer');
+      aside.insertBefore(btn, foot || null);
+    }
+  }
   function applyFeatureGate() {
     var aside = document.querySelector('aside.tf-nav');
     if (!aside) return;
+    dirEnsureNav();
     var bs = aside.querySelectorAll('button');
     for (var i = 0; i < bs.length; i++) {
       if (bs[i].id === 'helm-access-open') continue;
@@ -520,6 +536,77 @@
   };
   /* member worklog: members use the native 航行日誌 page; per-identity RPCs serve their own hours */
   var mockWorklog = null;
+  /* ---------- shared directory (同舟名錄): one page for all approved members; captain manages via import ---------- */
+  var dirRoot = null, dirStyleEl = null, dirNavBtn = null;
+  var dirState = { entries: null, status: '' };
+  function dirEnsureStyle() {
+    if (dirStyleEl && dirStyleEl.isConnected) return;
+    dirStyleEl = document.createElement('style');
+    dirStyleEl.id = 'helm-directory-css';
+    dirStyleEl.textContent =
+      'html.helm-directory-open section.tf-board:not(#helm-directory){display:none !important;}' +
+      '#helm-directory{display:none;}' +
+      'html.helm-directory-open #helm-directory{display:block;}' +
+      '#helm-directory .dir-msg{color:var(--text-secondary,#9fb4c4);min-height:20px;margin:8px 0;}' +
+      '#helm-directory .dir-list{list-style:none;margin:12px 0 0;padding:0;max-width:760px;}' +
+      '#helm-directory .dir-list li{display:grid;grid-template-columns:1fr auto;gap:2px 12px;border-top:1px solid var(--border-subtle,#2c3947);padding:10px 0;}' +
+      '#helm-directory .dir-note{color:var(--text-secondary,#9fb4c4);font-size:13px;}';
+    (document.head || document.documentElement).appendChild(dirStyleEl);
+  }
+  function dirRender() {
+    if (!dirRoot || !dirRoot.isConnected) return;
+    dirRoot.textContent = '';
+    var msg = el('p', { class: 'dir-msg', role: 'status', text: dirState.status });
+    var listEl = el('ul', { class: 'dir-list' });
+    (dirState.entries || []).forEach(function (x) {
+      var li = el('li', {});
+      var line = x.name + (x.title ? ' · ' + x.title : '') + (x.department ? ' · ' + x.department : '');
+      li.appendChild(el('strong', { text: line }));
+      li.appendChild(el('span', { class: 'dir-note', text: (x.phone || '') + (x.phone && x.email ? ' · ' : '') + (x.email || '') + (x.note ? ' · ' + x.note : '') }));
+      listEl.appendChild(li);
+    });
+    if (dirState.entries && !dirState.entries.length) listEl.appendChild(el('li', { class: 'dir-note', text: '名錄尚未建立，等待艦長匯入。' }));
+    dirRoot.appendChild(el('main', { class: 'hw-page' }, [
+      el('header', { class: 'hw-heading' }, [el('div', {}, [el('h1', { text: '同舟名錄' })])]),
+      msg, listEl
+    ]));
+  }
+  function dirLoad() {
+    dirState.status = '讀取中…';
+    dirRender();
+    rpc('helm_directory_read_v1', {}, lastToken).then(function (r) {
+      dirState.entries = (r && r.entries) || [];
+      dirState.status = '';
+      dirRender();
+    }).catch(function () {
+      dirState.entries = [];
+      dirState.status = '同舟名錄目前無法使用，請稍後再試。';
+      dirRender();
+    });
+  }
+  function dirOpen() {
+    dirEnsureStyle();
+    var board = document.querySelector('section.tf-board');
+    if (!board || !board.parentElement) return;
+    if (!dirRoot || !dirRoot.isConnected) {
+      dirRoot = el('section', { id: 'helm-directory', class: 'tf-board' });
+      board.parentElement.insertBefore(dirRoot, board.nextSibling);
+    }
+    document.documentElement.classList.add('helm-directory-open');
+    dirNavBtn = document.getElementById('helm-directory-nav');
+    if (dirNavBtn) dirNavBtn.setAttribute('aria-current', 'page');
+    dirLoad();
+    var bd = document.querySelector('button.helm-backdrop'); if (bd && bd.getBoundingClientRect().width > 0) bd.click();
+  }
+  function dirClose() {
+    if (!document.documentElement.classList.contains('helm-directory-open')) return;
+    document.documentElement.classList.remove('helm-directory-open');
+    if (dirNavBtn) dirNavBtn.removeAttribute('aria-current');
+  }
+  document.addEventListener('click', function (e) {
+    var other = e.target.closest && e.target.closest('aside.tf-nav > button, aside.tf-nav > a');
+    if (other && other.id !== 'helm-directory-nav') dirClose();
+  }, true);
   function ensureLoginHint() {
     var m = document.querySelector('main.helm-auth-brand');
     if (!m || m.querySelector('#helm-access-hint')) return;
