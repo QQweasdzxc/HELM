@@ -1,4 +1,4 @@
-/* HELM native 金銀島 (stage54). stage93: 總覽三色塊 dashboard（紫投資/黃應收款/綠訂閱）為預設著陸；蓋版在桌面版停靠頂欄與左側導航旁，不再蓋住整個畫面（手機版維持全螢幕）。
+/* HELM native 海門望潮 (stage54). stage93: 總覽三色塊 dashboard（紫投資/黃應收款/綠訂閱）為預設著陸；蓋版在桌面版停靠頂欄與左側導航旁，不再蓋住整個畫面（手機版維持全螢幕）。
    Original stage54 note: 投資總覽 read-only + 訂閱與現額 + 關注 (watchlist, per-user RLS).
    Exposes window.__helmInvestOpen(). stage57 adds free delayed quotes (edge function) on 投資總覽 + 關注. */
 (function () {
@@ -892,7 +892,7 @@
       '<b>' + act.length + ' 個訂閱中</b><span>' + (expired ? expired + ' 個已過期 · ' : '') + soon + ' 個 30 天內到期</span>';
     if (!isActiveTab(root, 'dash')) return;
     main.innerHTML =
-      '<div class="hi-note">金銀島總覽 · 點色塊進入對應區塊</div>' +
+      '<div class="hi-note">海門望潮總覽 · 點色塊進入對應區塊</div>' +
       '<div class="hi-dash">' +
         '<button type="button" class="hi-block hi-b-invest" data-hi-go="invest"><small>投資</small><b>' + cur.length + ' 檔在手</b><span>投入成本 ' + esc(moneyByCurrency(sum)) + '<br>已實現損益 ' + esc(moneyByCurrency(realized)) + '</span><em>查看持股 ›</em></button>' +
         '<button type="button" class="hi-block hi-b-recv" data-hi-go="recv"><small>應收款</small><b>' + (tcError ? '暫時無法取得' : tcRecvCount + ' 筆待收') + '</b><span>應收合計 ' + (tcError ? '暫時無法取得' : esc(fmt(tcRecv,0))) + '</span><em>查看待收 ›</em></button>' +
@@ -931,13 +931,13 @@
     if (closeInvest && investRoot.isConnected && tab !== 'recv') return;
     if (closeInvest) closeInvest();
     var investButton = Array.prototype.find.call(document.querySelectorAll('aside.tf-nav button'), function(button){
-      return button.textContent.trim() === '◈　金銀島';
+      return button.textContent.trim() === '◈　海門望潮';
     });
     if (investButton) investButton.setAttribute('data-helm-invest-current', '');
     var root = investRoot = document.createElement('div');
     root.id = 'helm-invest-overlay';
     root.tabIndex = -1;
-    root.innerHTML = '<div class="hi-head"><h2>金銀島 · 投資與應收</h2><span class="hi-status" data-hi-status></span></div><div class="hi-tabs"><button type="button" data-hi-tab="dash" class="on">總覽</button><button type="button" data-hi-tab="overview">投資總覽</button><button type="button" data-hi-tab="recv">應收</button><button type="button" data-hi-tab="subs">訂閱與現額</button><button type="button" data-hi-tab="watch">關注</button></div><div data-hi-main></div>';
+    root.innerHTML = '<div class="hi-head"><h2>海門望潮 · 投資與應收</h2><span class="hi-status" data-hi-status></span></div><div class="hi-tabs"><button type="button" data-hi-tab="dash" class="on">總覽</button><button type="button" data-hi-tab="overview">投資總覽</button><button type="button" data-hi-tab="recv">應收</button><button type="button" data-hi-tab="subs">訂閱與現額</button><button type="button" data-hi-tab="watch">關注</button></div><div data-hi-main></div>';
     var closeOnNav = function(e){
       var button = e.target.closest && e.target.closest('aside.tf-nav button');
       if (button && button !== investButton) closeAll();
