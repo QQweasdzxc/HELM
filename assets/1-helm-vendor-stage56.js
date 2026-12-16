@@ -293,7 +293,7 @@
   var openAttr = 'data-helm-vendor-open';
   var currentAttr = 'data-helm-vendor-current';
   function isVendorButton(button){
-    return button.textContent.trim() === '▩　廠商清單';
+    return button.textContent.trim() === '▩　千帆名錄';
   }
 
   function mountVendor(root, closeAll){
@@ -388,7 +388,7 @@
     var root = vendorRoot = document.createElement('div');
     root.id = 'helm-vendor-overlay';
     root.tabIndex = -1;
-    root.innerHTML = '<div class="hv-head"><h2>廠商清單</h2><span class="hv-status" data-hv-status></span></div><div data-hv-main></div>';
+    root.innerHTML = '<div class="hv-head"><h2>千帆名錄</h2><span class="hv-status" data-hv-status></span></div><div data-hv-main></div>';
 
     function closeOnNav(e){
       var item = e.target.closest && e.target.closest('aside.tf-nav :is(button, a)');

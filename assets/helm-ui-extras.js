@@ -244,7 +244,7 @@ if(document.body)start();else document.addEventListener('DOMContentLoaded',start
     { title: '歡迎來到 HELM 舵台', center: true,
       body: '這是你的工作指揮台：任務看板、工時日曆、ERP 庫存都在這裡。\n接下來用幾個小步驟帶你實際操作一遍，大約 2 分鐘。' },
     { title: '左邊是功能導航', target: function () { return document.querySelector('aside.tf-nav'); },
-      body: '所有功能都在左邊這一列：全部任務、航行日誌、ERP 庫存設備、廠商清單等。\n看到 ⠿ 符號的項目可以直接拖曳，排出你順手的順序。' },
+      body: '所有功能都在左邊這一列：全部任務、航行日誌、ERP 庫存設備、千帆名錄等。\n看到 ⠿ 符號的項目可以直接拖曳，排出你順手的順序。' },
     { title: '建立你的第一張任務卡', target: newTaskButton, waitFor: function () { return createDialog(); },
       body: '請點一下「新增任務」按鈕。\n（教學會在你點了之後自動繼續）' },
     { title: '填標題，建立任務', target: createDialog, waitGone: function () { return createDialog(); },
