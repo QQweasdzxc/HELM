@@ -14,15 +14,41 @@
   var isAdmin = false;
   var mockState = { status: mode === 'PENDING' ? 'PENDING' : (mode === 'REJECTED' || mode === 'DISABLED') ? 'REJECTED' : 'NEW', display_name: '', reason: '' };
   var mockNicks = { u2: '乙乙' };
-  var FEATURE_ICONS = { board: '\u25a4', log: '\u25a6', vendors: '⛵', investment: '\u25c8', skyeye: '\u25a3', shortcuts: '↗', projects: '◇' };
+  // Same 20-point monochrome outline icons for the sidebar and feature switches.
+  var ICON_PATHS = {
+    board: 'M4 3.5h12a1.5 1.5 0 0 1 1.5 1.5v10a1.5 1.5 0 0 1-1.5 1.5H4A1.5 1.5 0 0 1 2.5 15V5A1.5 1.5 0 0 1 4 3.5ZM7.5 3.5v13m5-13v13',
+    log: 'M4 4.5h12a1.5 1.5 0 0 1 1.5 1.5v10a1.5 1.5 0 0 1-1.5 1.5H4A1.5 1.5 0 0 1 2.5 16V6A1.5 1.5 0 0 1 4 4.5ZM6.5 2.5v4m7-4v4M3 8.5h14M7 12h1m4 0h1m-6 2.5h1m4 0h1',
+    vendors: 'M10 2.75v11m0-10.5L4 10.5h6m2-5 4.25 5H12M2.75 13.75h14.5l-2.5 3.5h-9.5Z',
+    investment: 'M3.25 3.75v12.5h13.5M6 12l3.25-3.25 2.75 1.5 4.5-4.5m-3.5 0h3.5v3.5',
+    skyeye: 'M10 2.75l6.75 3.6v7.3L10 17.25l-6.75-3.6v-7.3ZM3.25 6.35 10 10l6.75-3.65M10 10v7.25m-3.3-13 6.7 3.75',
+    shortcuts: 'M7.25 10.75h5.5m-5.25 2.75H6a3 3 0 0 1 0-6h2.5m3 0H14a3 3 0 1 1 0 6h-1.5',
+    projects: 'M3.25 5.25h5l1.5 1.75h7a1 1 0 0 1 1 1v7a1 1 0 0 1-1 1H3.25a1 1 0 0 1-1-1V6.25a1 1 0 0 1 1-1Z',
+    directory: 'M10 6.5v10m-3-7h6m-10 2 1.75 2m12.25-2-1.75 2M4.75 13.5c1 2 2.75 3 5.25 3s4.25-1 5.25-3M10 3a1.75 1.75 0 1 0 0 3.5A1.75 1.75 0 0 0 10 3Z',
+    settings: 'M4 5.5h12m-12 4.5h12m-12 4.5h12M7 3.75v3.5m6 1v3.5m-5 1v3.5',
+    captain: 'M10 2.5 16.5 5v4.5c0 3.75-2.5 6-6.5 8-4-2-6.5-4.25-6.5-8V5Zm-2 7.75 1.5 1.5 3-3',
+    refresh: 'M16 8.25A6.25 6.25 0 1 0 15.65 13m.35-8.75v4.25h-4.25',
+    finance: 'M10 3.25v13.5m3.5-10.75H8.25a2 2 0 1 0 0 4h3.5a2 2 0 1 1 0 4H6.5',
+    account: 'M10 3.25a3 3 0 1 0 0 6 3 3 0 0 0 0-6Zm-5.75 13.5a5.75 4.75 0 0 1 11.5 0',
+    logout: 'M9 3.75H5a1 1 0 0 0-1 1v10.5a1 1 0 0 0 1 1h4m1.5-6.25h6.25m-2.5-2.5 2.5 2.5-2.5 2.5'
+  };
+  window.__helmRenderLineIcon = function (key) {
+    var d = ICON_PATHS[key];
+    if (!d) return null;
+    var ns = 'http://www.w3.org/2000/svg', svg = document.createElementNS(ns, 'svg'), path = document.createElementNS(ns, 'path');
+    [['viewBox','0 0 20 20'],['width','16'],['height','16'],['aria-hidden','true'],['focusable','false']].forEach(function (p) { svg.setAttribute(p[0], p[1]); });
+    [['d',d],['fill','none'],['stroke','currentColor'],['stroke-width','1.55'],['stroke-linejoin','round'],['stroke-linecap','round']].forEach(function (p) { path.setAttribute(p[0], p[1]); });
+    svg.appendChild(path);
+    return svg;
+  };
   var mockCatalog = [
     { feature_id: 'board', label: '\u4efb\u52d9\u770b\u677f', icon: 'board' },
     { feature_id: 'worklog', label: '\u822a\u884c\u65e5\u8a8c', icon: 'log' },
-    { feature_id: 'vendors', label: '\u5ee0\u5546\u6e05\u55ae', icon: 'vendors' },
+    { feature_id: 'vendors', label: '千帆名錄', icon: 'vendors' },
     { feature_id: 'investment', label: '\u6d77\u9580\u671b\u6f6e', icon: 'investment' },
     { feature_id: 'skyeye', label: '\u5929\u773c\u9451\u5eab', icon: 'skyeye' },
     { feature_id: 'shortcuts', label: '捷徑', icon: 'shortcuts' },
-    { feature_id: 'projects', label: '專案', icon: 'projects' }
+    { feature_id: 'projects', label: '專案', icon: 'projects' },
+    { feature_id: 'directory', label: '同舟名錄', icon: 'directory' }
   ];
   var mockSwitches = {};
   function mockSeedSwitches() {
@@ -394,7 +420,10 @@
         featCatalog.forEach(function (f) {
           var st = (featByUser[m.applicant_user_id] || {})[f.feature_id] || { enabled: approvedDefaultOn, revision: 0 };
           var rowEl = el('div', { class: 'hc-feat-row', 'data-feature-control':m.applicant_user_id + ':' + f.feature_id });
-          rowEl.appendChild(el('span', { class: 'hc-feat-icon', 'aria-hidden':'true', text: FEATURE_ICONS[f.icon] || f.icon || '▢' }));
+          var iconSlot = el('span', { class: 'hc-feat-icon', 'aria-hidden':'true' });
+          var lineIcon = window.__helmRenderLineIcon(f.icon);
+          if (lineIcon) iconSlot.appendChild(lineIcon);
+          rowEl.appendChild(iconSlot);
           var state = el('span', { class: 'hc-feat-state', 'aria-live':'polite', text: st.enabled ? (st.revision === 0 ? '預設開啟' : '已開啟') : '已關閉' });
           rowEl.appendChild(el('div', {}, [el('span', { class: 'hc-feat-name', text: f.label }), state]));
           function currentRow(){ return [].find.call(root.querySelectorAll('[data-feature-control]'), function(e){return e.dataset.featureControl === rowEl.dataset.featureControl;}); }
