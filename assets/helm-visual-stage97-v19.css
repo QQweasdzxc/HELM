@@ -970,3 +970,10 @@ html body #helm-settings summary:focus-visible {
 .board .column-list {
   gap: 6px;
 }
+
+/* 2026-12 HIG 批次：手機頁籤觸控目標 44px；原規則只涵蓋恰好 4 個頁籤的看板，專案 6 頁籤補上。 */
+@media (max-width: 768px) {
+  .app-shell:not(.embedded) .view-tabs .view-tab {
+    min-height: 44px;
+  }
+}
