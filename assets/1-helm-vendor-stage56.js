@@ -37,7 +37,7 @@
   }
   async function bridgePost(body){
     var tok = await accessToken();
-    var r = await fetch(SB + '/functions/v1/gas-vendor-bridge', {method:'POST', headers:{'Content-Type':'application/json', apikey:ANON, Authorization:'Bearer '+(tok||ANON)}, body:JSON.stringify(body)});
+    var r = await fetch(SB + '/functions/v1/helm-vendor-bridge', {method:'POST', headers:{'Content-Type':'application/json', apikey:ANON, Authorization:'Bearer '+(tok||ANON)}, body:JSON.stringify(body)});
     var j = await r.json().catch(function(){ return {}; });
     if (!r.ok || j.ok === false) throw new Error(j.message || ('寫入失敗（HTTP ' + r.status + '）'));
     return j;
@@ -111,7 +111,7 @@
   }
   async function loadRows(statusEl){
     var tok = await accessToken();
-    var r = await fetch(SB + '/functions/v1/gas-vendor-bridge', {method:'POST', headers:{'Content-Type':'application/json', apikey:ANON, Authorization:'Bearer '+(tok||ANON)}, body:JSON.stringify({action:'read'})});
+    var r = await fetch(SB + '/functions/v1/helm-vendor-bridge', {method:'POST', headers:{'Content-Type':'application/json', apikey:ANON, Authorization:'Bearer '+(tok||ANON)}, body:JSON.stringify({action:'read'})});
     if (r.status === 401 || r.status === 403) throw new Error('登入授權已過期，請開啟一次舊站或重新登入後再試。');
     if (!r.ok) throw new Error('讀取失敗（HTTP ' + r.status + '）');
     var j = await r.json();
