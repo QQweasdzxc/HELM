@@ -47,7 +47,7 @@
     var kids = [].slice.call(a.children), si = -1, i;
     for (i = 0; i < kids.length; i++) if (kids[i].classList.contains('helm-project-search')) { si = i; break; }
     if (si < 0) return null;
-    var btns = kids.filter(function (k, idx) { return idx < si && (k.tagName === 'BUTTON' || k.classList.contains('helm-erpnext-entry')); });
+    var btns = kids.filter(function (k, idx) { return k.id === 'helm-directory-nav' || (idx < si && (k.tagName === 'BUTTON' || k.classList.contains('helm-erpnext-entry'))); });
     var proj = kids.filter(function (k, idx) { return idx === si || (idx > si && k.matches('.helm-project-navigation, details.helm-projects')); });
     var brand = kids.filter(function (k) { return k.classList.contains('helm-brand'); });
     var foot = kids.filter(function (k) { return k.classList.contains('helm-nav-footer'); });
