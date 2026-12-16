@@ -383,7 +383,8 @@ aside.tf-nav > p.helm-eyebrow {
 
 @media (width > 768px) {
   .helm-topbar #helm-theme-fab {
-    min-height: 32px !important;
+    /* HIG 觸控目標至少 44px。 */
+    min-height: 44px !important;
   }
 }
 
