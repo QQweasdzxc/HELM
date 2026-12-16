@@ -12,7 +12,7 @@
      Christmas is the exception: 12/1 to 12/26 inclusive.
      Only "christmas" has a theme implemented; the others have theme:null and are hooks for later.
      Test: add ?helmdate=YYYY-MM-DD to the URL to simulate another date (visual only). */
-  var BASE_THEMES = ['native', 'tron', 'harbor', 'night', 'bridge'];
+  var BASE_THEMES = ['hig-light', 'hig-dark', 'native', 'tron', 'harbor', 'night', 'bridge'];
   var HOLIDAY_LEAD_DAYS = 14;
   var lunarCache = {};
   /* Gregorian date of a lunar month/day (non-leap month) in the given Gregorian year. Reusable for any year. */
@@ -83,7 +83,7 @@
       var saved = localStorage.getItem(NKEY);
       if (saved && THEMES.indexOf(saved) !== -1) return saved;
     } catch (e) {}
-    return 'native';
+    return 'hig-light';
   }
   var theme = resolveTheme();
 
@@ -95,7 +95,7 @@
     window.__helmTron = 1;
     /* Give JS-side light/dark logic a deterministic answer per theme. */
     try {
-      var wantDark = theme === 'night' || theme === 'christmas';
+      var wantDark = theme === 'night' || theme === 'christmas' || theme === 'hig-dark';
       var mm = window.matchMedia.bind(window);
       window.matchMedia = function (q) {
         var r = mm(q);
@@ -269,6 +269,8 @@
 
   /* ---- Theme switcher ---- */
   var LABELS = {
+    'hig-light': ['淺色', 'Apple HIG 淺色：純淨亮底、系統字體、圓角卡片與磨砂層次。'],
+    'hig-dark': ['深色', 'Apple HIG 深色：純黑底、高對比文字與柔和層次，夜間舒適。'],
     native: ['原生', '原版介面、尺寸與比例,不疊 HELM 外觀層(淺色介面)。'],
     tron:   ['TRON 霓虹', '現行經典外觀。近黑青底、霓虹青與橘光效，夜航駕駛艙氣氛。'],
     harbor: ['晨霧港灣', '淺灰綠中性底、低刺激，欄位交替微色調幫助眼睛在密集看板上定位。適合白天長時間使用。'],

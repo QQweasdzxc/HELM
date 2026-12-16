@@ -1,0 +1,40 @@
+/* HELM Apple HIG themes (stage: hig-light / hig-dark)
+   Light = existing palette refined to HIG; Dark = pure black Apple HIG dark. */
+:root[data-helm-theme="hig-dark"]{
+  color-scheme:dark;
+  --bg:#000000;
+  --header-bg:rgba(22,22,23,.82);
+  --sidebar-bg:rgba(28,28,30,.82);
+  --surface:#1c1c1e;
+  --surface-raised:#2c2c2e;
+  --surface-muted:#1c1c1e;
+  --surface-hover:#2c2c2e;
+  --surface-active:#3a3a3c;
+  --column-header:#1c1c1e;
+  --text-primary:#f5f5f7;
+  --text-secondary:#ebebf5;
+  --text-tertiary:#98989d;
+  --text-quaternary:#636366;
+  --border:#38383a;
+  --border-strong:#48484a;
+  --accent:#0a84ff;
+  --accent-hover:#409cff;
+  --accent-soft:#0a84ff33;
+  --danger:#ff453a;
+  --danger-soft:#ff453a26;
+  --warning:#ffd60a;
+  --success:#30d158;
+  --priority-urgent:#ff9f0a;
+  --priority-high:#ff9f0a;
+  --priority-low:var(--text-tertiary);
+  --priority-none:var(--text-tertiary);
+  --scrollbar-thumb:#f5f5f726;
+  --scrollbar-thumb-hover:#f5f5f775;
+  --card-shadow:0 3px 6px -2px rgba(0,0,0,.6),0 1px 1px rgba(0,0,0,.4);
+  --dialog-shadow:0 20px 50px rgba(0,0,0,.62),0 2px 10px rgba(0,0,0,.4);
+}
+:root[data-helm-theme="hig-dark"] body{background:#000;color:var(--text-primary);}
+:root[data-helm-theme="hig-dark"] .hw-heading h1,
+:root[data-helm-theme="hig-light"] .hw-heading h1{font-weight:700;letter-spacing:-.01em;}
+:root[data-helm-theme="hig-dark"] aside.tf-nav,
+:root[data-helm-theme="hig-dark"] .helm-topbar{backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);}
