@@ -488,7 +488,7 @@
     if (!aside) return;
     var btn = document.getElementById('helm-directory-nav');
     if (!btn) {
-      btn = el('button', { id: 'helm-directory-nav', type: 'button', text: '\u2693\u3000同舟名錄' });
+      btn = el('button', { id: 'helm-directory-nav', class: 'helm-fn', type: 'button', text: '\u2693\u3000同舟名錄' });
       btn.addEventListener('click', function (e) {
         if (featureGateRows && featureGateRows.directory === false) return;
         e.preventDefault(); e.stopPropagation();
