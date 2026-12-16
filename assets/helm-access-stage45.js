@@ -549,13 +549,13 @@
       '#helm-directory{display:none;}' +
       'html.helm-directory-open #helm-directory{display:block;}' +
       '#helm-directory .dir-msg{color:var(--text-secondary,#9fb4c4);min-height:20px;margin:8px 0;}' +
-      '#helm-directory .dir-search{text-align:center;margin:4px 0 12px;}' +
-      '#helm-directory .dir-search input{width:80%;max-width:520px;padding:10px;font-size:16px;border:1px solid #ccc;border-radius:6px;background:var(--bg-primary,#10161d);color:inherit;}' +
-      '#helm-directory .dir-table{width:100%;border-collapse:collapse;background:var(--bg-secondary,#182029);}' +
-      '#helm-directory .dir-table th{background:var(--bg-secondary,#182029);color:var(--text-primary,#e4e5e9);font-weight:700;padding:12px;text-align:left;border:1px solid var(--border-subtle,#2c3947);}' +
-      '#helm-directory .dir-table td{padding:12px;text-align:left;border:1px solid var(--border-subtle,#2c3947);}' +
+      '#helm-directory .dir-search{text-align:center;margin:16px 0 20px;}' +
+      '#helm-directory .dir-search input{width:80%;max-width:520px;min-height:44px;padding:10px 16px;font-size:16px;border:1px solid var(--border-subtle,#2c3947);border-radius:12px;background:rgba(255,255,255,.06);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);color:inherit;}' +
+      '#helm-directory .dir-table{width:100%;border-collapse:separate;border-spacing:0;background:var(--bg-secondary,#182029);border:1px solid var(--border-subtle,#2c3947);border-radius:14px;overflow:hidden;}' +
+      '#helm-directory .dir-table th{background:rgba(255,255,255,.05);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);color:var(--text-primary,#e4e5e9);font-weight:600;padding:12px 14px;text-align:left;border-bottom:1px solid var(--border-subtle,#2c3947);}' +
+      '#helm-directory .dir-table td{padding:12px 14px;text-align:left;border-bottom:1px solid var(--border-subtle,#2c3947);}' +
+      '#helm-directory .dir-table tr:last-child td{border-bottom:none;}' +
       '#helm-directory .dir-table tr:nth-child(even) td{background:rgba(255,255,255,.03);}' +
-      '#helm-directory .dir-search input{min-height:44px;}' +
       '#helm-directory .dir-table .dir-act button{min-height:36px;margin-right:8px;padding:4px 10px;}' +
       '@media (max-width:480px){' +
       '#helm-directory .dir-search input{width:100%;}' +
