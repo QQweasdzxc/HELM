@@ -572,14 +572,17 @@ await test('calendar fix: drawer honors HIG tokens on mobile and desktop', async
  for(const width of [320,390,1440]) for(const theme of ['hig-light','hig-dark']) {
   const {page,errors}=await open(width,{theme,tourDone:true});
   try{
+   await goVoyage(page);
+   await page.locator('.hw-main').waitFor();
    const nav=page.locator('aside.tf-nav');
    if(width<500) await page.locator('button').filter({hasText:'☰'}).first().click();
    await nav.waitFor();
-   const style=await nav.evaluate(e=>{const c=getComputedStyle(e);return{bg:c.backgroundColor,fg:c.color,accent:c.getPropertyValue('--accent').trim(),width:e.getBoundingClientRect().width}});
+   const style=await nav.evaluate(e=>{const c=getComputedStyle(e);return{bg:c.backgroundColor,fg:c.color,accent:c.getPropertyValue('--accent').trim(),active:getComputedStyle(e.querySelector('button[aria-current=page]')).color,width:e.getBoundingClientRect().width}});
    if(theme==='hig-dark'){
     assert.equal(style.bg,'rgba(28, 28, 30, 0.82)');
     assert.equal(style.fg,'rgb(245, 245, 247)');
     assert.equal(style.accent,'#409cff');
+    assert.equal(style.active,'rgb(64, 156, 255)');
    }else assert.equal(style.bg,'rgb(237, 245, 246)');
    assert.ok(style.width>0&&style.width<=width);
    assert.deepEqual(errors,[]);
