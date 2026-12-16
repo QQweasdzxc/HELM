@@ -1,5 +1,6 @@
 /* HELM theme system (stage60). Loads before helm-tron-stage48a.
-   - Applies the per-device theme (localStorage "helm.theme": tron | harbor | night | bridge; default tron).
+   - Applies the per-device theme (localStorage "helm.theme.v2": native | hig-dark | christmas; default native).
+     2026-12 收斂為三種外觀：原生（白）、Apple 深色、節慶-聖誕（12/1–26 才出現）；已移除主題的舊設定自動對應。
    - Non-tron themes neutralize the TRON skin by pre-setting window.__helmTron (stage48a exits early).
    - Pins <html lang="zh-Hant"> (the app bundle resets it to its UI language).
    - Marks decorative images (missing alt) as alt="" for screen readers.
@@ -12,7 +13,9 @@
      Christmas is the exception: 12/1 to 12/26 inclusive.
      Only "christmas" has a theme implemented; the others have theme:null and are hooks for later.
      Test: add ?helmdate=YYYY-MM-DD to the URL to simulate another date (visual only). */
-  var BASE_THEMES = ['hig-light', 'hig-dark', 'native', 'tron', 'harbor', 'night', 'bridge'];
+  /* 2026-12 主題收斂：只保留 原生（白）、Apple 深色、節慶-聖誕（期間限定）。
+     已移除主題（Apple HIG 淺色、TRON 霓虹、晨霧港灣、夜航艙、艦橋白）的舊值對應到最接近的保留主題。 */
+  var BASE_THEMES = ['native', 'hig-dark'];
   var HOLIDAY_LEAD_DAYS = 14;
   var lunarCache = {};
   /* Gregorian date of a lunar month/day (non-leap month) in the given Gregorian year. Reusable for any year. */
@@ -78,12 +81,14 @@
   /* stage85: 聖誕期間不再自動預設聖誕;預設改為「原生」,聖誕仍可在選單手動選。 */
   var FPID = null;
   var NKEY = 'helm.theme.v2'; /* 每台裝置各自存(localStorage);沒存過 = 原生 */
+  var LEGACY_THEME_MAP = { 'hig-light': 'native', 'harbor': 'native', 'bridge': 'native', 'tron': 'hig-dark', 'night': 'hig-dark' };
   function resolveTheme() {
     try {
       var saved = localStorage.getItem(NKEY);
+      if (saved && Object.prototype.hasOwnProperty.call(LEGACY_THEME_MAP, saved)) saved = LEGACY_THEME_MAP[saved];
       if (saved && THEMES.indexOf(saved) !== -1) return saved;
     } catch (e) {}
-    return 'hig-light';
+    return 'native';
   }
   var theme = resolveTheme();
 
@@ -95,7 +100,7 @@
     window.__helmTron = 1;
     /* Give JS-side light/dark logic a deterministic answer per theme. */
     try {
-      var wantDark = theme === 'night' || theme === 'christmas' || theme === 'hig-dark';
+      var wantDark = theme === 'christmas' || theme === 'hig-dark';
       var mm = window.matchMedia.bind(window);
       window.matchMedia = function (q) {
         var r = mm(q);
@@ -107,7 +112,7 @@
         return r;
       };
     } catch (e) {}
-    html.style.colorScheme = (theme === 'night' || theme === 'christmas') ? 'dark' : 'light';
+    html.style.colorScheme = (theme === 'christmas' || theme === 'hig-dark') ? 'dark' : 'light';
   }
 
   /* The app bundle sets <html lang> to its own UI language ("en"); the UI is Traditional Chinese. */
@@ -269,14 +274,9 @@
 
   /* ---- Theme switcher ---- */
   var LABELS = {
-    'hig-light': ['淺色', 'Apple HIG 淺色：純淨亮底、系統字體、圓角卡片與磨砂層次。'],
-    'hig-dark': ['深色', 'Apple HIG 深色：純黑底、高對比文字與柔和層次，夜間舒適。'],
-    native: ['原生', '原版介面、尺寸與比例,不疊 HELM 外觀層(淺色介面)。'],
-    tron:   ['TRON 霓虹', '現行經典外觀。近黑青底、霓虹青與橘光效，夜航駕駛艙氣氛。'],
-    harbor: ['晨霧港灣', '淺灰綠中性底、低刺激，欄位交替微色調幫助眼睛在密集看板上定位。適合白天長時間使用。'],
-    night:  ['夜航艙', '暖炭底加琥珀光，依航空夜航照明原理去藍光、去光暈，保護夜間暗適應。適合低光環境。'],
-    bridge: ['艦橋白', '白底最高對比、色盲安全狀態色。適合明亮辦公室與需要清晰閱讀的使用者。'],
-    christmas: ['聖誕雪夜', '十二月季節限定。深常青綠底、燭金色強調與蔓越莓紅，節慶感但維持看板可讀性。']
+    native: ['原生（白）', '原版白底介面、尺寸與比例，不疊 HELM 外觀層。'],
+    'hig-dark': ['Apple 深色', 'Apple HIG 深色：純黑底、高對比文字與柔和層次，夜間舒適。'],
+    christmas: ['節慶-聖誕', '12/1–12/26 期間限定。深常青綠底、燭金色強調，節慶感但維持看板可讀性。']
   };
 
   function current() { return resolveTheme(); }
@@ -304,11 +304,11 @@
       var h = document.createElement('h2');
       h.textContent = '外觀主題（儲存在此裝置）';
       panel.appendChild(h);
-      if (FPID) {
+      if (SEASONAL.indexOf('christmas') !== -1) {
         var note = document.createElement('p');
         note.className = 'helm-theme-festival-note';
         note.style.cssText = 'margin:0 0 8px;font-size:12px;opacity:.75;line-height:1.6;';
-        note.textContent = '聖誕期間（12/1–12/26）預設全站聖誕雪夜；手動選擇其他主題會保留到 12/26，之後回到你原本的主題。';
+        note.textContent = '節慶-聖誕只在 12/1–12/26 出現；手動選擇會保留到 12/26，之後回到你原本的主題。';
         panel.appendChild(note);
       }
       THEMES.forEach(function (t) {
