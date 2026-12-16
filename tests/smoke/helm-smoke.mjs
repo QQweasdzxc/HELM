@@ -3558,6 +3558,35 @@ await test('stage117 看板欄位標題對比（三種主題）', async () => {
   }
 });
 
+await test('HIG 批次：看板卡片密度接近原生、字級與觸控目標不變', async () => {
+  const issues = Array.from({ length: 18 }, (_, i) => ({
+    id: 'density-' + i, number: i + 1, title: '密度測試任務 ' + (i + 1),
+    status: 'todo', priority: 'medium', labels: [], revision: 1, project_id: 'p1',
+    created_at: '2026-12-01T00:00:00Z',
+  }));
+  for (const width of [390, 1440]) {
+    const { page } = await open(width, { issues, tourDone: true });
+    try {
+      const card = page.locator('.board .task-card').first();
+      await card.waitFor();
+      const metrics = await card.evaluate((el) => {
+        const cs = getComputedStyle(el);
+        const list = el.closest('.column-list');
+        return {
+          padding: cs.padding, minHeight: cs.minHeight, gap: cs.gap,
+          listGap: list ? getComputedStyle(list).gap : null,
+          fontSize: getComputedStyle(el.querySelector('h3') || el).fontSize,
+        };
+      });
+      assert.equal(metrics.padding, '10px 12px', `${width}px card padding`);
+      assert.equal(metrics.minHeight, '0px', `${width}px card min-height`);
+      assert.equal(metrics.gap, '6px', `${width}px card gap`);
+      assert.equal(metrics.listGap, '6px', `${width}px column gap`);
+      assert.ok(parseFloat(metrics.fontSize) >= 13, `${width}px title font kept: ${metrics.fontSize}`);
+    } finally { await page.close(); }
+  }
+});
+
 await test('stage103 看板欄位對比、桌面字級與工具按鈕', async () => {
   for (const theme of ['native', 'hig-dark', 'christmas']) {
     const { page } = await open(1440, { theme });
