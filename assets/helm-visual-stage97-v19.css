@@ -960,3 +960,13 @@ html body #helm-settings summary:focus-visible {
 .task-card .helm-issue-amount-badge[data-settled="true"] {
   --helm-amount-tone: var(--success);
 }
+
+/* 2026-12 HIG 批次：看板卡片密度接近原生 taskboard（一屏更多卡），字級與觸控目標不變。 */
+.board .task-card {
+  min-height: 0;
+  padding: 10px 12px;
+  gap: 6px;
+}
+.board .column-list {
+  gap: 6px;
+}
