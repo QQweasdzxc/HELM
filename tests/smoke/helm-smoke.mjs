@@ -3558,6 +3558,22 @@ await test('stage117 看板欄位標題對比（三種主題）', async () => {
   }
 });
 
+await test('HIG 批次：手機專案六頁籤觸控目標 44px', async () => {
+  const { page } = await open(390, { tourDone: true, hasTouch: true, isMobile: true });
+  try {
+    await revealSidebar(page);
+    await page.locator('.helm-project-link', { hasText: '測試專案' }).click();
+    const tabs = page.locator('.board-toolbar .view-tabs .view-tab');
+    await tabs.first().waitFor();
+    const count = await tabs.count();
+    assert.ok(count >= 5, `project exposes ${count} tabs`);
+    for (let i = 0; i < count; i++) {
+      const height = await tabs.nth(i).evaluate((el) => el.getBoundingClientRect().height);
+      assert.ok(height >= 44, `tab ${i} height ${height}`);
+    }
+  } finally { await page.close(); }
+});
+
 await test('HIG 批次：看板卡片密度接近原生、字級與觸控目標不變', async () => {
   const issues = Array.from({ length: 18 }, (_, i) => ({
     id: 'density-' + i, number: i + 1, title: '密度測試任務 ' + (i + 1),
