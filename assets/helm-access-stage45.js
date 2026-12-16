@@ -524,6 +524,7 @@
       applyFeatureGate();
     }).catch(function () { if (turn === featureGateEpoch) { featureGateRows = null; applyFeatureGate(); } });
   }
+  window.__helmAccessIsAdmin = function () { return !!isAdmin; };
   window.__helmMyFeatureEnabled = function (f) {
     if (featureGateRows) return Promise.resolve(featureGateRows[f] !== false);
     if (!lastToken) return Promise.resolve(null);
@@ -553,10 +554,48 @@
       '#helm-directory .dir-note{color:var(--text-secondary,#9fb4c4);font-size:13px;}';
     (document.head || document.documentElement).appendChild(dirStyleEl);
   }
+  function dirImport(file) {
+    dirState.status = '匯入中…';
+    dirRender();
+    var done = function (wb) {
+      var ws = wb.Sheets[wb.SheetNames[0]];
+      var rows = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '' });
+      var head = (rows[0] || []).map(function (h) { return String(h); });
+      function col(names) { for (var i = 0; i < head.length; i++) { for (var j = 0; j < names.length; j++) { if (head[i].indexOf(names[j]) !== -1) return i; } } return -1; }
+      var ci = { name: col(['姓名', '名稱', 'name']), title: col(['職稱', 'title']), department: col(['部門', 'department']), phone: col(['電話', 'phone']), email: col(['信箱', '郵件', 'email']), note: col(['備註', 'note']) };
+      var out = [];
+      for (var r = 1; r < rows.length; r++) {
+        var row = rows[r];
+        var name = ci.name >= 0 ? String(row[ci.name] || '').trim() : '';
+        if (!name) continue;
+        out.push({ name: name, title: ci.title >= 0 ? String(row[ci.title] || '') : '', department: ci.department >= 0 ? String(row[ci.department] || '') : '', phone: ci.phone >= 0 ? String(row[ci.phone] || '') : '', email: ci.email >= 0 ? String(row[ci.email] || '') : '', note: ci.note >= 0 ? String(row[ci.note] || '') : '' });
+      }
+      rpc('helm_directory_import_v1', { p_rows: out }, lastToken).then(function () { dirState.status = ''; dirLoad(); }).catch(function () { dirState.status = '匯入失敗，請稍後再試。'; dirRender(); });
+    };
+    var fr = new FileReader();
+    fr.onload = function () {
+      if (window.XLSX) { done(XLSX.read(fr.result, { type: 'array' })); return; }
+      var s = document.createElement('script');
+      s.src = './assets/xlsx.full.min.js';
+      s.onload = function () { done(XLSX.read(fr.result, { type: 'array' })); };
+      s.onerror = function () { dirState.status = '匯入元件載入失敗。'; dirRender(); };
+      document.head.appendChild(s);
+    };
+    fr.onerror = function () { dirState.status = '檔案讀取失敗。'; dirRender(); };
+    fr.readAsArrayBuffer(file);
+  }
   function dirRender() {
     if (!dirRoot || !dirRoot.isConnected) return;
     dirRoot.textContent = '';
     var msg = el('p', { class: 'dir-msg', role: 'status', text: dirState.status });
+    var importRow = null;
+    if (window.__helmAccessIsAdmin && window.__helmAccessIsAdmin()) {
+      var fi = el('input', { type: 'file', accept: '.xlsx,.xls,.csv', style: 'display:none;' });
+      fi.addEventListener('change', function () { if (fi.files && fi.files[0]) dirImport(fi.files[0]); });
+      importRow = el('div', { style: 'margin:4px 0 8px;' }, [
+        el('button', { type: 'button', style: 'min-height:40px;padding:6px 12px;', text: '匯入 xls 更新名錄', onclick: function () { fi.click(); } }), fi
+      ]);
+    }
     var listEl = el('ul', { class: 'dir-list' });
     (dirState.entries || []).forEach(function (x) {
       var li = el('li', {});
@@ -568,8 +607,7 @@
     if (dirState.entries && !dirState.entries.length) listEl.appendChild(el('li', { class: 'dir-note', text: '名錄尚未建立，等待艦長匯入。' }));
     dirRoot.appendChild(el('main', { class: 'hw-page' }, [
       el('header', { class: 'hw-heading' }, [el('div', {}, [el('h1', { text: '同舟名錄' })])]),
-      msg, listEl
-    ]));
+      msg].concat(importRow ? [importRow] : [], [listEl])));
   }
   function dirLoad() {
     dirState.status = '讀取中…';
