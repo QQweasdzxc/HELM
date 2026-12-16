@@ -139,7 +139,7 @@ async function open(width, opts = {}) {
       const sub = sessionStorage.getItem('mockAuthUser') ?? user;
       const payload = btoa(JSON.stringify({ sub, session_id: 'mock-session', exp: 2147483647 }));
       localStorage.setItem('zhuge_ai_os_google_auth_session_v1', JSON.stringify({ refresh_token: 'r', access_token: `mock.${payload}.mock` }));
-    }, mockUser);
+    }, opts.fixtureUid ?? mockUser);
   }
   if (opts.nav) {
     await page.addInitScript(({ key, legacy, scopedKey, v2 }) => {
@@ -191,6 +191,18 @@ async function open(width, opts = {}) {
     if (!url.hostname.endsWith('.supabase.co')) return route.abort();
     const p = url.pathname;
     let json = [];
+    if (p.endsWith('/rpc/helm_feature_allowed_v1')) {
+      const feature = route.request().postDataJSON().p_feature;
+      if (feature === 'board' || feature === 'worklog') {
+        opts.log?.push({ kind: 'feature', feature });
+        return route.fulfill({ json: feature === 'board' ? opts.boardEnabled !== false : opts.worklogEnabled !== false, headers: cors });
+      }
+    }
+    if (p.endsWith('/rpc/ownboard_owner_calendar_read_v1')) {
+      opts.log?.push({ kind: 'board-calendar' });
+      if (opts.failBoardCalendar) return route.fulfill({ status: 403, json: {}, headers: cors });
+      return route.fulfill({ json: { month: route.request().postDataJSON().p_month, mode: 'read-only', task_dates: [], work_entries: [] }, headers: cors });
+    }
     if (opts.worklog && p.endsWith('/rpc/helm_worklog_operation_v1')) {
       const body = route.request().postDataJSON();
       opts.worklog.calls.push(body);
@@ -394,7 +406,7 @@ async function open(width, opts = {}) {
     }
     if (p.includes('/auth/v1/user')) {
       const jwt = route.request().headers().authorization?.split('.')[1];
-      const id = opts.nav && jwt ? JSON.parse(Buffer.from(jwt, 'base64url').toString()).sub : mockUser;
+      const id = (opts.nav || opts.fixtureUid) && jwt ? JSON.parse(Buffer.from(jwt, 'base64url').toString()).sub : mockUser;
       json = { id, email: 'tester@example.com', user_metadata: {} };
     }
     else if (opts.syncIssues && p.endsWith('/rpc/ownboard_owner_issue_read_20261126_v1')) json = { issues: opts.syncIssues };
@@ -509,6 +521,71 @@ async function test(name, fn) {
   try { await fn(); results.push([name, 'PASS']); console.log('PASS', name); }
   catch (e) { results.push([name, 'FAIL']); console.log('FAIL', name, '\n', e.message); process.exitCode = 1; }
 }
+
+await test('calendar fix: empty, private and independent at both widths', async () => {
+ const log=[];
+ for(const width of [390, 1440]) {
+  const look=width===390 ? 'hig-light':'hig-dark';
+  const worklog={ entries:[], calls:[], writes:[], fences:[], operations:new Map() };
+  const {page,errors}=await open(width,{path:'/?view=calendar&date=2026-12-10', skipInitialTaskWait:true, worklog, boardEnabled:false, captain:false, fixtureUid:'00000000-0000-4000-8000-000000002011', tourDone:true, theme:look,log});
+  try {
+   await page.locator('.hw-main').waitFor();
+   assert.match(await page.locator('.hw-empty').innerText(),/沒有工時/);
+   if(width<1100){
+    await page.locator('.hw-date-trigger').click();
+    await page.locator('.hw-picker-grid button').first().waitFor();
+    await page.locator('button[aria-label="關閉日期選擇"]').click();
+   }else{
+    await page.locator('.hw-monthgrid button').first().waitFor();
+   }
+   assert.deepEqual(log.filter(x=>x.kind==='board-calendar'),[]);
+   assert.equal(await page.locator('.hw-error').count(),0);
+   assert.deepEqual(errors,[]);
+  }finally{await page.close()}
+ }
+});
+
+await test('calendar fix: disabled worklog is blocked, denied board does not sign out', async () => {
+ for(const disabled of [true,false]) {
+  const log=[];
+  const worklog={entries:[],calls:[],writes:[],fences:[],operations:new Map()};
+  const {page,errors}=await open(390,{path:'/?view=calendar&date=2026-12-10',skipInitialTaskWait:true,worklog,worklogEnabled:!disabled,failBoardCalendar:true,captain:false,fixtureUid:'00000000-0000-4000-8000-000000002011',tourDone:true,log});
+  try{
+   if(disabled){
+    await page.locator('.hw-error').filter({hasText:'這個帳號尚未開啟航行日誌'}).first().waitFor();
+    assert.equal(await page.locator('.hw-main').count(),0);
+    assert.deepEqual(log.filter(x=>x.kind==='board-calendar'),[]);
+   }else{
+    await page.locator('.hw-main').waitFor();
+    await page.getByText('工時月曆已載入，任務日期暫時無法讀取。').waitFor();
+    assert.ok(log.some(x=>x.kind==='board-calendar'));
+    assert.equal(await page.locator('.hw-error').count(),0);
+    await page.locator('.hw-date-trigger').click();
+    await page.locator('.hw-picker-grid button').first().waitFor();
+   }
+   assert.deepEqual(errors,[]);
+  }finally{await page.close()}
+ }
+});
+
+await test('calendar fix: drawer honors HIG tokens on mobile and desktop', async () => {
+ for(const width of [320,390,1440]) for(const theme of ['hig-light','hig-dark']) {
+  const {page,errors}=await open(width,{theme,tourDone:true});
+  try{
+   const nav=page.locator('aside.tf-nav');
+   if(width<500) await page.locator('button').filter({hasText:'☰'}).first().click();
+   await nav.waitFor();
+   const style=await nav.evaluate(e=>{const c=getComputedStyle(e);return{bg:c.backgroundColor,fg:c.color,accent:c.getPropertyValue('--accent').trim(),width:e.getBoundingClientRect().width}});
+   if(theme==='hig-dark'){
+    assert.equal(style.bg,'rgba(28, 28, 30, 0.82)');
+    assert.equal(style.fg,'rgb(245, 245, 247)');
+    assert.equal(style.accent,'#409cff');
+   }else assert.equal(style.bg,'rgb(237, 245, 246)');
+   assert.ok(style.width>0&&style.width<=width);
+   assert.deepEqual(errors,[]);
+  }finally{await page.close()}
+ }
+});
 
 await test('stage132 標題改名回讀落後時重試並顯示正確活動標籤', async () => {
   const issueId = '00000000-0000-4000-8000-000000000132';
