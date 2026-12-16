@@ -31,16 +31,16 @@
   function tile(item, idx, rerender){
     var el = document.createElement('div');
     el.className = 'helm-shortcut-tile';
-    el.style.cssText = 'position:relative;background:#0a1b26;border:1px solid rgba(24,224,255,.25);border-radius:10px;padding:14px 12px;min-width:120px;max-width:160px;flex:1 1 120px;display:flex;flex-direction:column;align-items:center;gap:8px;';
+    el.style.cssText = 'position:relative;background:var(--surface-muted,#f3f3f4);border:1px solid rgba(24,224,255,.25);border-radius:10px;padding:14px 12px;min-width:120px;max-width:160px;flex:1 1 120px;display:flex;flex-direction:column;align-items:center;gap:8px;';
     var initial = (item.name || '?').trim().charAt(0) || '?';
     el.innerHTML =
-      '<a href="' + esc(item.url) + '" target="_blank" rel="noopener noreferrer" style="display:flex;flex-direction:column;align-items:center;gap:8px;text-decoration:none;color:#cfeff5;width:100%;">' +
-        '<span style="width:40px;height:40px;border-radius:50%;background:rgba(24,224,255,.12);border:1px solid rgba(24,224,255,.5);display:flex;align-items:center;justify-content:center;font-size:18px;color:#18e0ff;">' + esc(initial) + '</span>' +
+      '<a href="' + esc(item.url) + '" target="_blank" rel="noopener noreferrer" style="display:flex;flex-direction:column;align-items:center;gap:8px;text-decoration:none;color:var(--text-primary,#1b1b1b);width:100%;">' +
+        '<span style="width:40px;height:40px;border-radius:50%;background:rgba(24,224,255,.12);border:1px solid rgba(24,224,255,.5);display:flex;align-items:center;justify-content:center;font-size:18px;color:var(--accent,#317cff);">' + esc(initial) + '</span>' +
         '<span style="font-size:13px;text-align:center;word-break:break-all;line-height:1.3;">' + esc(item.name) + '</span>' +
       '</a>' +
       '<span style="display:flex;gap:6px;">' +
-        '<button type="button" data-act="rename" style="background:none;border:1px solid rgba(24,224,255,.35);color:#9fd8e3;border-radius:6px;font-size:11px;padding:2px 8px;cursor:pointer;">改名</button>' +
-        '<button type="button" data-act="del" style="background:none;border:1px solid rgba(255,138,61,.45);color:#ff8a3d;border-radius:6px;font-size:11px;padding:2px 8px;cursor:pointer;">刪除</button>' +
+        '<button type="button" data-act="rename" style="background:none;border:1px solid rgba(24,224,255,.35);color:var(--text-secondary,#5d5d5f);border-radius:6px;font-size:11px;padding:2px 8px;cursor:pointer;">改名</button>' +
+        '<button type="button" data-act="del" style="background:none;border:1px solid rgba(255,138,61,.45);color:var(--priority-urgent,#ff7236);border-radius:6px;font-size:11px;padding:2px 8px;cursor:pointer;">刪除</button>' +
       '</span>';
     el.querySelector('[data-act=rename]').addEventListener('click', function () {
       var nn = window.prompt('新的名稱', item.name);
@@ -63,7 +63,7 @@
     grid.className = 'helm-shortcut-grid';
     grid.style.cssText = 'display:flex;flex-wrap:wrap;gap:12px;margin-bottom:18px;';
     if (!list.length) {
-      grid.innerHTML = '<div style="color:#5f8a96;font-size:13px;padding:18px 4px;">還沒有捷徑。在下面新增第一個。</div>';
+      grid.innerHTML = '<div style="color:var(--text-tertiary,#747477);font-size:13px;padding:18px 4px;">還沒有捷徑。在下面新增第一個。</div>';
     } else {
       list.forEach(function (item, idx) { grid.appendChild(tile(item, idx, function(){ render(body); })); });
     }
@@ -73,9 +73,9 @@
     form.className = 'helm-shortcut-form';
     form.style.cssText = 'display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px;';
     form.innerHTML =
-      '<input type="text" placeholder="名稱" style="flex:1 1 120px;background:#04121b;border:1px solid rgba(24,224,255,.3);border-radius:8px;color:#cfeff5;padding:8px 10px;font-size:13px;">' +
-      '<input type="text" placeholder="網址 (例如 example.com)" style="flex:2 1 200px;background:#04121b;border:1px solid rgba(24,224,255,.3);border-radius:8px;color:#cfeff5;padding:8px 10px;font-size:13px;">' +
-      '<button type="button" style="background:#ff8a3d;border:none;color:#08131a;border-radius:8px;font-size:13px;font-weight:600;padding:8px 16px;cursor:pointer;">加入</button>';
+      '<input type="text" placeholder="名稱" style="flex:1 1 120px;background:var(--bg,#000000);border:1px solid rgba(24,224,255,.3);border-radius:8px;color:var(--text-primary,#1b1b1b);padding:8px 10px;font-size:13px;">' +
+      '<input type="text" placeholder="網址 (例如 example.com)" style="flex:2 1 200px;background:var(--bg,#000000);border:1px solid rgba(24,224,255,.3);border-radius:8px;color:var(--text-primary,#1b1b1b);padding:8px 10px;font-size:13px;">' +
+      '<button type="button" style="background:var(--priority-urgent,#ff7236);border:none;color:var(--surface-raised,#fff);border-radius:8px;font-size:13px;font-weight:600;padding:8px 16px;cursor:pointer;">加入</button>';
     var nameIn = form.querySelectorAll('input')[0], urlIn = form.querySelectorAll('input')[1];
     function add(){
       var name = nameIn.value.trim(), url = normUrl(urlIn.value);
@@ -89,7 +89,7 @@
 
     var note = document.createElement('div');
     note.className = 'helm-shortcuts-note';
-    note.style.cssText = 'color:#5f8a96;font-size:12px;border-top:1px solid rgba(24,224,255,.12);padding-top:10px;';
+    note.style.cssText = 'color:var(--text-tertiary,#747477);font-size:12px;border-top:1px solid rgba(24,224,255,.12);padding-top:10px;';
     note.textContent = '捷徑只儲存在這台瀏覽器（本機儲存）；換瀏覽器、換裝置或清除瀏覽資料後不會跟著走。';
     body.appendChild(note);
   }
@@ -101,12 +101,12 @@
     overlay.style.cssText = 'position:fixed;inset:0;background:rgba(2,8,12,.72);z-index:9999;display:flex;align-items:center;justify-content:center;padding:20px;';
     var panel = document.createElement('div');
     panel.className = 'helm-shortcuts-panel';
-    panel.style.cssText = 'background:#07141c;border:1px solid rgba(24,224,255,.4);border-radius:14px;max-width:640px;width:100%;max-height:80vh;overflow:auto;padding:20px 22px;box-shadow:0 0 40px rgba(24,224,255,.15);font-family:inherit;';
+    panel.style.cssText = 'background:var(--surface-muted,#f3f3f4);border:1px solid rgba(24,224,255,.4);border-radius:14px;max-width:640px;width:100%;max-height:80vh;overflow:auto;padding:20px 22px;box-shadow:0 0 40px rgba(24,224,255,.15);font-family:inherit;';
     var head = document.createElement('div');
     head.className = 'helm-shortcuts-head';
     head.style.cssText = 'display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;';
-    head.innerHTML = '<span style="color:#18e0ff;font-size:16px;font-weight:600;letter-spacing:.08em;">⧉　捷徑</span>' +
-      '<button type="button" aria-label="關閉" style="background:none;border:none;color:#9fd8e3;font-size:18px;cursor:pointer;">✕</button>';
+    head.innerHTML = '<span style="color:var(--accent,#317cff);font-size:16px;font-weight:600;letter-spacing:.08em;">⧉　捷徑</span>' +
+      '<button type="button" aria-label="關閉" style="background:none;border:none;color:var(--text-secondary,#5d5d5f);font-size:18px;cursor:pointer;">✕</button>';
     head.querySelector('button').addEventListener('click', function () { overlay.style.display = 'none'; });
     var body = document.createElement('div');body.setAttribute('data-helm-shortcut-body','');
     panel.appendChild(head); panel.appendChild(body);
