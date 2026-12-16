@@ -521,67 +521,162 @@
   /* ---------- member worklog (approved non-creator members log their own hours) ---------- */
   var mockWorklog = null;
   function mwCall(body) { return rpc('helm_member_worklog_v1', body, lastToken); }
-  function mwOverlay() { return document.getElementById('helm-member-worklog'); }
-  function mwClose() { var o = mwOverlay(); if (o) o.remove(); }
-  function mwOpen() {
-    if (isAdmin || mwOverlay()) return;
-    var host = document.createElement('section');
-    host.id = 'helm-member-worklog';
-    host.setAttribute('style', 'position:fixed;inset:0;z-index:2147483000;background:var(--bg,#10161d);color:var(--label,#eef4f8);overflow:auto;padding:18px;');
-    host.innerHTML = '';
-    var head = el('div', { style: 'display:flex;align-items:center;gap:10px;max-width:640px;margin:0 auto 12px;' }, [
-      el('h2', { style: 'margin:0;font-size:18px;', text: '航行日誌' }),
-      el('button', { style: 'margin-left:auto;min-height:44px;padding:6px 14px;', text: '關閉', onclick: mwClose })
+  var mwRoot = null, mwStyleEl = null, mwNavButton = null;
+  var mwState = { month: '', entries: [], status: '' };
+  function mwFmtDur(h) { var m = Math.round(Number(h) * 60); return m >= 60 ? (Math.floor(m / 60) + ' 小時' + (m % 60 ? ' ' + m % 60 + ' 分' : '')) : m + ' 分'; }
+  function mwEnsureStyle() {
+    if (mwStyleEl && mwStyleEl.isConnected) return;
+    mwStyleEl = document.createElement('style');
+    mwStyleEl.id = 'helm-member-worklog-css';
+    mwStyleEl.textContent =
+      'html.helm-member-worklog-open section.tf-board:not(#helm-member-worklog){display:none !important;}' +
+      '#helm-member-worklog{display:none;}' +
+      'html.helm-member-worklog-open #helm-member-worklog{display:block;}' +
+      '#helm-member-worklog .mw-toolbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:2px 0 16px;}' +
+      '#helm-member-worklog .mw-toolbar button{min-height:40px;padding:6px 12px;}' +
+      '#helm-member-worklog .mw-toolbar input[type=month]{min-height:40px;padding:4px 8px;}' +
+      '#helm-member-worklog .mw-total{margin-left:auto;color:var(--text-secondary,#9fb4c4);font-size:13px;}' +
+      '#helm-member-worklog .mw-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;}' +
+      '#helm-member-worklog .mw-dow{color:var(--text-secondary,#9fb4c4);font-size:12px;text-align:center;padding:4px 0;}' +
+      '#helm-member-worklog .mw-day{background:var(--bg-secondary,#182029);border:1px solid var(--border-subtle,#2c3947);border-radius:10px;min-height:84px;padding:6px;display:flex;flex-direction:column;gap:4px;cursor:pointer;text-align:left;color:inherit;font:inherit;}' +
+      '#helm-member-worklog .mw-day:hover{border-color:#0a84ff;}' +
+      '#helm-member-worklog .mw-day.mw-out{opacity:.35;}' +
+      '#helm-member-worklog .mw-day.mw-today{outline:2px solid #0a84ff;outline-offset:-2px;}' +
+      '#helm-member-worklog .mw-daynum{font-size:12px;color:var(--text-secondary,#9fb4c4);}' +
+      '#helm-member-worklog .mw-entry{font-size:12px;line-height:1.35;background:rgba(10,132,255,.18);border-radius:6px;padding:3px 6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}' +
+      '#helm-member-worklog .mw-card{background:var(--bg-secondary,#182029);border:1px solid var(--border-subtle,#2c3947);border-radius:12px;padding:14px;margin-top:16px;}' +
+      '#helm-member-worklog .mw-card h2{margin:0 0 8px;font-size:16px;}' +
+      '#helm-member-worklog .mw-form{display:grid;grid-template-columns:1fr 1fr;gap:8px;}' +
+      '#helm-member-worklog .mw-form input{min-height:44px;padding:4px 8px;background:var(--bg-primary,#10161d);color:inherit;border:1px solid var(--border-subtle,#2c3947);border-radius:8px;}' +
+      '#helm-member-worklog .mw-form .mw-wide{grid-column:1/-1;}' +
+      '#helm-member-worklog .mw-form button{grid-column:1/-1;min-height:44px;}' +
+      '#helm-member-worklog .mw-msg{color:var(--text-secondary,#9fb4c4);min-height:20px;margin:8px 0 0;}' +
+      '#helm-member-worklog .mw-list{list-style:none;margin:4px 0 0;padding:0;}' +
+      '#helm-member-worklog .mw-list li{display:grid;grid-template-columns:1fr auto;gap:2px 10px;border-top:1px solid var(--border-subtle,#2c3947);padding:10px 0;}' +
+      '#helm-member-worklog .mw-list .mw-note{color:var(--text-secondary,#9fb4c4);font-size:13px;}' +
+      '#helm-member-worklog .mw-list button{min-height:36px;}';
+    (document.head || document.documentElement).appendChild(mwStyleEl);
+  }
+  function mwNavBtn() {
+    var bs = document.querySelectorAll('aside.tf-nav > button');
+    for (var i = 0; i < bs.length; i++) { if ((bs[i].textContent || '').trim().charAt(0) === '\u25a6') return bs[i]; }
+    return null;
+  }
+  function mwShift(delta) {
+    var p = mwState.month.split('-'), d = new Date(Number(p[0]), Number(p[1]) - 1 + delta, 1);
+    mwState.month = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
+    mwLoad();
+  }
+  function mwLoad() {
+    mwState.status = '讀取中…';
+    mwRender();
+    mwCall({ p_action: 'month', p_month: mwState.month + '-01' }).then(function (r) {
+      mwState.entries = (r && r.entries) || [];
+      mwState.status = '';
+      mwRender();
+    }).catch(function () {
+      mwState.entries = [];
+      mwState.status = '航行日誌目前無法使用，請稍後再試。';
+      mwRender();
+    });
+  }
+  function mwRender() {
+    if (!mwRoot || !mwRoot.isConnected) return;
+    mwRoot.textContent = '';
+    var nowD = new Date();
+    var todayStr = nowD.getFullYear() + '-' + String(nowD.getMonth() + 1).padStart(2, '0') + '-' + String(nowD.getDate()).padStart(2, '0');
+    var monthInput = el('input', { type: 'month' }); monthInput.value = mwState.month;
+    monthInput.addEventListener('change', function () { if (monthInput.value) { mwState.month = monthInput.value; mwLoad(); } });
+    var totalMin = 0; mwState.entries.forEach(function (x) { totalMin += Math.round(Number(x.hours) * 60) || 0; });
+    var toolbar = el('div', { class: 'mw-toolbar' }, [
+      el('button', { type: 'button', text: '‹ 上個月', onclick: function () { mwShift(-1); } }),
+      monthInput,
+      el('button', { type: 'button', text: '下個月 ›', onclick: function () { mwShift(1); } }),
+      el('span', { class: 'mw-total', text: '本月合計 ' + mwFmtDur(totalMin / 60) })
     ]);
-    var status = el('p', { role: 'status', style: 'max-width:640px;margin:6px auto;color:#9fb4c4;' });
-    var monthInput = el('input', { type: 'month', style: 'min-height:44px;padding:4px 8px;' });
-    var now = new Date(); monthInput.value = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0');
-    var listEl = el('ul', { style: 'max-width:640px;margin:12px auto;padding:0;list-style:none;' });
-    var form = el('form', { style: 'max-width:640px;margin:12px auto;display:grid;grid-template-columns:1fr 1fr;gap:8px;' });
-    form.innerHTML = '<input type="date" required style="min-height:44px;padding:4px 8px;" />'
-      + '<input type="time" required style="min-height:44px;padding:4px 8px;" />'
-      + '<input type="number" min="1" max="1440" required placeholder="分鐘" style="min-height:44px;padding:4px 8px;" />'
-      + '<input type="text" maxlength="49" required placeholder="工作內容" style="min-height:44px;padding:4px 8px;" />'
-      + '<input type="text" maxlength="2000" placeholder="備註（可空白）" style="grid-column:1/-1;min-height:44px;padding:4px 8px;" />'
-      + '<button type="submit" style="grid-column:1/-1;min-height:44px;">＋ 新增工時</button>';
-    form.children[0].value = monthInput.value + '-01';
+    var grid = el('div', { class: 'mw-grid' });
+    ['一', '二', '三', '四', '五', '六', '日'].forEach(function (d) { grid.appendChild(el('div', { class: 'mw-dow', text: d })); });
+    var parts = mwState.month.split('-'), yy = Number(parts[0]), mm = Number(parts[1]) - 1;
+    var startOffset = (new Date(yy, mm, 1).getDay() + 6) % 7, daysInMonth = new Date(yy, mm + 1, 0).getDate();
+    var byDate = {};
+    mwState.entries.forEach(function (x) { var k = String(x.work_date || '').slice(0, 10); (byDate[k] = byDate[k] || []).push(x); });
+    for (var pad = 0; pad < startOffset; pad++) grid.appendChild(el('div', { class: 'mw-day mw-out' }));
+    var _loop = function (d) {
+      var key = yy + '-' + String(mm + 1).padStart(2, '0') + '-' + String(d).padStart(2, '0');
+      var cell = el('button', { type: 'button', class: 'mw-day' + (key === todayStr ? ' mw-today' : '') });
+      cell.appendChild(el('span', { class: 'mw-daynum', text: String(d) }));
+      (byDate[key] || []).forEach(function (x) { cell.appendChild(el('span', { class: 'mw-entry', text: x.title + ' · ' + mwFmtDur(x.hours) })); });
+      cell.addEventListener('click', function () {
+        var di = mwRoot.querySelector('.mw-form input[type=date]');
+        if (di) { di.value = key; di.focus(); }
+      });
+      grid.appendChild(cell);
+    };
+    for (var d = 1; d <= daysInMonth; d++) _loop(d);
+    var msg = el('p', { class: 'mw-msg', role: 'status', text: mwState.status });
+    var form = el('form', { class: 'mw-form' });
+    form.innerHTML = '<input type="date" required />'
+      + '<input type="time" required />'
+      + '<input type="number" min="1" max="1440" required placeholder="分鐘" />'
+      + '<input type="text" maxlength="49" required placeholder="工作內容" />'
+      + '<input type="text" maxlength="2000" placeholder="備註（可空白）" class="mw-wide" />'
+      + '<button type="submit">＋ 新增工時</button>';
+    form.children[0].value = mwState.month + '-01';
     form.children[1].value = '09:00';
-    function fmtDur(h) { var m = Math.round(Number(h) * 60); return m >= 60 ? (Math.floor(m / 60) + ' 小時' + (m % 60 ? ' ' + m % 60 + ' 分' : '')) : m + ' 分'; }
-    function load() {
-      status.textContent = '讀取中…';
-      mwCall({ p_action: 'month', p_month: monthInput.value + '-01' }).then(function (r) {
-        status.textContent = '';
-        listEl.textContent = '';
-        (r && r.entries || []).forEach(function (x) {
-          var li = el('li', { style: 'display:grid;grid-template-columns:1fr auto;gap:2px 10px;border-top:1px solid #33414f;padding:10px 0;' });
-          li.appendChild(el('strong', { text: (x.work_date || '').slice(0, 10) + ' · ' + x.title }));
-          li.appendChild(el('span', { style: 'color:#9fb4c4;font-size:13px;', text: fmtDur(x.hours) + (x.note ? ' · ' + x.note : '') }));
-          var del = el('button', { style: 'grid-row:1/3;grid-column:2;min-height:36px;', text: '刪除', onclick: function () {
-            if (!confirm('刪除「' + x.title + '」這筆工時？')) return;
-            mwCall({ p_action: 'remove', p_entry: x.id, p_expected: x.updated_at }).then(load).catch(function () { status.textContent = '刪除未完成，請重新整理再試。'; });
-          } });
-          li.appendChild(del);
-          listEl.appendChild(li);
-        });
-        if (!(r && r.entries && r.entries.length)) listEl.appendChild(el('li', { style: 'color:#9fb4c4;padding:10px 0;', text: '這個月還沒有工時。' }));
-      }).catch(function () { status.textContent = '航行日誌目前無法使用，請稍後再試。'; });
-    }
-    monthInput.addEventListener('change', function () { form.children[0].value = monthInput.value + '-01'; load(); });
     form.addEventListener('submit', function (e) {
       e.preventDefault();
-      var d = form.children[0].value, t = form.children[1].value, mins = Number(form.children[2].value), title = form.children[3].value, note = form.children[4].value;
-      if (!d || !t || !mins || !title) return;
-      status.textContent = '儲存中…';
-      var startedAt = new Date(d + 'T' + t + ':00+08:00').toISOString();
-      mwCall({ p_action: 'create', p_entry: (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : String(Date.now()), p_started_at: startedAt, p_minutes: mins, p_title: title, p_note: note }).then(function () {
-        form.children[2].value = ''; form.children[3].value = ''; form.children[4].value = '';
-        status.textContent = '已記錄。';
-        load();
-      }).catch(function () { status.textContent = '儲存未完成，請重新整理確認，不要重複送出。'; });
+      var fd = form.children[0].value, ft = form.children[1].value, mins = Number(form.children[2].value), title = form.children[3].value, note = form.children[4].value;
+      if (!fd || !ft || !mins || !title) return;
+      mwCall({ p_action: 'create', p_entry: 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function (c) { var r = Math.random() * 16 | 0; return (c === 'x' ? r : (r & 0x3 | 0x8)).toString(16); }), p_started_at: fd + 'T' + ft + ':00', p_minutes: mins, p_title: title, p_note: note }).then(function () {
+        mwState.month = fd.slice(0, 7);
+        mwLoad();
+      }).catch(function () {
+        mwState.status = '儲存未完成，請重新整理確認，不要重複送出。';
+        mwRender();
+      });
     });
-    host.appendChild(head); host.appendChild(monthInput); host.appendChild(status); host.appendChild(form); host.appendChild(listEl);
-    document.body.appendChild(host);
-    load();
+    var listEl = el('ul', { class: 'mw-list' });
+    mwState.entries.slice().sort(function (a, b) { return String(b.work_date).localeCompare(String(a.work_date)); }).forEach(function (x) {
+      var li = el('li', {});
+      li.appendChild(el('strong', { text: String(x.work_date || '').slice(0, 10) + ' · ' + x.title }));
+      li.appendChild(el('span', { class: 'mw-note', text: mwFmtDur(x.hours) + (x.note ? ' · ' + x.note : '') }));
+      li.appendChild(el('button', { type: 'button', style: 'grid-row:1/3;grid-column:2;', text: '刪除', onclick: function () {
+        if (!confirm('刪除「' + x.title + '」這筆工時？')) return;
+        mwCall({ p_action: 'remove', p_entry: x.id, p_expected: x.updated_at }).then(mwLoad).catch(function () {
+          mwState.status = '刪除未完成，請重新整理再試。';
+          mwRender();
+        });
+      } }));
+      listEl.appendChild(li);
+    });
+    if (!mwState.entries.length) listEl.appendChild(el('li', { class: 'mw-note', text: '這個月還沒有工時。' }));
+    mwRoot.appendChild(el('main', { class: 'hw-page' }, [
+      el('header', { class: 'hw-heading' }, [el('div', {}, [el('h1', { text: '航行日誌' })])]),
+      toolbar, grid, msg,
+      el('div', { class: 'mw-card' }, [el('h2', { text: '新增工時' }), form]),
+      el('div', { class: 'mw-card' }, [el('h2', { text: '本月記錄' }), listEl])
+    ]));
+  }
+  function mwOpen() {
+    if (isAdmin) return;
+    mwEnsureStyle();
+    var board = document.querySelector('section.tf-board');
+    if (!board || !board.parentElement) return;
+    if (!mwRoot || !mwRoot.isConnected) {
+      mwRoot = el('section', { id: 'helm-member-worklog', class: 'tf-board' });
+      board.parentElement.insertBefore(mwRoot, board.nextSibling);
+    }
+    document.documentElement.classList.add('helm-member-worklog-open');
+    mwNavButton = mwNavBtn();
+    if (mwNavButton) mwNavButton.setAttribute('aria-current', 'page');
+    if (!mwState.month) { var n = new Date(); mwState.month = n.getFullYear() + '-' + String(n.getMonth() + 1).padStart(2, '0'); }
+    mwLoad();
+    var bd = document.querySelector('button.helm-backdrop'); if (bd && bd.getBoundingClientRect().width > 0) bd.click();
+  }
+  function mwClose() {
+    if (!document.documentElement.classList.contains('helm-member-worklog-open')) return;
+    document.documentElement.classList.remove('helm-member-worklog-open');
+    if (mwNavButton) mwNavButton.removeAttribute('aria-current');
   }
   document.addEventListener('click', function (e) {
     var other = e.target.closest && e.target.closest('aside.tf-nav > button, aside.tf-nav > a');
