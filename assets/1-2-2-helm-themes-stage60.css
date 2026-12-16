@@ -137,13 +137,15 @@ html[data-helm-theme="christmas"] .column-heading h2::after { content: " ❄"; f
 .helm-theme-fab {
   position: fixed; left: 14px; bottom: 14px; z-index: 60;
   display: inline-flex; align-items: center; gap: 7px;
-  min-height: 36px; padding: 0 14px;
+  /* HIG 觸控目標至少 44×44 CSS px。 */
+  min-height: 44px; padding: 0 16px;
   background: var(--surface-raised); color: var(--text-primary);
-  border: 1px solid var(--border-strong); border-radius: 18px;
+  border: 1px solid var(--border-strong); border-radius: 22px;
   box-shadow: var(--card-shadow, 0 2px 8px #0003);
   font-size: 13px; font-family: inherit; cursor: pointer;
 }
 .helm-theme-fab:hover { background: var(--surface-hover); }
+.helm-theme-option { min-height: 44px; }
 .helm-theme-panel {
   position: fixed; left: 14px; bottom: 58px; z-index: 61;
   width: min(320px, calc(100vw - 28px));
