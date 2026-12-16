@@ -240,24 +240,26 @@ if(document.body)start();else document.addEventListener('DOMContentLoaded',start
   var st = document.createElement('style'); st.textContent = css; (document.head || document.documentElement).appendChild(st);
 
   /* ---------- steps ---------- */
-  var STEPS = [
+  function buildSteps(hasWorklogTour) { return [
     { title: '歡迎來到 HELM 舵台', center: true,
-      body: '這是你的工作指揮台：任務看板、工時日曆、ERP 庫存都在這裡。\n接下來用 7 個小步驟帶你實際操作一遍，大約 2 分鐘。' },
+      body: '這是你的工作指揮台：任務看板、工時日曆、ERP 庫存都在這裡。\n接下來用幾個小步驟帶你實際操作一遍，大約 2 分鐘。' },
     { title: '左邊是功能導航', target: function () { return document.querySelector('aside.tf-nav'); },
       body: '所有功能都在左邊這一列：全部任務、航行日誌、ERP 庫存設備、廠商清單等。\n看到 ⠿ 符號的項目可以直接拖曳，排出你順手的順序。' },
     { title: '建立你的第一張任務卡', target: newTaskButton, waitFor: function () { return createDialog(); },
       body: '請點一下「新增任務」按鈕。\n（教學會在你點了之後自動繼續）' },
     { title: '填標題，建立任務', target: createDialog, waitGone: function () { return createDialog(); },
       body: '在「標題」輸入一個練習用的任務名稱，例如「熟悉 HELM 操作」，然後按右下角的「建立任務」。\n這會真的建立一張卡片，不用擔心，之後可以刪掉。' },
-    { title: '卡片詳情與「交給 Codex」', target: function () { return codexButton() || detailDialog(); },
+    { title: '查看卡片詳情', target: detailDialog,
       waitFor: function () { return detailDialog(); }, manualAfterWait: true,
-      body: '點開任何一張卡片（例如剛建立那張），就能看到完整內容：描述、留言、子任務、屬性。\n右上區塊的「⇢ 交給 Codex」會把這張卡整理成任務包，貼給 Codex 就能請 AI 開工，PR 連結還會自動寫回卡片。' },
-    { title: '航行日誌', target: function () { return hoursPageButton() || btnByText(/航行日誌/, document.querySelector('aside.tf-nav') || document); },
+      body: '點開一張卡片，查看描述、留言、子任務和屬性，就可以按「下一步」。\n「交給 Codex」是選用功能。不用 Codex，也能完成教學。' },
+    ...(hasWorklogTour ? [{ title: '航行日誌', target: function () { return hoursPageButton() || btnByText(/航行日誌/, document.querySelector('aside.tf-nav') || document); },
       waitFor: function () { return hoursPageButton(); }, manualAfterWait: true,
-      body: '請從左邊導航點「▦　航行日誌」。\n這裡用「＋ 新增工時」記每天的工作時間，也能看月曆、請假。要下載 ECP 匯入檔，請到「航行設定」下載。' },
+      body: '請從左邊導航點「▦　航行日誌」。\n這裡用「＋ 新增工時」記每天的工作時間，也能看月曆、請假。要下載 ECP 匯入檔，請到「航行設定」下載。' }] : [{ title: '找回你的工作', center: true,
+      body: '用左側「全部任務」回到看板。你可以再打開自己的卡片，查看目前進度。' }]),
     { title: '教學完成，隨時可重看', center: true,
       body: '「? 教學」按鈕在畫面下方：手機在左下角，電腦在右下角大副旁邊，任何時候想重看都可以點它。\n開始使用吧！' }
-  ];
+  ]; }
+  var STEPS = [];
 
   /* ---------- tour engine ---------- */
   var ui = null, idx = 0, timer = null, running = false;
@@ -327,13 +329,28 @@ if(document.body)start();else document.addEventListener('DOMContentLoaded',start
     ui.tip.appendChild(nav);
     place(ui.tip, target);
   }
+  function prepareSteps() {
+    var done = function (v) { STEPS = buildSteps(v); };
+    try {
+      if (window.__helmCanGuideWorklog) { done(window.__helmCanGuideWorklog() !== false); return Promise.resolve(); }
+    } catch (e) {}
+    try {
+      if (window.__helmMyFeatureEnabled) {
+        return window.__helmMyFeatureEnabled('worklog').then(function (v) { done(v !== false); }).catch(function () { done(true); });
+      }
+    } catch (e) {}
+    done(true); return Promise.resolve();
+  }
   function start() {
     if (running) return;
     running = true; idx = 0;
-    for (var i = 0; i < STEPS.length; i++) resetStep(STEPS[i]);
-    ui = buildUI();
-    timer = setInterval(render, 400);
-    render();
+    Promise.resolve(prepareSteps()).then(function () {
+      if (!running) return;
+      for (var i = 0; i < STEPS.length; i++) resetStep(STEPS[i]);
+      ui = buildUI();
+      timer = setInterval(render, 400);
+      render();
+    });
   }
   function stop() {
     running = false;
