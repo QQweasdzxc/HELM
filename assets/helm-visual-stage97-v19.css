@@ -1,0 +1,961 @@
+/* The shortcut markup ships with inline colors. Keep its controls on the active theme palette. */
+#helm-shortcuts-overlay .helm-shortcuts-panel {
+  background: var(--surface, #fff) !important;
+  color: var(--text-primary, #1b1b1b);
+  border: 1px solid var(--border, #e1e1e1) !important;
+  border-radius: 12px !important;
+  box-shadow: var(--dialog-shadow, 0 12px 32px #0003) !important;
+}
+#helm-shortcuts-overlay :is(.helm-shortcuts-head > *, .helm-shortcut-tile a, input) {
+  color: var(--text-primary, #1b1b1b) !important;
+}
+#helm-shortcuts-overlay :is(.helm-shortcuts-note, .helm-shortcut-grid > div:not(.helm-shortcut-tile)) {
+  color: var(--text-secondary, #5d5d5f) !important;
+}
+#helm-shortcuts-overlay :is(.helm-shortcut-tile, input, .helm-shortcut-tile button, .helm-shortcut-tile a > span:first-child) {
+  background: var(--surface-muted, #f3f3f4) !important;
+  border: 1px solid var(--border-strong, #d5d5d5) !important;
+  color: var(--text-primary, #1b1b1b) !important;
+}
+#helm-shortcuts-overlay input::placeholder {
+  color: var(--text-secondary, #5d5d5f);
+  opacity: 1;
+}
+#helm-shortcuts-overlay input {
+  min-width: 0;
+  max-width: 100%;
+}
+#helm-shortcuts-overlay .helm-shortcuts-note {
+  border-color: var(--border, #e1e1e1) !important;
+}
+#helm-shortcuts-overlay .helm-shortcut-form button {
+  background: #ff8a3d !important;
+  color: #211307 !important;
+  border-radius: 8px;
+}
+#helm-shortcuts-overlay .helm-shortcut-form button:hover {
+  background: #ff9e60 !important;
+}
+
+/* Size the board to the space below the top bar so its bottom edge stays in view. */
+.app-shell:not(.embedded):has(.issue-board-layout) {
+  grid-template-rows: minmax(0, 1fr);
+}
+.app-shell:not(.embedded) .workspace:has(.issue-board-layout) {
+  height: 100%;
+  min-height: 0;
+}
+
+@media (min-width: 641px) {
+  body > .helm-tour-replay {
+    position: fixed;
+    right: 72px;
+    bottom: 18px;
+    z-index: 9000;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    width: 56px;
+    height: 44px;
+    padding: 0 6px;
+    margin: 0 !important;
+    border: 1px solid var(--border-strong);
+    border-radius: 8px;
+    background: var(--surface-raised);
+    color: var(--text-primary);
+    font-size: 12px;
+    white-space: nowrap;
+  }
+
+  .app-shell:not(.embedded) .issue-board-layout > .board-scroll {
+    overflow-x: scroll;
+    scrollbar-width: auto;
+    scrollbar-color: var(--text-tertiary) var(--surface-muted);
+  }
+  @supports selector(::-webkit-scrollbar) {
+    .app-shell:not(.embedded) .issue-board-layout > .board-scroll {
+      scrollbar-color: auto;
+    }
+    .app-shell:not(.embedded) .issue-board-layout > .board-scroll::-webkit-scrollbar {
+      display: block;
+      height: 12px;
+    }
+    .app-shell:not(.embedded) .issue-board-layout > .board-scroll::-webkit-scrollbar-track {
+      background: var(--surface-muted);
+    }
+    .app-shell:not(.embedded) .issue-board-layout > .board-scroll::-webkit-scrollbar-thumb {
+      background: var(--text-tertiary);
+      border: 2px solid var(--surface-muted);
+      border-radius: 8px;
+    }
+  }
+  .app-shell:not(.embedded) .issue-board-layout:not(.has-other-tasks) > .board-scroll {
+    grid-area: 1 / 1 / 2 / span var(--main-column-count, 3);
+  }
+  .app-shell:not(.embedded) .issue-board-layout:not(.has-other-tasks)::after {
+    content: "";
+    grid-area: 1 / 1 / 2 / span var(--main-column-count, 3);
+    justify-self: start;
+    width: 100%;
+    max-width: var(--main-board-max-width, 1248px);
+    margin-bottom: 12px;
+    background: linear-gradient(to right, transparent, color-mix(in srgb, var(--text-primary) 13%, transparent)) right / 16px 100% no-repeat;
+    pointer-events: none;
+  }
+}
+
+@media (max-width: 640px) {
+  body {
+    font-size: 14px;
+  }
+  .app-shell:not(.embedded) .task-card h3,
+  .tf-nav :is(.helm-fn, .helm-project-link),
+  body #helm-vendor-overlay .hv-table {
+    font-size: 14px;
+  }
+  .app-shell:not(.embedded) :is(.task-identifier, .project-chip, .task-property-trigger,
+    .task-property-trigger-label, .column-count, .view-tabs .view-tab, .workspace-kicker,
+    .helm-mobtab82, .helm-filterbar82),
+  .app-shell:not(.embedded) .board :is(.column-heading h2, .task-card-description, .task-card-created-at),
+  body #helm-invest-overlay .hi-card span,
+  .tf-nav .helm-nav-settings,
+  .hw-page :is(.hw-week small, .hw-week-month, .hw-heading p),
+  #helm-shortcuts-overlay .helm-shortcut-tile button {
+    font-size: 12px !important;
+  }
+
+  /* The top bar may adopt the appearance and decoration controls after startup. */
+  body > .helm-tour-replay,
+  html body #helm-theme-fab,
+  html body .helm-deco82.helm-deco82 {
+    position: fixed !important;
+    bottom: max(10px, env(safe-area-inset-bottom));
+    top: auto;
+    display: inline-flex !important;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    min-width: 44px;
+    min-height: 44px !important;
+    height: 44px;
+    padding: 0 6px;
+    margin: 0 !important;
+    border: 1px solid var(--border-strong);
+    border-radius: 8px;
+    background: var(--surface-raised);
+    color: var(--text-primary);
+    font-size: 12px;
+    white-space: nowrap;
+    z-index: 60;
+  }
+  body > .helm-tour-replay {
+    left: 12px;
+    width: 56px;
+  }
+  html body #helm-theme-fab {
+    left: 74px;
+    width: 50px;
+  }
+  html body .helm-deco82.helm-deco82 {
+    left: 130px;
+    width: 44px;
+    font-size: 16px;
+  }
+  body > .helm-theme-panel {
+    left: 12px !important;
+    right: auto !important;
+    top: auto !important;
+    bottom: max(62px, calc(env(safe-area-inset-bottom) + 52px)) !important;
+  }
+  .app-shell:not(.embedded) .issue-board-layout {
+    margin-bottom: max(62px, calc(env(safe-area-inset-bottom) + 52px));
+  }
+
+  .app-shell:not(.embedded) .board-toolbar {
+    flex: 0 0 auto !important;
+    flex-direction: column;
+    align-items: stretch;
+    height: auto !important;
+    gap: 4px !important;
+    padding-block: 4px !important;
+    overflow: visible !important;
+  }
+  .app-shell:not(.embedded) .board-toolbar .toolbar-tools {
+    justify-content: flex-end !important;
+  }
+  .app-shell:not(.embedded) .board-toolbar .view-tabs {
+    display: grid !important;
+    grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+    height: auto;
+  }
+  .app-shell:not(.embedded) .board-toolbar .view-tabs:has(.view-tab:nth-child(5)) {
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  }
+  .app-shell:not(.embedded) .board-toolbar .view-tabs .view-tab {
+    min-width: 0;
+    padding: 4px !important;
+    white-space: normal !important;
+    text-align: center !important;
+  }
+  .app-shell:not(.embedded) :is(.header-actions, .toolbar-tools) :is(
+    .project-automation-trigger, .header-create-button, .task-filter-trigger, .helm-sortbtn81),
+  #helm-shortcuts-overlay .helm-shortcuts-head button,
+  .hw-page .hw-week > :is([aria-label="上一週"], [aria-label="下一週"]) {
+    min-height: 44px !important;
+    min-width: 44px !important;
+  }
+  .hw-page .hw-week {
+    grid-template-columns: 44px repeat(7, minmax(0, 1fr)) 44px;
+  }
+
+  body #helm-vendor-overlay .hv-table-wrap {
+    border: 0;
+  }
+  body #helm-vendor-overlay .hv-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  body #helm-vendor-overlay .hv-table :is(tbody, tr, td) {
+    display: block;
+  }
+  body #helm-vendor-overlay .hv-table {
+    display: block;
+  }
+  body #helm-vendor-overlay .hv-table tr {
+    margin-bottom: 8px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--surface);
+    color: var(--text-primary);
+  }
+  body #helm-vendor-overlay .hv-table td {
+    max-width: none;
+    border-color: var(--border);
+  }
+  body #helm-vendor-overlay .hv-table td:last-child {
+    border-bottom: 0;
+  }
+  body #helm-vendor-overlay .hv-table td::before {
+    content: attr(data-label);
+    display: block;
+    color: var(--text-secondary);
+    font-size: 12px;
+  }
+  body #helm-vendor-overlay .hv-table .hv-cell {
+    max-width: none;
+    overflow: visible;
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+  body #helm-vendor-overlay .hv-filters :is(input, select) {
+    max-width: 100%;
+  }
+  body #helm-vendor-overlay .hv-cols {
+    position: static;
+  }
+  body #helm-vendor-overlay .hv-filters {
+    position: relative;
+  }
+  body #helm-vendor-overlay .hv-cols-menu {
+    max-width: 100%;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  body #helm-vendor-overlay .hv-col-opt {
+    white-space: normal;
+  }
+}
+
+/* stage103 board review */
+.app-shell:not(.embedded) .workspace:has(.view-tabs > .view-tab:nth-child(4):last-child) {
+  .issue-board-layout > .board-scroll .board-column.status-backlog {
+    --board-heading-color: #5d5d5f;
+  }
+  .issue-board-layout > .board-scroll .board-column.status-todo {
+    --board-heading-color: #7138bb;
+  }
+  .issue-board-layout > .board-scroll .board-column.status-in_progress {
+    --board-heading-color: #0b6b3a;
+  }
+  .issue-board-layout > .board-scroll .board-column.status-blocked {
+    --board-heading-color: #ad282f;
+  }
+  .issue-board-layout > .board-scroll .board-column.status-in_review {
+    --board-heading-color: #2459ae;
+  }
+  .issue-board-layout > .board-scroll .board-column.status-done {
+    --board-heading-color: #4650b5;
+  }
+}
+
+:root:not([data-theme="dark"]) .app-shell:not(.embedded) .issue-board-layout > .board-scroll .column-heading h2 {
+  color: var(--board-heading-color, inherit);
+}
+
+:root[data-theme="dark"] .app-shell:not(.embedded) .workspace:has(.view-tabs > .view-tab:nth-child(4):last-child)
+  .issue-board-layout > .board-scroll .status-done .column-heading h2 {
+  color: #919af0;
+}
+
+@media (max-width: 768px) {
+  .app-shell:not(.embedded) .workspace:has(.issue-board-layout):has(.view-tabs > .view-tab:nth-child(4):last-child) {
+    .header-project-button,
+    .board-toolbar .view-tabs .view-tab {
+      min-height: 44px !important;
+    }
+    .board-toolbar .view-tabs {
+      height: auto;
+      min-height: 46px;
+      mask-image: none;
+    }
+    .board-toolbar .view-tabs .view-tab {
+      white-space: nowrap !important;
+    }
+    .issue-board-layout::after {
+      content: none;
+    }
+  }
+}
+
+
+@media (min-width: 641px) and (max-width: 768px) {
+  .app-shell:not(.embedded) .workspace:has(.issue-board-layout):has(.view-tabs > .view-tab:nth-child(4):last-child)
+    .board-toolbar {
+    min-height: 46px !important;
+  }
+}
+
+@media (min-width: 769px) {
+  .app-shell:not(.embedded) .workspace:has(.issue-board-layout):has(.view-tabs > .view-tab:nth-child(4):last-child) {
+    .board-toolbar .view-tabs .view-tab,
+    .board-scroll .task-card .task-identifier {
+      font-size: 12px;
+    }
+    .board-toolbar .toolbar-tools :is(.task-filter-trigger, .other-tasks-trigger, .helm-sortbtn81) {
+      min-width: 32px !important;
+      min-height: 32px !important;
+    }
+
+    /* Overlay the scrollport's grid area and leave the scrollbar exposed. */
+    .issue-board-layout:not(.has-other-tasks):has(> .board-scroll)::after {
+      content: "";
+      grid-area: 1 / 1 / 2 / span var(--main-column-count, 3);
+      justify-self: start;
+      z-index: 5;
+      width: 100%;
+      max-width: var(--main-board-max-width, 1248px);
+      margin-bottom: 12px;
+      background: linear-gradient(to right, transparent, var(--bg, #fcfcfd)) right / 24px 100% no-repeat;
+      pointer-events: none;
+    }
+  }
+}
+
+/* stage104 sidebar review */
+:root:not([data-theme="dark"], [data-helm-theme="hig-dark"], [data-helm-theme="night"], [data-helm-theme="christmas"], [data-helm-theme="tron"])
+  .tf-nav button:is([aria-current="page"], [data-helm-invest-current], [data-helm-vendor-current]) {
+  color: #0f6877;
+}
+
+aside.tf-nav > p.helm-eyebrow {
+  display: none !important;
+}
+.tf-nav .helm-nav-footer a[href*="/pixel-office-3d/"] {
+  font-size: 12px;
+}
+
+@media (max-width: 768px) {
+  .tf-nav :is(.helm-fn, .helm-nav-settings, .helm-project-link) {
+    min-height: 44px;
+  }
+
+  .tf-nav :is(.helm-eyebrow, .helm-projects summary > small, .helm-project-link > small) {
+    font-size: 12px;
+  }
+
+  .tf-nav .helm-nav-footer a[href*="/pixel-office-3d/"] {
+    font-size: 14px;
+  }
+}
+
+@media (width > 768px) {
+  .helm-topbar #helm-theme-fab {
+    min-height: 32px !important;
+  }
+}
+
+/* stage105 drawer overlap */
+@media (max-width: 768px) {
+  body:has(.tf-nav-toggle[aria-expanded="true"]) :is(#helm-theme-fab, .helm-deco82) {
+    visibility: hidden;
+    pointer-events: none;
+    opacity: 0;
+  }
+}
+
+.tf-nav button:is([data-helm-invest-current], [data-helm-vendor-current]) {
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 650;
+}
+
+body:has(:is(#helm-invest-overlay, #helm-vendor-overlay)) .tf-nav button[aria-current="page"]:not([data-helm-invest-current], [data-helm-vendor-current]) {
+  background: transparent;
+  color: inherit;
+  font-weight: inherit;
+}
+
+body:has(:is(#helm-invest-overlay, #helm-vendor-overlay)) .tf-nav button[aria-current="page"]:not([data-helm-invest-current], [data-helm-vendor-current]):hover {
+  background: var(--surface-hover);
+}
+
+@media (max-width: 980px) {
+  /* Keep the drawer above the fixed fallback. */
+  body:has(> :is(#helm-invest-overlay, #helm-vendor-overlay)) #root:has(.tf-nav-toggle[aria-expanded="true"]) {
+    z-index: auto;
+  }
+
+  body:has(> :is(#helm-invest-overlay, #helm-vendor-overlay)) .tf-sb-root:has(.tf-nav-toggle[aria-expanded="true"]) > .helm-backdrop {
+    z-index: 90001;
+  }
+
+  body:has(> :is(#helm-invest-overlay, #helm-vendor-overlay)) .tf-sb-root:has(.tf-nav-toggle[aria-expanded="true"]) > aside.tf-nav {
+    z-index: 90002;
+  }
+
+  body:has(> :is(#helm-invest-overlay, #helm-vendor-overlay)) .helm-topbar:has(.tf-nav-toggle[aria-expanded="true"]) {
+    z-index: 90003;
+  }
+}
+
+html:not([data-helm-theme="tron"], [data-helm-skin="native"]) .app-shell > #helm-invest-overlay {
+  & :is(.hi-head, .hi-table-wrap, .hi-table td) {
+    border-color: var(--border);
+  }
+
+  & :is(.hi-head h2, h3, .hi-card b, .hi-sub, .sz-form h4, .sz-card-bal b) {
+    color: var(--text-primary);
+  }
+
+  & :is(.hi-card, .sz-card, .sz-form, .hi-table th, .hi-tabs button, .sz-toolbar button,
+    .sz-acts button, .sz-form-acts button, .sz-card-acts button, .sz-grid input,
+    .sz-grid select, .sz-card-acts input) {
+    background: var(--surface);
+    border-color: var(--border);
+    color: var(--text-primary);
+  }
+
+  & .hi-tabs button.on {
+    background: var(--accent-soft);
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+}
+
+html:not([data-helm-theme="tron"], [data-helm-skin="native"]) .app-shell > #helm-vendor-overlay {
+  background: var(--bg, #fcfcfd);
+  color: var(--text-primary, #1b1b1b);
+
+  & :is(.hv-head, .hv-table-wrap, .hv-table td, .hv-table tr) {
+    border-color: var(--border);
+  }
+
+  & .hv-head h2 {
+    color: var(--text-primary);
+  }
+
+  & :is(.hv-table th, .hv-filters input[type="search"], .hv-filters select, .hv-filters button,
+    .hv-cols summary, .hv-cols-menu, .hv-edit) {
+    background: var(--surface);
+    border-color: var(--border);
+    color: var(--text-primary);
+  }
+
+  & :is(.hv-table tr:hover td, .hv-edit:hover) {
+    background: var(--surface-hover);
+  }
+}
+
+html:is([data-helm-theme="night"], [data-helm-theme="christmas"]) .app-shell > #helm-invest-overlay
+  .hi-block:is(.hi-b-invest, .hi-b-recv, .hi-b-subs) {
+  color: var(--text-primary);
+
+  & b { color: inherit; }
+}
+
+/* stage106 voyage review */
+#helm-invest-overlay :is([data-sz-add], [data-sz-card-add], [data-wl-new-list], [data-f="reload"]) {
+  min-height: 32px;
+}
+
+#helm-invest-overlay [data-hi-tab] {
+  min-height: 36px;
+}
+
+#helm-invest-overlay small.hi-dim {
+  font-size: 12px;
+}
+
+#helm-invest-overlay button:focus-visible {
+  outline: 2px solid #168b9d;
+  outline-offset: 2px;
+}
+
+body #helm-invest-overlay .hi-block small {
+  opacity: 1;
+}
+
+/* TQ-255 part1 candidate: theme-aware 任務卡金額 panel (replaces hard-coded white override) */
+body #helm-invest-overlay [data-hi-tcamt] {
+  background: var(--surface-raised);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  color: var(--text-primary);
+}
+#helm-invest-overlay [data-hi-tcamt] > div:first-child > div,
+#helm-invest-overlay [data-hi-tcamt] > div:has(> table),
+#helm-invest-overlay [data-hi-tcamt] :is(input:not([type="checkbox"]), select, button) {
+  background: var(--surface) !important;
+  border: 1px solid var(--border-strong) !important;
+}
+html body #helm-invest-overlay [data-hi-tcamt] :is(
+  input:not([type="checkbox"]), select, label, button, thead tr, tbody td
+) {
+  color: var(--text-primary) !important;
+}
+#helm-invest-overlay [data-hi-tcamt] :is(input:not([type="checkbox"]), select, button) {
+  border-color: var(--border-strong) !important;
+}
+#helm-invest-overlay [data-hi-tcamt] input::placeholder {
+  color: var(--text-tertiary);
+  opacity: 1;
+}
+#helm-invest-overlay [data-hi-tcamt] input[type="checkbox"] {
+  accent-color: var(--accent);
+}
+#helm-invest-overlay [data-hi-tcamt] tbody td > div,
+#helm-invest-overlay [data-hi-tcamt] > div:first-child > div > div:first-child {
+  color: var(--text-secondary) !important;
+}
+#helm-invest-overlay [data-hi-tcamt] tbody tr {
+  border-top-color: var(--border) !important;
+}
+#helm-invest-overlay [data-hi-tcamt] > div:first-child > div:nth-child(1) > div:last-child {
+  color: var(--accent) !important;
+}
+
+#helm-invest-overlay [data-hi-tcamt] [data-f="msg"],
+#helm-invest-overlay [data-hi-tcamt] > div:first-child > div:nth-child(2) > div:last-child {
+  color: var(--warning) !important;
+}
+
+#helm-invest-overlay [data-hi-tcamt] > div:first-child > div:nth-child(3) > div:last-child {
+  color: var(--warning) !important;
+}
+
+@media (max-width: 820px) {
+  #helm-invest-overlay :is([data-hi-tab], [data-sz-add], [data-sz-card-add], [data-wl-new-list], [data-f="reload"]) {
+    min-height: 44px;
+  }
+
+  #helm-invest-overlay .hi-block em {
+    box-sizing: border-box;
+    min-height: 44px;
+    padding-block: 12px;
+  }
+
+  #helm-invest-overlay [data-hi-main]:has(> .sz-toolbar) > .hi-table-wrap td {
+    height: auto;
+    padding-block: 12px 10px;
+  }
+
+  #helm-invest-overlay [data-hi-main]:has(> .sz-toolbar) > .hi-table-wrap td:is(:nth-child(2), :nth-child(3), .sz-acts) {
+    white-space: nowrap;
+  }
+}
+
+/* stage108 worklog review */
+.hw-page .hw-dayhead > div > small,
+.hw-page .hw-suggestion-description summary,
+.hw-page .hw-monthgrid button.hw-holiday {
+  font-size: 12px;
+}
+
+.hw-page .hw-monthgrid button.hw-holiday {
+  line-height: 1.25;
+}
+
+.hw-page .hw-suggestion b {
+  overflow-wrap: break-word;
+  word-break: normal;
+}
+
+.hw-page .hw-suggestion label > span {
+  min-width: 0;
+}
+
+.hw-page .hw-suggestion label > span > small {
+  overflow-wrap: normal;
+  white-space: nowrap;
+}
+
+.hw-page .hw-suggestion.hw-kb-card .hw-suggestion-description summary {
+  font-size: 12px;
+}
+
+html[data-helm-skin="native"] .hw-page .hw-suggestion.hw-kb-card .hw-suggestion-description summary {
+  color: #4b5563;
+  opacity: 1;
+}
+
+.hw-page .hw-suggestion button {
+  min-width: 32px;
+  min-height: 32px;
+}
+
+.hw-page .hw-suggestion.hw-kb-card button {
+  min-width: 32px;
+  min-height: 32px;
+}
+
+html[data-helm-skin="native"] .hw-page .hw-summary strong,
+html[data-helm-skin="native"] .hw-page .hw-entry strong {
+  color: #6b4600;
+}
+
+html[data-helm-skin="native"] .hw-page .hw-return-today:disabled {
+  color: #4b5563;
+  opacity: 1;
+  background: #f1f5f9;
+  border-color: #cbd5e1;
+}
+
+html body .hw-page :is(button, input, select, textarea, summary):focus-visible {
+  outline: 2px solid #168b9d;
+  outline-offset: 2px;
+}
+
+html[data-helm-skin="native"] #helm-settings .hs-row small {
+  color: #374151;
+  opacity: 1;
+}
+
+html[data-helm-skin="native"] body #helm-settings .hs-role2 .hs-l1 span {
+  color: #374151 !important;
+  opacity: 1 !important;
+}
+
+html[data-helm-skin="native"] #helm-settings .hs-msg.hs-err,
+html[data-helm-skin="native"] #helm-settings .hs-cf {
+  color: #8f1d14;
+  opacity: 1;
+}
+
+html[data-helm-skin="native"] #helm-settings .hs-msg.hs-ok {
+  color: #14532d;
+  opacity: 1;
+}
+
+html[data-helm-skin="native"] #helm-settings .hs-ym {
+  color: #5b3c00;
+}
+
+html[data-helm-skin="native"] #helm-settings .hs-btn.hs-del {
+  color: #8f1d14 !important;
+}
+
+html body #helm-settings .hs-btn:focus-visible,
+html body #helm-settings .hs-pk-btn:focus-visible,
+html body #helm-settings .hs-pk-it:focus-visible,
+html body #helm-settings .hs-sw input:focus-visible,
+html body #helm-settings .hs-clr:focus-visible,
+html body #helm-settings .hs-fld input[type="text"]:focus-visible,
+html body #helm-settings select:focus-visible,
+html body #helm-settings textarea:focus-visible,
+html body #helm-settings summary:focus-visible {
+  outline: 2px solid #168b9d !important;
+  outline-offset: 2px;
+}
+
+.hw-page .hw-date-picker button:focus-visible {
+  outline: 2px solid #168b9d !important;
+  outline-offset: 2px;
+}
+
+#helm-settings .hs-clr::before {
+  content: "";
+  position: absolute;
+  inset: -7px;
+}
+
+@media (min-width: 1100px) {
+  .hw-page .hw-desktop-suggestions {
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  }
+
+  .hw-page .hw-desktop-suggestions:has(.hw-kb-card) {
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  }
+
+  .hw-page .hw-desktop-suggestions .hw-suggestion.hw-kb-card > button.hw-kb-drag:not(.x) {
+    width: 32px;
+    height: 32px;
+    min-width: 32px;
+    min-height: 32px;
+  }
+}
+
+@media (max-width: 1099px) {
+  .hw-page .hw-mobile-suggestions .hw-suggestion label > span {
+    width: 100%;
+  }
+}
+
+@media (max-width: 820px) {
+  .hw-page {
+    padding-bottom: calc(112px + env(safe-area-inset-bottom)) !important;
+  }
+
+  .hw-page .hw-suggestion label:has(> input[type="checkbox"]) {
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  .hw-page .hw-suggestion button {
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  .hw-page .hw-suggestion.hw-kb-card button {
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  .hw-page .hw-mobile-suggestions .hw-suggestion.hw-kb-card > button.hw-kb-drag:not(.x) {
+    width: 44px;
+    height: 44px;
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  html #helm-settings :is(input[type="text"], select, .hs-btn, .hs-pk-btn) {
+    height: 44px !important;
+    min-height: 44px !important;
+  }
+
+  html #helm-settings .hs-btn.hs-del {
+    height: 44px !important;
+    min-height: 44px !important;
+  }
+
+  html #helm-settings .hs-pk-it,
+  #helm-settings .hs-sw {
+    min-height: 44px;
+  }
+
+  #helm-settings .hs-clr::before {
+    inset: -13px;
+  }
+}
+
+/* stage109 gantt review */
+.app-shell:not(.embedded) .workspace:has(.view-tabs > .view-tab:nth-child(4):last-child) .view-tabs .view-tab {
+  font-size: 12px !important;
+}
+
+.app-shell:not(.embedded) .workspace:has(.view-tabs > .view-tab:nth-child(4):last-child) .gantt-toolbar-controls :is(.gantt-hide-completed, .gantt-hide-completed span, .gantt-today-button) {
+  font-size: 12px !important;
+}
+
+.app-shell:not(.embedded) .workspace:has(.view-tabs > .view-tab:nth-child(4):last-child) .gantt-toolbar-controls input {
+  font-size: 12px !important;
+}
+
+.app-shell:not(.embedded) .workspace:has(.view-tabs > .view-tab:nth-child(4):last-child) .gantt_scale_cell,
+.app-shell:not(.embedded) .workspace:has(.view-tabs > .view-tab:nth-child(4):last-child) .gantt-scale-weekday {
+  font-size: 12px !important;
+}
+
+.app-shell:not(.embedded) .workspace:has(.view-tabs > .view-tab:nth-child(4):last-child) .gantt-today-marker > span {
+  color: #1b1b1b !important;
+  font-size: 12px !important;
+}
+
+:root:not([data-theme="dark"], [data-helm-theme="night"], [data-helm-theme="christmas"], [data-helm-theme="tron"]) .app-shell:not(.embedded) .workspace:has(.view-tabs > .view-tab:nth-child(4):last-child) .gantt-toolbar-controls :is(.gantt-hide-completed, .gantt-today-button) {
+  color: #1b1b1b !important;
+}
+
+:root[data-theme="dark"] .app-shell:not(.embedded) .workspace:has(.view-tabs > .view-tab:nth-child(4):last-child) .gantt-toolbar-controls :is(.gantt-hide-completed, .gantt-today-button),
+:root[data-helm-theme="night"] .app-shell:not(.embedded) .workspace:has(.view-tabs > .view-tab:nth-child(4):last-child) .gantt-toolbar-controls :is(.gantt-hide-completed, .gantt-today-button),
+:root[data-helm-theme="christmas"] .app-shell:not(.embedded) .workspace:has(.view-tabs > .view-tab:nth-child(4):last-child) .gantt-toolbar-controls :is(.gantt-hide-completed, .gantt-today-button),
+:root[data-helm-theme="tron"] .app-shell:not(.embedded) .workspace:has(.view-tabs > .view-tab:nth-child(4):last-child) .gantt-toolbar-controls :is(.gantt-hide-completed, .gantt-today-button) {
+  color: #fcfcfd !important;
+}
+
+.app-shell:not(.embedded) .workspace:has(.view-tabs > .view-tab:nth-child(4):last-child) .helm-unsched .tgl {
+  font-size: 12.5px !important;
+}
+
+.app-shell:not(.embedded) .workspace:has(.view-tabs > .view-tab:nth-child(4):last-child) .board .column-heading h2 {
+  font-size: 12px !important;
+}
+
+.app-shell:not(.embedded) .workspace:has(.view-tabs > .view-tab:nth-child(4):last-child) .board :is(.label-chip, .label-chip > span, .label-more, .priority-chip, .priority-chip .task-property-trigger-label, .due-date-chip) {
+  font-size: 12px !important;
+}
+
+:root:not([data-theme="dark"], [data-helm-theme="night"], [data-helm-theme="christmas"], [data-helm-theme="tron"]) .app-shell:not(.embedded) .workspace:has(.view-tabs > .view-tab:nth-child(4):last-child) .board .priority-chip-high,
+:root:not([data-theme="dark"], [data-helm-theme="night"], [data-helm-theme="christmas"], [data-helm-theme="tron"]) .app-shell:not(.embedded) .workspace:has(.view-tabs > .view-tab:nth-child(4):last-child) .board .priority-chip-high .task-property-trigger-label {
+  color: #8a2c0d !important;
+}
+
+:root:not([data-theme="dark"], [data-helm-theme="night"], [data-helm-theme="christmas"], [data-helm-theme="tron"]) .app-shell:not(.embedded) .workspace:has(.view-tabs > .view-tab:nth-child(4):last-child) .board .due-date-chip {
+  color: #1b1b1b !important;
+}
+
+:root:is([data-theme="dark"], [data-helm-theme="night"], [data-helm-theme="christmas"], [data-helm-theme="tron"]) .app-shell:not(.embedded) .workspace:has(.view-tabs > .view-tab:nth-child(4):last-child) .board .priority-chip-high,
+:root:is([data-theme="dark"], [data-helm-theme="night"], [data-helm-theme="christmas"], [data-helm-theme="tron"]) .app-shell:not(.embedded) .workspace:has(.view-tabs > .view-tab:nth-child(4):last-child) .board .priority-chip-high .task-property-trigger-label {
+  color: #ffb088 !important;
+}
+
+:root:is([data-theme="dark"], [data-helm-theme="night"], [data-helm-theme="christmas"], [data-helm-theme="tron"]) .app-shell:not(.embedded) .workspace:has(.view-tabs > .view-tab:nth-child(4):last-child) .board .due-date-chip {
+  color: #e5e7eb !important;
+}
+
+.app-shell:not(.embedded) .workspace:has(.view-tabs > .view-tab:nth-child(4):last-child) :is(.board-toolbar, .board, .gantt-toolbar-controls, .gantt-canvas-shell, .helm-unsched) :is(button, input):focus-visible {
+  outline: 2px solid #168b9d !important;
+  outline-offset: 2px !important;
+}
+
+@media (max-width: 768px) {
+  .app-shell:not(.embedded) .workspace:has(.view-tabs > .view-tab:nth-child(4):last-child) {
+    .header-project-button,
+    .header-create-button,
+    .board-toolbar .view-tabs .view-tab,
+    .board .add-task-button,
+    .board .task-card-complete,
+    .board .task-conversation-trigger,
+    .gantt-toolbar-controls .gantt-hide-completed,
+    .gantt-toolbar-controls .gantt-today-button,
+    .gantt-toolbar-controls .gantt-view-menu-trigger,
+    .gantt-view-menu button,
+    .helm-unsched .tgl,
+    .gantt-grid-toggle {
+      min-height: 44px !important;
+    }
+
+    .board .add-task-button,
+    .board .task-card-complete,
+    .board .task-conversation-trigger,
+    .gantt-toolbar-controls .gantt-hide-completed,
+    .gantt-toolbar-controls .gantt-today-button,
+    .gantt-toolbar-controls .gantt-view-menu-trigger,
+    .gantt-grid-toggle {
+      min-width: 44px !important;
+    }
+
+    .board .task-card-complete,
+    .board .task-conversation-trigger,
+    .gantt-toolbar-controls .gantt-hide-completed,
+    .gantt-toolbar-controls .gantt-today-button,
+    .gantt-toolbar-controls .gantt-view-menu-trigger {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .gantt-toolbar-controls .gantt-hide-completed {
+      width: 44px;
+      height: 44px;
+      flex: 0 0 44px;
+    }
+
+    .gantt-toolbar-controls .gantt-today-button,
+    .gantt-toolbar-controls .gantt-view-menu-trigger,
+    .gantt-grid-toggle {
+      width: 44px !important;
+      height: 44px !important;
+    }
+
+    .helm-unsched .tgl {
+      display: inline-flex;
+      align-items: center;
+      padding-top: 8px;
+      padding-bottom: 8px;
+    }
+  }
+}
+
+@media (max-width: 640px) {
+  /* stage110 gantt mobile */
+  .app-shell:not(.embedded) .workspace:has(.view-tabs > .view-tab:nth-child(4):last-child) .gantt-grid-issue {
+    width: 100%;
+    min-width: 0;
+    overflow: hidden;
+  }
+
+  .app-shell:not(.embedded) .workspace:has(.view-tabs > .view-tab:nth-child(4):last-child) .gantt-grid-issue > strong {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .app-shell:not(.embedded) .workspace:has(.view-tabs > .view-tab:nth-child(4):last-child) .gantt_task_scale .gantt_scale_line:first-child .gantt_scale_cell {
+    min-width: max-content !important;
+    white-space: nowrap !important;
+  }
+}
+
+/* stage111 chip font */
+.app-shell:not(.embedded) .board .task-card .project-chip {
+  font-size: 12px;
+  max-width: min(132px, 100%);
+  min-width: 0;
+}
+
+/* stage112 sidebar font */
+@media (min-width: 769px) {
+  aside.tf-nav .helm-brand small,
+  aside.tf-nav .helm-eyebrow,
+  aside.tf-nav .helm-projects summary > small,
+  aside.tf-nav .helm-project-link > small {
+    font-size: 12px;
+    line-height: 16.5px;
+  }
+
+  aside.tf-nav .helm-eyebrow {
+    margin-block: 11px;
+  }
+
+  aside.tf-nav .helm-projects summary > small {
+    line-height: 16.25px;
+  }
+}
+
+/* TQ-255 part2 candidate: receivable status badges (theme-aware) */
+#helm-invest-overlay [data-hi-tcamt] .tc-badge {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  white-space: nowrap;
+}
+#helm-invest-overlay [data-hi-tcamt] .tc-badge-recv {
+  color: var(--warning) !important;
+  border: 1px solid color-mix(in srgb, var(--warning) 55%, transparent);
+  background: color-mix(in srgb, var(--warning) 14%, transparent);
+}
+#helm-invest-overlay [data-hi-tcamt] .tc-badge-done {
+  color: var(--success) !important;
+  border: 1px solid color-mix(in srgb, var(--success) 55%, transparent);
+  background: color-mix(in srgb, var(--success) 14%, transparent);
+}
+.task-card .helm-issue-amount-badge[data-settled="true"] {
+  --helm-amount-tone: var(--success);
+}
