@@ -35,7 +35,22 @@
     try { if (typeof window.__helmAccessToken === 'function') { var t = await window.__helmAccessToken(); if (t) return t; } } catch (e) {}
     return '';
   }
+  function memberVendor(){ return !(window.__helmAccessIsAdmin && window.__helmAccessIsAdmin()); }
+  async function memberRpc(body){
+    var tok = await accessToken();
+    var r = await fetch(SB + '/rest/v1/rpc/helm_member_vendor_v1', {method:'POST', headers:{'Content-Type':'application/json', apikey:ANON, Authorization:'Bearer '+(tok||ANON)}, body:JSON.stringify(body)});
+    if (!r.ok) throw new Error('操作失敗（HTTP ' + r.status + '）');
+    return r.json();
+  }
   async function bridgePost(body){
+    if (memberVendor()) {
+      var b = { p_action: body.action };
+      if (body.vendorId !== undefined) b.p_vendor_id = body.vendorId;
+      if (body.rowNumber !== undefined) b.p_row_number = body.rowNumber;
+      if (body.vendor !== undefined) b.p_vendor = body.vendor;
+      if (body.patch !== undefined) b.p_patch = body.patch;
+      return memberRpc(b);
+    }
     var tok = await accessToken();
     var r = await fetch(SB + '/functions/v1/helm-vendor-bridge', {method:'POST', headers:{'Content-Type':'application/json', apikey:ANON, Authorization:'Bearer '+(tok||ANON)}, body:JSON.stringify(body)});
     var j = await r.json().catch(function(){ return {}; });
@@ -110,6 +125,10 @@
     });
   }
   async function loadRows(statusEl){
+    if (memberVendor()) {
+      var mj = await memberRpc({ p_action: 'read' });
+      return Array.isArray(mj.rows) ? mj.rows : [];
+    }
     var tok = await accessToken();
     var r = await fetch(SB + '/functions/v1/helm-vendor-bridge', {method:'POST', headers:{'Content-Type':'application/json', apikey:ANON, Authorization:'Bearer '+(tok||ANON)}, body:JSON.stringify({action:'read'})});
     if (r.status === 401 || r.status === 403) throw new Error('登入授權已過期，請開啟一次舊站或重新登入後再試。');
