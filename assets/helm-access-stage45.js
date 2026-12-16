@@ -561,15 +561,35 @@
       var ws = wb.Sheets[wb.SheetNames[0]];
       var rows = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '' });
       var head = (rows[0] || []).map(function (h) { return String(h); });
-      function col(names) { for (var i = 0; i < head.length; i++) { for (var j = 0; j < names.length; j++) { if (head[i].indexOf(names[j]) !== -1) return i; } } return -1; }
-      var ci = { name: col(['姓名', '名稱', 'name']), title: col(['職稱', 'title']), department: col(['部門', 'department']), phone: col(['電話', 'phone']), email: col(['信箱', '郵件', 'email']), note: col(['備註', 'note']) };
-      var out = [];
-      for (var r = 1; r < rows.length; r++) {
-        var row = rows[r];
-        var name = ci.name >= 0 ? String(row[ci.name] || '').trim() : '';
-        if (!name) continue;
-        out.push({ name: name, title: ci.title >= 0 ? String(row[ci.title] || '') : '', department: ci.department >= 0 ? String(row[ci.department] || '') : '', phone: ci.phone >= 0 ? String(row[ci.phone] || '') : '', email: ci.email >= 0 ? String(row[ci.email] || '') : '', note: ci.note >= 0 ? String(row[ci.note] || '') : '' });
+      var out = [], i, r;
+      var groupStarts = [];
+      for (i = 0; i < head.length - 1; i++) { if (head[i].indexOf('職') !== -1 && head[i + 1].indexOf('姓名') !== -1) groupStarts.push(i); }
+      if (groupStarts.length) {
+        groupStarts.forEach(function (g) {
+          var dept = '';
+          for (r = 1; r < rows.length; r++) {
+            var row = rows[r], cell = function (k) { return String((g + k < row.length ? row[g + k] : '') || '').trim(); };
+            var title = cell(0), name = cell(1), en = cell(2), ext = cell(3), mobile = cell(4);
+            if (title && !name && !ext && !mobile) { dept = title.split(/\s+/).join(' '); continue; }
+            if (!name) continue;
+            out.push({ name: name, title: title, department: dept, phone: ext + (mobile ? ' · ' + mobile : ''), email: '', note: en });
+          }
+        });
+      } else {
+        function col(names) { for (var i2 = 0; i2 < head.length; i2++) { for (var j2 = 0; j2 < names.length; j2++) { if (head[i2].indexOf(names[j2]) !== -1) return i2; } } return -1; }
+        var ci = { name: col(['姓名', '名稱', 'name']), title: col(['職稱', 'title']), department: col(['部門', 'department']), phone: col(['電話', '分機', 'phone']), email: col(['信箱', '郵件', 'email']), note: col(['備註', 'note']) };
+        for (r = 1; r < rows.length; r++) {
+          var rw = rows[r], nm = ci.name >= 0 ? String(rw[ci.name] || '').trim() : '';
+          if (!nm) continue;
+          out.push({ name: nm, title: ci.title >= 0 ? String(rw[ci.title] || '') : '', department: ci.department >= 0 ? String(rw[ci.department] || '') : '', phone: ci.phone >= 0 ? String(rw[ci.phone] || '') : '', email: ci.email >= 0 ? String(rw[ci.email] || '') : '', note: ci.note >= 0 ? String(rw[ci.note] || '') : '' });
+        }
       }
+      var emailByName = {};
+      (dirState.entries || []).forEach(function (x) { if (x.name && x.email) emailByName[x.name] = x.email; });
+      out.forEach(function (e) { if (!e.email && emailByName[e.name]) e.email = emailByName[e.name]; });
+      (dirState.entries || []).forEach(function (x) {
+        if (x.name && !out.some(function (e) { return e.name === x.name; })) out.push({ name: x.name, title: x.title || '', department: x.department || '', phone: x.phone || '', email: x.email || '', note: x.note || '' });
+      });
       rpc('helm_directory_import_v1', { p_rows: out }, lastToken).then(function () { dirState.status = ''; dirLoad(); }).catch(function () { dirState.status = '匯入失敗，請稍後再試。'; dirRender(); });
     };
     var fr = new FileReader();
