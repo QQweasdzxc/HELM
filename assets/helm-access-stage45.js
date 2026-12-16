@@ -604,9 +604,11 @@
       '#helm-directory .dir-table{display:none;}' +
       '#helm-directory .dir-list{display:grid;gap:12px;}' +
       '#helm-directory .dir-person{box-sizing:border-box;min-width:0;padding:14px 16px;border:1px solid var(--border,#e1e1e1);border-radius:16px;background:var(--surface,#fff);color:var(--text-primary,#1d1d1f);}' +
-      '#helm-directory .dir-person h2{margin:0;font-size:1.25rem;line-height:1.25;font-weight:700;overflow-wrap:anywhere;}' +
+      '#helm-directory .dir-name-row{display:flex;align-items:baseline;gap:8px;min-width:0;}' +
+      '#helm-directory .dir-person h2{min-width:0;margin:0;font-size:1.25rem;line-height:1.25;font-weight:700;overflow-wrap:anywhere;}' +
+      '#helm-directory .dir-person .dir-en{min-width:0;margin:0;font-size:.875rem;line-height:1.35;font-weight:400;color:var(--text-secondary,#555);overflow-wrap:anywhere;}' +
       '#helm-directory .dir-person .dir-meta{margin:4px 0 0;font-size:.875rem;line-height:1.35;color:var(--text-secondary,#555);overflow-wrap:anywhere;}' +
-      '#helm-directory .dir-person .dir-title{font-size:.8125rem;line-height:1.4;font-weight:400;}' +
+      '#helm-directory .dir-person .dir-title{margin-inline-start:8px;font-size:.8125rem;line-height:1.4;font-weight:400;}' +
       '#helm-directory .dir-contacts{margin:10px 0 0;}' +
       '#helm-directory .dir-contact{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:44px;border-top:1px solid var(--border,#e1e1e1);}' +
       '#helm-directory .dir-contact dt{font-size:.875rem;color:var(--text-secondary,#555);}' +
@@ -773,9 +775,10 @@
       return tr;
     }
     function personCard(x, parts) {
-      var card = el('li', { class: 'dir-person' }, [el('h2', { text: x.name || '未命名' })]);
+      var nameRow = el('div', { class: 'dir-name-row' }, [el('h2', { text: x.name || '未命名' })]);
+      if (x.note) nameRow.appendChild(el('span', { class: 'dir-en', text: x.note }));
+      var card = el('li', { class: 'dir-person' }, [nameRow]);
       if (x.title) card.appendChild(el('p', { class: 'dir-meta dir-title', text: x.title }));
-      if (x.note) card.appendChild(el('p', { class: 'dir-meta', text: x.note }));
       var rows = [parts[0] ? contact('分機', parts[0]) : null, parts[1] ? contact('手機號碼', parts[1]) : null];
       if (rows.some(Boolean)) card.appendChild(el('dl', { class: 'dir-contacts' }, rows));
       if (isAdmin) card.appendChild(actions(x, 'div'));
