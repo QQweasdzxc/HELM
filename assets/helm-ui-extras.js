@@ -1019,7 +1019,7 @@ if(document.body)start();else document.addEventListener('DOMContentLoaded',start
 ;
 
 /* ===== helm-nav-recv-merged (stage93) =====
-   「應收」併入金銀島（投資總覽 › 應收款 › 任務卡金額）：移除左欄「＄ 應收」入口。
+   「應收」併入海門望潮（投資總覽 › 應收款 › 任務卡金額）：移除左欄「＄ 應收」入口。
    nav-order 以按鈕文字為排序鍵，找不到對應按鈕的舊鍵會自動略過，本人拖過的順序不受影響。 */
 (function () {
   if (window.__helmNavRecvMerged) return; window.__helmNavRecvMerged = 1;

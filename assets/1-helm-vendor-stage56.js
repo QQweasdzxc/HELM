@@ -398,7 +398,7 @@
       if (e.key === 'Escape' && !document.getElementById('hv-form-wrap')) closeAll();
     }
     var openInvest = window.__helmInvestOpen;
-    // Also handle 金銀島 entry points outside the sidebar.
+    // Also handle 海門望潮 entry points outside the sidebar.
     function openInvestFromVendor(){
       if (closeVendor === closeAll) closeAll();
       return openInvest.apply(this, arguments);

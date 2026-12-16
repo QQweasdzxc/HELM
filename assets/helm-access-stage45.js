@@ -19,7 +19,7 @@
     { feature_id: 'board', label: '\u4efb\u52d9\u770b\u677f', icon: 'board' },
     { feature_id: 'worklog', label: '\u822a\u884c\u65e5\u8a8c', icon: 'log' },
     { feature_id: 'vendors', label: '\u5ee0\u5546\u6e05\u55ae', icon: 'vendors' },
-    { feature_id: 'investment', label: '\u91d1\u9280\u5cf6', icon: 'investment' },
+    { feature_id: 'investment', label: '\u6d77\u9580\u671b\u6f6e', icon: 'investment' },
     { feature_id: 'skyeye', label: '\u5929\u773c\u9451\u5eab', icon: 'skyeye' },
     { feature_id: 'shortcuts', label: '捷徑', icon: 'shortcuts' },
     { feature_id: 'projects', label: '專案', icon: 'projects' }
