@@ -265,6 +265,38 @@ async function open(width, opts = {}) {
       if (opts.archived) opts.archived.length = 0;
       return route.fulfill({ json: {}, headers: cors });
     }
+    if (opts.captainDeck && p.includes('/rpc/')) {
+      const name = p.split('/').at(-1), deck = opts.captainDeck;
+      const respond = (json, status=200) => route.fulfill({json, status, headers:cors});
+      const body = route.request().postDataJSON();
+      if (name === 'resolve_app_access') return respond({status:'APPROVED',effective_allowed:true});
+      if (['list_app_access_applications','helm_feature_admin_read_v1','helm_feature_admin_set_v1','list_app_user_nicknames','get_app_access_application_history','set_app_access_user_enabled','set_app_user_nickname','upsert_creator_user_note'].includes(name)) {
+        deck.calls.push({name,body,authorization:route.request().headers().authorization});
+        if (!opts.captain) return respond({message:'Fixture forbidden'},403);
+        if (name === 'list_app_access_applications') return respond(deck.rows,deck.listDenied?403:200);
+        if (name === 'helm_feature_admin_read_v1') return deck.readFail ? respond({},503) : respond({catalog:deck.catalog,members:deck.values,approved_default_enabled:true});
+        if (name === 'list_app_user_nicknames') return respond(deck.nicks);
+        if (name === 'get_app_access_application_history') return respond([{event_type:'application_submitted',created_at:'2026-12-10T12:00:00Z'}]);
+        if (name === 'set_app_user_nickname') { deck.nicks.push({subject_user_id:body.p_subject_user_id,nickname:body.p_nickname}); return respond({}); }
+        if (name === 'upsert_creator_user_note') { deck.rows.find(r=>r.applicant_user_id===body.p_subject_user_id).review_note=body.p_note;return respond({}); }
+        if (name === 'set_app_access_user_enabled') {
+          const m=deck.rows.find(r=>r.applicant_user_id===body.p_applicant_user_id);
+          if (!m||m.is_creator) return respond({},403);
+          m.status=body.p_enabled?'APPROVED':'REJECTED';m.effective_allowed=body.p_enabled;return respond({});
+        }
+        if (deck.writeDenied) return respond({},403);
+        if (deck.conflict) return respond({},409);
+        const m=deck.rows.find(r=>r.applicant_user_id===body.p_user_id);
+        if (!m||m.status!=='APPROVED'||!m.effective_allowed) return respond({},403);
+        const row=deck.values.find(r=>r.user_id===body.p_user_id&&r.feature_id===body.p_feature_id);
+        if (deck.noReadback) return respond({ok:true});
+        if (deck.pauseWrite) { deck.pauseWrite.started.resolve(); await deck.pauseWrite.release.promise; }
+        if ((row?.revision||0)!==body.p_revision) return respond({},409);
+        if (row) Object.assign(row,{enabled:body.p_enabled,revision:row.revision+1});
+        else deck.values.push({user_id:body.p_user_id,feature_id:body.p_feature_id,enabled:body.p_enabled,revision:1});
+        return respond({ok:true});
+      }
+    }
     if (opts.captain !== undefined && p.endsWith('/rpc/resolve_creator_capability')) {
       return route.fulfill({ json: { is_creator: opts.captain }, headers: cors });
     }
@@ -5274,6 +5306,150 @@ await test('ERP/index.html 與主頁同步，僅 base、base-uri 與標題三處
     .replace('<title>TRQN HELM｜舵台</title>', '<title>TRQN HELM｜天眼鑑庫</title>');
   const actual = await readFile(join(repo, 'ERP/index.html'), 'utf8');
   assert.equal(actual, expected, 'ERP/index.html 需由 index.html 依三條規則重新產生');
+});
+
+const deckFeatures = [
+  ['board','任務看板','board'],['worklog','航行日誌','log'],['vendors','千帆名錄','vendors'],['investment','海門望潮','investment'],['skyeye','天眼鑑庫','skyeye'],['shortcuts','捷徑','shortcuts'],['projects','專案','projects'],['directory','同舟名錄','directory'],['finance','司庫總賬','finance'],
+].map(([feature_id,label,icon])=>({feature_id,label,icon}));
+function captainDeckFixture() {
+  const rows=['林映帆','沈晴嶼','羅予岸','周星航','許禾灣','楊澄舟','葉月汐','程遠潮','宋晨港','白聽風','黎青港'].map((display_name,i)=>({application_id:'a'+i,applicant_user_id:'u'+i,display_name,email:i===0?'capt@demo.test':i===1?'crew@demo.test':`crew-${i}@example.test`,reason:i===8?'範例申請原因':'',review_note:'',status:i===8?'PENDING':i===9?'REJECTED':'APPROVED',effective_allowed:i<8,is_creator:i===0,submitted_at:'2026-12-10T12:00:00Z'}));
+  const values=[{user_id:'u1',feature_id:'vendors',enabled:false,revision:3},{user_id:'u2',feature_id:'finance',enabled:false,revision:4}];
+  return {catalog:deckFeatures,rows,values,nicks:[],calls:[]};
+}
+async function openCaptainDeck(width,theme,deck,admin=true){
+  const {page,errors}=await open(width,{height:900,theme,tourDone:true,locale:'zh-TW',captain:admin,captainDeck:deck,hasTouch:width<760,isMobile:width<760});
+  await page.emulateMedia({colorScheme:theme==='hig-dark'?'dark':'light'});
+  await revealSidebar(page);
+  if(admin) await page.locator('#helm-access-open').click();
+  const panel=page.locator('#helm-captain-page');
+  if(admin)await panel.locator('.hcm-card').first().waitFor();
+  return {page,errors,panel};
+}
+await test('captain compact: horizontal catalog, account, roles and responsive targets',async()=>{
+  for(const [w,theme,expected,png] of [[1280,'hig-dark',[9],'desktop-dark'],[390,'hig-dark',[5,4],'mobile-dark'],[320,'hig-dark',[5,4],'mobile-320'],[1280,'native',[9],'desktop-native'],[390,'christmas',[5,4],'mobile-christmas']]){
+    const deck=captainDeckFixture(),{page,errors,panel}=await openCaptainDeck(w,theme,deck);
+    try {
+      const cards=panel.locator('.hcm-card');assert.equal(await cards.count(),11);assert.equal(await cards.first().getAttribute('aria-label'),'林映帆');
+      const captain=panel.getByRole('article',{name:'林映帆'}), member=panel.getByRole('article',{name:'沈晴嶼'}), pending=panel.getByRole('article',{name:'宋晨港'}), paused=panel.getByRole('article',{name:'白聽風'}), disallowed=panel.getByRole('article',{name:'黎青港'});
+      assert.equal(await captain.getByRole('switch').count(),9);assert.equal(await captain.locator('.hcm-state strong').innerText(),'9/9');
+      assert.equal(await member.locator('.hcm-state strong').innerText(),'8/9');assert.equal(await member.getByRole('switch',{name:/千帆名錄/}).getAttribute('aria-checked'),'false');
+      assert.equal(await captain.locator('.hcm-head .hcm-role').innerText(),'艦長');assert.equal(await member.locator('.hcm-head .hcm-role').innerText(),'艦員');
+      assert.equal(await member.locator('.hcm-head .hcm-account').innerText(),'crew@demo.test');
+      assert.equal(await member.locator('.hcm-actions').getByRole('button').count(),3);
+      for(const blocked of [pending,paused,disallowed]){assert.equal(await blocked.getByRole('switch').count(),0);assert.notEqual(await blocked.locator('.hcm-avatar').getAttribute('data-state'),'on');}
+      assert.equal(await member.getByRole('button',{name:'暫停登艦'}).count(),0);assert.equal(await member.getByRole('textbox',{name:'備註'}).count(),0);assert.ok(await pending.locator('.hcm-role').isVisible());
+      const bounds=await panel.evaluate(e=>{
+        const sc=e.querySelector('.hc-main'), card=e.querySelector('.hcm-card'), bar=card.querySelector('.hcm-switches');
+        const boxes=[...card.querySelectorAll('.hcm-cell,.hcm-icon')].map(b=>b.getBoundingClientRect());
+        const rows=Object.values([...bar.children].reduce((a,b)=>(a[b.offsetTop]=(a[b.offsetTop]||0)+1,a),{}));
+        const iconOnly=[...bar.children].every(b=>!b.textContent.trim()&&b.getAttribute('aria-label')&&b.querySelector('svg'));
+        const email=card.querySelector('.hcm-account');const name=card.querySelector('.hcm-name');
+        return {rows,width:card.clientWidth,overflow:sc.scrollWidth-sc.clientWidth,hMin:Math.min(...boxes.map(x=>x.height)),wMin:Math.min(...boxes.map(x=>x.width)),tile:[boxes[3].width,boxes[3].height],iconOnly,emailFits:email.scrollWidth===email.clientWidth,nameFits:name.scrollWidth===name.clientWidth};
+      });
+      console.log(w,theme,bounds);assert.deepEqual(bounds.rows,expected);assert.equal(bounds.overflow,0);assert.ok(bounds.hMin>=44&&bounds.wMin>=44&&bounds.iconOnly&&bounds.emailFits&&bounds.nameFits);
+      await page.screenshot({path:`/downloads/HELM-captain-horizontal-${png}.png`});assert.deepEqual(errors,[]);
+    }finally{await page.close();}
+  }
+});
+await test('captain compact: three distinct tools and narrow account readback',async()=>{
+  const deck=captainDeckFixture();deck.rows[1].email='sample-long-account-address@subdomain.example.test';
+  const {page,errors,panel}=await openCaptainDeck(320,'hig-dark',deck);
+  const member=panel.getByRole('article',{name:'沈晴嶼'});
+  try{
+    const tag=member.getByRole('button',{name:/的別稱$/}), pencil=member.getByRole('button',{name:/備註與登艦管理/}), clock=member.getByRole('button',{name:/登艦紀錄/});
+    assert.equal(await member.locator('.hcm-account').getAttribute('title'),deck.rows[1].email);
+    await tag.click();await member.getByRole('textbox',{name:'別稱'}).waitFor();
+    assert.equal(await member.getByRole('textbox',{name:'備註'}).count(),0);assert.equal(await member.getByRole('region',{name:'別稱',exact:true}).getByText(deck.rows[1].email).count(),1);
+    await pencil.click();await member.getByRole('textbox',{name:'備註'}).waitFor();assert.equal(await member.getByRole('textbox',{name:'別稱'}).count(),0);
+    await clock.click();await member.getByText(/送出申請/).waitFor();assert.equal(await member.getByRole('textbox',{name:'備註'}).count(),0);
+    await tag.click();await member.getByRole('textbox',{name:'別稱'}).fill('示範別稱');await member.getByRole('button',{name:'儲存別稱'}).click();
+    await panel.getByRole('article',{name:'示範別稱'}).waitFor();
+    assert.equal(deck.calls.filter(x=>x.name==='helm_feature_admin_set_v1').length,0);
+    assert.deepEqual(errors,[]);
+  }finally{await page.close();}
+});
+await test('captain compact: single tap and 10-second undo in both directions',async()=>{
+  for(const [width,img] of [[390,'mobile'],[1440,'desktop']]){
+    const deck=captainDeckFixture(), {page,errors,panel}=await openCaptainDeck(width,'hig-dark',deck);
+    const writes=()=>deck.calls.filter(e=>e.name==='helm_feature_admin_set_v1');
+    const card=panel.getByRole('article',{name:'沈晴嶼'}), creator=panel.getByRole('article',{name:'林映帆'});
+    const vendors=card.getByRole('switch',{name:/千帆名錄/}), board=card.getByRole('switch',{name:/任務看板/});
+    const undo=panel.getByRole('button',{name:'復原',exact:true});
+    let dialogs=0; page.on('dialog',async d=>{dialogs++;await d.dismiss();});
+    try{
+      await page.clock.install();
+      await vendors.click();await undo.waitFor();
+      assert.equal(dialogs,0);assert.equal(await vendors.getAttribute('aria-checked'),'true');assert.equal(await card.locator('.hcm-state strong').innerText(),'9/9');
+      assert.deepEqual(writes()[0].body,{p_user_id:'u1',p_feature_id:'vendors',p_enabled:true,p_revision:3});assert.match(writes()[0].authorization,/^Bearer mock\./);
+      assert.ok(deck.calls.slice(deck.calls.indexOf(writes()[0])+1).some(w=>w.name==='helm_feature_admin_read_v1'));
+      assert.match(await panel.locator('.hcm-toast [role=status]').innerText(),/沈晴嶼的千帆名錄已開啟/);
+      if(img==='desktop')await page.screenshot({path:'/downloads/HELM-captain-horizontal-undo-desktop.png'});
+      await undo.click();await panel.getByText('已復原沈晴嶼的千帆名錄。').waitFor();
+      assert.deepEqual(writes()[1].body,{p_user_id:'u1',p_feature_id:'vendors',p_enabled:false,p_revision:4});assert.equal(await vendors.getAttribute('aria-checked'),'false');assert.equal(await card.locator('.hcm-state strong').innerText(),'8/9');
+      assert.equal(await vendors.evaluate(e=>e===document.activeElement),true);assert.equal(await undo.isVisible(),false);
+      await board.focus();await board.press('Space');await undo.waitFor();
+      assert.equal(await board.getAttribute('aria-checked'),'false');assert.equal(await card.locator('.hcm-state strong').innerText(),'7/9');
+      if(img==='mobile')await page.screenshot({path:'/downloads/HELM-captain-horizontal-undo-mobile.png'});
+      await undo.click();await panel.getByText('已復原沈晴嶼的任務看板。').waitFor();
+      assert.deepEqual(writes().slice(2).map(w=>w.body),[{p_user_id:'u1',p_feature_id:'board',p_enabled:false,p_revision:0},{p_user_id:'u1',p_feature_id:'board',p_enabled:true,p_revision:1}]);
+      assert.equal(await board.getAttribute('aria-checked'),'true');assert.equal(await card.locator('.hcm-state strong').innerText(),'8/9');assert.equal(await creator.locator('.hcm-state strong').innerText(),'9/9');
+      // Latest confirmed switch owns undo; other member features are not rolled back.
+      await board.click();await undo.waitFor();await vendors.click();await undo.waitFor();
+      assert.match(await panel.locator('.hcm-toast [role=status]').innerText(),/千帆名錄已開啟/);
+      await undo.click();await panel.getByText('已復原沈晴嶼的千帆名錄。').waitFor();assert.equal(await board.getAttribute('aria-checked'),'false');
+      await board.click();await undo.waitFor();
+      await page.clock.fastForward(10050);await undo.waitFor({state:'hidden'});
+      assert.equal(writes().length,8);assert.equal(dialogs,0);assert.deepEqual(errors,[]);
+    }finally{await page.close();}
+  }
+});
+await test('captain compact: write and undo conflicts never overwrite another revision',async()=>{
+  const deck=captainDeckFixture(),{page,errors,panel}=await openCaptainDeck(390,'hig-dark',deck);
+  const writes=()=>deck.calls.filter(e=>e.name==='helm_feature_admin_set_v1');
+  const card=panel.getByRole('article',{name:'沈晴嶼'}),creator=panel.getByRole('article',{name:'林映帆'}),pending=panel.getByRole('article',{name:'宋晨港'});
+  const vendors=card.getByRole('switch',{name:/千帆名錄/}),board=card.getByRole('switch',{name:/任務看板/}),pencil=card.getByRole('button',{name:/備註與登艦管理/});
+  const undo=panel.getByRole('button',{name:'復原',exact:true});
+  try {
+    await pencil.click();await card.getByRole('textbox',{name:'備註'}).fill('未儲存草稿保留');assert.equal(await card.getByRole('button',{name:'暫停登艦'}).count(),1);
+    deck.noReadback=true;await board.click();await panel.getByText('未能核實更新結果，請重新整理確認，不要重複送出。').waitFor();
+    assert.equal(await board.getAttribute('aria-checked'),'true');assert.equal(await undo.isVisible(),false);assert.equal(await card.getByRole('textbox',{name:'備註'}).inputValue(),'未儲存草稿保留');deck.noReadback=false;
+    deck.conflict=true;await vendors.click();await panel.getByText('開關已被其他操作更新，沒有更新。請確認目前狀態。').waitFor();assert.equal(await vendors.getAttribute('aria-checked'),'false');assert.equal(await undo.isVisible(),false);deck.conflict=false;
+    deck.writeDenied=true;await vendors.click();await panel.getByText('沒有調整此開關的權限。').waitFor();assert.equal(await vendors.getAttribute('aria-checked'),'false');assert.equal(await undo.isVisible(),false);deck.writeDenied=false;
+    await vendors.click();await undo.waitFor();
+    const row=deck.values.find(v=>v.user_id==='u1'&&v.feature_id==='vendors');row.revision=5;
+    await undo.click();await panel.getByText('開關已被其他操作更新，沒有復原。請確認目前狀態。').waitFor();
+    assert.equal(row.revision,5);assert.equal(row.enabled,true);assert.equal(await vendors.getAttribute('aria-checked'),'true');assert.equal(writes().at(-1).body.p_revision,4);assert.equal(await undo.isVisible(),false);
+    await vendors.click();await undo.waitFor();deck.noReadback=true;await undo.click();await panel.getByText('未能核實復原結果，請重新整理確認，不要重複送出。').waitFor();assert.equal(await vendors.getAttribute('aria-checked'),'false');assert.equal(await undo.isVisible(),false);deck.noReadback=false;
+    await card.getByRole('button',{name:'儲存備註'}).click();await panel.getByText('備註已儲存。').waitFor();assert.equal(deck.rows[1].review_note,'未儲存草稿保留');
+    await card.getByRole('button',{name:/登艦紀錄/}).click();await card.getByText(/送出申請/).waitFor();assert.equal(await card.getByRole('button',{name:'暫停登艦'}).count(),0);
+    await pencil.click();await card.getByRole('button',{name:'暫停登艦'}).click();assert.equal(deck.calls.filter(e=>e.name==='set_app_access_user_enabled').length,0);
+    await card.getByRole('button',{name:'暫停登艦'}).scrollIntoViewIfNeeded();await page.screenshot({path:'/downloads/HELM-captain-horizontal-expanded.png'});
+    page.once('dialog',d=>d.accept());await card.getByRole('button',{name:'暫停登艦'}).click();await card.getByText('未登艦／暫停',{exact:true}).waitFor();assert.equal(await card.getByRole('switch').count(),0);
+    const suspend=deck.calls.find(e=>e.name==='set_app_access_user_enabled');assert.equal(suspend.body.p_applicant_user_id,'u1');assert.equal(suspend.body.p_enabled,false);
+    await creator.getByRole('button',{name:/備註與登艦管理/}).click();assert.equal(await creator.getByRole('button',{name:/暫停登艦|恢復登艦/}).count(),0);
+    await pending.getByRole('button',{name:/備註與登艦管理/}).click();await pending.getByRole('button',{name:'發登艦許可'}).waitFor();await pending.getByRole('button',{name:'先不登艦'}).waitFor();
+    deck.readFail=true;await panel.getByRole('button',{name:'重新整理'}).click();await panel.getByText('暫時無法讀取各功能開關，未更動設定。').waitFor();assert.equal(await panel.getByRole('switch').count(),0);
+    deck.listDenied=true;await panel.getByRole('button',{name:'重新整理'}).click();await panel.getByText('只有艦長可以進艦長大小事。').waitFor();assert.equal(await panel.getByRole('article').count(),0);
+    assert.deepEqual(errors,[]);
+  }finally{await page.close();}
+});
+await test('captain compact: pending write blocks double tap and premature undo',async()=>{
+ const deck=captainDeckFixture(); const {page,errors,panel}=await openCaptainDeck(390,'native',deck);
+ let release; let began; const entered=new Promise(r=>{began=r;});const gate=new Promise(r=>{release=r;});
+ deck.pauseWrite={started:{resolve:began},release:{promise:gate}};
+ const card=panel.getByRole('article',{name:'沈晴嶼'}), tile=card.getByRole('switch',{name:/千帆名錄/}), undo=panel.getByRole('button',{name:'復原',exact:true});
+ try {
+   await tile.click();await entered;
+   assert.equal(await tile.getAttribute('aria-busy'),'true');assert.equal(await tile.getAttribute('aria-checked'),'false');assert.equal(await undo.isVisible(),false);
+   await tile.evaluate(e=>e.click());
+   release();await undo.waitFor();assert.equal(await tile.getAttribute('aria-checked'),'true');
+   assert.equal(deck.calls.filter(w=>w.name==='helm_feature_admin_set_v1').length,1);assert.deepEqual(errors,[]);
+ } finally {release(); await page.close();}
+});
+await test('captain compact: non-captain capability has no entry',async()=>{
+ const deck=captainDeckFixture(); const {page,errors,panel}=await openCaptainDeck(390,'native',deck,false);
+ try{assert.equal(await page.locator('#helm-access-open').count(),0);assert.equal(await panel.count(),0);assert.equal(deck.calls.filter(w=>w.name==='helm_feature_admin_set_v1').length,0);assert.deepEqual(errors,[]);}
+ finally{await page.close();}
 });
 
 await browser.close();
