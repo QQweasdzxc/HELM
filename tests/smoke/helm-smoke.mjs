@@ -554,7 +554,7 @@ async function remountWorkspace(page, section) {
 async function test(name, fn) {
   if (process.env.HELM_SMOKE_FILTER && !name.includes(process.env.HELM_SMOKE_FILTER)) return;
   try { await fn(); results.push([name, 'PASS']); console.log('PASS', name); }
-  catch (e) { results.push([name, 'FAIL']); console.log('FAIL', name, '\n', e.message); process.exitCode = 1; }
+  catch (e) { results.push([name, 'FAIL']); console.log('FAIL', name, '\n', e.message); console.log(`::error title=smoke FAIL::${name} - ${String(e.message).replaceAll('%', '%25').replaceAll('\r', '%0D').replaceAll('\n', '%0A')}`); process.exitCode = 1; }
 }
 
 await test('calendar fix: empty, private and independent at both widths', async () => {
