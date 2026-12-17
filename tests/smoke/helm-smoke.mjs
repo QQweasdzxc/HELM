@@ -3604,7 +3604,10 @@ await test('HIG 批次：看板卡片密度接近原生、字級與觸控目標�
         const main = document.querySelector('.tf-board > main') || document.querySelector('.app-shell .workspace');
         return main ? parseFloat(getComputedStyle(main).paddingBottom) : 0;
       });
-      assert.ok(clearance >= 80, `${width}px bottom clearance ${clearance}`);
+      if (width <= 768) assert.ok(clearance >= 80, `${width}px bottom clearance ${clearance}`);
+      else assert.ok(clearance < 80, `${width}px desktop keeps no forced clearance ${clearance}`);
+      const pageScroll = await page.evaluate(() => document.documentElement.scrollHeight - document.documentElement.clientHeight);
+      if (width > 768) assert.ok(pageScroll <= 1, `${width}px no forced vertical scrollbar (${pageScroll})`);
       assert.ok(parseFloat(metrics.fontSize) >= 13, `${width}px title font kept: ${metrics.fontSize}`);
     } finally { await page.close(); }
   }
