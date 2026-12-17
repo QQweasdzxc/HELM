@@ -126,16 +126,21 @@
     units.set('projects', { children: p.proj, row: summary });
     return units;
   }
+  function currentNavKey(key) {
+    if (key === 'fn:金銀島') return 'fn:海門望潮';
+    if (key === 'fn:廠商清單') return 'fn:千帆名錄';
+    return key;
+  }
   function orderedKeys(units, active) {
     var fns = Array.from(units.keys()).filter(function (key) { return key.startsWith('fn:'); });
     if (!active.v2) {
       var legacy = active.v1;
-      var saved = legacy && legacy.fn ? legacy.fn.map(function (name) { return 'fn:' + name; }) : [];
+      var saved = legacy && legacy.fn ? legacy.fn.map(function (name) { return currentNavKey('fn:' + name); }) : [];
       var functions = saved.concat(fns);
       return Array.from(new Set(legacy && legacy.blocks && legacy.blocks[0] === 'P'
         ? ['projects'].concat(functions) : functions.concat('projects'))).filter(function (key) { return units.has(key); });
     }
-    var keys = Array.from(new Set(active.v2.units)).filter(function (key) { return units.has(key); });
+    var keys = Array.from(new Set(active.v2.units.map(currentNavKey))).filter(function (key) { return units.has(key); });
     var lastFn = keys.reduce(function (last, key, i) { return key.startsWith('fn:') ? i : last; }, -1);
     keys.splice(lastFn + 1, 0, ...fns.filter(function (key) { return !keys.includes(key); }));
     if (!keys.includes('projects')) keys.push('projects');
