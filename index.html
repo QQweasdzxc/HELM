@@ -40,6 +40,13 @@
     </style>
     <link rel="stylesheet" href="./assets/helm-visual-stage97-v19.css?v=25">
     <link rel="stylesheet" href="./assets/helm-detail-amount.css?v=1">
+    <style id="helm-text-selection">
+      /* The upstream stylesheet disables selection on body, which also blocks
+         directory cells and other content. Keep it off only on UI controls. */
+      body { -webkit-user-select: text; user-select: text; }
+      button, [role="button"], [role="menuitem"], [role="menuitemradio"],
+      .tf-nav, [draggable="true"] { -webkit-user-select: none; user-select: none; }
+    </style>
   </head>
   <body>
     <div id="root"></div>
