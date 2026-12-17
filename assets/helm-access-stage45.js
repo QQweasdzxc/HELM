@@ -27,6 +27,9 @@
     settings: 'M4 5.5h12m-12 4.5h12m-12 4.5h12M7 3.75v3.5m6 1v3.5m-5 1v3.5',
     captain: 'M10 2.5 16.5 5v4.5c0 3.75-2.5 6-6.5 8-4-2-6.5-4.25-6.5-8V5Zm-2 7.75 1.5 1.5 3-3',
     refresh: 'M16 8.25A6.25 6.25 0 1 0 15.65 13m.35-8.75v4.25h-4.25',
+    edit: 'M4 15.5l.75-4L13.5 2.75l3.75 3.75-8.75 8.75-4.5.75Zm8-11 3.75 3.75M4 17h12',
+    clock: 'M10 3a7 7 0 1 1 0 14 7 7 0 0 1 0-14Zm0 3.5v4.25h3',
+    crown: 'M3 6l3.5 3.5L10 4l3.5 5.5L17 6l-1.5 7.5h-11ZM4.5 16h11',
     finance: 'M10 3.25v13.5m3.5-10.75H8.25a2 2 0 1 0 0 4h3.5a2 2 0 1 1 0 4H6.5',
     account: 'M10 3.25a3 3 0 1 0 0 6 3 3 0 0 0 0-6Zm-5.75 13.5a5.75 4.75 0 0 1 11.5 0',
     logout: 'M9 3.75H5a1 1 0 0 0-1 1v10.5a1 1 0 0 0 1 1h4m1.5-6.25h6.25m-2.5-2.5 2.5 2.5-2.5 2.5'
@@ -275,6 +278,79 @@
       '.hc-err{color:#ff7a6b;}',
       '@media (max-width:760px){.hc-body{flex-direction:column;padding:12px;gap:10px;}.hc-nav{flex-direction:row;overflow-x:auto;min-width:0;padding-bottom:4px;flex:0 0 auto;}.hc-tab{white-space:nowrap;padding:7px 14px;}.hc-list{grid-template-columns:1fr;}.hc-title{font-size:17px;}.hc-brand{display:none;}}'
     ].join('\n');
+    s.textContent += '\n' + [
+      "#helm-captain-page.hc-settings {--mini-on-bg:#e6f4ec;--mini-on-line:#a5d2bb;--mini-on-ink:#145b3b;--mini-off-bg:#f2f3f5;--mini-off-ink:#515966;--mini-dot:#217d53;--mini-gold:#78540a;--mini-gold-bg:#f5e9cb}",
+      "html[data-helm-theme=\"hig-dark\"] #helm-captain-page.hc-settings {--mini-on-bg:#193128;--mini-on-line:#35584a;--mini-on-ink:#a5e6c2;--mini-off-bg:#26272b;--mini-off-ink:#aeb2bc;--mini-dot:#68d79a;--mini-gold:#f8d98e;--mini-gold-bg:#46371c}",
+      "#helm-captain-page .hcm-toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 10px}",
+      "#helm-captain-page .hcm-toolbar h2{margin:0;color:var(--label);font-size:18px;font-weight:720;white-space:nowrap}",
+      "#helm-captain-page .hcm-kicker{color:var(--muted);font-size:12px;display:block;line-height:1.4}",
+      "#helm-captain-page .hcm-toolbar .hc-btn2{min-height:44px;white-space:nowrap;padding:4px 11px}",
+      "#helm-captain-page .hcm-config{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 12px;flex-wrap:wrap}",
+      "#helm-captain-page .hcm-legend{font-size:12px;color:var(--muted);white-space:nowrap;display:flex;align-items:center;gap:7px;margin:0}",
+      "#helm-captain-page .hcm-legend b{color:var(--mini-on-ink);font-weight:650}",
+      "#helm-captain-page .hcm-legend .hcm-sep{opacity:.6}",
+      "#helm-captain-page .hcm-list{grid-template-columns:minmax(0,1fr);max-width:800px;margin-inline:auto;gap:13px;align-items:start;width:100%}",
+      "#helm-captain-page .hc-card.hcm-card{padding:11px;border-radius:20px;min-width:0;box-shadow:none;container-type:inline-size}",
+      "#helm-captain-page .hcm-head{display:grid;grid-template-columns:32px minmax(0,1fr) 134px;align-items:center;gap:6px;min-height:48px}",
+      "#helm-captain-page .hcm-avatar{display:grid;place-items:center;width:32px;height:32px;border-radius:50%;color:#fff;background:linear-gradient(135deg,#087d69,#146697);font-size:15px;font-weight:760;position:relative}",
+      "#helm-captain-page .hcm-avatar[data-state=on]::after{content:'';position:absolute;bottom:-1px;right:-1px;width:10px;height:10px;border:2px solid var(--surface);border-radius:50%;background:var(--mini-dot)}",
+      "#helm-captain-page .hcm-identity{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:\"name role\" \"account account\";align-items:center;gap:1px 4px;min-width:0;line-height:1.25;color:var(--label)}",
+      "#helm-captain-page .hcm-name{grid-area:name;min-width:0;font-size:14px;font-weight:740;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}",
+      "#helm-captain-page .hcm-role{grid-area:role;justify-self:start;color:var(--hcm-member-ink,#174c6b);background:var(--hcm-member-bg,#e1edf5);font-size:10px;font-weight:750;border-radius:999px;padding:2px 5px;white-space:nowrap}",
+      "#helm-captain-page .hcm-state{display:flex;align-items:center;gap:5px;margin-top:3px;font-size:11px;color:var(--muted);white-space:nowrap}",
+      "#helm-captain-page .hcm-state[data-state=on]{color:var(--mini-on-ink)}",
+      "#helm-captain-page .hcm-state strong{font-size:11px;font-weight:680;color:var(--label);font-variant-numeric:tabular-nums}",
+      "#helm-captain-page .hcm-account{grid-area:account;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--muted);font-size:11px}",
+      "#helm-captain-page .hcm-sr{position:absolute;width:1px;height:1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}",
+      "#helm-captain-page .hcm-role[data-captain=true]{color:var(--mini-gold);background:var(--mini-gold-bg)}",
+      "#helm-captain-page .hcm-avatar[data-captain=true]{background:linear-gradient(140deg,#197ffe,#5658db)}",
+      "html[data-helm-theme=\"hig-dark\"] #helm-captain-page.hc-settings{--hcm-member-ink:#9edaf1;--hcm-member-bg:#24333d;--mini-on-bg:#1c382b;--mini-on-line:#395e4b}",
+      "#helm-captain-page .hcm-icon svg{width:23px;height:23px}",
+      "#helm-captain-page .hcm-cell[aria-checked=false]>svg{filter:grayscale(1);opacity:.51}",
+      "html:not([data-helm-theme=\"hig-dark\"]) #helm-captain-page .hcm-cell[aria-checked=true]>svg,html:not([data-helm-theme=\"hig-dark\"]) #helm-captain-page .hcm-icon>svg{filter:brightness(.72) saturate(1.12)}",
+      "html:not([data-helm-theme=\"hig-dark\"]) #helm-captain-page .hcm-cell[aria-checked=false]>svg{filter:grayscale(1) brightness(.72);opacity:.75}",
+      "#helm-captain-page .hcm-cell:focus-visible,#helm-captain-page .hcm-icon:focus-visible{outline:2px solid #70a8e8;outline-offset:2px}",
+      "#helm-captain-page .hcm-actions{display:flex;align-items:center;justify-content:flex-end;gap:1px}",
+      "#helm-captain-page .hcm-icon{border:0;border-radius:9px;width:44px;height:44px;flex:0 0 44px;color:var(--muted);background:transparent;display:grid;place-items:center;cursor:pointer;padding:0}",
+      "#helm-captain-page .hcm-icon:hover,#helm-captain-page .hcm-icon[aria-expanded=true]{background:var(--mini-off-bg);color:var(--label)}",
+      "#helm-captain-page .hcm-switches{display:grid;grid-template-columns:repeat(5,minmax(44px,1fr));gap:6px;margin-top:8px}",
+      "#helm-captain-page .hcm-cell{display:grid;place-items:center;height:48px;min-width:44px;padding:0;border:1px solid var(--line);border-radius:11px;background:var(--mini-off-bg);color:var(--mini-off-ink);cursor:pointer}",
+      "#helm-captain-page .hcm-cell[aria-checked=true]{background:var(--mini-on-bg);color:var(--mini-on-ink);border-color:var(--mini-on-line)}",
+      "#helm-captain-page .hcm-cell[aria-disabled=true]{cursor:wait}",
+      "#helm-captain-page .hcm-cell>svg{width:29px;height:29px;display:block}",
+      "#helm-captain-page .hcm-profile,#helm-captain-page .hcm-history{border-top:1px solid var(--line);margin-top:8px;padding-top:8px}",
+      "#helm-captain-page .hcm-detail{margin:0;color:var(--muted);font-size:12px;overflow-wrap:anywhere}",
+      "#helm-captain-page .hcm-profile .hc-inp{min-height:44px;font-size:16px}",
+      "#helm-captain-page .hcm-actionbar{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:6px}",
+      "#helm-captain-page .hcm-actionbar button,#helm-captain-page .hcm-membership>button{min-height:44px;font-size:13px}",
+      "#helm-captain-page .hcm-membership{display:flex;flex-direction:column;align-items:stretch;gap:6px;border-top:1px solid var(--line);padding-top:10px;margin-top:10px}",
+      "#helm-captain-page .hcm-membership>button{text-align:center;color:var(--error);border-radius:9px}",
+      "#helm-captain-page .hcm-pending,#helm-captain-page .hcm-history p{color:var(--muted);font-size:12px;margin:8px 0 0}",
+      "#helm-captain-page .hc-body{flex-direction:column;gap:8px;max-width:1376px;padding:12px 16px 10px}",
+      "#helm-captain-page .hc-nav{flex:none;flex-direction:row;min-width:0;gap:8px;padding:0}",
+      "#helm-captain-page .hc-tab,#helm-captain-page .hc-top .hc-btn2{min-height:44px}",
+      "#helm-captain-page .hc-top .hc-nav{margin-left:auto}",
+      "#helm-captain-page .hc-main{min-height:0;min-width:0}",
+      "#helm-captain-page .hcm-toolbar{margin-bottom:6px}",
+      "#helm-captain-page .hcm-config{margin-bottom:8px}",
+      "#helm-captain-page .hcm-list{gap:10px}",
+      "#helm-captain-page .hcm-status{color:var(--muted);margin:0 0 7px;padding:6px 8px;border:1px solid var(--line);border-radius:8px;font-size:13px;min-height:0;overflow-wrap:anywhere}",
+      "#helm-captain-page .hcm-status:empty{margin:0;padding:0;border:none}",
+      "#helm-captain-page .hcm-status.hc-err,#helm-captain-page [data-state=error]{color:var(--error)}",
+      "#helm-captain-page .hcm-state[data-state=pending]{color:var(--mini-gold)}",
+      "#helm-captain-page .hcm-toast{position:absolute;right:20px;bottom:78px;z-index:4;max-width:calc(100% - 40px);border:1px solid var(--mini-on-line);background:var(--surface);box-shadow:0 8px 30px #0006;border-radius:12px;padding:6px 8px 6px 12px;color:var(--label);display:flex;gap:8px;align-items:center;font-size:13px}",
+      "#helm-captain-page .hcm-toast[hidden],#helm-captain-page .hcm-undo[hidden]{display:none}",
+      "#helm-captain-page .hcm-toast [role=status]{min-width:0;overflow-wrap:anywhere}",
+      "#helm-captain-page .hcm-toast .hcm-undo{height:44px;min-width:56px;padding:3px 9px;text-align:center;font-size:13px;border-radius:8px;flex:none}",
+      "@media(max-width:980px){#helm-captain-page .hcm-toast{bottom:117px;right:12px;max-width:calc(100% - 24px)}}",
+      "#helm-captain-page .hcm-profile-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}",
+      "#helm-captain-page .hcm-profile input{display:block}",
+      "#helm-captain-page .hcm-membership>button.hc-btn{color:var(--label)}",
+      "@media(max-width:760px){#helm-captain-page .hc-body{padding:9px 12px}#helm-captain-page .hc-top{padding:8px 12px;gap:8px}#helm-captain-page .hc-top .hc-btn2,#helm-captain-page .hc-top .hc-tab{padding-inline:9px;white-space:nowrap}#helm-captain-page .hcm-list{grid-template-columns:minmax(0,1fr)}}",
+      "@media(max-width:360px){#helm-captain-page .hc-top{padding-inline:8px;gap:6px}#helm-captain-page .hc-top .hc-title{font-size:16px}#helm-captain-page .hcm-name{font-size:13px}#helm-captain-page .hcm-head{gap:4px}}",
+      "@container (min-width:444px){#helm-captain-page .hcm-head{gap:12px;grid-template-columns:44px minmax(0,1fr) 154px}#helm-captain-page .hcm-avatar{width:44px;height:44px;font-size:19px}#helm-captain-page .hcm-identity{grid-template-areas:\"name role\" \"account role\";grid-template-columns:minmax(0,1fr) minmax(60px,38%)}#helm-captain-page .hcm-name{font-size:19px}#helm-captain-page .hcm-role{font-size:12px;padding:3px 9px}#helm-captain-page .hcm-account{font-size:14px}#helm-captain-page .hcm-actions{gap:5px}#helm-captain-page .hcm-icon svg{width:26px;height:26px}#helm-captain-page .hcm-switches{grid-template-columns:repeat(9,minmax(44px,1fr));margin-top:10px}#helm-captain-page .hcm-cell{height:52px}#helm-captain-page .hcm-cell>svg{width:32px;height:32px}}",
+      "@container (min-width:600px){#helm-captain-page .hcm-switches{gap:8px}#helm-captain-page .hcm-cell{height:56px}}"
+    ].join('\n');
     document.head.appendChild(s);
   }
   var posTimer = null;
@@ -319,15 +395,15 @@
     win = el('div', { id: 'helm-captain-page', class: 'hc-settings', role: 'main', 'aria-label': '艦長大小事' }, [
       el('div', { class: 'hc-top' }, [
         el('button', { class: 'hc-btn2', 'aria-label': '回到任務', text: '← 回到任務', onclick: closeWin }),
-        el('h1', { class: 'hc-title', text: '艦長大小事' }),
+        el('h1', { class: 'hc-title', text: '艦長大小事' }), tabs,
         el('span', { class: 'hc-brand', text: 'TRQN · CAPTAIN DECK' })]),
-      el('div', { class: 'hc-body' }, [tabs, body]), footer]);
+      el('div', { class: 'hc-body' }, [body]), footer]);
     document.body.appendChild(win); placeWin();
     document.addEventListener('keydown', escClose); document.addEventListener('click', navClick, true); window.addEventListener('resize', placeWin); posTimer = setInterval(placeWin, 400);
     var sections = [['members', '艦員名單'], ['display', '顯示'], ['jira', 'Jira'], ['auto', '自動認領']];
     var visibleSections = sections.filter(function (s) { return s[0] === 'members'; });
     visibleSections.forEach(function (s) {
-      tabs.appendChild(el('button', { 'data-tab': s[0], class: 'hc-tab', role: 'tab', text: s[1], onclick: function () { show(s[0]); } }));
+      tabs.appendChild(el('button', { 'data-tab': s[0], class: 'hc-tab', role: 'tab', text: s[1], onclick: function (event) { if (event.currentTarget.getAttribute('aria-current') !== 'true') show(s[0]); } }));
     });
     function show(k) {
       Array.prototype.forEach.call(tabs.children, function (b) { b.setAttribute('aria-current', b.getAttribute('data-tab') === k ? 'true' : 'false'); });
@@ -345,18 +421,51 @@
   }
 
   var nickMap = {};
+  // The crew glyph paths are static; account fields always go through textContent.
+  var crewGlyphPaths = {
+ board:'<path fill="#b78a60" d="M5 7h17l4 6H2z"/><path fill="#f3c179" d="M2 13h24v12H2z"/><path fill="#c79260" d="M2 15h24v2H2z"/><path fill="#9ebdec" d="M7 7h4v5H7z"/><path fill="#ed9d96" d="M14 8h6v4h-6z"/>',
+ log:'<rect x="4" y="5" width="20" height="20" rx="3" fill="#f1e7d2"/><path d="M4 10V8q0-3 3-3h14q3 0 3 3v2z" fill="#e1847d"/><path d="M9 3v5m10-5v5" stroke="#f4e9db" stroke-width="2" stroke-linecap="round"/><path d="M8 15h3m3 0h3m3 0h1m-13 4h3m3 0h3m3 0h1" stroke="#435058" stroke-width="1.7" stroke-linecap="round"/>',
+ vendors:'<path d="M13 3 5 20h8z" fill="#f5cb65"/><path d="M15 4v16h10z" fill="#ef846c"/><path d="M9 11h4v4H7zm6 4h7l2 3h-9z" fill="#f1a66b"/><path d="M3 21h24l-5 4H8z" fill="#ae815a"/>',
+ investment:'<path d="M2 23c5-1 6-13 13-16 4-2 9 0 10 4-5-3-8 0-7 4 1 4 4 5 8 5v5H2z" fill="#5f9ed9"/><path d="M3 20c5-8 8-12 13-13 4-1 7 0 9 4-4-2-6-2-9 1-2 2-2 5-5 7-3 2-6 2-8 1z" fill="#e0f0fd"/><path d="M7 23c4-1 8-4 8-8 0 5 3 7 7 8" fill="none" stroke="#95ceee" stroke-width="1.3"/>',
+ skyeye:'<path d="M2 14q12-15 24 0-12 15-24 0z" fill="#eee1d3"/><circle cx="14" cy="14" r="6.4" fill="#be8c5e"/><circle cx="14" cy="14" r="4.15" fill="#252232"/><circle cx="15.8" cy="12" r="1.3" fill="#fff3e4"/>',
+ shortcuts:'<path d="M11 8l4-4a5.3 5.3 0 0 1 7.5 7.5l-4 4M17 20l-4 4a5.3 5.3 0 0 1-7.5-7.5l4-4m0 6 9-9" fill="none" stroke="#b9d2e7" stroke-width="2.5" stroke-linecap="round"/>',
+ projects:'<path d="M3 6h8l3 3h11v15H3z" fill="#a3b8d2"/><path d="M5 12h21l-2 12H3z" fill="#d0d8e9"/><path d="M6 14h17" stroke="#e9eff8" stroke-width="1.3"/>',
+ directory:'<circle cx="14" cy="6" r="2.7" fill="none" stroke="#bed3e0" stroke-width="2"/><path d="M14 9v15M9 13h10M4 17c0 5 5 8 10 8s10-3 10-8M4 17l3 2m17-2-3 2" fill="none" stroke="#bed3e0" stroke-width="2" stroke-linecap="round"/>',
+ finance:'<path d="M8 4h12l-3 6q8 4 8 11 0 5-11 5T3 21q0-7 8-11z" fill="#e3b75a"/><path d="M11 10h6M14 13v10m3-8h-4a1.7 1.7 0 0 0 0 3.5h2a1.7 1.7 0 0 1 0 3.5h-4" fill="none" stroke="#725325" stroke-width="1.5" stroke-linecap="round"/>',
+ tag:'<path d="M2 10l7-5h17v18H9l-7-5z" fill="#eac18e"/><circle cx="7" cy="14" r="1.6" fill="#755d4b"/>',
+ edit:'<path d="M5 3h15v22H5z" fill="#e0e7f3"/><path d="M8 7h9M8 11h9m-9 4h6m-6 4h4" stroke="#7b91a7" stroke-width="1.4"/><path d="m13 20 1-4 9-8 3 3-9 9-4 1Z" fill="#edb868"/><path d="m22 8 2-2 3 3-2 2z" fill="#e78e8f"/>',
+ clock:'<circle cx="14" cy="14" r="11" fill="#d6e1ee"/><circle cx="14" cy="14" r="8.5" fill="#f2f5f8"/><path d="M14 8v6H9" fill="none" stroke="#687889" stroke-width="2" stroke-linecap="round"/>'
+  };
+  function crewGlyph(key) {
+    if (!Object.prototype.hasOwnProperty.call(crewGlyphPaths, key)) return window.__helmRenderLineIcon('settings');
+    var svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.setAttribute('viewBox', '0 0 28 28'); svg.setAttribute('aria-hidden', 'true'); svg.setAttribute('focusable', 'false');
+    svg.innerHTML = crewGlyphPaths[key];
+    return svg;
+  }
   async function renderMembers(root) {
-    root.appendChild(el('h2', { class: 'hc-h', text: '艦員名單' }));
-    root.appendChild(el('p', { class: 'hc-sub', text: '新夥伴要先申請登艦，艦長在這裡發登艦許可後才能使用。每人的任務資料彼此分開，艦長看不到別人的任務。別稱只有艦長看得到。' }));
-    var status = el('p', { role: 'status', class: 'hc-msg' });
-    var list = el('div', { class: 'hc-list' });
-    root.appendChild(el('div', { style: 'margin-bottom:8px;' }, [el('button', { class: 'hc-btn2', text: '重新整理', onclick: function () { load(); } })]));
+    var count = el('span', { class: 'hcm-kicker' });
+    var status = el('p', { role: 'status', class: 'hcm-status' });
+    var list = el('div', { class: 'hc-list hcm-list' });
+    var refresh = el('button', { type: 'button', class: 'hc-btn2', text: '重新整理', onclick: function () { if (!featureSaving && !memberSaving && !loading) { clearUndo(); load(); } } });
+    root.appendChild(el('div', { class: 'hcm-toolbar' }, [el('div', {}, [el('h2', { text: '艦員名單' }), count]), refresh]));
+    root.appendChild(el('div', { class: 'hcm-config' }, [el('p', { class: 'hcm-legend' }, [el('b', { text: '綠底開啟' }), '·', '灰底關閉'])]));
     root.appendChild(status); root.appendChild(list);
-    function setMsg(t, bad) { status.className = 'hc-msg' + (bad ? ' hc-err' : ''); status.textContent = t; }
+    var panels = Object.create(null);
+    var drafts = Object.create(null);
+    var loading = false, memberSaving = false;
+    function setMsg(t, bad) { status.className = 'hcm-status' + (bad ? ' hc-err' : ''); status.textContent = t; }
+    function effectiveOn(m) { return m.status === 'APPROVED' && m.effective_allowed === true; }
+    function featureState(m, f) {
+      return (featByUser[m.applicant_user_id] || {})[f.feature_id] || { enabled: typeof f.default_enabled === 'boolean' ? f.default_enabled : approvedDefaultOn, revision: 0 };
+    }
     async function act(fn, okMsg) {
+      if (featureSaving || memberSaving || loading) return;
+      memberSaving = true; refresh.disabled = true; clearUndo();
       setMsg('處理中…');
       try { await fn(); setMsg(okMsg); await load(true); }
       catch (e) { setMsg('未完成：' + (e.message || '請稍後再試'), true); }
+      finally { memberSaving = false; refresh.disabled = loading; }
     }
     var featCatalog = [];
     var featByUser = {};
@@ -374,110 +483,192 @@
       } catch (e) { featCatalog = []; featByUser = {}; featuresError = true; approvedDefaultOn = false; }
     }
     async function load(keep) {
+      loading = true; refresh.disabled = true;
       if (keep !== true) setMsg('讀取中…');
       var rows;
       try { rows = await rpc('list_app_access_applications', {}); }
-      catch (e) { setMsg(e.status === 403 || e.status === 401 ? '只有艦長可以進艦長大小事。' : '無法讀取名單，請稍後再試。', true); return; }
+      catch (e) { list.textContent = ''; count.textContent = ''; loading = false; refresh.disabled = false; setMsg(e.status === 403 || e.status === 401 ? '只有艦長可以進艦長大小事。' : '無法讀取名單，請稍後再試。', true); return false; }
       await loadFeatures();
       try { var ns = await rpc('list_app_user_nicknames', {}); nickMap = {}; (ns || []).forEach(function (n) { nickMap[n.subject_user_id] = n.nickname; }); }
       catch (e) { nickMap = nickMap || {}; }
       if (keep !== true) setMsg('');
       list.textContent = '';
-      rows.sort(function (a, b) { var o = { PENDING: 0, APPROVED: 2, REJECTED: 1 }; return (o[a.status] != null ? o[a.status] : 3) - (o[b.status] != null ? o[b.status] : 3); });
+      count.textContent = rows.length + ' 位艦員 · ' + rows.filter(effectiveOn).length + ' 位已登艦';
+      // Keep same-state source order; put active members first as in the reviewed prototype.
+      function rank(m) { return effectiveOn(m) ? 0 : m.status === 'PENDING' ? 1 : 2; }
+      rows.sort(function (a, b) { return rank(a) - rank(b); });
       updateBadge(rows.filter(function (r) { return r.status === 'PENDING'; }).length);
       if (!rows.length) list.appendChild(el('p', { text: '目前沒有成員。' }));
       if (featuresError) list.appendChild(el('p', { class: 'hc-err', text: '暫時無法讀取各功能開關，未更動設定。' }));
       rows.forEach(function (m) { list.appendChild(card(m)); });
+      loading = false; refresh.disabled = featureSaving || memberSaving;
+      return true;
+    }
+    // Undo is a new conditional write, not a local toggle or an unconditional rollback.
+    var undoTimer = 0, undoAction = null;
+    var toastText = el('span', { role: 'status' });
+    var toastUndo = el('button', { type:'button', class:'hc-btn2 hcm-undo', text:'復原', onclick: undoLatest });
+    var toast = el('div', { class:'hcm-toast', hidden:'' }, [toastText,toastUndo]);
+    win.appendChild(toast);
+    function findToggle(k) { return [].find.call(root.querySelectorAll('[data-feature-control]'), function(e) { return e.dataset.featureControl === k; }); }
+    function restoreToggle(k) { var b = findToggle(k); if (b) b.focus({preventScroll:true}); }
+    function clearUndo() {
+      var focused = document.activeElement === toastUndo && undoAction;
+      clearTimeout(undoTimer); undoAction = null; toast.hidden = true; toastUndo.hidden = true;
+      if (focused) restoreToggle(focused.control);
+    }
+    function giveUndo(m, f, before, current, control, token, shown) {
+      undoAction = { m:m, f:f, before:before, current:current, control:control, token:token, shown:shown, until:Date.now()+10000 };
+      toastText.textContent = shown + '的' + f.label + (current.enabled ? '已開啟' : '已關閉');
+      toastUndo.hidden = false; toast.hidden = false;
+      undoTimer = setTimeout(clearUndo, 10000);
+    }
+    function undoLatest() {
+      var u = undoAction;
+      if (!u || featureSaving || memberSaving || loading) return;
+      if (Date.now() >= u.until || u.token !== lastToken || !findToggle(u.control)) { clearUndo(); return; }
+      var row = (featByUser[u.m.applicant_user_id] || {})[u.f.feature_id];
+      if (!row || row.revision !== u.current.revision || row.enabled !== u.current.enabled) {
+        clearUndo(); setMsg('此開關已變更，沒有復原。請重新整理確認。', true); return;
+      }
+      saveFeature(u.m, u.f, row, u.before, u.control, u.shown, true, true);
+    }
+    async function saveFeature(m, f, st, next, control, shown, reversing, restoreFocus) {
+      if (!root.isConnected || !isAdmin || featureSaving || memberSaving || loading) return;
+      var token = lastToken;
+      var action = reversing ? '復原' : '更新';
+      featureSaving = true;
+      clearUndo();
+      function updateBusy(busy) {
+        root.querySelectorAll('.hcm-cell').forEach(function(e){e.setAttribute('aria-disabled',String(busy));});
+        refresh.disabled = busy || loading;
+        var b = findToggle(control); if (b) b.setAttribute('aria-busy',String(busy));
+      }
+      updateBusy(true);
+      setMsg('正在' + action + shown + '的' + f.label + '…');
+      try {
+        await rpc('helm_feature_admin_set_v1', { p_user_id:m.applicant_user_id, p_feature_id:f.feature_id, p_enabled:next, p_revision:st.revision }, token);
+        if (!root.isConnected || token !== lastToken) return;
+        var loaded = await load(true);
+        if (!root.isConnected || token !== lastToken) return;
+        var current = loaded && (featByUser[m.applicant_user_id] || {})[f.feature_id];
+        if (featuresError || !current || current.enabled !== next || current.revision !== st.revision + 1) {
+          setMsg('未能核實' + action + '結果，請重新整理確認，不要重複送出。', true);
+        } else {
+          setMsg(reversing ? '已復原' + shown + '的' + f.label + '。' : '');
+          if (!reversing && findToggle(control)) giveUndo(m, f, st.enabled, current, control, token, shown);
+          window.dispatchEvent(new CustomEvent('helm-feature-switch-changed'));
+        }
+      } catch (e) {
+        if (!root.isConnected || token !== lastToken) return;
+        await load(true);
+        if (!root.isConnected || token !== lastToken) return;
+        var message = e.status === 403 || e.status === 401 ? '沒有調整此開關的權限。' : e.status === 409 ? '開關已被其他操作更新，沒有' + action + '。請確認目前狀態。' : '未能確認' + action + '結果，請先重新整理。';
+        setMsg(message, true);
+      } finally {
+        featureSaving = false; updateBusy(false);
+        if (restoreFocus && root.isConnected) restoreToggle(control);
+      }
     }
     function card(m) {
-      var label = m.status === 'APPROVED' ? 'ONBOARD · 已登艦' : m.status === 'PENDING' ? 'SCANNING · 待艦長批准' : 'STANDBY · 未登艦／暫停';
-      var color = m.status === 'APPROVED' ? '#4dffb0' : m.status === 'PENDING' ? '#ff8a1f' : '#ff7a6b';
+      var aboard = effectiveOn(m);
+      var stateName = aboard ? 'on' : m.status === 'PENDING' ? 'pending' : 'off';
+      var label = aboard ? '已登艦' : m.status === 'PENDING' ? '待核准' : '未登艦／暫停';
       var real = m.display_name || m.email || '(未命名)';
       var nick = nickMap[m.applicant_user_id] || '';
       var nickIn = el('input', { class: 'hc-inp', maxlength: '40', placeholder: '幫這位成員取個別稱（只有艦長看得到）', value: nick, 'aria-label': '別稱' });
       var note = el('input', { class: 'hc-inp', maxlength: '1000', placeholder: '備註（只有艦長看得到）', value: m.review_note || '', 'aria-label': '備註' });
-      var acts = el('div', { class: 'hc-acts' });
+      var id = m.applicant_user_id;
+      var draft = drafts[id];
+      if (draft && draft.nick !== undefined) nickIn.value = draft.nick;
+      if (draft && draft.note !== undefined) note.value = draft.note;
+      nickIn.addEventListener('input', function () { (drafts[id] || (drafts[id] = {})).nick = nickIn.value; });
+      note.addEventListener('input', function () { (drafts[id] || (drafts[id] = {})).note = note.value; });
+      var acts = el('div', { class: 'hcm-actionbar' });
+      var nickActs = el('div', { class: 'hcm-actionbar' });
+      var approveActions = el('div', { class: 'hcm-actionbar' });
       var membership = null;
       var key = function () { return (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : String(Date.now()); };
       var shown = nick || real;
       if (m.status === 'PENDING') {
-        acts.appendChild(el('button', { class: 'hc-btn', text: '發登艦許可', onclick: function () { if (confirm('發登艦許可給 ' + shown + '？')) act(function () { return rpc('review_app_access_application', { p_application_id: m.application_id, p_decision: 'approve', p_review_note: note.value || null, p_idempotency_key: key() }); }, '登艦許可已發出。'); } }));
-        acts.appendChild(el('button', { class: 'hc-btn2', text: '先不登艦', onclick: function () { if (confirm('這次先不讓 ' + shown + ' 登艦？')) act(function () { return rpc('review_app_access_application', { p_application_id: m.application_id, p_decision: 'reject', p_review_note: note.value || null, p_idempotency_key: key() }); }, '已先不登艦。'); } }));
+        approveActions.appendChild(el('button', { class: 'hc-btn', text: '發登艦許可', onclick: function () { if (confirm('發登艦許可給 ' + shown + '？')) act(function () { return rpc('review_app_access_application', { p_application_id: m.application_id, p_decision: 'approve', p_review_note: note.value || null, p_idempotency_key: key() }); }, '登艦許可已發出。'); } }));
+        approveActions.appendChild(el('button', { class: 'hc-btn2', text: '先不登艦', onclick: function () { if (confirm('這次先不讓 ' + shown + ' 登艦？')) act(function () { return rpc('review_app_access_application', { p_application_id: m.application_id, p_decision: 'reject', p_review_note: note.value || null, p_idempotency_key: key() }); }, '已先不登艦。'); } }));
       } else if (!m.is_creator) {
         var on = m.status === 'APPROVED';
-        membership = el('section', { class:'hc-membership' });
+        membership = el('section', { class:'hc-membership hcm-membership' });
         membership.appendChild(el('div', { class:'hc-lab',text:'登艦管理' }));
         membership.appendChild(el('button', { class: on ? 'hc-btn2' : 'hc-btn', text: on ? '暫停登艦' : '恢復登艦', onclick: function () { if (confirm((on ? '暫停 ' : '恢復 ') + shown + '？')) act(function () { return rpc('set_app_access_user_enabled', { p_applicant_user_id: m.applicant_user_id, p_enabled: !on, p_note: note.value || null, p_idempotency_key: key() }); }, on ? '已暫停。' : '已恢復。'); } }));
       }
-      acts.appendChild(el('button', { class: 'hc-btn2', text: '儲存別稱', onclick: function () { act(function () { return rpc('set_app_user_nickname', { p_subject_user_id: m.applicant_user_id, p_nickname: nickIn.value.trim() }).catch(function (e) { if (e.status === 404) throw new Error('別稱功能尚未開通'); throw e; }); }, '別稱已儲存。'); } }));
-      acts.appendChild(el('button', { class: 'hc-btn2', text: '儲存備註', onclick: function () { act(function () { return rpc('upsert_creator_user_note', { p_subject_user_id: m.applicant_user_id, p_note: note.value || '' }); }, '備註已儲存。'); } }));
+      nickActs.appendChild(el('button', { class: 'hc-btn2', text: '儲存別稱', onclick: function () { act(function () { return rpc('set_app_user_nickname', { p_subject_user_id: m.applicant_user_id, p_nickname: nickIn.value.trim() }).then(function () { if (drafts[id]) delete drafts[id].nick; }).catch(function (e) { if (e.status === 404) throw new Error('別稱功能尚未開通'); throw e; }); }, '別稱已儲存。'); } }));
+      acts.appendChild(el('button', { class: 'hc-btn2', text: '儲存備註', onclick: function () { act(function () { return rpc('upsert_creator_user_note', { p_subject_user_id: m.applicant_user_id, p_note: note.value || '' }).then(function () { if (drafts[id]) delete drafts[id].note; }); }, '備註已儲存。'); } }));
       var featBox = null;
-      if (m.status === 'APPROVED' && m.effective_allowed === true && featCatalog.length) {
-        featBox = el('section', { class: 'hc-feats', 'aria-label':'各功能開關' });
-        featBox.appendChild(el('h3', { class: 'hc-apple-feat-title', text: '各功能開關' }));
-        featBox.appendChild(el('p', { class: 'hc-apple-feat-note', text: '直接調整這位艦員的功能開關，不中斷登入。' }));
-        var featList = el('div', { class: 'hc-feat-list' });
+      if (aboard && featCatalog.length) {
+        featBox = el('div', { class: 'hcm-switches', role: 'group', 'aria-label':'各功能開關' });
         featCatalog.forEach(function (f) {
-          var st = (featByUser[m.applicant_user_id] || {})[f.feature_id] || { enabled: typeof f.default_enabled === 'boolean' ? f.default_enabled : approvedDefaultOn, revision: 0 };
-          var rowEl = el('div', { class: 'hc-feat-row', 'data-feature-control':m.applicant_user_id + ':' + f.feature_id });
-          var iconSlot = el('span', { class: 'hc-feat-icon', 'aria-hidden':'true' });
-          var lineIcon = window.__helmRenderLineIcon(f.icon);
-          if (lineIcon) iconSlot.appendChild(lineIcon);
-          rowEl.appendChild(iconSlot);
-          var state = el('span', { class: 'hc-feat-state', 'aria-live':'polite', text: st.enabled ? (st.revision === 0 ? '預設開啟' : '已開啟') : '已關閉' });
-          rowEl.appendChild(el('div', {}, [el('span', { class: 'hc-feat-name', text: f.label }), state]));
-          function currentRow(){ return [].find.call(root.querySelectorAll('[data-feature-control]'), function(e){return e.dataset.featureControl === rowEl.dataset.featureControl;}); }
-          function updateBusy(busy){ root.querySelectorAll('.hc-toggle').forEach(function(e){e.setAttribute('aria-disabled',String(busy));});var row=currentRow();if(row)row.setAttribute('aria-busy',String(busy)); }
-          function rowFeedback(message,isError){var row=currentRow();var e=row && row.querySelector('.hc-feat-state');if(!e)return;e.textContent=message;if(isError){e.dataset.state='error';var toggle=row.querySelector('.hc-toggle');if(toggle)e.textContent=(toggle.getAttribute('aria-checked')==='true' ? '已開啟' : '已關閉')+' · '+message;}}
-          var toggle = el('button', { type:'button', role:'switch', class:'hc-toggle', 'aria-label':shown + ' 的' + f.label, 'aria-checked':String(st.enabled), onclick: async function () {
-            var restoreFocus = document.activeElement === toggle;
-            if (featureSaving) return;
-            var next = !st.enabled;
-            if (!confirm((next ? '開啟 ' : '關閉 ') + shown + ' 的「' + f.label + '」？')) return;
-            featureSaving = true;
-            updateBusy(true);
-            state.textContent = '儲存中…';
-            setMsg('正在更新並核對開關…');
-            try {
-              await rpc('helm_feature_admin_set_v1', { p_user_id: m.applicant_user_id, p_feature_id: f.feature_id, p_enabled: next, p_revision: st.revision });
-              await load(true);
-              var current = (featByUser[m.applicant_user_id] || {})[f.feature_id];
-              if (featuresError || !current || current.enabled !== next || current.revision !== st.revision + 1) {
-                setMsg('未能核實開關結果，請重新整理確認，不要重複送出。', true);
-                rowFeedback('未能確認，請重新整理', true);
-              } else {
-                setMsg('已更新並核對「' + f.label + '」開關。');
-                rowFeedback(next ? '已開啟' : '已關閉');
-                window.dispatchEvent(new CustomEvent('helm-feature-switch-changed'));
-              }
-            } catch (e) {
-              await load(true);
-              setMsg(e.status === 403 ? '沒有調整此開關的權限。' : '開關未確認，請確認讀回的狀態。', true);
-              rowFeedback('未儲存，請重試', true);
-            } finally { featureSaving = false; updateBusy(false); var nextRow = currentRow(); if (restoreFocus && nextRow) nextRow.querySelector('button').focus({preventScroll:true}); }
-          } }, [el('span',{class:'hc-toggle-track','aria-hidden':'true'})]);
-          rowEl.appendChild(toggle);
-          featList.appendChild(rowEl);
+          var st = featureState(m, f);
+          var controlKey = id + ':' + f.feature_id;
+          var toggle = el('button', { type:'button', role:'switch', class:'hcm-cell', 'data-feature-control':controlKey, 'aria-label':shown + ' 的' + f.label, title:f.label, 'aria-checked':String(st.enabled), 'aria-disabled':String(featureSaving), onclick: function () {
+            saveFeature(m, f, st, !st.enabled, controlKey, shown, false, document.activeElement === toggle);
+          } }, [crewGlyph(f.icon)]);
+          featBox.appendChild(toggle);
         });
-        featBox.appendChild(featList);
       }
-      var hist = el('div', { class: 'hc-real', style: 'margin-top:6px;' });
-      acts.appendChild(el('button', { class: 'hc-btn2', text: '紀錄', onclick: async function () {
-        if (hist.textContent) { hist.textContent = ''; return; }
-        try { var h = await rpc('get_app_access_application_history', { p_application_id: m.application_id });
+      var nickPanel = el('section', { class: 'hcm-profile', 'aria-label': '別稱' }, [
+        el('p', { class: 'hcm-detail', text: '本名／登記名：' + real }),
+        m.email ? el('p', { class: 'hcm-detail', text: m.email }) : null,
+        el('label', { class: 'hc-lab' }, ['別稱', nickIn]), nickActs
+      ]);
+      var profile = el('section', { class: 'hcm-profile', 'aria-label': '備註與登艦管理' }, [
+        el('p', { class: 'hcm-detail', text: '本名／登記名：' + real }),
+        m.email ? el('p', { class: 'hcm-detail', text: m.email }) : null,
+        m.reason ? el('p', { class: 'hcm-detail', text: '申請原因：' + m.reason }) : null,
+        m.submitted_at ? el('p', { class: 'hcm-detail', text: '申請時間：' + fmt(m.submitted_at) }) : null,
+        el('label', { class: 'hc-lab' }, ['備註', note]), acts,
+        m.status === 'PENDING' ? approveActions : null, membership
+      ]);
+      var hist = el('section', { class: 'hcm-history hcm-detail', 'aria-label': '登艦紀錄', role: 'status' });
+      async function getHistory() {
+        if (hist.getAttribute('aria-busy') === 'true') return;
+        hist.setAttribute('aria-busy', 'true');
+        hist.textContent = '讀取紀錄中…';
+        try {
+          var h = await rpc('get_app_access_application_history', { p_application_id: m.application_id });
           var names = { application_submitted: '送出申請', application_approved: '發登艦許可', application_rejected: '先不登艦', access_disabled: '暫停', access_enabled: '恢復', approved_bootstrap: '初始艦員' };
-          hist.textContent = (h || []).map(function (e) { return fmt(e.created_at) + ' ' + (names[e.event_type] || e.event_type) + (e.review_note ? '（' + e.review_note + '）' : ''); }).join('；') || '沒有紀錄';
-        } catch (e) { hist.textContent = '無法讀取紀錄'; } } }));
-      return el('article', { class: 'hc-card' + (m.status === 'PENDING' ? ' pending' : '') }, [
-        el('div', { class: 'hc-row' }, [
-          el('span', { class: 'hc-name', text: shown + (m.is_creator ? '（艦長）' : '') }),
-          el('span', { class: 'hc-st', style: 'color:' + color + ';', text: label })]),
-        nick ? el('div', { class: 'hc-real', text: '本名／登記名：' + real }) : null,
-        el('div', { class: 'hc-mono', text: m.email || '' }),
-        m.reason ? el('div', { style: 'margin-top:6px;', text: '申請原因：' + m.reason }) : null,
-        m.submitted_at ? el('div', { class: 'hc-real', text: '申請時間：' + fmt(m.submitted_at) }) : null,
-        el('label', { class: 'hc-lab', text: '別稱' }), nickIn,
-        el('label', { class: 'hc-lab', text: '備註' }), note, acts, featBox, membership, hist]);
+          hist.replaceChildren();
+          (h || []).forEach(function (e) { hist.appendChild(el('p', { text: fmt(e.created_at) + ' ' + (names[e.event_type] || e.event_type) + (e.review_note ? '（' + e.review_note + '）' : '') })); });
+          if (!hist.childNodes.length) hist.textContent = '沒有紀錄';
+        } catch (e) { hist.textContent = '無法讀取紀錄'; }
+        finally { hist.removeAttribute('aria-busy'); }
+      }
+      var tag = el('button', { type:'button', class:'hcm-icon', 'aria-label':shown + ' 的別稱', title:'別稱', onclick:function () { panel('nickname'); } }, [crewGlyph('tag')]);
+      var edit = el('button', { type:'button', class:'hcm-icon', 'aria-label':shown + ' 的備註與登艦管理', title:'備註與登艦管理', onclick:function () { panel('profile'); } }, [crewGlyph('edit')]);
+      var history = el('button', { type:'button', class:'hcm-icon', 'aria-label':shown + ' 的登艦紀錄', title:'登艦紀錄', onclick:function () { panel('history'); } }, [crewGlyph('clock')]);
+      function renderPanel() {
+        nickPanel.hidden = panels[id] !== 'nickname'; profile.hidden = panels[id] !== 'profile'; hist.hidden = panels[id] !== 'history';
+        tag.setAttribute('aria-expanded', String(!nickPanel.hidden)); edit.setAttribute('aria-expanded', String(!profile.hidden)); history.setAttribute('aria-expanded', String(!hist.hidden));
+      }
+      function panel(name) {
+        panels[id] = panels[id] === name ? null : name; renderPanel();
+        if (!hist.hidden) getHistory();
+      }
+      renderPanel();
+      if (!hist.hidden) getHistory();
+      var n = featCatalog.filter(function (f) { return featureState(m,f).enabled; }).length;
+      var featureCount = aboard && featCatalog.length ? el('strong', { text: n + '/' + featCatalog.length, 'aria-label': n + ' 項功能已開啟，共 ' + featCatalog.length + ' 項' }) : null;
+      var fallback = !aboard ? el('p', { class: 'hcm-pending', text: m.status === 'PENDING' ? '核准登艦後才可調整功能。' : '未登艦期間不開放功能設定。' }) : null;
+      return el('article', { class: 'hc-card hcm-card', 'aria-label': shown }, [
+        el('div', { class: 'hcm-head' }, [
+          el('span', { class: 'hcm-avatar', 'aria-hidden': 'true', 'data-state': stateName, 'data-captain':String(!!m.is_creator), text: Array.from(shown)[0] }),
+          el('div', { class: 'hcm-identity' }, [
+            el('span', { class: 'hcm-name', text: shown, title: shown }),
+            el('span', { class: 'hcm-role', 'data-captain':String(!!m.is_creator), text:m.is_creator ? '艦長' : aboard ? '艦員' : label }),
+            m.email ? el('span', { class:'hcm-account', text:m.email, title:m.email }) : null,
+            aboard ? el('div', { class: 'hcm-state hcm-sr', 'data-state': stateName }, [label, featureCount ? '·' : null, featureCount]) : null
+          ]),
+          el('div', { class: 'hcm-actions' }, [tag, edit, history])
+        ]),
+        featBox, fallback, nickPanel, profile, hist
+      ]);
     }
     load();
   }
