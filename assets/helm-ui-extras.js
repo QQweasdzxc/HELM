@@ -498,6 +498,9 @@ if(document.body)start();else document.addEventListener('DOMContentLoaded',start
   window.addEventListener('keydown', function (e) {
     if (e.key !== 'Escape' && e.keyCode !== 27) return;
     if (!navOpen83()) return;
+    // Let the open directory search handle Escape and return focus to its toggle.
+    var dir = e.target.closest && e.target.closest('html.helm-directory-open #helm-directory');
+    if (dir && dir.querySelector('.dir-search-toggle[aria-expanded="true"]')) return;
     if ((e.target.closest && e.target.closest('#helm-invest-overlay, #helm-vendor-overlay')) || layerOpen83() || detailOpen83()) {
       needRestore83 = true;
       return;

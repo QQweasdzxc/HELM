@@ -578,6 +578,7 @@
   /* ---------- shared directory (同舟名錄): one page for all approved members; captain manages via import ---------- */
   var dirRoot = null, dirStyleEl = null, dirNavBtn = null;
   var dirState = { entries: null, status: '', sourceDate: '' };
+  var dirSearchOpen = false, dirSearchQuery = '';
   function dirEnsureStyle() {
     if (dirStyleEl && dirStyleEl.isConnected) return;
     dirStyleEl = document.createElement('style');
@@ -588,8 +589,10 @@
       'html.helm-directory-open #helm-directory{display:block;}' +
       '#helm-directory .dir-msg{color:var(--text-secondary,#5d5d5f);min-height:20px;margin:8px 0;}' +
       '#helm-directory .dir-msg:empty{display:none;}' +
-      '#helm-directory .dir-toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px 16px;flex-wrap:wrap;margin:12px 0 14px;}' +
-      '#helm-directory .dir-search{flex:1 1 260px;min-width:0;max-width:560px;}' +
+      '#helm-directory .dir-heading{display:flex;flex-flow:row nowrap;align-items:center;justify-content:space-between;gap:12px;margin:0 0 12px;}' +
+      '#helm-directory .dir-heading h1{margin:0;}' +
+      '#helm-directory .dir-search{width:100%;min-width:0;max-width:560px;margin:0 0 14px;}' +
+      '#helm-directory .dir-search[hidden]{display:none;}' +
       '#helm-directory .dir-search input{box-sizing:border-box;width:100%;min-height:44px;padding:8px 14px;font-size:16px;border:1px solid var(--border,#e1e1e1);border-radius:12px;background:var(--surface-muted,#f3f3f4);color:inherit;}' +
       '#helm-directory .dir-footer{display:flex;justify-content:flex-end;margin-top:12px;}' +
       '@media (max-width:680px), (hover:none) and (pointer:coarse) and (max-width:950px){#helm-directory .dir-footer{display:none;}}' +
@@ -602,14 +605,13 @@
       '#helm-directory .dir-table tr:nth-child(even) td{background:var(--surface-muted,#f3f3f4);}' +
       '#helm-directory .dir-list{display:none;list-style:none;padding:0;margin:0;}' +
       '#helm-directory .dir-import{position:relative;flex:none;}' +
-      '#helm-directory .dir-import button{display:grid;place-items:center;width:44px;height:44px;padding:0;border:1px solid var(--border,#d2d2d7);border-radius:10px;background:var(--surface-muted,#f5f5f7);color:var(--text-primary,#1d1d1f);touch-action:manipulation;}' +
-      '#helm-directory .dir-import button:focus-visible{outline:2px solid currentColor;outline-offset:2px;}' +
+      '#helm-directory .dir-search-toggle,#helm-directory .dir-import button{display:grid;place-items:center;width:44px;height:44px;padding:0;border:1px solid var(--border,#d2d2d7);border-radius:10px;background:var(--surface-muted,#f5f5f7);color:var(--text-primary,#1d1d1f);touch-action:manipulation;flex:0 0 44px;cursor:pointer;}' +
+      '#helm-directory .dir-search-toggle:focus-visible,#helm-directory .dir-import button:focus-visible{outline:2px solid currentColor;outline-offset:2px;}' +
       '@media (max-width:680px){' +
       '#helm-directory{overflow:auto;min-width:0;background:var(--bg,#f5f5f7);}' +
       '#helm-directory .hw-page{box-sizing:border-box;width:100%;min-width:0;padding:16px 16px max(24px,env(safe-area-inset-bottom));}' +
       '#helm-directory .hw-heading h1{font-size:1.75rem;line-height:1.2;margin:0;}' +
-      '#helm-directory .dir-toolbar{gap:8px;margin:12px 0 12px;}' +
-      '#helm-directory .dir-search{flex-basis:100%;max-width:none;}' +
+      '#helm-directory .dir-search{max-width:none;}' +
       '#helm-directory .dir-table{display:none;}' +
       '#helm-directory .dir-list{display:grid;gap:12px;}' +
       '#helm-directory .dir-person{box-sizing:border-box;min-width:0;padding:14px 16px;border:1px solid var(--border,#e1e1e1);border-radius:16px;background:var(--surface,#fff);color:var(--text-primary,#1d1d1f);}' +
@@ -712,11 +714,41 @@
   }
   function dirRender() {
     if (!dirRoot || !dirRoot.isConnected) return;
+    var oldFocus = dirRoot.contains(document.activeElement) ? document.activeElement : null;
+    var refocusSearch = oldFocus && oldFocus.matches('.dir-search input');
+    var refocusToggle = oldFocus && oldFocus.matches('.dir-search-toggle');
     dirRoot.textContent = '';
     var msg = el('p', { class: 'dir-msg', role: 'status', text: dirState.status });
     var importRow = null;
     var isAdmin = window.__helmAccessIsAdmin && window.__helmAccessIsAdmin();
     var searchInput = el('input', { type: 'search', placeholder: '搜尋姓名、分機或手機號碼', 'aria-label': '搜尋同舟名錄' });
+    var searchRegion = el('div', { class: 'dir-search', id: 'helm-directory-search', hidden: '' }, [searchInput]);
+    var iconNS = 'http://www.w3.org/2000/svg';
+    var searchIcon = document.createElementNS(iconNS, 'svg');
+    Object.entries({'viewBox':'0 0 24 24',width:'21',height:'21','aria-hidden':'true',fill:'none',stroke:'currentColor','stroke-width':'1.8','stroke-linecap':'round'}).forEach(function (entry) { searchIcon.setAttribute(entry[0], entry[1]); });
+    var searchPath = document.createElementNS(iconNS, 'path');
+    var magnifier = 'M16.5 10.5a6 6 0 1 1-12 0 6 6 0 0 1 12 0Zm-1.75 4.25L20 20';
+    searchPath.setAttribute('d', magnifier);
+    searchIcon.appendChild(searchPath);
+    var searchToggle = el('button', { class: 'dir-search-toggle', type: 'button', 'aria-label': '展開搜尋', 'aria-expanded': 'false', 'aria-controls': searchRegion.id }, [searchIcon]);
+    function paintSearch(open) {
+      searchRegion.hidden = !open;
+      searchToggle.setAttribute('aria-expanded', String(open));
+      searchToggle.setAttribute('aria-label', open ? '收起搜尋' : '展開搜尋');
+      searchPath.setAttribute('d', open ? 'M6 6l12 12M18 6L6 18' : magnifier);
+    }
+    function setSearchOpen(open) {
+      dirSearchOpen = open;
+      paintSearch(open);
+      if (open) { searchInput.focus({ preventScroll: true }); }
+      else { dirSearchQuery = searchInput.value = ''; renderRows(''); searchToggle.focus({ preventScroll: true }); }
+    }
+    searchToggle.addEventListener('click', function () { setSearchOpen(searchRegion.hidden); });
+    function escapeSearch(e) {
+      if (e.key !== 'Escape' || e.isComposing || e.keyCode === 229 || searchRegion.hidden) return;
+      e.preventDefault(); e.stopPropagation(); setSearchOpen(false);
+    }
+
     var table = el('table', { class: 'dir-table' });
     var thead = el('thead', {});
     var headRow = el('tr', {});
@@ -766,13 +798,12 @@
       }
       tbody.appendChild(tr); cards.appendChild(list);
     }
-    searchInput.addEventListener('input', function () { renderRows(searchInput.value); });
+    searchInput.addEventListener('input', function () { dirSearchQuery = searchInput.value; renderRows(dirSearchQuery); });
     table.appendChild(thead); table.appendChild(tbody);
     if (isAdmin) {
       var fi = el('input', { type: 'file', accept: '.xlsx,.xls,.csv', style: 'display:none;' });
       fi.addEventListener('change', function () { if (fi.files && fi.files[0]) dirImport(fi.files[0]); });
       var importLabel = '匯入 xls 更新名錄';
-      var iconNS = 'http://www.w3.org/2000/svg';
       var icon = document.createElementNS(iconNS, 'svg');
       Object.entries({'viewBox':'0 0 24 24',width:'21',height:'21','aria-hidden':'true',fill:'none',stroke:'currentColor','stroke-width':'1.75','stroke-linecap':'round','stroke-linejoin':'round'}).forEach(function (entry) { icon.setAttribute(entry[0], entry[1]); });
       var arcs = document.createElementNS(iconNS, 'path');
@@ -781,16 +812,21 @@
       var importButton = el('button', { type: 'button', 'aria-label': importLabel, onclick: function () { fi.click(); } }, [icon]);
       importRow = el('div', { class: 'dir-import' }, [importButton, fi]);
     }
-    renderRows('');
+    searchInput.value = dirSearchQuery;
+    paintSearch(dirSearchOpen);
+    renderRows(dirSearchQuery);
     var dateNote = dirState.sourceDate ? el('time', { class: 'dir-note dir-date', 'aria-label': '資料更新日期：' + dirState.sourceDate, text: dirState.sourceDate }) : null;
     var main = el('main', { class: 'hw-page' }, [
-      el('header', { class: 'hw-heading' }, [el('div', {}, [el('h1', { text: '同舟名錄' })])]),
-      el('div', { class: 'dir-toolbar' }, [el('div', { class: 'dir-search' }, [searchInput])]),
+      el('header', { class: 'hw-heading dir-heading' }, [el('h1', { text: '同舟名錄' }), searchToggle]),
+      searchRegion,
       msg
     ]);
+    main.addEventListener('keydown', escapeSearch);
     main.appendChild(table); main.appendChild(cards);
     if (dateNote || importRow) main.appendChild(el('footer', { class: 'dir-footer' }, [el('div', { class: 'dir-meta' }, [importRow, dateNote])]));
     dirRoot.appendChild(main);
+    if (refocusSearch && dirSearchOpen) searchInput.focus({ preventScroll: true });
+    else if (refocusToggle) searchToggle.focus({ preventScroll: true });
   }
   function dirOpen() {
     dirEnsureStyle();
@@ -809,6 +845,7 @@
   function dirClose() {
     if (!document.documentElement.classList.contains('helm-directory-open')) return;
     document.documentElement.classList.remove('helm-directory-open');
+    dirSearchOpen = false; dirSearchQuery = '';
     if (dirNavBtn) dirNavBtn.removeAttribute('aria-current');
   }
   document.addEventListener('click', function (e) {
