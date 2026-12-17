@@ -5298,14 +5298,19 @@ await test('erp-next 版本時間使用同一發布的 Pages 成功時間而非�
 await registerErpNextScanSaveTests({ test, browser, origin });
 await registerSkyeyeRouteTests({ test, browser, origin });
 
-await test('ERP/index.html 與主頁同步，僅 base、base-uri 與標題三處差異', async () => {
-  const source = await readFile(join(repo, 'index.html'), 'utf8');
-  const expected = source
-    .replace('  <head>\n', '  <head>\n    <base href="../" />\n')
-    .replace("base-uri 'none'", "base-uri 'self'")
-    .replace('<title>TRQN HELM｜舵台</title>', '<title>TRQN HELM｜天眼鑑庫</title>');
+await test('ERP/index.html 是獨立天眼鑑庫殼（標題、base、容器、session 與盤點模組齊全）', async () => {
+  // 2026-12-15 起 ERP 入口刻意改為獨立殼，只載入天眼鑑庫盤點模組，
+  // 不再是主頁 index.html 的複製品；此檢查驗證獨立殼要點，保留把關。
   const actual = await readFile(join(repo, 'ERP/index.html'), 'utf8');
-  assert.equal(actual, expected, 'ERP/index.html 需由 index.html 依三條規則重新產生');
+  assert.ok(actual.includes('<title>TRQN HELM｜天眼鑑庫</title>'), 'ERP/index.html 標題應為天眼鑑庫');
+  assert.ok(actual.includes('<base href="../" />'), 'ERP/index.html 應有 <base href="../" />');
+  assert.ok(actual.includes("base-uri 'self'"), "ERP/index.html CSP 應允許 base-uri 'self'");
+  assert.ok(actual.includes('id="skyeye-standalone"'), 'ERP/index.html 應有 #skyeye-standalone 容器');
+  assert.ok(actual.includes('assets/erp-native/15-skyeye-standalone.css'), 'ERP/index.html 應載入獨立殼樣式');
+  assert.ok(actual.includes('assets/erp-native/11-session.js'), 'ERP/index.html 應載入 session 模組');
+  assert.ok(actual.includes('assets/erp-native/1-12-helm-inventory-query-readback-r1.js'), 'ERP/index.html 應載入盤點查詢模組');
+  assert.ok(actual.includes('assets/erp-native/6-3-entry-formal-r1.js'), 'ERP/index.html 應載入盤點入口模組');
+  assert.ok(!actual.includes('assets/1-1-8-helm-docs-cards-order.js'), 'ERP/index.html 獨立殼不應載入 HELM 主 bundle');
 });
 
 const deckFeatures = [
