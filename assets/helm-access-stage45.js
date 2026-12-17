@@ -589,12 +589,12 @@
       'html.helm-directory-open #helm-directory{display:block;}' +
       '#helm-directory .dir-msg{color:var(--text-secondary,#5d5d5f);min-height:20px;margin:8px 0;}' +
       '#helm-directory .dir-msg:empty{display:none;}' +
-      '#helm-directory .dir-heading{display:grid;grid-template-columns:auto minmax(0,1fr) 44px;align-items:center;column-gap:12px;margin:0 0 12px;}' +
+      '#helm-directory .dir-heading{display:grid;grid-template-columns:auto minmax(0,1fr) 44px;align-items:center;column-gap:8px;margin:0 0 12px;}' +
       '#helm-directory .dir-heading h1{grid-area:1/1;margin:0;white-space:nowrap;}' +
-      '#helm-directory .dir-search{grid-area:1/2;justify-self:end;width:100%;min-width:0;max-width:560px;margin:0;}' +
+      '#helm-directory .dir-search{grid-area:1/2;justify-self:end;width:100%;min-width:0;max-width:260px;margin:0;}' +
       '#helm-directory .dir-search-toggle{grid-area:1/3;}' +
       '#helm-directory .dir-search[hidden]{display:none;}' +
-      '#helm-directory .dir-search input{box-sizing:border-box;width:100%;min-height:44px;padding:8px 14px;font-size:16px;border:1px solid var(--border,#e1e1e1);border-radius:12px;background:var(--surface-muted,#f3f3f4);color:inherit;}' +
+      '#helm-directory .dir-search input{box-sizing:border-box;display:block;width:100%;max-width:none;min-height:44px;padding:8px 14px;font-size:16px;border:1px solid var(--border,#e1e1e1);border-radius:12px;background:var(--surface-muted,#f3f3f4);color:inherit;}' +
       '#helm-directory .dir-footer{display:flex;justify-content:flex-end;margin-top:12px;}' +
       '@media (max-width:680px), (hover:none) and (pointer:coarse) and (max-width:950px){#helm-directory .dir-footer{display:none;}}' +
       '#helm-directory .dir-meta{display:flex;flex-direction:column;align-items:center;gap:3px;}' +
@@ -611,7 +611,7 @@
       '@media (max-width:680px){' +
       '#helm-directory{overflow:auto;min-width:0;background:var(--bg,#f5f5f7);}' +
       '#helm-directory .hw-page{box-sizing:border-box;width:100%;min-width:0;padding:16px 16px max(24px,env(safe-area-inset-bottom));}' +
-      '#helm-directory .dir-heading{column-gap:8px;}' +
+      '#helm-directory .dir-search{width:calc(100% - 12px);max-width:160px;}' +
       '#helm-directory .dir-heading h1{font-size:clamp(20px,6.5vw,28px);line-height:1.2;}' +
       '#helm-directory .dir-search input{padding-inline:8px;}' +
       '#helm-directory .dir-table{display:none;}' +
