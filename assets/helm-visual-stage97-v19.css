@@ -982,9 +982,12 @@ html body #helm-settings summary:focus-visible {
 .app-shell:not(.embedded) .issue-list-row {
   min-height: 44px;
 }
-.app-shell:not(.embedded) .issue-board-layout .workspace,
-.app-shell:not(.embedded) .workspace:has(.issue-board-layout),
-.tf-board > main,
-#helm-settings main {
-  padding-bottom: 88px;
+/* 桌機浮動外觀鈕在頂欄，只有手機需要頁尾留白；否則會強制出現直向捲軸。 */
+@media (max-width: 768px) {
+  .app-shell:not(.embedded) .issue-board-layout .workspace,
+  .app-shell:not(.embedded) .workspace:has(.issue-board-layout),
+  .tf-board > main,
+  #helm-settings main {
+    padding-bottom: 88px;
+  }
 }
