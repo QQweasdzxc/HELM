@@ -661,12 +661,12 @@
         seenKey[k] = true;
         return true;
       });
-      var emailByName = {};
-      (dirState.entries || []).forEach(function (x) { if (x.name && x.email) emailByName[x.name] = x.email; });
-      out.forEach(function (e) { if (!e.email && emailByName[e.name]) e.email = emailByName[e.name]; });
-      (dirState.entries || []).forEach(function (x) {
-        if (x.name && !out.some(function (e) { return e.name === x.name; })) out.push({ name: x.name, title: x.title || '', department: x.department || '', phone: x.phone || '', email: x.email || '', note: x.note || '' });
-      });
+      // The uploaded workbook is the only directory source. Do not merge existing rows or account profiles.
+      if (!out.length) {
+        dirState.status = '檔案沒有可匯入的分機表資料，保留現有名錄。';
+        dirRender();
+        return;
+      }
       var srcDate = '';
       for (var dr = 0; dr < rows.length && !srcDate; dr++) {
         for (var dc = 0; dc < (rows[dr] || []).length; dc++) {
