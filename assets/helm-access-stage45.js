@@ -418,7 +418,7 @@
         featBox.appendChild(el('p', { class: 'hc-apple-feat-note', text: '直接調整這位艦員的功能開關，不中斷登入。' }));
         var featList = el('div', { class: 'hc-feat-list' });
         featCatalog.forEach(function (f) {
-          var st = (featByUser[m.applicant_user_id] || {})[f.feature_id] || { enabled: approvedDefaultOn, revision: 0 };
+          var st = (featByUser[m.applicant_user_id] || {})[f.feature_id] || { enabled: typeof f.default_enabled === 'boolean' ? f.default_enabled : approvedDefaultOn, revision: 0 };
           var rowEl = el('div', { class: 'hc-feat-row', 'data-feature-control':m.applicant_user_id + ':' + f.feature_id });
           var iconSlot = el('span', { class: 'hc-feat-icon', 'aria-hidden':'true' });
           var lineIcon = window.__helmRenderLineIcon(f.icon);
@@ -512,6 +512,8 @@
   /* ---------- member feature gate (reads the same central switches; hide-only, server still enforces) ---------- */
   var FEATURE_NAV = { '\u25a4': 'board', '\u25a6': 'worklog', '\u25a9': 'vendors', '⛵': 'vendors', '\u25c8': 'investment', '\u29c9': 'shortcuts', '\u2693': 'directory' };
   var featureGateRows = null, featureGateEpoch = 0;
+  var strictFeatureToken = null, strictFeatureNames = {};
+  function notifyStrictFeatures() { window.dispatchEvent(new CustomEvent('helm-explicit-feature-gate')); }
   function dirEnsureNav() {
     var aside = document.querySelector('aside.tf-nav');
     if (!aside) return;
@@ -546,14 +548,21 @@
     var turn = ++featureGateEpoch;
     rpc('helm_feature_my_switches_v1', {}, token).then(function (rows) {
       if (turn !== featureGateEpoch) return;
-      if (!Array.isArray(rows)) { featureGateRows = null; applyFeatureGate(); return; }
-      var m = {};
-      rows.forEach(function (r) { if (r && typeof r.feature_id === 'string') m[r.feature_id] = r.enabled === true; });
+      if (!Array.isArray(rows)) { featureGateRows = null; strictFeatureToken = null; strictFeatureNames = {}; applyFeatureGate(); notifyStrictFeatures(); return; }
+      var m = {}, names = {};
+      rows.forEach(function (r) { if (r && typeof r.feature_id === 'string') { m[r.feature_id] = r.enabled === true; if (typeof r.label === 'string') names[r.feature_id] = r.label; } });
       featureGateRows = m;
+      strictFeatureToken = !mode && token && token === lastToken ? token : null;
+      strictFeatureNames = strictFeatureToken ? names : {};
       applyFeatureGate();
-    }).catch(function () { if (turn === featureGateEpoch) { featureGateRows = null; applyFeatureGate(); } });
+      notifyStrictFeatures();
+    }).catch(function () { if (turn === featureGateEpoch) { featureGateRows = null; strictFeatureToken = null; strictFeatureNames = {}; applyFeatureGate(); notifyStrictFeatures(); } });
   }
   window.__helmAccessIsAdmin = function () { return !!isAdmin; };
+  // Opt-in features require an explicit positive row from this authenticated session.
+  window.__helmExplicitFeatureOn = function (f) { return !!(!mode && strictFeatureToken && strictFeatureToken === lastToken && featureGateRows && featureGateRows[f] === true); };
+  window.__helmExplicitFeatureLabel = function (f) { return window.__helmExplicitFeatureOn(f) ? (strictFeatureNames[f] || null) : null; };
+  window.addEventListener('helm-feature-switch-changed', function () { if (!mode && lastToken) refreshFeatureGate(lastToken); });
   window.__helmMyFeatureEnabled = function (f) {
     if (featureGateRows) return Promise.resolve(featureGateRows[f] !== false);
     if (!lastToken) return Promise.resolve(null);
@@ -820,8 +829,13 @@
   window.fetch = async function (input, init) {
     var u = reqUrl(input);
     if (isSb(u)) {
-      var b = bearer(init); if (b) lastToken = b;
-      if (u.indexOf('/auth/v1/logout') !== -1) { isAdmin = false; featureGateRows = null; featureGateEpoch++; closeWin(); mwClose(); ensureEntry(); applyFeatureGate(); }
+      var b = bearer(init);
+      if (b && b !== lastToken) {
+        var previousStrict = strictFeatureToken;
+        lastToken = b; strictFeatureToken = null; strictFeatureNames = {}; notifyStrictFeatures();
+        if (previousStrict && !mode && u.indexOf('/auth/v1/logout') === -1) refreshFeatureGate(b);
+      }
+      if (u.indexOf('/auth/v1/logout') !== -1) { isAdmin = false; featureGateRows = null; strictFeatureToken = null; strictFeatureNames = {}; featureGateEpoch++; notifyStrictFeatures(); closeWin(); if (typeof mwClose === 'function') mwClose(); ensureEntry(); applyFeatureGate(); }
       if (u.indexOf('/rest/v1/rpc/helm_provision_personal_workspace_v1') !== -1 && !mode) {
         var tok = b || lastToken;
         if (tok) {
