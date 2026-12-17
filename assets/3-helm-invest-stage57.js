@@ -346,13 +346,13 @@
   }
   function tcRow(x){
     var label = 'TQ-' + (x.number == null ? '?' : x.number) + ' · ' + (x.title || '(無標題)');
-    var kind = displayKind(x.amount_kind);
-    var closed = kind === '應收' && Number(x.amount) > 0 && tcRemaining(x) <= 0;
+    var kind = x.amount_kind;
+    var closed = displayKind(kind) === '應收' && Number(x.amount) > 0 && tcRemaining(x) <= 0;
     var sub = [tcStatusLabel(x.status), x.project_title || ''].filter(Boolean).join(' · ');
     var amtCell = x.amount == null
       ? '<td style="padding:12px 10px 12px 6px;text-align:right;color:var(--text-tertiary,#747477);font-size:14px;">—</td>'
       : '<td class="tc-num" style="padding:12px 10px 12px 6px;text-align:right;font-size:14px;color:' + (closed ? 'var(--text-tertiary,#747477)' : 'var(--text-primary,#1b1b1b)') + ';">' + esc(fmt(x.amount)) + '</td>';
-    var kindCell = closed
+    var kindCell = closed && kind !== '代墊'
       ? '<td style="padding:12px 6px;white-space:nowrap;"><span class="tc-badge tc-badge-done">已收' + (tcRecvDate(x) ? ' ' + esc(tcRecvDate(x)) : '') + '</span></td>'
       : '<td style="padding:12px 6px;white-space:nowrap;color:var(--text-primary,#1b1b1b);font-size:13px;">' + esc(kind || '—') + '</td>';
     return '<tr data-id="' + esc(x.id) + '" style="border-top:1px solid rgba(24,224,255,.08);">' +
