@@ -587,22 +587,29 @@
       '#helm-directory{display:none;}' +
       'html.helm-directory-open #helm-directory{display:block;}' +
       '#helm-directory .dir-msg{color:var(--text-secondary,#5d5d5f);min-height:20px;margin:8px 0;}' +
-      '#helm-directory .dir-search{text-align:center;margin:16px 0 20px;}' +
-      '#helm-directory .dir-search input{width:80%;max-width:520px;min-height:44px;padding:10px 16px;font-size:16px;border:1px solid var(--border,#e1e1e1);border-radius:12px;background:var(--surface-muted,#f3f3f4);color:inherit;}' +
+      '#helm-directory .dir-msg:empty{display:none;}' +
+      '#helm-directory .dir-toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px 16px;flex-wrap:wrap;margin:12px 0 14px;}' +
+      '#helm-directory .dir-search{flex:1 1 260px;min-width:0;max-width:560px;}' +
+      '#helm-directory .dir-search input{box-sizing:border-box;width:100%;min-height:44px;padding:8px 14px;font-size:16px;border:1px solid var(--border,#e1e1e1);border-radius:12px;background:var(--surface-muted,#f3f3f4);color:inherit;}' +
+      '#helm-directory .dir-footer{display:flex;justify-content:flex-end;margin-top:12px;}' +
+      '@media (max-width:680px), (hover:none) and (pointer:coarse) and (max-width:950px){#helm-directory .dir-footer{display:none;}}' +
+      '#helm-directory .dir-meta{display:flex;flex-direction:column;align-items:center;gap:3px;}' +
+      '#helm-directory .dir-date.dir-note{margin:0;font-size:12px;line-height:1.25;white-space:nowrap;font-variant-numeric:tabular-nums;}' +
       '#helm-directory .dir-table{width:100%;border-collapse:separate;border-spacing:0;background:var(--surface,#fff);border:1px solid var(--border,#e1e1e1);border-radius:14px;overflow:hidden;}' +
       '#helm-directory .dir-table th{background:var(--surface-muted,#f3f3f4);color:var(--text-primary,#1b1b1b);font-weight:600;padding:12px 14px;text-align:left;border-bottom:1px solid var(--border,#e1e1e1);}' +
       '#helm-directory .dir-table td{padding:12px 14px;text-align:left;border-bottom:1px solid var(--border,#e1e1e1);}' +
       '#helm-directory .dir-table tr:last-child td{border-bottom:none;}' +
       '#helm-directory .dir-table tr:nth-child(even) td{background:var(--surface-muted,#f3f3f4);}' +
       '#helm-directory .dir-list{display:none;list-style:none;padding:0;margin:0;}' +
-      '#helm-directory .dir-import button{font:inherit;min-height:44px;padding:8px 12px;border:1px solid var(--border,#d2d2d7);border-radius:10px;background:var(--surface-muted,#f5f5f7);color:var(--text-primary,#1d1d1f);}' +
+      '#helm-directory .dir-import{position:relative;flex:none;}' +
+      '#helm-directory .dir-import button{display:grid;place-items:center;width:44px;height:44px;padding:0;border:1px solid var(--border,#d2d2d7);border-radius:10px;background:var(--surface-muted,#f5f5f7);color:var(--text-primary,#1d1d1f);touch-action:manipulation;}' +
+      '#helm-directory .dir-import button:focus-visible{outline:2px solid currentColor;outline-offset:2px;}' +
       '@media (max-width:680px){' +
       '#helm-directory{overflow:auto;min-width:0;background:var(--bg,#f5f5f7);}' +
       '#helm-directory .hw-page{box-sizing:border-box;width:100%;min-width:0;padding:16px 16px max(24px,env(safe-area-inset-bottom));}' +
       '#helm-directory .hw-heading h1{font-size:1.75rem;line-height:1.2;margin:0;}' +
-      '#helm-directory .dir-msg:empty{display:none;}' +
-      '#helm-directory .dir-search{margin:16px 0;}' +
-      '#helm-directory .dir-search input{box-sizing:border-box;width:100%;max-width:none;}' +
+      '#helm-directory .dir-toolbar{gap:8px;margin:12px 0 12px;}' +
+      '#helm-directory .dir-search{flex-basis:100%;max-width:none;}' +
       '#helm-directory .dir-table{display:none;}' +
       '#helm-directory .dir-list{display:grid;gap:12px;}' +
       '#helm-directory .dir-person{box-sizing:border-box;min-width:0;padding:14px 16px;border:1px solid var(--border,#e1e1e1);border-radius:16px;background:var(--surface,#fff);color:var(--text-primary,#1d1d1f);}' +
@@ -764,19 +771,25 @@
     if (isAdmin) {
       var fi = el('input', { type: 'file', accept: '.xlsx,.xls,.csv', style: 'display:none;' });
       fi.addEventListener('change', function () { if (fi.files && fi.files[0]) dirImport(fi.files[0]); });
-      importRow = el('div', { class: 'dir-import', style: 'margin:4px 0 12px;display:flex;align-items:center;gap:12px;flex-wrap:wrap;' }, [
-        el('button', { type: 'button', style: 'min-height:44px;padding:6px 12px;', text: '匯入 xls 更新名錄', onclick: function () { fi.click(); } }), fi
-      ]);
+      var importLabel = '匯入 xls 更新名錄';
+      var iconNS = 'http://www.w3.org/2000/svg';
+      var icon = document.createElementNS(iconNS, 'svg');
+      Object.entries({'viewBox':'0 0 24 24',width:'21',height:'21','aria-hidden':'true',fill:'none',stroke:'currentColor','stroke-width':'1.75','stroke-linecap':'round','stroke-linejoin':'round'}).forEach(function (entry) { icon.setAttribute(entry[0], entry[1]); });
+      var arcs = document.createElementNS(iconNS, 'path');
+      arcs.setAttribute('d', 'M20.2 10a8.3 8.3 0 0 0-14-4.1L3 9m0-5v5h5m-4.2 5a8.3 8.3 0 0 0 14 4.1L21 15m0 5v-5h-5');
+      icon.appendChild(arcs);
+      var importButton = el('button', { type: 'button', 'aria-label': importLabel, onclick: function () { fi.click(); } }, [icon]);
+      importRow = el('div', { class: 'dir-import' }, [importButton, fi]);
     }
     renderRows('');
+    var dateNote = dirState.sourceDate ? el('time', { class: 'dir-note dir-date', 'aria-label': '資料更新日期：' + dirState.sourceDate, text: dirState.sourceDate }) : null;
     var main = el('main', { class: 'hw-page' }, [
       el('header', { class: 'hw-heading' }, [el('div', {}, [el('h1', { text: '同舟名錄' })])]),
-      el('div', { class: 'dir-search' }, [searchInput]),
+      el('div', { class: 'dir-toolbar' }, [el('div', { class: 'dir-search' }, [searchInput])]),
       msg
     ]);
-    if (importRow) main.appendChild(importRow);
-    if (dirState.sourceDate) main.appendChild(el('p', { class: 'dir-note', style: 'margin:0 0 12px;', text: '資料更新日期：' + dirState.sourceDate }));
     main.appendChild(table); main.appendChild(cards);
+    if (dateNote || importRow) main.appendChild(el('footer', { class: 'dir-footer' }, [el('div', { class: 'dir-meta' }, [importRow, dateNote])]));
     dirRoot.appendChild(main);
   }
   function dirOpen() {
