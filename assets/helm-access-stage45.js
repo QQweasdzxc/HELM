@@ -806,21 +806,19 @@
       '#helm-directory .dir-heading h1{font-size:clamp(20px,6.5vw,28px);line-height:1.2;}' +
       '#helm-directory .dir-search input{padding-inline:8px;}' +
       '#helm-directory .dir-table{display:none;}' +
-      '#helm-directory .dir-list{display:grid;gap:12px;}' +
-      '#helm-directory .dir-person{box-sizing:border-box;min-width:0;padding:14px 16px;border:1px solid var(--border,#e1e1e1);border-radius:16px;background:var(--surface,#fff);color:var(--text-primary,#1d1d1f);}' +
-      '#helm-directory .dir-name-row{display:flex;align-items:baseline;justify-content:space-between;gap:8px;min-width:0;}' +
-      '#helm-directory .dir-name-left{display:flex;align-items:baseline;gap:6px;min-width:0;}' +
-      '#helm-directory .dir-person h2{min-width:0;flex:none;max-width:100%;margin:0;font-size:1.25rem;line-height:1.25;font-weight:700;overflow-wrap:anywhere;}' +
-      '#helm-directory .dir-person .dir-en{flex:0 1 auto;max-width:40%;min-width:0;margin:0;font-size:.875rem;line-height:1.35;font-weight:400;text-align:right;color:var(--text-secondary,#555);overflow-wrap:anywhere;}' +
-      '#helm-directory .dir-person .dir-title{min-width:0;margin:0;color:var(--text-secondary,#555);font-size:.8125rem;line-height:1.4;font-weight:400;overflow-wrap:anywhere;}' +
-      '#helm-directory .dir-contacts{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;margin:8px 0 0;border-top:1px solid var(--border,#e1e1e1);}' +
-      '#helm-directory .dir-contact{display:flex;align-items:center;gap:5px;min-width:0;min-height:44px;}' +
-      '#helm-directory .dir-contact--extension{grid-column:1;}' +
-      '#helm-directory .dir-contact--mobile{grid-column:2;justify-content:flex-end;}' +
-      '#helm-directory .dir-contact dt{font-size:.8125rem;white-space:nowrap;color:var(--text-secondary,#555);}' +
-      '#helm-directory .dir-contact dd{margin:0;font-variant-numeric:tabular-nums;font-size:.875rem;overflow-wrap:anywhere;}' +
-      '#helm-directory .dir-contact a{display:inline-flex;align-items:center;min-height:44px;padding-inline:4px;color:var(--accent-hover,var(--accent,#0057c7));text-decoration:underline;text-underline-offset:.17em;white-space:nowrap;}' +
-      '#helm-directory .dir-contact a:focus-visible{outline:2px solid currentColor;outline-offset:2px;border-radius:4px;}' +
+      '#helm-directory .dir-list{display:grid;gap:10px;}' +
+      '#helm-directory .dir-person{box-sizing:border-box;display:flex;align-items:center;gap:12px;min-width:0;padding:12px 14px;border:1px solid var(--border,#e1e1e1);border-radius:16px;background:var(--surface,#fff);color:var(--text-primary,#1d1d1f);}' +
+      '#helm-directory .dir-avatar{flex:0 0 44px;width:44px;height:44px;border-radius:50%;display:grid;place-items:center;color:#fff;font-size:18px;font-weight:700;line-height:1;}' +
+      '#helm-directory .dir-main{flex:1 1 auto;min-width:0;}' +
+      '#helm-directory .dir-name-row{display:flex;align-items:baseline;gap:8px;min-width:0;}' +
+      '#helm-directory .dir-person h2{flex:0 1 auto;min-width:0;margin:0;font-size:1.0625rem;line-height:1.3;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}' +
+      '#helm-directory .dir-person .dir-title{flex:1 1 auto;min-width:0;margin:0;color:var(--text-secondary,#555);font-size:.8125rem;line-height:1.35;font-weight:400;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}' +
+      '#helm-directory .dir-sub{display:flex;align-items:center;gap:8px;min-width:0;margin-top:2px;color:var(--text-secondary,#555);font-size:.8125rem;line-height:1.35;}' +
+      '#helm-directory .dir-ext{flex:none;white-space:nowrap;font-variant-numeric:tabular-nums;}' +
+      '#helm-directory .dir-en{flex:1 1 auto;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}' +
+      '#helm-directory .dir-call{flex:0 0 44px;width:44px;height:44px;margin-left:auto;display:grid;place-items:center;border-radius:50%;background:rgba(48,209,88,.16);color:#30d158;text-decoration:none;touch-action:manipulation;}' +
+      '#helm-directory .dir-call:focus-visible{outline:2px solid currentColor;outline-offset:2px;}' +
+      '#helm-directory .dir-call svg{display:block;}' +
       '}' +
       '#helm-directory .dir-note{color:var(--text-secondary,#5d5d5f);font-size:13px;}';
     (document.head || document.documentElement).appendChild(dirStyleEl);
@@ -955,23 +953,40 @@
       if (!mobile && /^09[0-9]{8}$/.test(ext.replace(/[()\s-]/g, ''))) { mobile = ext; ext = ''; }
       return [ext, mobile];
     }
-    function contact(label, value, kind) {
-      var dial = value.replace(/[()\s.-]/g, '');
-      var node = /^\+?[0-9]{7,15}$/.test(dial) ? el('a', { href: 'tel:' + dial, text: value, 'aria-label': '撥打' + label + ' ' + value }) : value;
-      return el('div', { class: 'dir-contact dir-contact--' + kind }, [el('dt', { text: label }), el('dd', {}, [node])]);
-    }
     function rowCells(x, parts) {
       var tr = el('tr', {}, [x.title, x.name, x.note, parts[0], parts[1]].map(function (v) { return el('td', { text: v || '' }); }));
       return tr;
     }
+    var dirAvatarGradients = [
+      'linear-gradient(135deg,#0a84ff,#5e5ce6)',
+      'linear-gradient(135deg,#30d158,#0a84ff)',
+      'linear-gradient(135deg,#ff9f0a,#ff375f)',
+      'linear-gradient(135deg,#bf5af2,#ff375f)',
+      'linear-gradient(135deg,#64d2ff,#30d158)',
+      'linear-gradient(135deg,#ffd60a,#ff9f0a)'
+    ];
     function personCard(x, parts) {
-      var identity = el('div', { class: 'dir-name-left' }, [el('h2', { text: x.name || '未命名' })]);
-      if (x.title) identity.appendChild(el('p', { class: 'dir-title', text: x.title }));
-      var nameRow = el('div', { class: 'dir-name-row' }, [identity]);
-      if (x.note) nameRow.appendChild(el('span', { class: 'dir-en', text: x.note }));
-      var card = el('li', { class: 'dir-person' }, [nameRow]);
-      var rows = [parts[0] ? contact('分機', parts[0], 'extension') : null, parts[1] ? contact('手機', parts[1], 'mobile') : null];
-      if (rows.some(Boolean)) card.appendChild(el('dl', { class: 'dir-contacts' }, rows));
+      var name = x.name || '未命名';
+      var hash = 0;
+      for (var ci = 0; ci < name.length; ci++) hash = (hash * 31 + name.charCodeAt(ci)) >>> 0;
+      var avatar = el('div', { class: 'dir-avatar', 'aria-hidden': 'true', style: 'background:' + dirAvatarGradients[hash % dirAvatarGradients.length] + ';', text: Array.from(name)[0] || '?' });
+      var nameRow = el('div', { class: 'dir-name-row' }, [el('h2', { text: name })]);
+      if (x.title) nameRow.appendChild(el('p', { class: 'dir-title', text: x.title }));
+      var main = el('div', { class: 'dir-main' }, [nameRow]);
+      var sub = el('div', { class: 'dir-sub' });
+      if (parts[0]) sub.appendChild(el('span', { class: 'dir-ext', text: '\u260e 分機 ' + parts[0] }));
+      if (x.note) sub.appendChild(el('span', { class: 'dir-en', text: x.note }));
+      if (sub.childNodes.length) main.appendChild(sub);
+      var card = el('li', { class: 'dir-person' }, [avatar, main]);
+      var dial = String(parts[1] || '').replace(/[()\s.-]/g, '');
+      if (/^\+?[0-9]{7,15}$/.test(dial)) {
+        var callIcon = document.createElementNS(iconNS, 'svg');
+        Object.entries({'viewBox':'0 0 24 24',width:'22',height:'22','aria-hidden':'true',fill:'currentColor'}).forEach(function (entry) { callIcon.setAttribute(entry[0], entry[1]); });
+        var callPath = document.createElementNS(iconNS, 'path');
+        callPath.setAttribute('d', 'M6.62 10.79a15.05 15.05 0 0 0 6.59 6.59l2.2-2.2a1 1 0 0 1 1.02-.24c1.12.37 2.33.57 3.57.57a1 1 0 0 1 1 1V20a1 1 0 0 1-1 1C10.4 21 3 13.6 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.57a1 1 0 0 1-.25 1.02l-2.2 2.2z');
+        callIcon.appendChild(callPath);
+        card.appendChild(el('a', { class: 'dir-call', href: 'tel:' + dial, 'aria-label': '撥打' + name + '的手機' }, [callIcon]));
+      }
       return card;
     }
     function renderRows(filter) {
