@@ -2,7 +2,7 @@
 // Run: npm i --no-save playwright-core@1.55.1 && CHROMIUM_PATH=/usr/bin/google-chrome node tests/smoke/helm-smoke.mjs
 import assert from 'node:assert/strict';
 import http from 'node:http';
-import { readFile } from 'node:fs/promises';
+import { mkdir, readFile } from 'node:fs/promises';
 import { resolve, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -5311,6 +5311,12 @@ await test('ERP/index.html 與主頁同步，僅 base、base-uri 與標題三處
 const deckFeatures = [
   ['board','任務看板','board'],['worklog','航行日誌','log'],['vendors','千帆名錄','vendors'],['investment','海門望潮','investment'],['skyeye','天眼鑑庫','skyeye'],['shortcuts','捷徑','shortcuts'],['projects','專案','projects'],['directory','同舟名錄','directory'],['finance','司庫總賬','finance'],
 ].map(([feature_id,label,icon])=>({feature_id,label,icon}));
+async function captainScreenshot(page, name) {
+  const output = process.env.HELM_CAPTAIN_SCREENSHOT_DIR;
+  if (!output) return;
+  await mkdir(output, { recursive: true });
+  await page.screenshot({ path: join(output, name) });
+}
 function captainDeckFixture() {
   const rows=['林映帆','沈晴嶼','羅予岸','周星航','許禾灣','楊澄舟','葉月汐','程遠潮','宋晨港','白聽風','黎青港'].map((display_name,i)=>({application_id:'a'+i,applicant_user_id:'u'+i,display_name,email:i===0?'capt@demo.test':i===1?'crew@demo.test':`crew-${i}@example.test`,reason:i===8?'範例申請原因':'',review_note:'',status:i===8?'PENDING':i===9?'REJECTED':'APPROVED',effective_allowed:i<8,is_creator:i===0,submitted_at:'2026-12-10T12:00:00Z'}));
   const values=[{user_id:'u1',feature_id:'vendors',enabled:false,revision:3},{user_id:'u2',feature_id:'finance',enabled:false,revision:4}];
@@ -5347,7 +5353,7 @@ await test('captain compact: horizontal catalog, account, roles and responsive t
         return {rows,width:card.clientWidth,overflow:sc.scrollWidth-sc.clientWidth,hMin:Math.min(...boxes.map(x=>x.height)),wMin:Math.min(...boxes.map(x=>x.width)),tile:[boxes[3].width,boxes[3].height],iconOnly,emailFits:email.scrollWidth===email.clientWidth,nameFits:name.scrollWidth===name.clientWidth};
       });
       console.log(w,theme,bounds);assert.deepEqual(bounds.rows,expected);assert.equal(bounds.overflow,0);assert.ok(bounds.hMin>=44&&bounds.wMin>=44&&bounds.iconOnly&&bounds.emailFits&&bounds.nameFits);
-      await page.screenshot({path:`/downloads/HELM-captain-horizontal-${png}.png`});assert.deepEqual(errors,[]);
+      await captainScreenshot(page, `HELM-captain-horizontal-${png}.png`);assert.deepEqual(errors,[]);
     }finally{await page.close();}
   }
 });
@@ -5383,13 +5389,13 @@ await test('captain compact: single tap and 10-second undo in both directions',a
       assert.deepEqual(writes()[0].body,{p_user_id:'u1',p_feature_id:'vendors',p_enabled:true,p_revision:3});assert.match(writes()[0].authorization,/^Bearer mock\./);
       assert.ok(deck.calls.slice(deck.calls.indexOf(writes()[0])+1).some(w=>w.name==='helm_feature_admin_read_v1'));
       assert.match(await panel.locator('.hcm-toast [role=status]').innerText(),/沈晴嶼的千帆名錄已開啟/);
-      if(img==='desktop')await page.screenshot({path:'/downloads/HELM-captain-horizontal-undo-desktop.png'});
+      if(img==='desktop')await captainScreenshot(page, 'HELM-captain-horizontal-undo-desktop.png');
       await undo.click();await panel.getByText('已復原沈晴嶼的千帆名錄。').waitFor();
       assert.deepEqual(writes()[1].body,{p_user_id:'u1',p_feature_id:'vendors',p_enabled:false,p_revision:4});assert.equal(await vendors.getAttribute('aria-checked'),'false');assert.equal(await card.locator('.hcm-state strong').innerText(),'8/9');
       assert.equal(await vendors.evaluate(e=>e===document.activeElement),true);assert.equal(await undo.isVisible(),false);
       await board.focus();await board.press('Space');await undo.waitFor();
       assert.equal(await board.getAttribute('aria-checked'),'false');assert.equal(await card.locator('.hcm-state strong').innerText(),'7/9');
-      if(img==='mobile')await page.screenshot({path:'/downloads/HELM-captain-horizontal-undo-mobile.png'});
+      if(img==='mobile')await captainScreenshot(page, 'HELM-captain-horizontal-undo-mobile.png');
       await undo.click();await panel.getByText('已復原沈晴嶼的任務看板。').waitFor();
       assert.deepEqual(writes().slice(2).map(w=>w.body),[{p_user_id:'u1',p_feature_id:'board',p_enabled:false,p_revision:0},{p_user_id:'u1',p_feature_id:'board',p_enabled:true,p_revision:1}]);
       assert.equal(await board.getAttribute('aria-checked'),'true');assert.equal(await card.locator('.hcm-state strong').innerText(),'8/9');assert.equal(await creator.locator('.hcm-state strong').innerText(),'9/9');
@@ -5423,7 +5429,7 @@ await test('captain compact: write and undo conflicts never overwrite another re
     await card.getByRole('button',{name:'儲存備註'}).click();await panel.getByText('備註已儲存。').waitFor();assert.equal(deck.rows[1].review_note,'未儲存草稿保留');
     await card.getByRole('button',{name:/登艦紀錄/}).click();await card.getByText(/送出申請/).waitFor();assert.equal(await card.getByRole('button',{name:'暫停登艦'}).count(),0);
     await pencil.click();await card.getByRole('button',{name:'暫停登艦'}).click();assert.equal(deck.calls.filter(e=>e.name==='set_app_access_user_enabled').length,0);
-    await card.getByRole('button',{name:'暫停登艦'}).scrollIntoViewIfNeeded();await page.screenshot({path:'/downloads/HELM-captain-horizontal-expanded.png'});
+    await card.getByRole('button',{name:'暫停登艦'}).scrollIntoViewIfNeeded();await captainScreenshot(page, 'HELM-captain-horizontal-expanded.png');
     page.once('dialog',d=>d.accept());await card.getByRole('button',{name:'暫停登艦'}).click();await card.getByText('未登艦／暫停',{exact:true}).waitFor();assert.equal(await card.getByRole('switch').count(),0);
     const suspend=deck.calls.find(e=>e.name==='set_app_access_user_enabled');assert.equal(suspend.body.p_applicant_user_id,'u1');assert.equal(suspend.body.p_enabled,false);
     await creator.getByRole('button',{name:/備註與登艦管理/}).click();assert.equal(await creator.getByRole('button',{name:/暫停登艦|恢復登艦/}).count(),0);
