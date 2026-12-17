@@ -3598,6 +3598,13 @@ await test('HIG 批次：看板卡片密度接近原生、字級與觸控目標�
       assert.equal(metrics.minHeight, '0px', `${width}px card min-height`);
       assert.equal(metrics.gap, '6px', `${width}px card gap`);
       assert.equal(metrics.listGap, '6px', `${width}px column gap`);
+      const row = await page.locator('.issue-list-row').first().evaluate((el) => getComputedStyle(el).minHeight).catch(() => null);
+      if (row !== null) assert.ok(parseFloat(row) <= 44, `${width}px list row density ${row}`);
+      const clearance = await page.evaluate(() => {
+        const main = document.querySelector('.tf-board > main') || document.querySelector('.app-shell .workspace');
+        return main ? parseFloat(getComputedStyle(main).paddingBottom) : 0;
+      });
+      assert.ok(clearance >= 80, `${width}px bottom clearance ${clearance}`);
       assert.ok(parseFloat(metrics.fontSize) >= 13, `${width}px title font kept: ${metrics.fontSize}`);
     } finally { await page.close(); }
   }
