@@ -683,6 +683,8 @@
       + '#helm-invest-overlay .hi-block small{display:block;font-size:12px;opacity:.8;margin-bottom:6px;letter-spacing:.08em}'
       + '#helm-invest-overlay .hi-block b{display:block;font-size:20px;margin-bottom:4px}'
       + '#helm-invest-overlay .hi-block span{display:block;font-size:13px;opacity:.85;line-height:1.6}'
+      + '#helm-invest-overlay .hi-block :is(small,b,span){-webkit-user-select:text;user-select:text;cursor:text}'
+      + '#helm-invest-overlay button.hi-block-action{display:block;text-align:left;background:none;border:0;padding:0;color:inherit;font:inherit;min-height:inherit;cursor:pointer}'
       + '#helm-invest-overlay .hi-block em{display:block;font-style:normal;font-size:12px;margin-top:10px;opacity:.9}'
       + '#helm-invest-overlay .hi-b-invest{background:rgba(139,92,246,.14);border-color:#8b5cf6;color:#4c348f}'
       + '#helm-invest-overlay .hi-b-invest b{color:#6d28d9}'
@@ -894,14 +896,21 @@
     main.innerHTML =
       '<div class="hi-note">海門望潮總覽 · 點色塊進入對應區塊</div>' +
       '<div class="hi-dash">' +
-        '<button type="button" class="hi-block hi-b-invest" data-hi-go="invest"><small>投資</small><b>' + cur.length + ' 檔在手</b><span>投入成本 ' + esc(moneyByCurrency(sum)) + '<br>已實現損益 ' + esc(moneyByCurrency(realized)) + '</span><em>查看持股 ›</em></button>' +
-        '<button type="button" class="hi-block hi-b-recv" data-hi-go="recv"><small>應收款</small><b>' + (tcError ? '暫時無法取得' : tcRecvCount + ' 筆待收') + '</b><span>應收合計 ' + (tcError ? '暫時無法取得' : esc(fmt(tcRecv,0))) + '</span><em>查看待收 ›</em></button>' +
-        '<button type="button" class="hi-block hi-b-subs" data-hi-go="subs"><small>訂閱服務</small>' + subsSummary + '<em>查看訂閱 ›</em></button>' +
+        '<div class="hi-block hi-b-invest" data-hi-go="invest"><small>投資</small><b>' + cur.length + ' 檔在手</b><span>投入成本 ' + esc(moneyByCurrency(sum)) + '<br>已實現損益 ' + esc(moneyByCurrency(realized)) + '</span><em><button class="hi-block-action" type="button">查看持股 ›</button></em></div>' +
+        '<div class="hi-block hi-b-recv" data-hi-go="recv"><small>應收款</small><b>' + (tcError ? '暫時無法取得' : tcRecvCount + ' 筆待收') + '</b><span>應收合計 ' + (tcError ? '暫時無法取得' : esc(fmt(tcRecv,0))) + '</span><em><button class="hi-block-action" type="button">查看待收 ›</button></em></div>' +
+        '<div class="hi-block hi-b-subs" data-hi-go="subs"><small>訂閱服務</small>' + subsSummary + '<em><button class="hi-block-action" type="button">查看訂閱 ›</button></em></div>' +
       '</div>';
     status.textContent = [err, subsError, tcError].filter(Boolean).join(' · ') || ('已更新 · ' + new Date().toLocaleTimeString('zh-TW', {hour:'2-digit', minute:'2-digit'}));
-    main.querySelector('[data-hi-go=invest]').addEventListener('click', function(){ activate(root, 'overview'); });
-    main.querySelector('[data-hi-go=recv]').addEventListener('click', function(){ activate(root, 'recv'); });
-    main.querySelector('[data-hi-go=subs]').addEventListener('click', function(){ activate(root, 'subs'); });
+    [['invest','overview'], ['recv','recv'], ['subs','subs']].forEach(function(pair){
+      var tile = main.querySelector('[data-hi-go=' + pair[0] + ']');
+      tile.addEventListener('click', function(event){
+        // Dragging across summary text can dispatch a click on the tile.
+        var selection = document.getSelection();
+        if (event.detail && !event.target.closest('.hi-block-action') && selection && !selection.isCollapsed && selection.rangeCount &&
+            selection.getRangeAt(0).intersectsNode(tile)) return;
+        activate(root, pair[1]);
+      });
+    });
   }
 
   function closeDrawer(){
