@@ -328,11 +328,13 @@ async function open(width, opts = {}) {
       }
       return route.fulfill({ json: {}, headers: cors });
     }
-    if (p.includes('gas-vendor-bridge')) {
+    if (p.endsWith('/functions/v1/helm-vendor-bridge') || p.endsWith('/rpc/helm_member_vendor_v1')) {
       const body = route.request().postDataJSON();
-      opts.log?.push({ kind: 'vendor', auth: route.request().headers().authorization, body });
-      const json = body.action === 'read'
-        ? { rows: opts.vendorRows ?? [{ rowNumber: 2, company: '測試公司', businessCategory: '測試分類' }] }
+      const member = p.endsWith('/rpc/helm_member_vendor_v1');
+      const action = member ? body.p_action : body.action;
+      opts.log?.push({ kind: 'vendor', auth: route.request().headers().authorization, body, member });
+      const json = action === 'read'
+        ? { rows: opts.vendorRows ?? [{ rowNumber: 2, vendorId: 'V-2', vendorName: '測試廠商', company: '測試公司', businessCategory: '採購' }] }
         : { ok: true, vendorId: 'V-2' };
       return route.fulfill({ json, headers: cors });
     }
@@ -2762,7 +2764,7 @@ await test('stage120 手機廠商清單標題與卡片（390px）', async () => 
   const { page } = await open(390);
   try {
     const header = '#helm-vendor-overlay .hv-head';
-    await openNav(page, /廠商清單/);
+    await openNav(page, /千帆名錄/);
     const title = page.locator(header + ' h2');
     await title.waitFor();
     const layout = await title.evaluate((el) => {
@@ -3718,24 +3720,28 @@ await test('stage103 手機看板分頁與專案選單觸控區', async () => {
   }
 });
 
-await test('廠商清單用主登入刷新，不用舊 session', async () => {
-  const log = [];
-  const { page } = await open(1440, { expiredMainWithLegacy: true, log });
-  try {
-    await openNav(page, /廠商清單/);
-    await page.waitForTimeout(1500);
-    const vendor = log.find((x) => x.kind === 'vendor');
-    assert.ok(vendor, 'vendor request made');
-    assert.match(vendor.auth, /\.fresh$/);
-    assert.equal(log.filter((x) => x.kind === 'refresh' && x.token === 'LEGACY').length, 0);
-    assert.doesNotMatch(await page.locator('body').innerText(), /登入授權已過期/);
-  } finally { await page.close(); }
+await test('千帆名錄：艦長與成員都用主登入刷新，成員只走個人名錄 RPC', async () => {
+  for (const captain of [true, false]) {
+    const log = [];
+    const { page } = await open(1440, { expiredMainWithLegacy: true, log, captain });
+    try {
+      await openNav(page, /千帆名錄/);
+      await page.locator('tbody tr').filter({ hasText: '測試廠商' }).first().waitFor();
+      const vendor = log.find((entry) => entry.kind === 'vendor');
+      assert.ok(vendor, 'vendor request made');
+      assert.match(vendor.auth, /\.fresh$/);
+      assert.equal(vendor.member, !captain);
+      assert.deepEqual(vendor.body, captain ? { action: 'read' } : { p_action: 'read' });
+      assert.equal(log.filter((entry) => entry.kind === 'refresh' && entry.token === 'LEGACY').length, 0);
+      assert.doesNotMatch(await page.locator('#helm-vendor-overlay').innerText(), /登入授權已過期/);
+    } finally { await page.close(); }
+  }
 });
 await test('廠商清單 Apple HIG：說明文字 ≥12px、手機版點擊區 ≥44px', async () => {
  {
    const { page, errors } = await open(1440);
    try {
-     await openNav(page, /廠商清單/);
+     await openNav(page, /千帆名錄/);
      const note = page.locator('#helm-vendor-overlay .hv-note');
      await note.waitFor();
      const fs = await note.evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
@@ -3746,7 +3752,7 @@ await test('廠商清單 Apple HIG：說明文字 ≥12px、手機版點擊區 �
  {
    const { page, errors } = await open(390);
    try {
-     await openNav(page, /廠商清單/);
+     await openNav(page, /千帆名錄/);
      await page.locator('#helm-vendor-overlay .hv-note').waitFor();
      await page.locator('#helm-vendor-overlay .hv-edit').first().waitFor();
      const targets = [
@@ -3784,7 +3790,7 @@ await test('啟用中的補丁不含舊 session 與私自刷新', async () => {
 await test('執行時不讀寫舊 session 鍵（首頁、廠商清單、捷徑）', async () => {
   const { page } = await open(1440, { spyLegacy: true });
   try {
-    await openNav(page, /廠商清單/);
+    await openNav(page, /千帆名錄/);
     await page.waitForTimeout(1200);
     await page.goto(origin);
     await page.getByText('測試任務').first().waitFor();
@@ -4066,6 +4072,28 @@ for (const [scenario, options] of [
     } finally { await page.close(); }
   });
 }
+await test('應收唯讀表：重新整理後同步數字並保留查詢', async () => {
+  const taskAmounts=[{id:'i1',number:1,title:'測試任務',amount:5000,amount_kind:'應收',received_amount:0}];
+  const {page,errors}=await open(1440,{taskAmounts,tourDone:true});
+  try {
+    await openNav(page,/海門望潮/);
+    const panel=page.locator('#helm-invest-overlay');
+    await panel.locator('[data-hi-tab="recv"]').click();
+    const table=panel.locator('[data-hi-tcamt]');
+    const row=table.locator('tr[data-id="i1"]');
+    await row.getByText('5,000',{exact:true}).waitFor();
+    await table.locator('[data-f=filter]').fill('測試任務');
+    assert.equal(await row.locator('input,select,button').count(),0);
+    taskAmounts[0].amount=6100;
+    await page.evaluate(()=>window.__helmBoardAmounts.refresh());
+    await row.getByText('6,100',{exact:true}).waitFor();
+    assert.equal(await table.locator('[data-f=filter]').inputValue(),'測試任務');
+    Object.assign(taskAmounts[0],{received_amount:6100,received_at:'2026-12-17'});
+    await page.evaluate(()=>window.__helmBoardAmounts.refresh());
+    await row.locator('.tc-badge-done').first().waitFor();
+    assert.deepEqual(errors,[]);
+  } finally {await page.close();}
+});
 await test('看板金額標章：應收分頁讀取後同步金額', async () => {
   const taskAmounts = [{ id: 'i1', number: 1, title: '測試任務', amount: 5000, amount_kind: '代墊' }];
   const { page, errors } = await open(1440, { taskAmounts });
@@ -4233,7 +4261,7 @@ await test('stage120 廠商清單桌面與手機導航、切換及 Esc', async (
       const main = page.locator('main.workspace');
       const nav = page.locator('aside.tf-nav');
       const toggle = page.locator('.helm-topbar .tf-nav-toggle');
-      const vendorButton = nav.getByRole('button', { name: /廠商清單/ });
+      const vendorButton = nav.getByRole('button', { name: /千帆名錄/ });
       const tasks = nav.getByRole('button', { name: /全部任務/ });
       const navStyle = (button) => button.evaluate((el) => {
         const style = getComputedStyle(el);
@@ -4291,15 +4319,15 @@ await test('stage120 廠商清單桌面與手機導航、切換及 Esc', async (
       await root.waitFor({ state: 'detached' });
       await main.locator('.board .task-card').first().waitFor();
       assert.equal(await nav.locator('[data-helm-vendor-current]').count(), 0);
-      await openNav(page, /廠商清單/);
+      await openNav(page, /千帆名錄/);
       await goVoyage(page);
       await root.waitFor({ state: 'detached' });
 
-      await openNav(page, /廠商清單/);
-      await openNav(page, /金銀島/);
+      await openNav(page, /千帆名錄/);
+      await openNav(page, /海門望潮/);
       await invest.waitFor();
       assert.equal(await root.count(), 0);
-      await openNav(page, /廠商清單/);
+      await openNav(page, /千帆名錄/);
       await root.waitFor();
       assert.equal(await invest.count(), 0);
       await page.evaluate(() => window.__helmInvestOpen('recv'));
@@ -4323,7 +4351,7 @@ await test('stage120 廠商清單重掛保留搜尋、捲動與同一頁面', as
   const { page, errors } = await open(1375, { height: 550, vendorRows, tourDone: true });
   try {
     const root = page.locator('#helm-vendor-overlay');
-    await openNav(page, /廠商清單/);
+    await openNav(page, /千帆名錄/);
     const search = root.locator('[data-hv-q]');
     await search.fill('測試廠商');
     const original = await root.elementHandle();
@@ -4346,7 +4374,7 @@ await test('stage120 廠商清單重掛保留搜尋、捲動與同一頁面', as
     assert.equal(await table.evaluate((el) => el.scrollTop), scrollTop);
     await openNav(page, /全部任務/);
     await root.waitFor({ state: 'detached' });
-    await openNav(page, /廠商清單/);
+    await openNav(page, /千帆名錄/);
     await root.locator('.hv-note').waitFor();
     assert.equal(await root.count(), 1);
     assert.deepEqual(errors, []);
@@ -4359,9 +4387,9 @@ await test('stage120 廠商清單搜尋、篩選、欄位與新增編輯寫回',
     { rowNumber: 2, vendorId: 'V-2', vendorName: '電腦行', company: '甲公司', businessCategory: '採購', products: '筆電' },
     { rowNumber: 3, vendorId: 'V-3', vendorName: '清潔行', company: '乙公司', businessCategory: '總務', products: '清潔' },
   ];
-  const { page, errors } = await open(1375, { vendorRows, log, tourDone: true });
+  const { page, errors } = await open(1375, { vendorRows, log, tourDone: true, captain: true });
   try {
-    await openNav(page, /廠商清單/);
+    await openNav(page, /千帆名錄/);
     const root = page.locator('#helm-vendor-overlay');
     const rows = root.locator('tbody tr');
     const search = root.locator('[data-hv-q]');
@@ -4393,7 +4421,7 @@ await test('stage120 廠商清單搜尋、篩選、欄位與新增編輯寫回',
     await form.locator('[data-hvf="vendorName"]').fill('新廠商');
     await form.locator('[data-hvf="businessCategory"]').selectOption('採購');
     await Promise.all([
-      page.waitForResponse((response) => response.url().includes('gas-vendor-bridge')
+      page.waitForResponse((response) => response.url().endsWith('/functions/v1/helm-vendor-bridge')
         && response.request().postDataJSON().action === 'read'),
       form.locator('[data-hvf-save]').click(),
     ]);
@@ -4403,7 +4431,7 @@ await test('stage120 廠商清單搜尋、篩選、欄位與新增編輯寫回',
     assert.equal(await name.inputValue(), '電腦行');
     await name.fill('電腦商');
     await Promise.all([
-      page.waitForResponse((response) => response.url().includes('gas-vendor-bridge')
+      page.waitForResponse((response) => response.url().endsWith('/functions/v1/helm-vendor-bridge')
         && response.request().postDataJSON().action === 'read'),
       form.locator('[data-hvf-save]').click(),
     ]);
@@ -4414,7 +4442,7 @@ await test('stage120 廠商清單搜尋、篩選、欄位與新增編輯寫回',
       { action: 'update', vendorId: 'V-2', patch: { vendorName: '電腦商' } },
     ]);
     assert.deepEqual(requests.map(({ body }) => body.action), ['read', 'create', 'read', 'update', 'read']);
-    assert.ok(requests.every(({ auth }) => auth.startsWith('Bearer ')));
+    assert.ok(requests.every(({ auth, member }) => auth.startsWith('Bearer ') && !member));
     assert.deepEqual(errors, []);
   } finally { await page.close(); }
 });
