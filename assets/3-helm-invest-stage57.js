@@ -314,33 +314,25 @@
     var root = investRoot;
     var box = root?.querySelector('[data-hi-tcamt]');
     if (!box || !Array.isArray(rows) || !box.querySelector('table')) return;
-    var previous = new Map(TC.tasks.map(function(row){ return [String(row.id), row]; }));
-    if (rows.length === previous.size && rows.every(function(row){
-      var old = previous.get(String(row.id));
-      return old && old.amount === row.amount && old.amount_kind === row.amount_kind;
+    var keys = ['id', 'number', 'title', 'status', 'project_title', 'amount', 'amount_kind', 'received_amount', 'received_at'];
+    if (rows.length === TC.tasks.length && rows.every(function(row, index){
+      var old = TC.tasks[index];
+      return keys.every(function(key){ return old[key] === row[key]; });
     })) return;
 
-    // Carry over edits in other rows while painting the updated saved values and totals.
-    var drafts = new Map();
-    box.querySelectorAll('tr[data-id]').forEach(function(tr){
-      var id = tr.dataset.id;
-      var old = previous.get(id);
-      var amount = tr.querySelector('[data-f=amount]').value;
-      var kind = tr.querySelector('[data-f=kind]').value;
-      if (old && (amount !== String(old.amount ?? '') || kind !== (displayKind(old.amount_kind) ?? ''))) {
-        drafts.set(id, {amount: amount, kind: kind});
-      }
-    });
+    // The table is read-only. The search and filters already live in TC.
     var scroll = box.querySelector('table').parentElement.scrollTop;
+    var filter = box.querySelector('[data-f=filter]');
+    var caret = document.activeElement === filter && filter
+      ? [filter.selectionStart, filter.selectionEnd] : null;
     TC.tasks = rows;
     tcPaint(root);
     box.querySelector('table').parentElement.scrollTop = scroll;
-    box.querySelectorAll('tr[data-id]').forEach(function(tr){
-      var draft = drafts.get(tr.dataset.id);
-      if (!draft) return;
-      tr.querySelector('[data-f=amount]').value = draft.amount;
-      tr.querySelector('[data-f=kind]').value = draft.kind;
-    });
+    if (caret) {
+      var nextFilter = box.querySelector('[data-f=filter]');
+      nextFilter.focus({preventScroll:true});
+      nextFilter.setSelectionRange(caret[0], caret[1]);
+    }
   }
   function tcStatusBadge(x){
     if (displayKind(x.amount_kind) !== '應收' || !(Number(x.amount) > 0)) return '';
