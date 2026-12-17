@@ -189,7 +189,7 @@ function HelmIssueDetailAmount({issueId, text}) {
         p_amount: amount,
         p_amount_kind: kind,
       });
-      if (kind === "應收") {
+      if (store.displayKind(kind) === "應收") {
         const received = recvStatusInput.current.value === "received";
         const recvDate = recvDateInput.current.value || new Date().toISOString().slice(0, 10);
         await window.__helmInvestRpc("helm_issue_set_receipt_v1", {
@@ -245,9 +245,10 @@ function HelmIssueAmountBadge({ issueId }) {
   const remaining = Math.max(amount - received, 0);
   const settled = kind === "應收" && received > 0 && remaining === 0;
   if (amount === 0 && !settled) return null;
+  const originalKind = row.amount_kind;
   const label = settled
-    ? "已收齊"
-    : [kind, row.currency, (kind === "應收" ? remaining : amount).toLocaleString("zh-TW", { maximumFractionDigits: 20 })]
+    ? (originalKind === "代墊" ? "代墊 · 已收齊" : "已收齊")
+    : [originalKind, row.currency, (kind === "應收" ? remaining : amount).toLocaleString("zh-TW", { maximumFractionDigits: 20 })]
         .filter(Boolean).join(" ");
   return (0, K.jsx)("button", {
     type: "button",
