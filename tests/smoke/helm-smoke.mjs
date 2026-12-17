@@ -193,6 +193,7 @@ async function open(width, opts = {}) {
     let json = [];
     if (p.endsWith('/rpc/helm_feature_allowed_v1')) {
       const feature = route.request().postDataJSON().p_feature;
+      if (feature === 'skyeye' && (opts.nav || opts.skyeyeEnabled)) return route.fulfill({ json: true, headers: cors });
       if (feature === 'board' || feature === 'worklog') {
         opts.log?.push({ kind: 'feature', feature });
         return route.fulfill({ json: feature === 'board' ? opts.boardEnabled !== false : opts.worklogEnabled !== false, headers: cors });
@@ -1087,8 +1088,8 @@ await test('sidebar autohide gives both inline pages the full workspace width', 
     const toggle = page.locator('button.tf-nav-toggle');
     const nav = page.locator('aside.tf-nav');
     for (const [name, id, ready] of [
-      [/金銀島/, 'helm-invest-overlay', '[data-hi-tab="dash"]'],
-      [/廠商清單/, 'helm-vendor-overlay', '.hv-note'],
+      [/海門望潮/, 'helm-invest-overlay', '[data-hi-tab="dash"]'],
+      [/千帆名錄/, 'helm-vendor-overlay', '.hv-note'],
     ]) {
       await nav.getByRole('button', { name }).click();
       const inlinePage = page.locator(`main.workspace + #${id}`);
@@ -1114,7 +1115,7 @@ await test('sidebar autohide gives both inline pages the full workspace width', 
 });
 
 const defaultNavOrder = [
-  'fn:全部任務', 'fn:工時與日曆', 'fn:廠商清單', 'fn:金銀島', 'fn:捷徑', 'fn:天眼鑑庫', 'projects',
+  'fn:全部任務', 'fn:工時與日曆', 'fn:千帆名錄', 'fn:海門望潮', 'fn:捷徑', 'fn:天眼鑑庫', 'fn:同舟名錄', 'projects',
 ];
 
 function navHandle(page, key) {
@@ -1628,10 +1629,8 @@ await test('stage131 隱藏自動化按鈕、中文日期提示與指定暫停�
 
       await page.locator('.task-card-open').click();
       const detail = page.locator('.issue-detail');
-      const dates = detail.locator('input[type="date"]');
-      await dates.first().waitFor();
-      assert.deepEqual(await dates.evaluateAll((inputs) => inputs.map((input) => input.value)),
-        ['2026-12-01', '2026-12-08']);
+      assert.equal(await detail.getByLabel('開始日期', { exact: true }).inputValue(), '2026-12-01');
+      assert.equal(await detail.getByLabel('截止日期', { exact: true }).inputValue(), '2026-12-08');
 
       // Cover all labels even when their integrations are unavailable in the mocked account.
       await page.evaluate((labels) => {
@@ -1743,25 +1742,25 @@ await test('stage116 舊側欄順序相容且載入時不寫入', async () => {
     { expected: defaultNavOrder },
     {
       old: { blocks: ['P', 'F'], fn: ['捷徑', '工時與日曆', '全部任務', 'ERP 庫存設備', '廠商清單', '金銀島'] },
-      expected: ['projects', 'fn:捷徑', 'fn:工時與日曆', 'fn:全部任務', 'fn:廠商清單', 'fn:金銀島', 'fn:天眼鑑庫'],
+      expected: ['projects', 'fn:捷徑', 'fn:工時與日曆', 'fn:全部任務', 'fn:千帆名錄', 'fn:海門望潮', 'fn:天眼鑑庫', 'fn:同舟名錄'],
     },
     {
       old: { blocks: ['F', 'P'], fn: ['金銀島', '捷徑', '廠商清單', '工時與日曆', '全部任務'] },
-      expected: ['fn:金銀島', 'fn:捷徑', 'fn:廠商清單', 'fn:工時與日曆', 'fn:全部任務', 'fn:天眼鑑庫', 'projects'],
+      expected: ['fn:海門望潮', 'fn:捷徑', 'fn:千帆名錄', 'fn:工時與日曆', 'fn:全部任務', 'fn:天眼鑑庫', 'fn:同舟名錄', 'projects'],
     },
     {
       old: { blocks: ['P', 'F'], fn: ['已移除', 'eyebrow', '廠商清單'] }, cloud: true,
-      expected: ['projects', 'fn:廠商清單', 'fn:全部任務', 'fn:工時與日曆', 'fn:金銀島', 'fn:捷徑', 'fn:天眼鑑庫'],
+      expected: ['projects', 'fn:千帆名錄', 'fn:全部任務', 'fn:工時與日曆', 'fn:海門望潮', 'fn:捷徑', 'fn:天眼鑑庫', 'fn:同舟名錄'],
     },
     { legacy: '{', localV2: '{"v":2,"units":[42]}', expected: defaultNavOrder },
     {
-      localV2: JSON.stringify({ v: 2, units: ['projects', 'fn:捷徑', 'eyebrow', 'fn:金銀島'] }),
-      expected: ['projects', 'fn:捷徑', 'fn:金銀島', 'fn:全部任務', 'fn:工時與日曆', 'fn:廠商清單', 'fn:天眼鑑庫'],
+      localV2: JSON.stringify({ v: 2, units: ['projects', 'fn:捷徑', 'eyebrow', 'fn:廠商清單', 'fn:金銀島', 'fn:千帆名錄', 'fn:海門望潮'] }),
+      expected: ['projects', 'fn:捷徑', 'fn:千帆名錄', 'fn:海門望潮', 'fn:全部任務', 'fn:工時與日曆', 'fn:天眼鑑庫', 'fn:同舟名錄'],
     },
     {
       localV2: JSON.stringify({ v: 2, units: defaultNavOrder }),
       cloudV2: { v: 2, units: ['fn:捷徑', 'eyebrow', 'fn:金銀島', 'projects', 'fn:已移除'] },
-      expected: ['fn:捷徑', 'fn:金銀島', 'fn:全部任務', 'fn:工時與日曆', 'fn:廠商清單', 'fn:天眼鑑庫', 'projects'],
+      expected: ['fn:捷徑', 'fn:海門望潮', 'fn:全部任務', 'fn:工時與日曆', 'fn:千帆名錄', 'fn:天眼鑑庫', 'fn:同舟名錄', 'projects'],
     },
   ];
   for (const fixture of cases) {
@@ -1796,10 +1795,12 @@ await test('stage116 跨組拖曳、專案整組移動與重新載入', async ()
   try {
     assert.equal((await visibleNavOrder(page))[0], 'projects');
     const projectHandle = navHandle(page, 'projects');
-    const upsert = page.waitForResponse((response) => response.request().method() === 'POST' && response.url().endsWith('/helm_ui_prefs'));
-    await dragNav(page, 'fn:全部任務', (await projectHandle.boundingBox()).y + 2);
-    await upsert;
-    const expected = ['fn:全部任務', 'projects', 'fn:工時與日曆', 'fn:廠商清單', 'fn:金銀島', 'fn:捷徑', 'fn:天眼鑑庫'];
+    const destination = (await projectHandle.boundingBox()).y + 2;
+    await Promise.all([
+      page.waitForResponse((response) => response.request().method() === 'POST' && response.url().endsWith('/helm_ui_prefs')),
+      dragNav(page, 'fn:全部任務', destination),
+    ]);
+    const expected = ['fn:全部任務', 'projects', 'fn:工時與日曆', 'fn:千帆名錄', 'fn:海門望潮', 'fn:捷徑', 'fn:天眼鑑庫', 'fn:同舟名錄'];
     assert.deepEqual(await visibleNavOrder(page), expected);
     assert.deepEqual(await storedNav(page), { v: 2, units: expected });
     assert.deepEqual(await page.evaluate(() => window.navStorageWrites), [navUserKey]);
@@ -1811,12 +1812,12 @@ await test('stage116 跨組拖曳、專案整組移動與重新載入', async ()
     assert.deepEqual(await visibleNavOrder(page), expected);
     assert.equal(writes.length, 1);
 
-    const last = await navHandle(page, 'fn:天眼鑑庫').boundingBox();
+    const last = await navHandle(page, 'fn:同舟名錄').boundingBox();
     await dragNav(page, 'projects', last.y + last.height);
     assert.equal((await visibleNavOrder(page)).at(-1), 'projects');
-    const vendor = await navHandle(page, 'fn:廠商清單').boundingBox();
+    const vendor = await navHandle(page, 'fn:千帆名錄').boundingBox();
     await dragNav(page, 'fn:捷徑', vendor.y + 2);
-    const final = ['fn:全部任務', 'fn:工時與日曆', 'fn:捷徑', 'fn:廠商清單', 'fn:金銀島', 'fn:天眼鑑庫', 'projects'];
+    const final = ['fn:全部任務', 'fn:工時與日曆', 'fn:捷徑', 'fn:千帆名錄', 'fn:海門望潮', 'fn:天眼鑑庫', 'fn:同舟名錄', 'projects'];
     assert.deepEqual(await visibleNavOrder(page), final);
     await page.reload();
     assert.deepEqual(await visibleNavOrder(page), final);
@@ -1866,9 +1867,10 @@ await test('stage116 雲端寫入失敗時仍保留本機順序', async () => {
   const { page } = await open(1375, { tourDone: true, nav: { writes: [], fail: true } });
   try {
     const first = await navHandle(page, 'fn:全部任務').boundingBox();
-    const failure = page.waitForResponse((response) => response.status() === 500 && response.url().endsWith('/helm_ui_prefs'));
-    await dragNav(page, 'fn:工時與日曆', first.y + 1);
-    await failure;
+    await Promise.all([
+      page.waitForResponse((response) => response.status() === 500 && response.url().endsWith('/helm_ui_prefs')),
+      dragNav(page, 'fn:工時與日曆', first.y + 1),
+    ]);
     assert.equal((await visibleNavOrder(page))[0], 'fn:工時與日曆');
     await page.reload();
     assert.equal((await visibleNavOrder(page))[0], 'fn:工時與日曆');
@@ -1886,9 +1888,11 @@ await test('stage116 相同帳號的兩個分頁同步側欄順序', async () =>
     assert.deepEqual(await visibleNavOrder(b), defaultNavOrder);
 
     const firstOrder = ['fn:工時與日曆', 'fn:全部任務', ...defaultNavOrder.slice(2)];
-    const upsertA = a.waitForResponse((r) => r.request().method() === 'POST' && r.url().endsWith('/helm_ui_prefs'));
-    await dragNav(a, 'fn:工時與日曆', (await navHandle(a, 'fn:全部任務').boundingBox()).y + 1);
-    await upsertA;
+    const firstTarget = (await navHandle(a, 'fn:全部任務').boundingBox()).y + 1;
+    await Promise.all([
+      a.waitForResponse((r) => r.request().method() === 'POST' && r.url().endsWith('/helm_ui_prefs')),
+      dragNav(a, 'fn:工時與日曆', firstTarget),
+    ]);
     await b.waitForFunction(() =>
       document.querySelector('[data-nav-unit="fn:工時與日曆"]')?.parentElement.style.order === '0',
     );
@@ -1897,9 +1901,11 @@ await test('stage116 相同帳號的兩個分頁同步側欄順序', async () =>
     assert.equal(writes.length, 1);
 
     const expected = defaultNavOrder;
-    const upsertB = b.waitForResponse((r) => r.request().method() === 'POST' && r.url().endsWith('/helm_ui_prefs'));
-    await dragNav(b, 'fn:全部任務', (await navHandle(b, 'fn:工時與日曆').boundingBox()).y + 1);
-    await upsertB;
+    const secondTarget = (await navHandle(b, 'fn:工時與日曆').boundingBox()).y + 1;
+    await Promise.all([
+      b.waitForResponse((r) => r.request().method() === 'POST' && r.url().endsWith('/helm_ui_prefs')),
+      dragNav(b, 'fn:全部任務', secondTarget),
+    ]);
     assert.deepEqual(await visibleNavOrder(b), expected);
     assert.deepEqual(writes.map(({ value }) => value.units), [firstOrder, expected]);
 
@@ -1962,7 +1968,7 @@ await test('stage116 同瀏覽器不同使用者的順序彼此獨立', async ()
 await test('stage116 三種主題的拖曳把手可見且不遮住文字與數字', async () => {
   for (const width of [1375, 1024, 390]) {
     for (const theme of ['native', 'hig-dark', 'christmas']) {
-      const { page } = await open(width, { theme, hasTouch: width === 390, isMobile: width === 390, tourDone: true });
+      const { page } = await open(width, { theme, hasTouch: width === 390, isMobile: width === 390, tourDone: true, skyeyeEnabled: true });
       try {
         await revealSidebar(page);
         await navHandle(page, 'fn:天眼鑑庫').waitFor();
@@ -2279,7 +2285,7 @@ for (const width of [1440, 390]) {
     try {
       assert.equal(await page.title(), 'TRQN HELM｜舵台');
       const text = await page.locator('body').innerText();
-      for (const label of ['全部任務', '航行日誌', '廠商清單', '金銀島']) assert.ok(text.includes(label) || width < 600, label);
+      for (const label of ['全部任務', '航行日誌', '千帆名錄', '海門望潮']) assert.ok(text.includes(label) || width < 600, label);
       assert.doesNotMatch(text, /登入授權已過期|登入紀錄無法驗證/);
       assert.deepEqual(errors, []);
     } finally { await page.close(); }
