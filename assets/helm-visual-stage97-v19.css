@@ -977,3 +977,14 @@ html body #helm-settings summary:focus-visible {
     min-height: 44px;
   }
 }
+
+/* 2026-12 HIG 批次：清單列密度與頁尾留白（浮動按鈕不遮最後一筆）。 */
+.app-shell:not(.embedded) .issue-list-row {
+  min-height: 44px;
+}
+.app-shell:not(.embedded) .issue-board-layout .workspace,
+.app-shell:not(.embedded) .workspace:has(.issue-board-layout),
+.tf-board > main,
+#helm-settings main {
+  padding-bottom: 88px;
+}
