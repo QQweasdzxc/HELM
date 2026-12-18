@@ -71,12 +71,15 @@
   function every(ms,task){
     var timer=null,stopped=false;
     function delay(){return ms===180000||ms==null?cadenceMs():ms;}
+    var nextAt=Date.now()+delay();
     function loop(){
       if(stopped)return;
       timer=root.setTimeout(function(){
+        nextAt+=delay();
+        if(nextAt<=Date.now())nextAt=Date.now()+delay(); /* 睡眠喚醒不連環補跑 */
         if(root.document.visibilityState==='visible')void task();
         loop();
-      },delay());
+      },Math.max(0,nextAt-Date.now()));
     }
     loop();
     return{clear:function(){stopped=true;if(timer)root.clearTimeout(timer);}};
