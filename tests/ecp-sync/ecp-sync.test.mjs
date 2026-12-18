@@ -60,3 +60,22 @@ assert(!src.includes("diag_identity") && !src.includes("ECP_DIAG_SECRET"), "no d
 for (const k of ["Qs.MainFrame.page", "Ecp.Calendar.page", "Ecp.Activity.Form.page", "Ecp.CalendarSetup.getCalendarJson", "FDepartmentId"])
   assert(src.includes(k), "identity source " + k);
 console.log("identity + _failed tests OK");
+
+// 任務 {text,value} 解析 + 活動比對 + 不顯示診斷訊息（2026-12-19）
+assert(!src.includes("taskdiag"), "no taskdiag shown to user");
+const tm = src.match(/export function extractTasks[\s\S]*?\n}\n/)[0]
+  .replace("export function", "function").replace(/\(raw: unknown\): \{[^}]*\}\[\]/, "(raw)")
+  .replace(/: \{ id: string; name: string \}\[\]/g, "").replace(/\(o: unknown, d = 0\)/, "(o, d = 0)")
+  .replace(/as Record<string, unknown>/, "").replace(/as string \| undefined/g, "").replace(/Set<string>/g, "Set");
+eval(tm + ";globalThis.__tasks = extractTasks");
+const tl = globalThis.__tasks({ data: [{ text: "202612管理部月工作-採購及管理(含臨時交辦)", value: "123e4567-e89b-12d3-a456-426614174000" }] });
+assert.equal(tl.length, 1); assert.equal(tl[0].id, "123e4567-e89b-12d3-a456-426614174000");
+const am = src.match(/export function extractActivities[\s\S]*?\n}\n/)[0]
+  .replace("export function", "function").replace(/\(raw: unknown\): \{[^}]*\}\[\]/, "(raw)")
+  .replace(/: \{ id: string; name: string; start: string; taskId: string \}\[\]/g, "")
+  .replace(/\(o: unknown, d = 0\)/, "(o, d = 0)").replace(/as Record<string, unknown>/, "")
+  .replace(/\(\.\.\.ks: string\[\]\)/, "(...ks)").replace(/as string \| undefined/g, "").replace(/Set<string>/g, "Set");
+eval(am + ";globalThis.__acts = extractActivities");
+const al = globalThis.__acts({ data: [{ FId: "123e4567-e89b-12d3-a456-426614174001", FName: "蘆竹送件", FStartTime: "2026-12-04 09:00", FTaskId: null }] });
+assert.equal(al.length, 1); assert.equal(al[0].taskId, "");
+console.log("task/activity extract tests OK");
