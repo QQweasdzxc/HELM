@@ -479,11 +479,30 @@
   function clearDrop() {
     document.querySelectorAll('.helm-col-drop-before,.helm-col-drop-after').forEach(function (s) { s.classList.remove('helm-col-drop-before', 'helm-col-drop-after'); });
   }
-  function commitOrder(keys) {
+  /* 樂觀更新:畫面已即時換位,背景寫入;不 reload、不恢復工作空間。
+     寫入失敗才回滾 DOM 與本機順序,並白話提示。 */
+  function reorderDom(keys) {
+    var secs = {};
+    mainSections().forEach(function (sec) { secs[colKey(sec)] = sec; });
+    var parent = null;
+    keys.forEach(function (k) { if (secs[k]) parent = secs[k].parentElement; });
+    if (!parent) return;
+    var anchor = parent.querySelector('.helm-add-status-btn');
+    keys.forEach(function (k) {
+      if (!secs[k]) return;
+      if (anchor) parent.insertBefore(secs[k], anchor); else parent.appendChild(secs[k]);
+    });
+  }
+  function commitOrder(keys, prevKeys) {
     var pid = currentProjectId();
     if (!isUuid(pid)) return;
+    reorderDom(keys);
     fetchCfg(false).then(function (cfg) { writeLocalViewOrder(pid, keys, cfg); });
-    statusOp('reorder', { p_project_id: pid, p_order: keys }).then(function () { done(); }).catch(fail);
+    statusOp('reorder', { p_project_id: pid, p_order: keys }).catch(function () {
+      reorderDom(prevKeys);
+      fetchCfg(false).then(function (cfg) { writeLocalViewOrder(pid, prevKeys, cfg); });
+      try { alert('欄位順序儲存失敗,已恢復原順序,請稍後再試。'); } catch (e) {}
+    });
   }
   function dropTarget(clientX) {
     var secs = mainSections().filter(function (sec) { return sec !== dragSec; });
@@ -500,6 +519,7 @@
       e.preventDefault(); e.stopPropagation();
       dragKey = key; dragSec = sec;
       var startX = e.clientX, moved = false, target = null;
+      var prevKeys = mainSections().map(colKey).filter(Boolean);
       sec.classList.add('helm-col-drag-src'); grip.classList.add('helm-col-dragging');
       try { grip.setPointerCapture(e.pointerId); } catch (x) {}
       function move(ev) {
@@ -507,22 +527,28 @@
         if (!moved) return;
         target = dropTarget(ev.clientX);
         clearDrop();
-        if (target) target.sec.classList.add(target.before ? 'helm-col-drop-before' : 'helm-col-drop-after');
+        if (target) {
+          target.sec.classList.add(target.before ? 'helm-col-drop-before' : 'helm-col-drop-after');
+          /* 拖曳中即時換位(Trello 式平順),放開只做背景持久化 */
+          var parent = sec.parentElement;
+          if (parent && target.sec.parentElement === parent) {
+            if (target.before) { if (sec.nextElementSibling !== target.sec) parent.insertBefore(sec, target.sec); }
+            else if (target.sec.nextElementSibling !== sec) parent.insertBefore(sec, target.sec.nextElementSibling);
+          }
+        }
       }
       function up(ev) {
         grip.removeEventListener('pointermove', move);
         grip.removeEventListener('pointerup', up);
         grip.removeEventListener('pointercancel', up);
         sec.classList.remove('helm-col-drag-src'); grip.classList.remove('helm-col-dragging');
-        var t = moved ? (target || dropTarget(ev.clientX)) : null;
+        var t = (moved && ev.type !== 'pointercancel') ? (target || dropTarget(ev.clientX)) : null;
         clearDrop();
         var k = dragKey; dragKey = null; dragSec = null;
-        if (!t || !k) return;
-        var keys = mainSections().map(colKey).filter(function (x) { return x && x !== k; });
-        var ti = keys.indexOf(colKey(t.sec));
-        if (ti < 0) return;
-        keys.splice(t.before ? ti : ti + 1, 0, k);
-        commitOrder(keys);
+        if (!t || !k) { reorderDom(prevKeys); return; }
+        var keys = mainSections().map(colKey).filter(Boolean);
+        if (keys.join(',') === prevKeys.join(',')) return;
+        commitOrder(keys, prevKeys);
       }
       grip.addEventListener('pointermove', move);
       grip.addEventListener('pointerup', up);
