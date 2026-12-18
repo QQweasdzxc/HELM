@@ -1757,6 +1757,7 @@ await test('stage71 新增狀態欄位:名稱顏色位置寫入後端並出現�
     await page.locator('.task-card-open').first().click();
     const detail = page.locator('.issue-detail');
     await detail.waitFor();
+    await detail.locator('.property-status').waitFor({ state: 'visible' });
     await detail.locator('.property-status').click();
     await page.getByRole('option', { name: /等待回覆/ }).waitFor();
     await page.keyboard.press('Escape');
