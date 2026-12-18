@@ -125,10 +125,12 @@
   }
   function isUuid(v) { return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v || ''); }
   var cfgCache = { t: 0, data: null };
+  var cfgPromise = null;
   function fetchCfg(force) {
-    var now = Date.now();
     if (!force && cfgCache.data) return Promise.resolve(cfgCache.data);
-    return rpc('ownboard_owner_display_config_20261126_v1', {}).then(function (d) { cfgCache = { t: Date.now(), data: d }; return d; }).catch(function () { return null; });
+    if (!force && cfgPromise) return cfgPromise;
+    cfgPromise = rpc('ownboard_owner_display_config_20261126_v1', {}).then(function (d) { cfgCache = { t: Date.now(), data: d }; return d; }).catch(function () { cfgPromise = null; return null; });
+    return cfgPromise;
   }
   function projectPrefs(pid) {
     return fetchCfg(false).then(function (d) {
