@@ -5811,6 +5811,20 @@ await test('千帆名錄:儲存讀回不一致顯示繁中白話錯誤', async (
     assert.deepEqual(errors, []);
   } finally { await page.close(); }
 });
+await test('順序跨裝置同步:專案順序與欄位顯示順序存 helm_ui_prefs 跟帳號', async () => {
+  const sync = await readFile(join(repo, 'assets/helm-order-sync.js'), 'utf8');
+  const index = await readFile(join(repo, 'index.html'), 'utf8');
+  assert.match(index, /helm-order-sync\.js\?v=1/);
+  assert.match(sync, /project-order-v1/);
+  assert.match(sync, /board-view-v1/);
+  assert.match(sync, /helm_ui_prefs/);
+  assert.match(sync, /personal-navigation\.v1\./);
+  assert.match(sync, /personal-board-view\.v1\./);
+  assert.match(sync, /resolution=merge-duplicates/);
+  assert.match(sync, /readback mismatch/); // 寫後讀回核對
+  assert.match(sync, /dialog\[open\]/); // 輸入/彈窗中不套用,不打斷前台
+});
+
 await browser.close();
 server.close();
 console.log(results.every(([, r]) => r === 'PASS') ? 'ALL PASS' : 'FAILURES');
