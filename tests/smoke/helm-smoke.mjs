@@ -5778,6 +5778,7 @@ await test('看板欄位拖曳排序:拖完順序保留', async () => {
     await grip.waitFor();
     assert.ok(await grip.evaluate((e) => parseFloat(getComputedStyle(e).opacity)) >= 0.4, '桌機把手常駐可見');
     const g = await grip.boundingBox();
+    await page.evaluate(() => { window.__helmNoReloadMarker = 1; });
     await page.mouse.move(g.x + g.width / 2, g.y + g.height / 2);
     await page.mouse.down();
     await page.mouse.move(g.x + 900, g.y + g.height / 2, { steps: 12 });
@@ -5787,6 +5788,7 @@ await test('看板欄位拖曳排序:拖完順序保留', async () => {
       return ids.indexOf('column-todo') > ids.indexOf('column-done');
     });
     assert.ok(statusOps.calls.some((c) => c.p_op === 'reorder'), 'reorder 已寫入後端');
+    assert.equal(await page.evaluate(() => window.__helmNoReloadMarker), 1, '欄位拖曳放開不觸發全頁 reload/工作空間恢復');
     await page.reload({ waitUntil: 'domcontentloaded' });
     await waitL('column-order', () => {
       const ids = [...document.querySelectorAll('.board-column h2[id^="column-"]')].map((e) => e.id);
