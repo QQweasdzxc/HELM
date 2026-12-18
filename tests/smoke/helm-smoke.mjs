@@ -1721,6 +1721,12 @@ await test('stage71 新增狀態欄位:名稱顏色位置寫入後端並出現�
     await dialog.locator('[data-color="#e5484d"]').click();
     await dialog.locator('select').selectOption('after:todo');
     await dialog.locator('button[type="submit"]').click();
+    await page.waitForFunction(() => document.querySelector('#column-c_smoke1') !== null);
+    const reorderCall = statusOps.calls.find((c) => c.p_op === 'reorder');
+    assert.ok(reorderCall, JSON.stringify(statusOps.calls));
+    assert.ok(reorderCall.p_order.indexOf('c_smoke1') > reorderCall.p_order.indexOf('todo')
+      && reorderCall.p_order.indexOf('c_smoke1') < reorderCall.p_order.indexOf('done'),
+      'p_order=' + reorderCall.p_order.join(','));
     await page.waitForFunction(() => {
       const ids = [...document.querySelectorAll('.board-column h2[id^="column-"]')].map((e) => e.id);
       return ids.indexOf('column-c_smoke1') > ids.indexOf('column-todo')
@@ -5631,16 +5637,6 @@ await test('captain compact: non-captain capability has no entry',async()=>{
  finally{await page.close();}
 });
 
-await browser.close();
-server.close();
-console.log(results.every(([, r]) => r === 'PASS') ? 'ALL PASS' : 'FAILURES');
-if (process.env.GITHUB_STEP_SUMMARY) {
-  const { appendFile } = await import('node:fs/promises');
-  const fails = results.filter(([, r]) => r === 'FAIL');
-  await appendFile(process.env.GITHUB_STEP_SUMMARY,
-    `## smoke 結果：${results.length - fails.length}/${results.length} PASS\n\n` +
-    (fails.length ? fails.map(([n, , m]) => `- FAIL ${n} — ${String(m || '').replaceAll('\n', ' ')}`).join('\n') + '\n' : '全部通過\n'));
-}
 await test('航行日誌▸點點展開收合航行設定且重新整理保留', async () => {
   const { page, errors } = await open(1440);
   try {
@@ -5682,3 +5678,31 @@ await test('航行日誌▸點點展開收合航行設定且重新整理保留',
     assert.deepEqual(mobile.errors, []);
   } finally { await mobile.page.close(); }
 });
+
+await test('舵台輿圖:左欄入口、完成度卡片、點卡前往功能', async () => {
+  const { page, errors } = await open(1440);
+  try {
+    await page.locator('aside.tf-nav button', { hasText: '舵台輿圖' }).click();
+    await page.locator('#helm-sitemap h1', { hasText: '舵台輿圖' }).waitFor();
+    const cards = page.locator('#helm-sitemap .hsm-card');
+    assert.ok(await cards.count() >= 10, '功能卡數量');
+    assert.match(await page.locator('#helm-sitemap').innerText(), /完成度為評估值/);
+    assert.match(await cards.filter({ hasText: '航行日誌' }).first().innerText(), /\d+%/);
+    await cards.filter({ hasText: '航行設定' }).first().click();
+    await page.locator('#helm-settings h1', { hasText: '航行設定' }).waitFor();
+    await page.locator('aside.tf-nav button', { hasText: '舵台輿圖' }).click();
+    await page.locator('#helm-sitemap .hsm-card').filter({ hasText: '航行日誌' }).first().click();
+    await page.locator('.hw-heading h1', { hasText: '航行日誌' }).waitFor();
+    assert.deepEqual(errors, []);
+  } finally { await page.close(); }
+});
+await browser.close();
+server.close();
+console.log(results.every(([, r]) => r === 'PASS') ? 'ALL PASS' : 'FAILURES');
+if (process.env.GITHUB_STEP_SUMMARY) {
+  const { appendFile } = await import('node:fs/promises');
+  const fails = results.filter(([, r]) => r === 'FAIL');
+  await appendFile(process.env.GITHUB_STEP_SUMMARY,
+    `## smoke 結果：${results.length - fails.length}/${results.length} PASS\n\n` +
+    (fails.length ? fails.map(([n, , m]) => `- FAIL ${n} — ${String(m || '').replaceAll('\n', ' ')}`).join('\n') + '\n' : '全部通過\n'));
+}
