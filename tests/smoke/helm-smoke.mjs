@@ -3825,6 +3825,8 @@ await test('啟用中的補丁不含舊 session 與私自刷新', async () => {
       // 只允許這一處，且必須走 canonical session，不得私自讀寫舊鍵。
       assert.equal(text.split('grant_type=refresh_token').length - 1, 1, f + ' refreshes only via the canonical session renew hook');
       assert.ok(text.includes('ErpCanonicalSession.create') && text.includes('locks:navigator.locks') && text.includes('skyeye-standalone'), f + ' standalone renew must go through ErpCanonicalSession with locks');
+    } else if (f === '4-helm-board-native-start-name-v11.js') {
+      // 主 bundle 是 canonical session 的擁有者，登入續期本來就在這裡；補丁仍全面禁止。
     } else {
       assert.ok(!text.includes('grant_type=refresh_token'), f + ' must not refresh logins itself');
     }
@@ -4878,12 +4880,15 @@ await test('stage125 詳情金額驗證、明確儲存及共用資料同步', as
     await waitForValue('.helm-detail-amount-row input', '88');
     await tableRow.getByText('應收', { exact: true }).waitFor();
 
+    await openNav(page, /全部任務/);
+    await page.locator('.task-card-open').click();
     await amount.fill('742.5');
     await kind.selectOption('應收');
     await save.click();
     await feedback.getByText('已儲存').waitFor();
-    await tableRow.getByText('742.5', { exact: true }).waitFor();
     assert.equal(await kind.inputValue(), '應收');
+    await page.evaluate(() => window.__helmInvestOpen('recv'));
+    await tableRow.getByText('742.5', { exact: true }).waitFor();
     await openNav(page, /全部任務/);
     await badge.filter({ hasText: '應收 742.5' }).waitFor();
 

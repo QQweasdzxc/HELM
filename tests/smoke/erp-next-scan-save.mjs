@@ -153,7 +153,7 @@ export async function registerErpNextScanSaveTests({ test, browser, origin }) {
       if (method === 'GET' && action === 'read') {
         const result = reads[tab];
         assert.ok(result, `收到非預期 read 分頁：${tab}`);
-        if (tab === '座位圖' && holdNextSeatRead) {
+        if (holdNextSeatRead) {
           const hold = holdNextSeatRead;
           holdNextSeatRead = null;
           hold.started();

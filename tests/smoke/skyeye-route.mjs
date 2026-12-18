@@ -33,7 +33,7 @@ async function makeContext(browser, origin, { signedIn = true, gate = () => true
   }
   const reads = {
     '資產': { header: ASSET_HEADER, rows: [['EQ-ROUTE-01', '測試話機', 'T54W', 'SN-1', SITE, ZONE, '保管人', '', '使用中', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '']] },
-    '盤點場次': { header: SESSION_HEADER, rows: [[SESSION, SITE, ZONE, '', '', '', '', '', ACCOUNT, new Date().toISOString(), '進行中', '', '', 'erp-shared-round-v1']] },
+    '盤點場次': { header: SESSION_HEADER, rows: [[SESSION, SITE, ZONE, '手機盤點', '', '', '', '測試專案', ACCOUNT, new Date().toISOString(), '進行中', '', '測試部門', 'erp-shared-round-v1']] },
     '盤點紀錄': { header: RECORD_HEADER, rows: [] },
     '座位圖': { header: SEAT_HEADER, rows: [] },
     '現場觀察': { header: OBSERVATION_HEADER, rows: [] },
