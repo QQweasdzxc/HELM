@@ -115,11 +115,8 @@
         meta[kind.name] = { hash: st.hash, ts: ts };
         saveMeta(session.u, meta);
       })
-      .catch(function () { /* 離線/失敗:本機保留,下輪再推 */ st.dirty = true; })
-      .then(function () {
-        st.pushing = false;
-        if (st.dirty) { st.dirty = false; checkLocal(kind, session, true); }
-      });
+      .catch(function () { /* 離線/失敗:本機保留,退避後再推,不連環重試 */ st.nextRetry = Date.now() + 30000; })
+      .then(function () { st.pushing = false; });
   }
 
   function maybeApply(kind, session, serverValue) {
@@ -168,9 +165,9 @@
   function checkLocal(kind, session, force) {
     var st = state[kind.name];
     if (st.pendingApply && !busy()) { maybeApply(kind, session, st.pendingApply); return; }
+    if (st.nextRetry && Date.now() < st.nextRetry) return;
     var data = localData(kind, session.u);
     var h = hash(JSON.stringify(data));
-    if (!force && h === st.hash) return;
     if (h === st.hash) return;
     /* 本機被拖曳改了:蓋新時間戳推伺服器 */
     push(kind, session, data, Date.now());
