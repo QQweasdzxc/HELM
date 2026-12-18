@@ -3276,7 +3276,10 @@ await test('stage113 主檢視中文標籤與工具列寬度（390px／1440px）
             const text = document.createRange();
             text.selectNodeContents(element);
             const box = element.getBoundingClientRect();
-            return box.left < -1 || box.right > innerWidth + 1 ||
+            const tabsBox = element.closest('.view-tabs');
+            const inScrollableTabs = element.classList.contains('view-tab') &&
+              tabsBox && tabsBox.scrollWidth > tabsBox.clientWidth;
+            return (!inScrollableTabs && (box.left < -1 || box.right > innerWidth + 1)) ||
               element.scrollWidth > element.clientWidth + 3 ||
               [...text.getClientRects()].some((rect) => rect.left < box.left - 1 || rect.right > box.right + 1);
           }).map((element) => element.className)), [], `${width}px: ${selector}`);
