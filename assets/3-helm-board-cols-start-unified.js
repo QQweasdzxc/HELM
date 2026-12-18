@@ -26,9 +26,9 @@
     + '.task-processing-row.is-paused{display:none !important;}'
     /* 欄位標題:六點拖曳把手 + ⋯ 選單 */
     + '.column-header .column-heading{gap:4px;}'
-    + '.helm-col-grip{cursor:grab;opacity:0;font-size:15px;line-height:1;padding:2px 2px;color:inherit;user-select:none;touch-action:none;transition:opacity .15s;}'
-    + '.column-header:hover .helm-col-grip,.helm-col-grip.helm-col-dragging{opacity:.55;}'
-    + '@media (hover:none){.helm-col-grip{opacity:.45;}}'
+    + '.helm-col-grip{cursor:grab;opacity:.45;font-size:15px;line-height:1;padding:6px 4px;color:inherit;user-select:none;touch-action:none;transition:opacity .15s;}'
+    + '.column-header:hover .helm-col-grip,.helm-col-grip.helm-col-dragging{opacity:.9;}'
+    + '@media (hover:none){.helm-col-grip{opacity:.6;min-width:44px;min-height:44px;display:inline-grid;place-items:center;}}'
     + '.helm-col-menu-btn{opacity:.45;background:none;border:none;color:inherit;font-size:16px;line-height:1;padding:2px 4px;cursor:pointer;border-radius:6px;transition:opacity .15s;}'
     + '.column-header:hover .helm-col-menu-btn,.helm-col-menu-btn.is-open{opacity:.6;}'
     + '.helm-col-menu-btn:hover{background:rgba(127,163,178,.18);}'
@@ -466,42 +466,61 @@
     head.appendChild(menu); openMenu = menu;
   }
 
-  /* 拖曳排序 */
+  /* 欄位拖曳排序:pointer 事件(滑鼠+觸控皆可;HTML5 drag 手機不能用)。
+     順序同時寫後端 reorder 與個人顯示設定 mainStatuses,只寫後端畫面不會換順序。 */
   var dragKey = null, dragSec = null;
   function clearDrop() {
     document.querySelectorAll('.helm-col-drop-before,.helm-col-drop-after').forEach(function (s) { s.classList.remove('helm-col-drop-before', 'helm-col-drop-after'); });
   }
-  function onDragOver(e) {
-    if (!dragKey) return;
-    var sec = e.target.closest && e.target.closest('section.board-column');
-    if (!sec || sec === dragSec || !colKey(sec)) return;
-    e.preventDefault(); e.dataTransfer.dropEffect = 'move';
-    clearDrop();
-    var r = sec.getBoundingClientRect();
-    sec.classList.add(e.clientX < r.left + r.width / 2 ? 'helm-col-drop-before' : 'helm-col-drop-after');
-  }
-  function onDrop(e) {
-    if (!dragKey) return;
-    var sec = e.target.closest && e.target.closest('section.board-column');
-    if (!sec || sec === dragSec) { clearDrop(); return; }
-    e.preventDefault();
-    var before = sec.classList.contains('helm-col-drop-before');
-    clearDrop();
-    var secs = mainSections();
-    var keys = secs.map(colKey).filter(function (k) { return k && k !== dragKey; });
-    var ti = keys.indexOf(colKey(sec));
-    if (ti < 0) return;
-    keys.splice(before ? ti : ti + 1, 0, dragKey);
+  function commitOrder(keys) {
     var pid = currentProjectId();
-    if (!pid) return;
+    if (!isUuid(pid)) return;
     fetchCfg(false).then(function (cfg) { writeLocalViewOrder(pid, keys, cfg); });
     statusOp('reorder', { p_project_id: pid, p_order: keys }).then(function () { done(); }).catch(fail);
   }
-  function bindBoardDnD() {
-    var board = document.querySelector('.board');
-    if (!board || board.__helmColDnD) return; board.__helmColDnD = 1;
-    board.addEventListener('dragover', onDragOver);
-    board.addEventListener('drop', onDrop);
+  function dropTarget(clientX) {
+    var secs = mainSections().filter(function (sec) { return sec !== dragSec; });
+    for (var i = 0; i < secs.length; i++) {
+      var r = secs[i].getBoundingClientRect();
+      if (clientX < r.left + r.width / 2) return { sec: secs[i], before: true };
+      if (clientX <= r.right) return { sec: secs[i], before: false };
+    }
+    return secs.length ? { sec: secs[secs.length - 1], before: false } : null;
+  }
+  function bindGrip(grip, sec, key) {
+    grip.addEventListener('pointerdown', function (e) {
+      if (e.button !== undefined && e.button !== 0) return;
+      e.preventDefault(); e.stopPropagation();
+      dragKey = key; dragSec = sec;
+      var startX = e.clientX, moved = false, target = null;
+      sec.classList.add('helm-col-drag-src'); grip.classList.add('helm-col-dragging');
+      try { grip.setPointerCapture(e.pointerId); } catch (x) {}
+      function move(ev) {
+        if (Math.abs(ev.clientX - startX) > 4) moved = true;
+        if (!moved) return;
+        target = dropTarget(ev.clientX);
+        clearDrop();
+        if (target) target.sec.classList.add(target.before ? 'helm-col-drop-before' : 'helm-col-drop-after');
+      }
+      function up(ev) {
+        grip.removeEventListener('pointermove', move);
+        grip.removeEventListener('pointerup', up);
+        grip.removeEventListener('pointercancel', up);
+        sec.classList.remove('helm-col-drag-src'); grip.classList.remove('helm-col-dragging');
+        var t = moved ? (target || dropTarget(ev.clientX)) : null;
+        clearDrop();
+        var k = dragKey; dragKey = null; dragSec = null;
+        if (!t || !k) return;
+        var keys = mainSections().map(colKey).filter(function (x) { return x && x !== k; });
+        var ti = keys.indexOf(colKey(t.sec));
+        if (ti < 0) return;
+        keys.splice(t.before ? ti : ti + 1, 0, k);
+        commitOrder(keys);
+      }
+      grip.addEventListener('pointermove', move);
+      grip.addEventListener('pointerup', up);
+      grip.addEventListener('pointercancel', up);
+    });
   }
 
   function decorate() {
@@ -537,16 +556,7 @@
       }
       var grip = document.createElement('span');
       grip.className = 'helm-col-grip'; grip.textContent = '⠿'; grip.title = '拖曳調整欄位順序';
-      grip.draggable = true;
-      grip.addEventListener('dragstart', function (e) {
-        dragKey = key; dragSec = sec;
-        try { e.dataTransfer.setData('text/plain', key); e.dataTransfer.effectAllowed = 'move'; } catch (x) {}
-        sec.classList.add('helm-col-drag-src'); grip.classList.add('helm-col-dragging');
-      });
-      grip.addEventListener('dragend', function () {
-        dragKey = null; dragSec = null; clearDrop();
-        sec.classList.remove('helm-col-drag-src'); grip.classList.remove('helm-col-dragging');
-      });
+      bindGrip(grip, sec, key);
       if (heading) heading.insertBefore(grip, heading.firstChild); else head.insertBefore(grip, head.firstChild);
       if (!SYS[key]) {
         var h2el = head.querySelector('h2[id^="column-"]');
@@ -560,7 +570,6 @@
       btn.addEventListener('click', function (e) { e.stopPropagation(); openColMenu(sec, btn); });
       if (actions) actions.appendChild(btn); else head.appendChild(btn);
     });
-    bindBoardDnD();
   }
 
   /* 暫停處理:AI 真的接手時,標籤寫清楚是誰接手 */
