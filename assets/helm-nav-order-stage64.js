@@ -155,11 +155,11 @@
   var navIcons = { '▤':'board', '▦':'log', '▩':'vendors', '⛵':'vendors', '◈':'investment', '⧉':'shortcuts', '↗':'shortcuts', '▣':'skyeye', '▥':'skyeye', '⚓':'directory', '⚙':'captain', '◇':'projects', '↻':'refresh', '＄':'finance' };
   function wrapIcons(a) {
     if (!window.__helmRenderLineIcon) return;
-    [].slice.call(a.querySelectorAll('button.helm-fn, a.helm-erpnext-entry, .helm-nav-settings, .helm-nav-footer button, .helm-nav-footer a')).forEach(function (row) {
+    [].slice.call(a.querySelectorAll('button.helm-fn, a.helm-erpnext-entry, .helm-nav-footer button, .helm-nav-footer a')).forEach(function (row) {
       if (row.querySelector(':scope > .helm-ic')) return;
       var first = row.firstChild, raw = first && first.nodeType === 3 ? first.textContent : '', glyph = raw.charAt(0);
       var label = row.textContent.trim();
-      var key = navIcons[glyph] || (row.matches('.helm-nav-settings') ? 'settings' : /登出/.test(label) ? 'logout' : /帳號/.test(label) && row.closest('.helm-nav-footer') ? 'account' : null);
+      var key = navIcons[glyph] || (/登出/.test(label) ? 'logout' : /帳號/.test(label) && row.closest('.helm-nav-footer') ? 'account' : null);
       var svg = key && window.__helmRenderLineIcon(key);
       if (!svg) return;
       var ic = document.createElement('span');
@@ -173,6 +173,18 @@
       }
       ic.appendChild(svg);
       row.insertBefore(ic, first);
+    });
+    // 「專案」第一層:補圖示與其他第一層對齊;子階層(航行設定等)不放圖示
+    [].slice.call(a.querySelectorAll('.helm-nav-settings > .helm-ic')).forEach(function (ic) { ic.remove(); });
+    [].slice.call(a.querySelectorAll('details.helm-projects > summary')).forEach(function (row) {
+      if (row.querySelector(':scope > .helm-ic')) return;
+      var svg = window.__helmRenderLineIcon('projects');
+      if (!svg) return;
+      var ic = document.createElement('span');
+      ic.className = 'helm-ic';
+      ic.setAttribute('aria-hidden', 'true');
+      ic.appendChild(svg);
+      row.insertBefore(ic, row.firstChild);
     });
   }
   function apply(a, active) {

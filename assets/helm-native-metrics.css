@@ -674,3 +674,20 @@ html body aside.tf-nav .helm-nav-footer > :not(a):not(button) {
   }
 }
 /* nav-center v6 */
+
+/* ===== 導航層級 v7:第一層有圖示、子階層無圖示縮排一階 =====
+   「專案」補圖示後 padding-left 回 10 與其他第一層齊(文字 38);
+   專案子項與航行設定文字縮排至 58(38+20),不放圖示。 */
+html body aside.tf-nav details.helm-projects > summary {
+  padding-left: 10px !important;
+}
+html body aside.tf-nav .helm-projects .helm-project-link {
+  padding-left: 58px !important;
+}
+html body aside.tf-nav .helm-sub-wrap button.helm-nav-settings {
+  padding-left: 58px !important;
+}
+html body aside.tf-nav .helm-nav-settings > .helm-ic {
+  display: none !important;
+}
+/* nav-hierarchy v7 */
