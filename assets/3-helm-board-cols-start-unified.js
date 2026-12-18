@@ -127,7 +127,7 @@
   var cfgCache = { t: 0, data: null };
   function fetchCfg(force) {
     var now = Date.now();
-    if (!force && cfgCache.data && cfgCache.t > now - 30000) return Promise.resolve(cfgCache.data);
+    if (!force && cfgCache.data) return Promise.resolve(cfgCache.data);
     return rpc('ownboard_owner_display_config_20261126_v1', {}).then(function (d) { cfgCache = { t: Date.now(), data: d }; return d; }).catch(function () { return null; });
   }
   function projectPrefs(pid) {

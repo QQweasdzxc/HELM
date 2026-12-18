@@ -253,6 +253,9 @@ async function open(width, opts = {}) {
         return route.fulfill({ json: {}, headers: cors });
       }
     }
+    if (opts.directoryEntries && p.endsWith('/rpc/helm_directory_read_v1')) {
+      return route.fulfill({ json: { entries: opts.directoryEntries, source_date: '2026.12.18' }, headers: cors });
+    }
     if (opts.statusOps && p.endsWith('/rpc/ownboard_owner_status_op_20261203_v1')) {
       const body = route.request().postDataJSON();
       opts.statusOps.calls.push(body);
@@ -3893,8 +3896,7 @@ await test('stage103 看板欄位對比、桌面原生字級與工具按鈕', as
         const style = getComputedStyle(el, '::after');
         return [style.backgroundImage, style.backgroundSize, style.pointerEvents];
       });
-      assert.match(fade[0], /linear-gradient/);
-      assert.deepEqual(fade.slice(1), ['24px 100%', 'none']);
+      assert.equal(fade[0], 'none', '右緣漸層光牆已移除');
 
       const board = page.locator('.board-scroll');
       const top = await board.evaluate((el) => el.getBoundingClientRect().top);
@@ -5692,7 +5694,7 @@ await test('舵台輿圖:Ai Board 專案頁完成度總覽、點卡前往功能'
     assert.ok(await cards.count() >= 10, '功能卡數量');
     assert.match(await page.locator('#helm-sitemap').innerText(), /完成度為評估值/);
     assert.match(await cards.filter({ hasText: '航行日誌' }).first().innerText(), /\d+%/);
-    assert.equal(await page.locator('aside.tf-nav button', { hasText: '舵台輿圖' }).count(), 0, '左欄不新增導航項');
+    assert.equal(await page.locator('aside.tf-nav .helm-sitemap-nav').count(), 0, '左欄不新增導航項');
     const fade = await page.locator('.issue-board-layout').evaluate((e) => {
       const cs = getComputedStyle(e, '::after');
       return { content: cs.content, backgroundImage: cs.backgroundImage };
@@ -5702,6 +5704,41 @@ await test('舵台輿圖:Ai Board 專案頁完成度總覽、點卡前往功能'
     await page.locator('#helm-settings h1', { hasText: '航行設定' }).waitFor();
     assert.deepEqual(errors, []);
   } finally { await page.close(); }
+});
+
+await test('同舟名錄:沒分機且沒手機的列完全隱藏(列表與搜尋)', async () => {
+  const directoryEntries = [
+    { name: '有分機甲', title: '專員', note: 'A.One', phone: '1101', email: '', department: '' },
+    { name: '只有手機乙', title: '專員', note: 'B.Two', phone: ' · 0912345678', email: '', department: '' },
+    { name: '無聯絡丙', title: '專員', note: 'C.Three', phone: '', email: '', department: '' },
+  ];
+  const { page, errors } = await open(1440, { directoryEntries, locale: 'zh-TW', tourDone: true });
+  try {
+    await page.locator('#helm-directory-nav').click();
+    await page.locator('#helm-directory .dir-table').waitFor();
+    await page.waitForFunction(() => document.querySelectorAll('#helm-directory .dir-table tbody tr').length >= 2);
+    const tableText = await page.locator('#helm-directory .dir-table').innerText();
+    assert.match(tableText, /有分機甲/);
+    assert.match(tableText, /只有手機乙/);
+    assert.doesNotMatch(tableText, /無聯絡丙/);
+    await page.locator('#helm-directory .dir-search-toggle').click();
+    await page.locator('#helm-directory .dir-search input').fill('無聯絡丙');
+    await page.waitForFunction(() => !document.querySelector('#helm-directory .dir-table').textContent.includes('無聯絡丙'));
+    assert.match(await page.locator('#helm-directory .dir-table').innerText(), /沒有符合的資料/);
+    assert.deepEqual(errors, []);
+  } finally { await page.close(); }
+  const mobile = await open(390, { directoryEntries, locale: 'zh-TW', tourDone: true });
+  try {
+    const page2 = mobile.page;
+    if (!(await page2.locator('#helm-directory-nav').isVisible())) {
+      await page2.locator('button', { hasText: '☰' }).first().click();
+    }
+    await page2.locator('#helm-directory-nav').click();
+    await page2.waitForFunction(() => document.querySelectorAll('#helm-directory .dir-person').length >= 2);
+    assert.equal(await page2.locator('#helm-directory .dir-person').count(), 2);
+    assert.doesNotMatch(await page2.locator('#helm-directory .dir-list').innerText(), /無聯絡丙/);
+    assert.deepEqual(mobile.errors, []);
+  } finally { await mobile.page.close(); }
 });
 await browser.close();
 server.close();
