@@ -509,9 +509,11 @@
   function commitOrder(keys, prevKeys) {
     var pid = currentProjectId();
     if (!isUuid(pid)) return;
+    writeLocalViewOrder(pid, keys, cfgCache.data);
     reorderDom(keys);
     fetchCfg(false).then(function (cfg) { writeLocalViewOrder(pid, keys, cfg); });
     statusOp('reorder', { p_project_id: pid, p_order: keys }).catch(function () {
+      writeLocalViewOrder(pid, prevKeys, cfgCache.data);
       reorderDom(prevKeys);
       fetchCfg(false).then(function (cfg) { writeLocalViewOrder(pid, prevKeys, cfg); });
       try { alert('欄位順序儲存失敗,已恢復原順序,請稍後再試。'); } catch (e) {}
