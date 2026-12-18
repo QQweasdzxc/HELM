@@ -5687,10 +5687,23 @@ await test('航行日誌▸點點展開收合航行設定且重新整理保留',
       const nav = document.querySelector('aside.tf-nav');
       return [...nav.querySelectorAll(':scope > button.helm-fn, :scope > a.helm-erpnext-entry, .helm-projects summary, .helm-project-item')]
         .filter((e) => e.getClientRects().length)
-        .map((e) => { const r = e.getBoundingClientRect(); return { label: e.textContent.trim().slice(0, 12), top: Math.round(r.top), height: Math.round(r.height) }; })
+        .map((e) => {
+          const r = e.getBoundingClientRect(), mid = r.top + r.height / 2;
+          const walker = document.createTreeWalker(e, NodeFilter.SHOW_TEXT);
+          let text = null, n;
+          while ((n = walker.nextNode())) {
+            if (n.textContent.trim().length < 2) continue;
+            if (n.parentElement.closest('.helm-nav-handle, .helm-voyage-chevron, small, .helm-ic')) continue;
+            const rg = document.createRange(); rg.selectNodeContents(n);
+            const tr = rg.getBoundingClientRect();
+            if (tr.height) { text = +(tr.top + tr.height / 2 - mid).toFixed(2); break; }
+          }
+          return { label: e.textContent.trim().slice(0, 12), top: Math.round(r.top), height: Math.round(r.height), text };
+        })
         .sort((a, b) => a.top - b.top);
     });
     assert.ok(deskRows.length >= 6 && deskRows.every((r) => r.height === 32), '桌機每列同高32: ' + JSON.stringify(deskRows));
+    assert.ok(deskRows.every((r) => r.text !== null && Math.abs(r.text) <= 1), '桌機每列文字中心與列中心差≤1px: ' + JSON.stringify(deskRows));
     assert.ok(deskRows.slice(1).every((r, i) => r.top - deskRows[i].top === 34), '桌機 pitch 一致34: ' + JSON.stringify(deskRows));
     assert.equal(await chev.evaluate((e) => getComputedStyle(e, '::after').content), '"›"', 'HIG 列尾 chevron');
     assert.equal(await settings.isVisible(), false, '預設收合');
@@ -5725,8 +5738,25 @@ await test('航行日誌▸點點展開收合航行設定且重新整理保留',
       const nav = document.querySelector('aside.tf-nav');
       const cs = getComputedStyle(nav);
       const rowSel = ':scope > button.helm-fn, :scope > a.helm-erpnext-entry, .helm-projects summary, .helm-project-item';
+      const centerDiff = (e) => {
+        const r = e.getBoundingClientRect(), mid = r.top + r.height / 2;
+        const walker = document.createTreeWalker(e, NodeFilter.SHOW_TEXT);
+        let text = null, n;
+        while ((n = walker.nextNode())) {
+          if (n.textContent.trim().length < 2) continue;
+          if (n.parentElement.closest('.helm-nav-handle, .helm-voyage-chevron, small, .helm-ic')) continue;
+          const rg = document.createRange(); rg.selectNodeContents(n);
+          const tr = rg.getBoundingClientRect();
+          if (tr.height) { text = +(tr.top + tr.height / 2 - mid).toFixed(2); break; }
+        }
+        const ic = e.querySelector('.helm-ic svg, .helm-ic');
+        const ir = ic && ic.getBoundingClientRect();
+        const cs = getComputedStyle(e);
+        return { text, icon: ir && ir.height ? +(ir.top + ir.height / 2 - mid).toFixed(2) : null,
+          display: cs.display, align: cs.alignItems, font: cs.fontSize, lh: cs.lineHeight, padTop: cs.paddingTop };
+      };
       const rows = [...nav.querySelectorAll(rowSel)].filter((e) => e.getClientRects().length)
-        .map((e) => { const r = e.getBoundingClientRect(); return { label: e.textContent.trim().slice(0, 12), top: Math.round(r.top), height: Math.round(r.height) }; })
+        .map((e) => { const r = e.getBoundingClientRect(); return { label: e.textContent.trim().slice(0, 12), top: Math.round(r.top), height: Math.round(r.height), ...centerDiff(e) }; })
         .sort((a, b) => a.top - b.top);
       const pitches = rows.slice(1).map((r, i) => r.top - rows[i].top);
       const chev = nav.querySelector('.helm-voyage-chevron');
@@ -5749,7 +5779,11 @@ await test('航行日誌▸點點展開收合航行設定且重新整理保留',
     assert.ok(navMetrics.rows.length >= 6, '導航列數 ' + JSON.stringify(navMetrics.rows));
     assert.ok(navMetrics.rows.every((r) => r.height === 44), '手機每列同高44: ' + JSON.stringify(navMetrics.rows));
     assert.ok(navMetrics.pitches.every((p) => p === 46), '手機列 pitch 一致46: ' + navMetrics.pitches.join(',') + ' ' + JSON.stringify(navMetrics.rows));
+    assert.ok(navMetrics.rows.every((r) => r.text !== null && Math.abs(r.text) <= 1), '手機每列文字中心與列中心差≤1px: ' + JSON.stringify(navMetrics.rows));
+    assert.ok(navMetrics.rows.every((r) => r.icon === null || Math.abs(r.icon) <= 1), '手機每列圖示中心與列中心差≤1px: ' + JSON.stringify(navMetrics.rows));
     assert.equal(navMetrics.chevAtTrail, true, '航行日誌 chevron 在列尾');
+    if (process.env.HELM_NAV_SHOT) console.log('NAVROWS', JSON.stringify(navMetrics.rows));
+    if (process.env.HELM_NAV_SHOT) await page2.screenshot({ path: process.env.HELM_NAV_SHOT });
     if (navMetrics.fnTextLeft !== null && navMetrics.projTextLeft !== null) assert.ok(Math.abs(navMetrics.fnTextLeft - navMetrics.projTextLeft) <= 2, `文字起始對齊 fn=${navMetrics.fnTextLeft} proj=${navMetrics.projTextLeft} ${JSON.stringify(navMetrics.projDebug)}`);
     if (navMetrics.fnTextLeft !== null && navMetrics.summaryTextLeft !== null) assert.ok(Math.abs(navMetrics.fnTextLeft - navMetrics.summaryTextLeft) <= 2, `summary 文字對齊 fn=${navMetrics.fnTextLeft} summary=${navMetrics.summaryTextLeft}`);
     await page2.locator('aside.tf-nav .helm-voyage-chevron').click();
