@@ -256,12 +256,23 @@
   function ecpCard() {
     var card = h('section', { cls: 'hs-card' }, h('h2', { text: copy.exportSettings }),
       h('p', { cls: 'hs-desc', text: 'ECP 匯出的負責人、負責部門與任務清單。任務為通則，不綁定個人。' }));
-    var owner = (S.profile && S.profile.ecp_responsible_person) || (S.exp && S.exp.ecp_owner) || '';
-    var dept = (S.profile && S.profile.ecp_department) || (S.exp && S.exp.ecp_department) || '';
+    var fetched = (S.ecp && S.ecp.st && S.ecp.st.connected && (S.ecp.st.ecpUserName || S.ecp.st.ecpDepartmentName)) ? S.ecp.st : null;
+    var owner = (fetched && fetched.ecpUserName) || (S.profile && S.profile.ecp_responsible_person) || (S.exp && S.exp.ecp_owner) || '';
+    var dept = (fetched && fetched.ecpDepartmentName) || (S.profile && S.profile.ecp_department) || (S.exp && S.exp.ecp_department) || '';
+    if (fetched) {
+      card.appendChild(h('p', { cls: 'hs-desc', text: '負責人：' + (owner || '—') + '　負責部門：' + (dept || '—') + '（已從 ECP 自動帶入' + (fetched.ecpFetchedAt ? '，' + fmtWhen(fetched.ecpFetchedAt) : '') + '，不用手動填）' }));
+      if (fetched.ecpTasks && fetched.ecpTasks.length) card.appendChild(h('p', { cls: 'hs-desc', text: 'ECP 任務清單（自動撈取）：' + fetched.ecpTasks.map(function (t) { return t.name; }).join('、') }));
+    }
     var fo = h('input', { type: 'text', value: owner, maxLength: 60 }), fd = h('input', { type: 'text', value: dept, maxLength: 60 });
-    card.appendChild(h('div', { cls: 'hs-fields' }, h('label', { text: 'ECP 負責人' }, fld(fo)), h('label', { text: 'ECP 負責部門' }, fld(fd))));
-    card.appendChild(h('div', { cls: 'hs-add' }, h('button', { cls: 'hs-btn hs-go hw-primary', text: '儲存負責人與部門', on: { click: function () { saveIdentity(fo.value.trim(), fd.value.trim()); } } }), msgEl('ident')));
-    card.appendChild(h('p', { cls: 'hs-desc', text: 'ECP 任務' }));
+    var manual = h('div', null,
+      h('div', { cls: 'hs-fields' }, h('label', { text: 'ECP 負責人（手動備援）' }, fld(fo)), h('label', { text: 'ECP 負責部門（手動備援）' }, fld(fd))),
+      h('div', { cls: 'hs-add' }, h('button', { cls: 'hs-btn hs-sub', text: '儲存負責人與部門（備援）', on: { click: function () { saveIdentity(fo.value.trim(), fd.value.trim()); } } }), msgEl('ident')));
+    if (fetched) {
+      manual.style.display = 'none';
+      card.appendChild(h('div', { cls: 'hs-add' }, h('button', { cls: 'hs-btn hs-sub', text: '手動備援填寫', on: { click: function () { manual.style.display = manual.style.display === 'none' ? '' : 'none'; } } })));
+    }
+    card.appendChild(manual);
+    card.appendChild(h('p', { cls: 'hs-desc', text: 'ECP 任務' + (fetched ? '（每月任務自動從 ECP 清單對應）' : '') }));
     var cur = thisMonth(), shown = 0;
     S.tasks.filter(function (t) { return t.is_active; }).forEach(function (t) {
       var m = monthly(t.name);
@@ -513,7 +524,7 @@
     } } });
     var btnTest = h('button', { cls: 'hs-btn hs-sub', text: '測試連線', on: { click: function () {
       busy('登入 ECP 中…');
-      ecpCall({ action: 'test' }).then(function (j) { busy(j.message || '登入成功'); return loadEcp().then(render); }).catch(fail);
+      ecpCall({ action: 'test' }).then(function (j) { busy(j.message || '登入成功'); return Promise.all([loadEcp(), loadAll()]).then(render); }).catch(fail);
     } } });
     var btnSync = h('button', { cls: 'hs-btn hs-go', text: '同步工時到 ECP', on: { click: function () {
       busy('同步中…');
