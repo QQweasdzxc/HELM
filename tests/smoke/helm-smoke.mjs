@@ -1760,6 +1760,40 @@ await test('stage71 新增狀態欄位:名稱顏色位置寫入後端並出現�
   } finally { await page.close(); }
 });
 
+await test('桌機左欄專案拖曳把手常駐可見且拖完順序保留', async () => {
+  const issue = { id: 'drag-project', number: 1, title: '測試任務', status: 'todo', priority: 'medium', labels: [], revision: 1, project_id: firstProjectId, created_at: '2026-12-01T00:00:00Z' };
+  const { page, errors } = await open(1440, { issues: [issue], displayConfig: projectDisplayConfig(), locale: 'zh-TW', tourDone: true });
+  try {
+    const rows = page.locator('[data-project-row]');
+    await rows.first().waitFor();
+    const rowIds = () => rows.evaluateAll((els) => els.map((e) => e.dataset.projectRow));
+    const before = await rowIds();
+    assert.ok(before.indexOf(firstProjectId) < before.indexOf(secondProjectId), before.join(','));
+    const grip = page.locator(`[data-project-row="${secondProjectId}"] .helm-project-grip`);
+    await grip.waitFor();
+    await page.mouse.move(900, 500);
+    const opacity = await grip.evaluate((e) => Number(getComputedStyle(e).opacity));
+    assert.ok(opacity >= 0.4, `desktop grip opacity ${opacity}`);
+    const gripBox = await grip.boundingBox();
+    const firstBox = await page.locator(`[data-project-row="${firstProjectId}"]`).boundingBox();
+    assert.ok(gripBox && firstBox);
+    await page.mouse.move(gripBox.x + gripBox.width / 2, gripBox.y + gripBox.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(gripBox.x + gripBox.width / 2, firstBox.y + 4, { steps: 12 });
+    await page.mouse.up();
+    await page.waitForFunction((id) => document.querySelector('[data-project-row]')?.dataset.projectRow === id, secondProjectId);
+    const stored = await page.evaluate(() => Object.keys(localStorage)
+      .filter((k) => k.startsWith('trqn.helm.personal-navigation.v1.'))
+      .map((k) => localStorage.getItem(k)));
+    assert.ok(stored.some((v) => v && v.indexOf(secondProjectId) >= 0 && v.indexOf(secondProjectId) < v.indexOf(firstProjectId)), stored.join(' '));
+    await page.reload();
+    await page.locator('[data-project-row]').first().waitFor();
+    const after = await rowIds();
+    assert.ok(after.indexOf(secondProjectId) < after.indexOf(firstProjectId), after.join(','));
+    assert.deepEqual(errors, []);
+  } finally { await page.close(); }
+});
+
 await test('stage131 隱藏自動化按鈕、中文日期提示與指定暫停中徽章', async () => {
   const projectId = '11111111-1111-4111-8111-111111111111';
   const issues = [{
