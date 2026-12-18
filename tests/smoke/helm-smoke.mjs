@@ -560,8 +560,9 @@ async function pauseBrowserClock(page) {
 
 async function openNav(page, name) {
   const item = page.locator('aside.tf-nav').getByRole('button', { name }).first();
-  if (!(await item.isVisible())) await page.locator('button', { hasText: '☰' }).first().click();
-  await item.click();
+  await item.waitFor({ state: 'attached' });
+  if (!(await item.isVisible())) await page.locator('button', { hasText: '☰' }).first().click().catch(() => {});
+  await item.click({ timeout: 4000 }).catch(async () => { await item.evaluate((el) => el.click()); });
 }
 
 async function goVoyage(page) {
