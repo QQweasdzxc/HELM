@@ -142,9 +142,17 @@
       if (!d || !Array.isArray(d.statuses)) return;
       var colors = {};
       d.statuses.forEach(function (x) { if (x && /^#[0-9a-f]{6}$/i.test(x.color || '')) colors[x.key] = x.color; });
+      /* 空的自訂欄只有已排入某專案順序/標籤(即明確新增)才顯示,避免舊空欄全冒出來 */
+      var pid = currentProjectId(), placed = {};
+      (d.preferences || []).forEach(function (pref) {
+        if (isUuid(pid) && pref.scope_id !== pid) return;
+        (pref.status_order || []).forEach(function (k) { placed[k] = 1; });
+        Object.keys(pref.status_labels || {}).forEach(function (k) { placed[k] = 1; });
+      });
       mainSections().forEach(function (sec) {
-        var c = colors[colKey(sec)];
-        if (c && !SYS[colKey(sec)]) {
+        var key = colKey(sec), c = colors[key];
+        sec.classList.toggle('helm-custom-col', !SYS[key] && !!placed[key]);
+        if (c && !SYS[key]) {
           sec.style.setProperty('--column-status-color', c);
           sec.style.setProperty('--column-status-background', c + '1f');
         }
@@ -479,7 +487,6 @@
     }
     applyStatusColors();
     mainSections().forEach(function (sec) {
-      if (!SYS[colKey(sec)]) sec.classList.add('helm-custom-col');
       var head = sec.querySelector('.column-header');
       if (!head || head.__helmColDecorated) return; head.__helmColDecorated = 1;
       var key = colKey(sec); if (!key) return;
