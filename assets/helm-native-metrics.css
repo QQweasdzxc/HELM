@@ -458,7 +458,8 @@ html body aside.tf-nav :is(.helm-fn, .helm-project-link, .helm-nav-settings,
   margin-bottom: 0 !important;
   padding-top: 0 !important;
   padding-bottom: 0 !important;
-  display: flex !important;
+  /* display 不加 !important:功能開關/隱藏列靠 display:none,不可蓋掉 */
+  display: flex;
   align-items: center !important;
   gap: 8px !important;
   border-radius: 8px !important;

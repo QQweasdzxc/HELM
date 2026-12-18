@@ -5695,7 +5695,7 @@ await test('航行日誌▸點點展開收合航行設定且重新整理保留',
     assert.equal(await chev.evaluate((e) => getComputedStyle(e, '::after').content), '"›"', 'HIG 列尾 chevron');
     assert.equal(await settings.isVisible(), false, '預設收合');
     await chev.click();
-    assert.equal(await chev.evaluate((e) => getComputedStyle(e, '::after').transform), 'matrix(0, 1, -1, 0, 0, 0)', '展開 chevron 旋轉90度');
+    await page.waitForFunction(() => getComputedStyle(document.querySelector('aside.tf-nav .helm-voyage-chevron'), '::after').transform === 'matrix(0, 1, -1, 0, 0, 0)');
     assert.equal(await settings.isVisible(), true, '點 chevron 展開航行設定');
     assert.equal(await page.locator('.hw-heading h1', { hasText: '航行日誌' }).count(), 0, '點 chevron 不進航行日誌頁');
     await page.reload({ waitUntil: 'domcontentloaded' });
@@ -5704,7 +5704,7 @@ await test('航行日誌▸點點展開收合航行設定且重新整理保留',
       const b = document.querySelector('aside.tf-nav .helm-nav-settings');
       return b && b.getClientRects().length > 0;
     });
-    assert.equal(await page.locator('aside.tf-nav .helm-voyage-chevron').evaluate((e) => getComputedStyle(e, '::after').transform), 'matrix(0, 1, -1, 0, 0, 0)', '重新整理保留展開');
+    await page.waitForFunction(() => getComputedStyle(document.querySelector('aside.tf-nav .helm-voyage-chevron'), '::after').transform === 'matrix(0, 1, -1, 0, 0, 0)');
     await page.locator('aside.tf-nav .helm-voyage-chevron').click();
     assert.equal(await page.locator('aside.tf-nav .helm-nav-settings').isVisible(), false, '再點 chevron 收合');
     await page.locator('aside.tf-nav .helm-voyage-chevron').click();
