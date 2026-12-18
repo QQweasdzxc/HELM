@@ -5806,6 +5806,7 @@ await test('看板欄位拖曳排序:拖完順序保留', async () => {
       try { const v = JSON.parse(localStorage.getItem(k)); return Array.isArray(v.mainStatuses) && v.mainStatuses.indexOf('todo') > v.mainStatuses.indexOf('done'); } catch { return false; }
     }));
     await page.reload({ waitUntil: 'domcontentloaded' });
+    await page.locator('.helm-project-link', { hasText: '測試專案' }).click();
     await waitL('column-order', () => {
       const ids = [...document.querySelectorAll('.board-column h2[id^="column-"]')].map((e) => e.id);
       return ids.indexOf('column-todo') > ids.indexOf('column-done');
