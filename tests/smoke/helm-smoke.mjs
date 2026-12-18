@@ -1721,7 +1721,11 @@ await test('stage71 新增狀態欄位:名稱顏色位置寫入後端並出現�
     await dialog.locator('[data-color="#e5484d"]').click();
     await dialog.locator('select').selectOption('after:todo');
     await dialog.locator('button[type="submit"]').click();
-    await page.locator('#column-c_smoke1').waitFor();
+    await page.waitForFunction(() => {
+      const ids = [...document.querySelectorAll('.board-column h2[id^="column-"]')].map((e) => e.id);
+      return ids.indexOf('column-c_smoke1') > ids.indexOf('column-todo')
+        && ids.indexOf('column-c_smoke1') < ids.indexOf('column-done');
+    });
     const headingIds = await page.locator('.board-column h2[id^="column-"]').evaluateAll((els) => els.map((e) => e.id));
     assert.ok(headingIds.indexOf('column-c_smoke1') > headingIds.indexOf('column-todo'), headingIds.join(','));
     assert.ok(headingIds.indexOf('column-c_smoke1') < headingIds.indexOf('column-done'), headingIds.join(','));
@@ -5643,19 +5647,19 @@ await test('航行日誌▸點點展開收合航行設定且重新整理保留',
     const chev = page.locator('aside.tf-nav .helm-voyage-chevron');
     const settings = page.locator('aside.tf-nav .helm-nav-settings');
     await chev.waitFor();
-    assert.equal(await chev.innerText(), '▸');
+    assert.equal(await chev.evaluate((e) => getComputedStyle(e, '::after').content), '"▸"');
     assert.equal(await settings.isVisible(), false, '預設收合');
     await chev.click();
-    assert.equal(await chev.innerText(), '▾');
+    assert.equal(await chev.evaluate((e) => getComputedStyle(e, '::after').content), '"▾"');
     assert.equal(await settings.isVisible(), true, '點▸展開航行設定');
     assert.equal(await page.locator('.hw-heading h1', { hasText: '航行日誌' }).count(), 0, '點▸不進航行日誌頁');
     await page.reload({ waitUntil: 'domcontentloaded' });
     await page.locator('aside.tf-nav .helm-voyage-chevron').waitFor();
     await page.waitForFunction(() => {
       const b = document.querySelector('aside.tf-nav .helm-nav-settings');
-      return b && b.offsetParent !== null;
+      return b && b.getClientRects().length > 0;
     });
-    assert.equal(await page.locator('aside.tf-nav .helm-voyage-chevron').innerText(), '▾', '重新整理保留展開');
+    assert.equal(await page.locator('aside.tf-nav .helm-voyage-chevron').evaluate((e) => getComputedStyle(e, '::after').content), '"▾"', '重新整理保留展開');
     await page.locator('aside.tf-nav .helm-voyage-chevron').click();
     assert.equal(await page.locator('aside.tf-nav .helm-nav-settings').isVisible(), false, '再點▾收合');
     await page.locator('aside.tf-nav .helm-voyage-chevron').click();
@@ -5666,6 +5670,7 @@ await test('航行日誌▸點點展開收合航行設定且重新整理保留',
   const mobile = await open(390);
   try {
     const page2 = mobile.page;
+    await page2.locator('aside.tf-nav .helm-voyage-chevron').waitFor({ state: 'attached' });
     if (!(await page2.locator('aside.tf-nav .helm-voyage-chevron').isVisible())) {
       await page2.locator('button', { hasText: '☰' }).first().click();
     }

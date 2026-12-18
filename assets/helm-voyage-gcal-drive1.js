@@ -599,7 +599,6 @@
         chev.setAttribute('aria-hidden', 'true');
         cal.appendChild(chev);
       }
-      chev.textContent = expanded ? '▾' : '▸';
       chev.title = expanded ? '收合航行設定' : '展開航行設定';
       cal.setAttribute('aria-expanded', expanded ? 'true' : 'false');
       if (!subWrap || !subWrap.isConnected || !navBtn) {
@@ -635,7 +634,7 @@
     if (cal) {
       cal.setAttribute('aria-expanded', expanded ? 'true' : 'false');
       var chev = cal.querySelector(':scope > .helm-voyage-chevron');
-      if (chev) { chev.textContent = expanded ? '▾' : '▸'; chev.title = expanded ? '收合航行設定' : '展開航行設定'; }
+      if (chev) { chev.title = expanded ? '收合航行設定' : '展開航行設定'; }
     }
   }
 
