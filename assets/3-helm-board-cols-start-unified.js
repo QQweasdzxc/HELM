@@ -12,7 +12,7 @@
   var css = ''
     /* 版面修正:外觀按鈕收進頂列、放在品牌字左邊(12/03 使用者指示:不要懸浮特大顆) */
     + '.helm-theme-fab{position:static !important;display:inline-flex !important;align-items:center !important;justify-content:center !important;height:26px !important;min-height:0 !important;padding:0 10px !important;font-size:12px !important;line-height:1 !important;border-radius:7px !important;background:rgba(127,163,178,.12) !important;border:1px solid rgba(127,163,178,.35) !important;color:inherit !important;box-shadow:none !important;margin:0 10px 0 auto !important;cursor:pointer !important;}'
-    + '.helm-theme-panel{left:auto !important;right:14px !important;top:48px !important;bottom:auto !important;z-index:2100 !important;}'
+    + '.helm-theme-panel{left:auto !important;right:14px !important;top:44px !important;bottom:auto !important;z-index:2100 !important;}'
     /* 聖誕樹移到右下,作為 AI 摘要按鈕的底座(按鈕 z-index 9000 在上,樹在下層) */
     /* 12/11 本人裁示：浮鈕是花盆底座，樹在鈕正上方、樹幹接鈕上緣、不被鈕蓋住。浮鈕 right:18/bottom:18/44px（stage59），鈕心距右 40、鈕頂距底 62；樹 SVG 樹幹已加長到 viewBox 底（y66），樹冠底 y60 在鈕上方，故 bottom = 62（樹幹底恰接鈕頂、無重疊），right = 40 - 樹寬/2。 */
     + '.hx-tree{left:auto !important;right:8px !important;bottom:62px !important;width:64px !important;height:88px !important;z-index:8999 !important;}'
@@ -327,27 +327,18 @@
     + "html body .board .column-heading h2{font-size:11px !important;line-height:16.5px !important}\n"
     + "html body .board .task-card-description{font-size:11px !important;line-height:16px !important}\n"
     + "html body .board .task-card-created-at{font-size:11px !important;line-height:18px !important}\n"
-    + "html body .board .column-header .add-task-button,html body .board .column-header [aria-label^=\"Create issue in \"]{min-width:0 !important;min-height:0 !important;width:20px !important;height:20px !important}\n"
-    + "html body .board{grid-template-columns:repeat(var(--main-column-count,3),300px) !important;grid-auto-flow:row !important;grid-auto-columns:auto !important}\n"
+    /* 欄寬 minmax(300px,1fr)/欄距 24/新增鈕 20 由 helm-native-metrics.css 提供（三主題一致，手機點擊區 ≥44） */
     + "@media (max-width:768px){html body .board .board-column{display:flex !important}html body .helm-mobtabs82{display:none !important}}\n"
     + "@media (max-width:719px){html body .board{display:flex !important;grid-auto-flow:row !important}html body .board .board-column{flex:0 0 300px !important;width:auto !important;min-width:300px !important}}\n";
   var st = document.createElement('style'); st.id = 'helm-board-size83'; st.textContent = css;
   (document.head || document.documentElement).appendChild(st);
 })();
 
-/* stage84: 分頁列與工具列尺寸照抄原版實測值(配色/頂列/專案選單/排序鈕功能不動)。 */
+/* stage84: 分頁列與工具列尺寸照抄原版實測值，數值改由 helm-native-metrics.css 統一提供
+   （原生主題下本段會被 skin-switch 停用，集中一層才三主題一致；手機點擊區 ≥44 亦在該層）。 */
 (function () {
   if (window.__helmBoardSize84) return; window.__helmBoardSize84 = 1;
-  var css = ''
-    + "html body .board-toolbar{flex-wrap:nowrap !important;gap:10px !important;flex:0 0 44px !important;height:44px !important;min-height:0 !important;overflow-x:auto !important;overflow-y:hidden !important;scrollbar-width:none !important;padding-top:0 !important;padding-bottom:0 !important}\n"
-    + "html body .board-toolbar .view-tabs{flex:0 1 auto !important;display:flex !important;grid-template-columns:none !important;gap:2px !important;padding:1px !important;border-radius:7px !important;background:transparent !important;overflow:visible !important}\n"
-    + "html body .board-toolbar .view-tabs .view-tab{flex:0 0 auto !important;min-width:0 !important;min-height:0 !important;height:28px !important;font-size:12px !important;line-height:18px !important;padding:6px 20px !important;overflow:visible !important;text-overflow:clip !important;text-align:start !important}\n"
-    + "html body .board-toolbar .view-tabs .view-tab:nth-child(-n+2){padding:6px 8px !important}\n"
-    + "html body .board-toolbar .toolbar-tools{flex:0 1 auto !important;justify-content:normal !important;gap:5px !important}\n"
-    + "html body .board-toolbar .toolbar-tools .task-filter-trigger,html body .board-toolbar .toolbar-tools .other-tasks-trigger{width:28px !important;height:28px !important;min-width:28px !important;min-height:0 !important}\n"
-    + "html body .board-toolbar::-webkit-scrollbar{display:none !important}\n"
-    + "html body .board-toolbar>*{flex-shrink:0 !important}\n"
-    + "html body .board-toolbar .toolbar-tools .helm-sortbtn81{flex:0 0 auto !important;white-space:nowrap !important}\n";
+  var css = "html body .board-toolbar .toolbar-tools .helm-sortbtn81{flex:0 0 auto !important;white-space:nowrap !important}\n";
   var st = document.createElement('style'); st.id = 'helm-board-size84'; st.textContent = css;
   (document.head || document.documentElement).appendChild(st);
 })();
