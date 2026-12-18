@@ -5679,20 +5679,17 @@ await test('航行日誌▸點點展開收合航行設定且重新整理保留',
   } finally { await mobile.page.close(); }
 });
 
-await test('舵台輿圖:左欄入口、完成度卡片、點卡前往功能', async () => {
-  const { page, errors } = await open(1440);
+await test('舵台輿圖:Ai Board 專案頁完成度總覽、點卡前往功能', async () => {
+  const { page, errors } = await open(1440, { path: '/?project=4ec9b2ba-91cc-4de8-92de-50b7030f49e0' });
   try {
-    await page.locator('aside.tf-nav button', { hasText: '舵台輿圖' }).click();
-    await page.locator('#helm-sitemap h1', { hasText: '舵台輿圖' }).waitFor();
+    await page.locator('#helm-sitemap summary', { hasText: '舵台輿圖' }).waitFor();
     const cards = page.locator('#helm-sitemap .hsm-card');
     assert.ok(await cards.count() >= 10, '功能卡數量');
     assert.match(await page.locator('#helm-sitemap').innerText(), /完成度為評估值/);
     assert.match(await cards.filter({ hasText: '航行日誌' }).first().innerText(), /\d+%/);
+    assert.equal(await page.locator('aside.tf-nav button', { hasText: '舵台輿圖' }).count(), 0, '左欄不新增導航項');
     await cards.filter({ hasText: '航行設定' }).first().click();
     await page.locator('#helm-settings h1', { hasText: '航行設定' }).waitFor();
-    await page.locator('aside.tf-nav button', { hasText: '舵台輿圖' }).click();
-    await page.locator('#helm-sitemap .hsm-card').filter({ hasText: '航行日誌' }).first().click();
-    await page.locator('.hw-heading h1', { hasText: '航行日誌' }).waitFor();
     assert.deepEqual(errors, []);
   } finally { await page.close(); }
 });
