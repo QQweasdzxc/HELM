@@ -13,7 +13,7 @@ const SESSION = '5f3c8d31-2a9b-4f7e-9c11-88a4120b7d90';
 const ACCOUNT = 'inventory-smoke@example.test';
 
 const ASSET_HEADER = ['資產編號', '名稱', '型號', '序號', '據點', '區域', '保管人', '專案', '狀態', '品牌', '產地', '類型', '製造年份', 'PO編號', '採購日期', '啟用日期', '保固到期', '來源', '建立時間', '建立人', '最後異動時間', '使用部門', '舊帳記錄鍵', '舊帳出處', '舊帳快照', '資料補入時間'];
-const SESSION_HEADER = ['場次鍵', '據點', '區域', '定位方式', '緯度', '經度', '定位精度', '專案範圍', '經手人', '開始時間', '狀態', '結束時間', '使用部門', '共同場次標記'];
+const SESSION_HEADER = ['場次鍵', '據點', '區域', '定位方式', '緯度', '經度', '定位精度', '專案範圍', '經手人', '開始時間', '狀態', '結束時間', '使用部門', '共同盤點識別'];
 const RECORD_HEADER = ['場次鍵', '資產編號', '判定', '現場據點', '現場區域', '時間', '次數', '處置', '使用部門', '本次專案', '經手人'];
 const SEAT_HEADER = ['事件鍵', '類型', '圖版本', '據點', '區域', '座位編號', '資產編號', '內容JSON', '時間', '經手人'];
 const OBSERVATION_HEADER = ['觀察鍵', '場次鍵', '據點', '區域', '圖版本', '座位編號', '標籤狀態', '掃碼原文', '設備序號', '型號', '備註', '掃描時間', '保存時間', '經手人', '核對狀態', '位置盤點鍵'];
@@ -97,6 +97,7 @@ export async function registerErpNextScanSaveTests({ test, browser, origin }) {
     let rejectNextObservation = false;
     let failNextPositionOpen = false;
     let holdNextSeatRead = null;
+    let inventoryReadCount = 0;
     let holdNextObservationStatus = null;
     const cancelledPositionOpens = new Set();
     const positionStatusLookups = [];
@@ -153,7 +154,7 @@ export async function registerErpNextScanSaveTests({ test, browser, origin }) {
       if (method === 'GET' && action === 'read') {
         const result = reads[tab];
         assert.ok(result, `收到非預期 read 分頁：${tab}`);
-        if (tab === '座位圖' && holdNextSeatRead) {
+        if (holdNextSeatRead) {
           const hold = holdNextSeatRead;
           holdNextSeatRead = null;
           hold.started();
@@ -177,6 +178,7 @@ export async function registerErpNextScanSaveTests({ test, browser, origin }) {
         return route.fulfill({ json:{id:`${MAP}-${seat}`,assigned:[],items:[],state:'尚無紀錄'}, headers:corsHeaders() });
       }
       if (method === 'GET' && action === 'inventory-read') {
+        inventoryReadCount += 1;
         const place = inputPlace(Number(url.searchParams.get('seat') || 1));
         return route.fulfill({ json: { ok: true, view: inventoryView(null, place) }, headers: corsHeaders() });
       }
@@ -360,16 +362,25 @@ export async function registerErpNextScanSaveTests({ test, browser, origin }) {
       assert.deepEqual(observationPosts.at(-1), seatSwitchBody, '背景補送沿用原完整 payload');
       await page.locator('#mobileScreen').getByText('已保存', { exact: true }).waitFor();
       assert.equal(await page.locator('#mobileScreen .step-head').getByText('A-02', { exact: true }).count(), 1, '背景對帳完成後仍留在使用者目前選取的座位');
+      const inventoryReadsBeforeReturn = inventoryReadCount;
       await page.locator('[data-action="mobile-back-seats"]').click();
       await selectSeat(1);
       await page.locator('[data-action="scan-manual-submit"]').waitFor();
       await page.locator('#mobileScreen .step-head').getByText('A-01', { exact: true }).waitFor();
+      // 回座位後 panel 會 async 載入並整頁重繪，未等結算就填值會被重繪清空（城堡版因多一步讀取時序不同未中招）。
+      for (let attempt = 0; attempt < 40 && inventoryReadCount === inventoryReadsBeforeReturn; attempt += 1) await page.waitForTimeout(50);
+      await page.waitForTimeout(300);
 
       let signalPrecheck, releasePrecheck;
       const precheckStarted = new Promise(resolve => { signalPrecheck = resolve; });
       const precheckGate = new Promise(resolve => { releasePrecheck = resolve; });
-      holdNextSeatRead = { started: signalPrecheck, wait: precheckGate };
       await page.locator('#manualScanCode').fill('QR-SMOKE-OBS-DESKTOP-GUARD');
+      for (let attempt = 0; attempt < 10 && (await page.locator('#manualScanCode').inputValue()) !== 'QR-SMOKE-OBS-DESKTOP-GUARD'; attempt += 1) {
+        await page.waitForTimeout(150);
+        await page.locator('#manualScanCode').fill('QR-SMOKE-OBS-DESKTOP-GUARD');
+      }
+      assert.equal(await page.locator('#manualScanCode').inputValue(), 'QR-SMOKE-OBS-DESKTOP-GUARD', '送出前手動輸入值未被重繪清空');
+      holdNextSeatRead = { started: signalPrecheck, wait: precheckGate };
       await page.locator('[data-action="scan-manual-submit"]').click();
       await Promise.race([precheckStarted,new Promise((_,reject)=>setTimeout(()=>reject(Error('Fixture stalled: precheckStarted')),7000))]);
       await page.setViewportSize({width:1440,height:900});
