@@ -497,6 +497,7 @@
     if (st.connected) {
       card.appendChild(h('p', { cls: 'hs-desc', text: '已設定帳號：' + st.loginName + (st.ecpUserName ? '（' + st.ecpUserName + '）' : '') + (st.lastSyncedAt ? '，最近同步 ' + fmtWhen(st.lastSyncedAt) : '') }));
       if (st.lastError) card.appendChild(h('p', { cls: 'hs-msg hs-err', text: st.lastError }));
+      if (st.lastResult) card.appendChild(h('p', { cls: 'hs-msg', text: '上次同步結果' + (st.lastResultAt ? '（' + fmtWhen(st.lastResultAt) + '）' : '') + '：' + st.lastResult }));
     } else card.appendChild(h('p', { cls: 'hs-desc', text: '尚未設定。' }));
     var inName = h('input', { type: 'text', placeholder: 'ECP 帳號', value: st.loginName || '', autocomplete: 'username' });
     var inPw = h('input', { type: 'password', placeholder: st.connected ? '新密碼（更新時填）' : 'ECP 密碼', autocomplete: 'current-password' });
