@@ -48,7 +48,9 @@
     /* 新增狀態:看板末端可見入口 + 小表單(三主題用既有變數,手機點擊區 ≥44) */
     + '.helm-add-status-btn{flex:0 0 176px;align-self:flex-start;min-height:44px;margin:0 4px;padding:10px 14px;border:1px dashed var(--border-strong,rgba(127,163,178,.45));border-radius:12px;background:transparent;color:var(--text-secondary,inherit);font-size:13px;cursor:pointer;text-align:left;}'
     + '.helm-add-status-btn:hover{background:rgba(127,163,178,.12);color:var(--text-primary,inherit);}'
-    + '.helm-manage-status-btn{flex:0 0 auto;align-self:flex-start;min-height:44px;margin:0 4px;padding:10px 12px;border:1px solid var(--border-strong,rgba(127,163,178,.45));border-radius:12px;background:transparent;color:var(--text-secondary,inherit);font-size:13px;cursor:pointer;}'
+    + '.helm-status-btn-col{flex:0 0 176px;align-self:flex-start;display:flex;flex-direction:column;gap:8px;margin:0 4px;}'
+    + '.helm-status-btn-col .helm-add-status-btn{flex:0 0 auto;margin:0;}'
+    + '.helm-manage-status-btn{min-height:44px;padding:10px 12px;border:1px solid var(--border-strong,rgba(127,163,178,.45));border-radius:12px;background:transparent;color:var(--text-secondary,inherit);font-size:13px;cursor:pointer;text-align:left;}'
     + '.helm-manage-status-btn:hover{background:rgba(127,163,178,.12);color:var(--text-primary,inherit);}'
     + '.helm-status-manage-list{display:flex;flex-direction:column;gap:4px;max-height:55vh;overflow:auto;}'
     + '.helm-status-manage-row{display:flex;align-items:center;gap:8px;min-height:44px;padding:4px 6px;border-radius:9px;}'
@@ -498,7 +500,7 @@
     var parent = null;
     keys.forEach(function (k) { if (secs[k]) parent = secs[k].parentElement; });
     if (!parent) return;
-    var anchor = parent.querySelector('.helm-add-status-btn');
+    var anchor = parent.querySelector('.helm-status-btn-col');
     keys.forEach(function (k) {
       if (!secs[k]) return;
       if (anchor) parent.insertBefore(secs[k], anchor); else parent.appendChild(secs[k]);
@@ -656,13 +658,15 @@
       addBtn.textContent = '＋ 新增狀態';
       addBtn.title = '新增看板狀態欄位';
       addBtn.addEventListener('click', function () { openStatusDialog({ mode: 'create' }); });
-      board.appendChild(addBtn);
+      var btnCol = document.createElement('div'); btnCol.className = 'helm-status-btn-col';
+      btnCol.appendChild(addBtn);
       var manageBtn = document.createElement('button');
       manageBtn.type = 'button'; manageBtn.className = 'helm-manage-status-btn';
       manageBtn.textContent = '⚙ 管理狀態';
       manageBtn.title = '管理全部狀態(含沒卡片不顯示的自訂欄)';
       manageBtn.addEventListener('click', function () { openManageDialog(); });
-      board.appendChild(manageBtn);
+      btnCol.appendChild(manageBtn);
+      board.appendChild(btnCol);
     }
     applyStatusColors();
     mainSections().forEach(function (sec) {
