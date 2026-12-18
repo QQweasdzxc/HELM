@@ -139,10 +139,12 @@ export function extractActivities(raw: unknown): { id: string; name: string; sta
     if (Array.isArray(o)) { o.forEach((x) => walk(x, d + 1)); return; }
     const r = o as Record<string, unknown>;
     const str = (...ks: string[]) => ks.map((k) => r[k]).find((v) => typeof v === "string" && v.trim()) as string | undefined;
-    const id = [r.FId, r.id, r.entityId, r.FGuid].find((v) => typeof v === "string" && guidRe.test(v)) as string | undefined;
-    const name = str("FName", "name", "title", "text", "subject");
-    const start = str("FStartTime", "start", "startTime", "start_time", "date");
-    if (id && name && start && /\d{4}-\d{2}-\d{2}/.test(start) && !seen.has(id)) {
+    const id = [r.FId, r.id, r.entityId, r.FGuid, r.FActivityId, r.activityId, r.value, r.key].find((v) => typeof v === "string" && guidRe.test(v)) as string | undefined;
+    const name = str("FName", "name", "title", "text", "subject", "FSubject", "FTitle", "label", "FActivityName");
+    let start = str("FStartTime", "start", "startTime", "start_time", "date", "FStart", "startDate", "FDate", "FBeginTime", "begin", "FTime");
+    if (!start) { const num = [r.start, r.FStartTime, r.startTime].find((v) => typeof v === "number" && v > 1e11); if (num) start = new Date(Number(num)).toISOString(); }
+    if (start) { const dm = start.match(/\/Date\((\d+)\)\//); if (dm) start = new Date(Number(dm[1])).toISOString(); }
+    if (id && name && start && (/\d{4}-\d{2}-\d{2}/.test(start) || /\d{1,2}\/\d{1,2}\/\d{4}/.test(start)) && !seen.has(id)) {
       seen.add(id);
       out.push({ id, name: name.trim(), start, taskId: typeof r.FTaskId === "string" ? r.FTaskId : "" });
     }
@@ -222,6 +224,7 @@ class Ecp {
   }
   // 開新增表單取得本人 FUserId/部門/當月任務（表單開啟時自動帶入）
   taskDiag = "";
+  actDiag = "";
   async formDefaults(userId = "") {
     const now = fmtTpe(new Date());
     const variants: unknown[] = [{}, { FUserId: userId }, { date: now.slice(0, 10) },
@@ -249,15 +252,23 @@ class Ecp {
       ["Ecp.Activity.getList", {}, "Ecp.Activity.List"],
       ["Ecp.Activity.query", {}, "Ecp.Activity.List"],
       ["Ecp.Activity.getData", {}, "Ecp.Activity.List"],
+      ["Ecp.CalendarSetup.getCalendarJson", { type: "activity", value: "Ecp.Activity", view: "month", date: start }, "Ecp.Calendar"],
+      ["Ecp.CalendarSetup.getCalendarJson", { type: "activity", value: "Ecp.Activity", FStartTime: start + " 00:00", FEndTime: end + " 23:59" }, "Ecp.Calendar"],
+      ["Ecp.Activity.getListData", {}, "Ecp.Activity.List"],
+      ["Ecp.Activity.queryList", {}, "Ecp.Activity.List"],
     ];
     let best: ReturnType<typeof extractActivities> = [];
+    const diags: string[] = [];
     for (const [name, args, pc] of tries) {
       try {
-        const list = extractActivities(await this.call(name, args, pc));
+        const raw = await this.call(name, args, pc);
+        const list = extractActivities(raw);
+        diags.push(`${name} ${JSON.stringify(args).slice(0,60)}=>${shapeOf(raw).slice(0,220)} acts:${list.length}${list[0] ? " first:" + list[0].name.slice(0,30) + "@" + list[0].start.slice(0,25) : ""}`);
         if (list.length > best.length) best = list;
         if (best.length >= 15) break;
-      } catch { /* 試下一種 */ }
+      } catch (e) { diags.push(`${name}=>ERR ${e instanceof Error ? e.message.slice(0,40) : ""}`); }
     }
+    this.actDiag = diags.join(" | ").slice(0, 1800);
     return best;
   }
   async page(path: string) {
@@ -432,7 +443,12 @@ async function syncEntries(userId: string, conn: any, entryIds?: string[]) {
       const { prefYm, snap, task } = pickTask(e, start);
       if (!task?.id) continue;
       const wantStart = fmtTpe(start);
-      const act = acts.find((a) => a.name === String(e.title || "").trim() && a.start.replace("T", " ").slice(0, 16) === wantStart);
+      const norm = (x: string) => x.replace(/\s+/g, "").toLowerCase();
+      const wantName = norm(String(e.title || ""));
+      const sameDay = (a: any) => a.start.slice(0, 10) === wantStart.slice(0, 10);
+      const act = acts.find((a) => norm(a.name) === wantName && a.start.replace("T", " ").slice(0, 16) === wantStart)
+        || acts.find((a) => norm(a.name) === wantName && sameDay(a))
+        || (acts.filter((a) => norm(a.name) === wantName).length === 1 ? acts.find((a) => norm(a.name) === wantName) : undefined);
       if (!act) continue;
       await db(`helm_ecp_sync_bindings?entry_id=eq.${e.id}`, "PATCH",
         { ecp_entity_id: act.id, status: act.taskId === task.id ? "synced" : "repairing" }, "return=minimal").catch(() => {});
@@ -455,7 +471,7 @@ async function syncEntries(userId: string, conn: any, entryIds?: string[]) {
       ? `沒有新增：${fromMonth} 之後 ${all.length} 筆工時都已同步過（跳過 ${skipped} 筆）`
       : `沒有同步到任何工時：航行日誌在 ${fromMonth} 之後沒有工時紀錄，請確認起始月份與工時是否已填`;
   await db(`helm_ecp_connections?user_uuid=eq.${userId}`, "PATCH",
-    { last_status: fails.length ? "partial" : ok || repaired ? "ok" : "empty", last_error: fails.join("；") || null, ...(ok || repaired ? { last_synced_at: new Date().toISOString() } : {}), updated_at: new Date().toISOString() }, "return=minimal");
+    { last_status: fails.length ? "partial" : ok || repaired ? "ok" : "empty", last_error: fails.join("；") || (boundEntries.length && repaired < boundEntries.length ? `DIAG acts:${(ecp as any).actDiag || ""} bound:${boundEntries.length} repaired:${repaired}`.slice(0,1900) : null), ...(ok || repaired ? { last_synced_at: new Date().toISOString() } : {}), updated_at: new Date().toISOString() }, "return=minimal");
   return { synced: ok, repaired, skipped, failed: fails.length, errors: fails, total: all.length, pending: entries.length, message };
 }
 
@@ -481,7 +497,7 @@ Deno.serve(async (req) => {
       return json(conn ? {
         connected: true, loginName: conn.login_name, enabled: conn.enabled,
         ecpUserName: conn.ecp_user_name, lastStatus: conn.last_status,
-        lastError: conn.last_error, lastSyncedAt: conn.last_synced_at, syncFromMonth: conn.sync_from_month || '2026-12',
+        lastError: String(conn.last_error || "").startsWith("DIAG") ? null : conn.last_error, lastSyncedAt: conn.last_synced_at, syncFromMonth: conn.sync_from_month || '2026-12',
       } : { connected: false });
     }
     if (body.action === "save_credentials") {
