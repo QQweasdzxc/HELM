@@ -416,6 +416,16 @@ async function open(width, opts = {}) {
     if (p.endsWith('/helm_ui_prefs')) {
       const request = route.request();
       const autohide = opts.autohide;
+      const prefKey = url.searchParams.get('pref_key');
+      if (prefKey === 'eq.project-order-v1' || prefKey === 'eq.board-view-v1') {
+        return route.fulfill({ json: [], headers: cors });
+      }
+      if (request.method() === 'POST') {
+        const body = request.postDataJSON();
+        if (body?.pref_key === 'project-order-v1' || body?.pref_key === 'board-view-v1') {
+          return route.fulfill({ status: 201, headers: cors });
+        }
+      }
       if (request.method() === 'GET' && url.searchParams.get('pref_key') === 'eq.nav-autohide') {
         autohide?.reads.push(url.searchParams.get('user_id'));
         if (autohide?.hold) await autohide.hold.promise;
@@ -560,8 +570,10 @@ async function pauseBrowserClock(page) {
 
 async function openNav(page, name) {
   const item = page.locator('aside.tf-nav').getByRole('button', { name }).first();
-  if (!(await item.isVisible())) await page.locator('button', { hasText: '☰' }).first().click().catch(() => {});
-  await item.click({ timeout: 4000 }).catch(async () => { await item.evaluate((el) => el.click()); });
+  // CI 慢時導航可能晚出現:先等項目掛載(最多 20 秒),避免 evaluate 等不到元素逾時。
+  await item.waitFor({ state: 'attached', timeout: 20000 }).catch(() => {});
+  if (!(await item.isVisible().catch(() => false))) await page.locator('button', { hasText: '☰' }).first().click().catch(() => {});
+  await item.click({ timeout: 8000 }).catch(async () => { await item.evaluate((el) => el.click()); });
 }
 
 async function goVoyage(page) {
@@ -5778,6 +5790,7 @@ await test('看板欄位拖曳排序:拖完順序保留', async () => {
     await grip.waitFor();
     assert.ok(await grip.evaluate((e) => parseFloat(getComputedStyle(e).opacity)) >= 0.4, '桌機把手常駐可見');
     const g = await grip.boundingBox();
+    await page.evaluate(() => { window.__helmNoReloadMarker = 1; });
     await page.mouse.move(g.x + g.width / 2, g.y + g.height / 2);
     await page.mouse.down();
     await page.mouse.move(g.x + 900, g.y + g.height / 2, { steps: 12 });
@@ -5787,7 +5800,13 @@ await test('看板欄位拖曳排序:拖完順序保留', async () => {
       return ids.indexOf('column-todo') > ids.indexOf('column-done');
     });
     assert.ok(statusOps.calls.some((c) => c.p_op === 'reorder'), 'reorder 已寫入後端');
+    assert.equal(await page.evaluate(() => window.__helmNoReloadMarker), 1, '欄位拖曳放開不觸發全頁 reload/工作空間恢復');
+    await page.waitForFunction(() => Object.keys(localStorage).some((k) => {
+      if (!k.includes('personal-board-view')) return false;
+      try { const v = JSON.parse(localStorage.getItem(k)); return Array.isArray(v.mainStatuses) && v.mainStatuses.indexOf('todo') > v.mainStatuses.indexOf('done'); } catch { return false; }
+    }));
     await page.reload({ waitUntil: 'domcontentloaded' });
+    await page.locator('.helm-project-link', { hasText: '測試專案' }).click();
     await waitL('column-order', () => {
       const ids = [...document.querySelectorAll('.board-column h2[id^="column-"]')].map((e) => e.id);
       return ids.indexOf('column-todo') > ids.indexOf('column-done');
@@ -5811,6 +5830,43 @@ await test('千帆名錄:儲存讀回不一致顯示繁中白話錯誤', async (
     assert.deepEqual(errors, []);
   } finally { await page.close(); }
 });
+await test('順序跨裝置同步:專案順序與欄位顯示順序存 helm_ui_prefs 跟帳號', async () => {
+  const sync = await readFile(join(repo, 'assets/helm-order-sync.js'), 'utf8');
+  const index = await readFile(join(repo, 'index.html'), 'utf8');
+  assert.match(index, /helm-order-sync\.js\?v=2/);
+  assert.match(sync, /project-order-v1/);
+  assert.match(sync, /board-view-v1/);
+  assert.match(sync, /helm_ui_prefs/);
+  assert.match(sync, /personal-navigation\.v1\./);
+  assert.match(sync, /personal-board-view\.v1\./);
+  assert.match(sync, /resolution=merge-duplicates/);
+  assert.match(sync, /readback mismatch/); // 寫後讀回核對
+  assert.match(sync, /dialog\[open\]/); // 輸入/彈窗中不套用,不打斷前台
+});
+
+await test('管理狀態:沒卡片的自訂欄列在管理清單可刪除', async () => {
+  const cfg = projectDisplayConfig();
+  cfg.statuses.push({ key: 'c_asd', name: 'asd', category: 'started', color: '#e5484d', is_system: false });
+  const statusOps = { calls: [] };
+  const issue = { id: 'mgmt-1', number: 1, title: '測試任務', status: 'todo', priority: 'medium', labels: [], revision: 1, project_id: firstProjectId, created_at: '2026-12-01T00:00:00Z' };
+  const { page, errors } = await open(1440, { issues: [issue], displayConfig: cfg, statusOps, locale: 'zh-TW', tourDone: true });
+  try {
+    await page.locator('.helm-project-link', { hasText: '測試專案' }).click();
+    const manageBtn = page.locator('.helm-manage-status-btn');
+    await manageBtn.waitFor();
+    await manageBtn.click();
+    const row = page.locator('.helm-status-manage-row[data-status-key="c_asd"]');
+    await row.waitFor();
+    assert.match(await row.innerText(), /asd/);
+    assert.match(await row.innerText(), /自訂/);
+    page.once('dialog', (d) => d.accept());
+    await row.locator('button[title="刪除"]').click();
+    await page.waitForFunction(() => !document.querySelector('.helm-status-manage-row[data-status-key="c_asd"]'));
+    assert.ok(statusOps.calls.some((c) => c.p_op === 'delete' && c.p_status_key === 'c_asd'), 'delete 已寫入後端');
+    assert.deepEqual(errors, []);
+  } finally { await page.close(); }
+});
+
 await browser.close();
 server.close();
 console.log(results.every(([, r]) => r === 'PASS') ? 'ALL PASS' : 'FAILURES');

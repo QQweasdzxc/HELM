@@ -48,6 +48,19 @@
     /* 新增狀態:看板末端可見入口 + 小表單(三主題用既有變數,手機點擊區 ≥44) */
     + '.helm-add-status-btn{flex:0 0 176px;align-self:flex-start;min-height:44px;margin:0 4px;padding:10px 14px;border:1px dashed var(--border-strong,rgba(127,163,178,.45));border-radius:12px;background:transparent;color:var(--text-secondary,inherit);font-size:13px;cursor:pointer;text-align:left;}'
     + '.helm-add-status-btn:hover{background:rgba(127,163,178,.12);color:var(--text-primary,inherit);}'
+    + '.helm-status-btn-col{flex:0 0 176px;align-self:flex-start;display:flex;flex-direction:column;gap:8px;margin:0 4px;}'
+    + '.helm-status-btn-col .helm-add-status-btn{flex:0 0 auto;margin:0;}'
+    + '.helm-manage-status-btn{min-height:44px;padding:10px 12px;border:1px solid var(--border-strong,rgba(127,163,178,.45));border-radius:12px;background:transparent;color:var(--text-secondary,inherit);font-size:13px;cursor:pointer;text-align:left;}'
+    + '.helm-manage-status-btn:hover{background:rgba(127,163,178,.12);color:var(--text-primary,inherit);}'
+    + '.helm-status-manage-list{display:flex;flex-direction:column;gap:4px;max-height:55vh;overflow:auto;}'
+    + '.helm-status-manage-row{display:flex;align-items:center;gap:8px;min-height:44px;padding:4px 6px;border-radius:9px;}'
+    + '.helm-status-manage-row:hover{background:rgba(127,163,178,.10);}'
+    + '.helm-status-manage-dot{width:12px;height:12px;border-radius:999px;flex:0 0 12px;background:#888;}'
+    + '.helm-status-manage-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px;}'
+    + '.helm-status-manage-tag{font-size:11px;opacity:.6;flex:0 0 auto;}'
+    + '.helm-status-manage-row button{min-width:44px;min-height:44px;border:none;background:none;color:inherit;cursor:pointer;border-radius:8px;font-size:15px;padding:0 6px;}'
+    + '.helm-status-manage-row button:hover{background:rgba(127,163,178,.18);}'
+    + '.helm-status-manage-row button:disabled{opacity:.3;cursor:default;}'
     + '.helm-status-dialog{border:1px solid var(--border-strong,rgba(127,163,178,.4));border-radius:16px;padding:0;width:min(360px,calc(100vw - 32px));background:var(--surface-raised,#12232c);color:var(--text-primary,#d9eef4);box-shadow:0 18px 50px rgba(0,0,0,.45);}'
     + '.helm-status-dialog::backdrop{background:rgba(0,0,0,.45);}'
     + '.helm-status-form{display:flex;flex-direction:column;gap:12px;padding:18px;}'
@@ -223,9 +236,17 @@
         if (k && k.indexOf(prefix) === 0 && k.slice(-(pid.length + 1)) === '.' + pid) { key = k; break; }
       }
       if (!key) {
-        var s = sess(); if (!s) return;
+        var s = sess(); if (!s) return false;
         var ws = (cfg && cfg.workspace_id) || '';
-        if (!ws) return;
+        if (!ws) {
+          /* cfg 還沒抓到時,從同帳號既有個人顯示鍵推 workspace,避免拖完立刻重整順序遺失 */
+          var head = prefix + encodeURIComponent(s.u) + '.';
+          for (var j = 0; j < localStorage.length && !ws; j++) {
+            var kk = localStorage.key(j);
+            if (kk && kk.indexOf(head) === 0) ws = decodeURIComponent(kk.slice(head.length).split('.')[0] || '');
+          }
+        }
+        if (!ws) return false;
         key = prefix + encodeURIComponent(s.u) + '.' + encodeURIComponent(ws) + '.' + pid;
       }
       var cur = null;
@@ -237,7 +258,8 @@
         cover: !!(cur && cur.cover), body: !!(cur && cur.body), createdAt: !!(cur && cur.createdAt)
       };
       localStorage.setItem(key, JSON.stringify(view));
-    } catch (e) {}
+      return true;
+    } catch (e) { return false; }
   }
   function buildOrder(pid, newKey, position, cfg) {
     var prefs = (cfg && cfg.preferences) || [];
@@ -479,11 +501,32 @@
   function clearDrop() {
     document.querySelectorAll('.helm-col-drop-before,.helm-col-drop-after').forEach(function (s) { s.classList.remove('helm-col-drop-before', 'helm-col-drop-after'); });
   }
-  function commitOrder(keys) {
+  /* 樂觀更新:畫面已即時換位,背景寫入;不 reload、不恢復工作空間。
+     寫入失敗才回滾 DOM 與本機順序,並白話提示。 */
+  function reorderDom(keys) {
+    var secs = {};
+    mainSections().forEach(function (sec) { secs[colKey(sec)] = sec; });
+    var parent = null;
+    keys.forEach(function (k) { if (secs[k]) parent = secs[k].parentElement; });
+    if (!parent) return;
+    var anchor = parent.querySelector('.helm-status-btn-col');
+    keys.forEach(function (k) {
+      if (!secs[k]) return;
+      if (anchor) parent.insertBefore(secs[k], anchor); else parent.appendChild(secs[k]);
+    });
+  }
+  function commitOrder(keys, prevKeys) {
     var pid = currentProjectId();
     if (!isUuid(pid)) return;
+    writeLocalViewOrder(pid, keys, cfgCache.data);
+    reorderDom(keys);
     fetchCfg(false).then(function (cfg) { writeLocalViewOrder(pid, keys, cfg); });
-    statusOp('reorder', { p_project_id: pid, p_order: keys }).then(function () { done(); }).catch(fail);
+    statusOp('reorder', { p_project_id: pid, p_order: keys }).catch(function () {
+      writeLocalViewOrder(pid, prevKeys, cfgCache.data);
+      reorderDom(prevKeys);
+      fetchCfg(false).then(function (cfg) { writeLocalViewOrder(pid, prevKeys, cfg); });
+      try { alert('欄位順序儲存失敗,已恢復原順序,請稍後再試。'); } catch (e) {}
+    });
   }
   function dropTarget(clientX) {
     var secs = mainSections().filter(function (sec) { return sec !== dragSec; });
@@ -499,7 +542,9 @@
       if (e.button !== undefined && e.button !== 0) return;
       e.preventDefault(); e.stopPropagation();
       dragKey = key; dragSec = sec;
+      fetchCfg(false); /* 預抓 cfg,放開時能同步寫本機順序 */
       var startX = e.clientX, moved = false, target = null;
+      var prevKeys = mainSections().map(colKey).filter(Boolean);
       sec.classList.add('helm-col-drag-src'); grip.classList.add('helm-col-dragging');
       try { grip.setPointerCapture(e.pointerId); } catch (x) {}
       function move(ev) {
@@ -514,15 +559,16 @@
         grip.removeEventListener('pointerup', up);
         grip.removeEventListener('pointercancel', up);
         sec.classList.remove('helm-col-drag-src'); grip.classList.remove('helm-col-dragging');
-        var t = moved ? (target || dropTarget(ev.clientX)) : null;
+        var t = (moved && ev.type !== 'pointercancel') ? (target || dropTarget(ev.clientX)) : null;
         clearDrop();
         var k = dragKey; dragKey = null; dragSec = null;
         if (!t || !k) return;
-        var keys = mainSections().map(colKey).filter(function (x) { return x && x !== k; });
+        var keys = prevKeys.filter(function (x) { return x !== k; });
         var ti = keys.indexOf(colKey(t.sec));
         if (ti < 0) return;
         keys.splice(t.before ? ti : ti + 1, 0, k);
-        commitOrder(keys);
+        if (keys.join(',') === prevKeys.join(',')) return;
+        commitOrder(keys, prevKeys);
       }
       grip.addEventListener('pointermove', move);
       grip.addEventListener('pointerup', up);
@@ -530,16 +576,109 @@
     });
   }
 
+  /* 管理狀態:列出全部狀態(預設+自訂,含沒卡片不顯示的空自訂欄),
+     可改名/換色(自訂)/排序/刪除(限自訂且無卡片,有卡片由後端擋下並提示張數)。
+     空欄維持不顯示在看板(使用者定案),只在這裡管理。 */
+  function openManageDialog() {
+    fetchCfg(true).then(function (cfg) {
+      if (!cfg || !Array.isArray(cfg.statuses)) { try { alert('讀不到狀態清單,請稍後再試。'); } catch (e) {} return; }
+      var pid = currentProjectId();
+      var pref = (cfg.preferences || []).find(function (x) { return x.scope_id === pid; });
+      var order = (pref && pref.status_order) || [];
+      var rows = cfg.statuses.filter(function (x) { return x && x.key && !x.archived_at; });
+      rows.sort(function (a, b) {
+        var ia = order.indexOf(a.key), ib = order.indexOf(b.key);
+        return (ia < 0 ? 999 : ia) - (ib < 0 ? 999 : ib);
+      });
+      var dlg = document.createElement('dialog');
+      dlg.className = 'helm-status-dialog';
+      dlg.setAttribute('aria-label', '管理狀態');
+      var form = document.createElement('form');
+      form.className = 'helm-status-form'; form.method = 'dialog';
+      var title = document.createElement('h3'); title.textContent = '⚙ 管理狀態';
+      form.appendChild(title);
+      var list = document.createElement('div'); list.className = 'helm-status-manage-list';
+      form.appendChild(list);
+      var note = document.createElement('div'); note.className = 'helm-col-note';
+      note.textContent = isUuid(pid) ? '沒卡片的欄位不會顯示在看板,在這裡管理。刪除限自訂且無卡片。' : '排序請在單一專案看板操作。刪除限自訂且無卡片。';
+      form.appendChild(note);
+      var actions = document.createElement('div'); actions.className = 'helm-status-actions';
+      var closeBtn = document.createElement('button'); closeBtn.type = 'button'; closeBtn.textContent = '關閉';
+      closeBtn.addEventListener('click', function () { dlg.close(); });
+      actions.appendChild(closeBtn); form.appendChild(actions);
+      dlg.appendChild(form); document.body.appendChild(dlg);
+      dlg.addEventListener('close', function () { dlg.remove(); });
+
+      function render() {
+        list.textContent = '';
+        rows.forEach(function (row, idx) {
+          var isSys = !!SYS[row.key] || row.is_system === true;
+          var el = document.createElement('div'); el.className = 'helm-status-manage-row';
+          el.dataset.statusKey = row.key;
+          var dot = document.createElement('span'); dot.className = 'helm-status-manage-dot';
+          if (/^#[0-9a-f]{6}$/i.test(row.color || '')) dot.style.background = row.color;
+          var name = document.createElement('span'); name.className = 'helm-status-manage-name';
+          name.textContent = row.name || SYS_ZH[row.key] || row.key;
+          var tag = document.createElement('span'); tag.className = 'helm-status-manage-tag';
+          tag.textContent = isSys ? '預設' : '自訂';
+          el.appendChild(dot); el.appendChild(name); el.appendChild(tag);
+          function btn(label, titleText, fn, disabled) {
+            var b = document.createElement('button'); b.type = 'button'; b.textContent = label; b.title = titleText;
+            if (disabled) b.disabled = true;
+            b.addEventListener('click', fn); el.appendChild(b); return b;
+          }
+          btn('↑', '上移', function () { move(idx, -1); }, !isUuid(pid) || idx === 0);
+          btn('↓', '下移', function () { move(idx, 1); }, !isUuid(pid) || idx === rows.length - 1);
+          if (!isSys) btn('✎', '改名/換色', function () {
+            dlg.close();
+            openStatusDialog({ mode: 'edit', key: row.key, name: row.name || row.key, color: row.color });
+          });
+          if (!isSys) btn('🗑', '刪除', function () {
+            if (!confirm('確定刪除狀態「' + (row.name || row.key) + '」?欄位內必須沒有卡片。')) return;
+            statusOp('delete', { p_status_key: row.key }).then(function () {
+              rows = rows.filter(function (x) { return x.key !== row.key; });
+              render(); fetchCfg(true);
+            }).catch(function (e) {
+              if (e && e.error === 'in_use') alert('此欄還有 ' + (e.issue_count || '?') + ' 張卡片,請先移到其他欄位再刪除。');
+              else fail(e);
+            });
+          });
+          list.appendChild(el);
+        });
+      }
+      function move(idx, dir) {
+        var j = idx + dir;
+        if (j < 0 || j >= rows.length) return;
+        var prev = rows.map(function (x) { return x.key; });
+        var tmp = rows[idx]; rows[idx] = rows[j]; rows[j] = tmp;
+        var keys = rows.map(function (x) { return x.key; });
+        render();
+        commitOrder(keys, prev);
+      }
+      render();
+      if (dlg.showModal) dlg.showModal(); else dlg.setAttribute('open', '');
+    });
+  }
+
   function decorate() {
     var pid = currentProjectId();
     var board = document.querySelector('.board');
-    if (board && mainSections().length && !board.querySelector('.helm-add-status-btn')) {
+    if (board && mainSections().length && !board.querySelector('.helm-manage-status-btn')) {
+      if (board.querySelector('.helm-add-status-btn')) board.querySelector('.helm-add-status-btn').remove();
       var addBtn = document.createElement('button');
       addBtn.type = 'button'; addBtn.className = 'helm-add-status-btn';
       addBtn.textContent = '＋ 新增狀態';
       addBtn.title = '新增看板狀態欄位';
       addBtn.addEventListener('click', function () { openStatusDialog({ mode: 'create' }); });
-      board.appendChild(addBtn);
+      var btnCol = document.createElement('div'); btnCol.className = 'helm-status-btn-col';
+      btnCol.appendChild(addBtn);
+      var manageBtn = document.createElement('button');
+      manageBtn.type = 'button'; manageBtn.className = 'helm-manage-status-btn';
+      manageBtn.textContent = '⚙ 管理狀態';
+      manageBtn.title = '管理全部狀態(含沒卡片不顯示的自訂欄)';
+      manageBtn.addEventListener('click', function () { openManageDialog(); });
+      btnCol.appendChild(manageBtn);
+      board.appendChild(btnCol);
     }
     applyStatusColors();
     mainSections().forEach(function (sec) {
