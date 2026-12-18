@@ -88,3 +88,11 @@ assert(src.includes("移除請假任務"), "leave task removal reported");
 const voyage = readFileSync(new URL("../../assets/helm-voyage-gcal-drive1.js", import.meta.url), "utf8");
 assert(voyage.includes("上次同步結果"), "frontend shows persistent result");
 console.log("leave + persistent result tests OK");
+
+// 自動撈取負責人/部門/任務（2026-12-19）
+assert(src.includes("refreshEcpProfile"), "auto fetch profile");
+assert(src.includes("ecp_tasks: tasks"), "tasks stored");
+assert(src.includes("user_ecp_tasks"), "task list auto imported");
+assert(voyage.includes("已從 ECP 自動帶入"), "frontend readonly fetched");
+assert(voyage.includes("手動備援"), "manual fallback");
+console.log("auto-fetch tests OK");

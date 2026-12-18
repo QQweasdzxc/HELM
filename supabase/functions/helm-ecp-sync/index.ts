@@ -366,6 +366,38 @@ function fmtTpe(d: Date) {
   return `${g("year")}-${g("month")}-${g("day")} ${g("hour")}:${g("minute")}`;
 }
 
+// 從 ECP 撈取負責人/部門/任務清單，自動帶入 HELM 設定（手動填寫只當備援；匯入檔用撈取值）
+async function refreshEcpProfile(userId: string, conn: any, tasks: { id: string; name: string }[]) {
+  const now = new Date().toISOString();
+  const ym = fmtTpe(new Date()).slice(0, 7).replace("-", "");
+  const monthly = tasks.find((t) => t.name.startsWith(ym)) || tasks[0] || null;
+  await db(`helm_ecp_connections?user_uuid=eq.${userId}`, "PATCH", {
+    ecp_tasks: tasks, ecp_fetched_at: now, updated_at: now,
+    ...(conn.ecp_user_name ? { ecp_user_name: conn.ecp_user_name } : {}),
+    ...(conn.ecp_department_name ? { ecp_department_name: conn.ecp_department_name } : {}),
+  }, "return=minimal").catch(() => {});
+  const profPatch: any = { updated_at: now };
+  if (conn.ecp_user_name) profPatch.ecp_responsible_person = conn.ecp_user_name;
+  if (conn.ecp_department_name) profPatch.ecp_department = conn.ecp_department_name;
+  if (monthly) { profPatch.default_task = monthly.name; profPatch.task_effective_month = ym.slice(0, 4) + "-" + ym.slice(4); }
+  await db(`user_work_profiles?user_uuid=eq.${userId}`, "PATCH", profPatch, "return=minimal").catch(() => {});
+  const expPatch: any = { updated_at: now };
+  if (conn.ecp_user_name) expPatch.ecp_owner = conn.ecp_user_name;
+  if (conn.ecp_department_name) expPatch.ecp_department = conn.ecp_department_name;
+  if (Object.keys(expPatch).length > 1)
+    await db(`user_export_settings?user_uuid=eq.${userId}&export_profile=eq.ecp`, "PATCH", expPatch, "return=minimal").catch(() => {});
+  // 任務清單自動帶入（每月任務從 ECP 清單對應，不用手動新增）
+  if (tasks.length) {
+    const existing = await db(`user_ecp_tasks?user_uuid=eq.${userId}&select=id,name,is_active`).catch(() => []);
+    for (const t of tasks) {
+      const ex = (existing || []).find((x: any) => x.name === t.name);
+      if (!ex) await db("user_ecp_tasks", "POST", { user_uuid: userId, name: t.name, is_active: true, sort_order: 0 }, "return=minimal").catch(() => {});
+      else if (!ex.is_active) await db(`user_ecp_tasks?id=eq.${ex.id}`, "PATCH", { is_active: true, updated_at: now }, "return=minimal").catch(() => {});
+    }
+  }
+  return monthly;
+}
+
 async function syncEntries(userId: string, conn: any, entryIds?: string[]) {
   const pw = await decryptPw(conn.password_cipher, conn.password_iv);
   const ecp = new Ecp();
@@ -396,6 +428,7 @@ async function syncEntries(userId: string, conn: any, entryIds?: string[]) {
   const entries = all.filter((e: any) => !done.has(e.id));
   const skipped = all.length - entries.length;
   const taskList = await ecp.formDefaults(conn.ecp_user_id);
+  await refreshEcpProfile(userId, conn, taskList);
   // 沿用既有 ECP 設定：預設任務（user_work_profiles.default_task）優先對應
   const prof = (await db(`user_work_profiles?user_uuid=eq.${userId}&select=default_task,ecp_responsible_person,ecp_department`))?.[0];
   const prefTask = prof?.default_task || "";
@@ -504,7 +537,7 @@ Deno.serve(async (req) => {
     if (body.action === "status") {
       return json(conn ? {
         connected: true, loginName: conn.login_name, enabled: conn.enabled,
-        ecpUserName: conn.ecp_user_name, lastStatus: conn.last_status,
+        ecpUserName: conn.ecp_user_name, ecpDepartmentName: conn.ecp_department_name, ecpTasks: conn.ecp_tasks || [], ecpFetchedAt: conn.ecp_fetched_at || null, lastStatus: conn.last_status,
         lastError: String(conn.last_error || "").startsWith("DIAG") ? null : conn.last_error, lastSyncedAt: conn.last_synced_at, lastResult: conn.last_result || null, lastResultAt: conn.last_result_at || null, syncFromMonth: conn.sync_from_month || '2026-12',
       } : { connected: false });
     }
@@ -542,7 +575,9 @@ Deno.serve(async (req) => {
         last_status: "login_ok", last_error: null, updated_at: new Date().toISOString(),
         ...(ident ? { ecp_user_id: ident.userId, ecp_user_name: ident.userName, ecp_department_id: ident.deptId, ecp_department_name: ident.deptName } : {}),
       }, "return=minimal");
-      return json({ ok: true, message: "ECP 登入成功" + (ident ? `（${ident.userName || "已取得本人資訊"}）` : "，但未取得本人資訊，同步前請再試一次"), taskCount: tasks.length });
+      if (ident) { conn.ecp_user_name = ident.userName; conn.ecp_department_name = ident.deptName; }
+      const monthly = await refreshEcpProfile(user.id, conn, tasks);
+      return json({ ok: true, message: "ECP 登入成功" + (ident ? `（${ident.userName || "已取得本人資訊"}${ident.deptName ? "・" + ident.deptName : ""}），負責人/部門/任務已自動帶入${monthly ? "，本月任務：" + monthly.name : ""}` : "，但未取得本人資訊，同步前請再試一次"), taskCount: tasks.length });
     }
     if (body.action === "sync") {
       if (!conn.enabled) return json({ error: "ECP 同步已關閉" }, 400);
