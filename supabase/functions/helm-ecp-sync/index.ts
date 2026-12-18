@@ -293,11 +293,13 @@ async function syncEntries(userId: string, conn: any, entryIds?: string[]) {
   const bound = await db(`helm_ecp_sync_bindings?user_uuid=eq.${userId}&select=entry_id`);
   const done = new Set((bound || []).map((b: any) => b.entry_id));
   // 單向寫入 HELM->ECP；只同步起始月份（含）之後，歷史工時不同步
+  // 航行日誌工時在 work_entries（user_uuid/work_date/started_at/hours），不是 worklog_entries（空表）
   const fromMonth = /^\d{4}-\d{2}$/.test(conn.sync_from_month || "") ? conn.sync_from_month : "2026-12";
-  const fromIso = new Date(`${fromMonth}-01T00:00:00+08:00`).toISOString();
-  let q = `worklog_entries?user_id=eq.${userId}&select=id,title,work_datetime,estimated_hours,status&order=work_datetime.asc&work_datetime=gte.${fromIso}`;
+  let q = `work_entries?user_uuid=eq.${userId}&select=id,title,work_date,started_at,ended_at,hours,status,ecp_task_name_snapshot&order=work_date.asc,started_at.asc&work_date=gte.${fromMonth}-01&deleted_at=is.null`;
   if (entryIds?.length) q += `&id=in.(${entryIds.join(",")})`;
-  const entries = (await db(q) || []).filter((e: any) => !done.has(e.id) && e.status !== "deleted");
+  const all = (await db(q) || []).filter((e: any) => e.status !== "deleted");
+  const entries = all.filter((e: any) => !done.has(e.id));
+  const skipped = all.length - entries.length;
   const tasks = await ecp.formDefaults();
   const taskList: any[] = Array.isArray(tasks) ? tasks : (tasks?.data || tasks?.items || []);
   // 沿用既有 ECP 設定：預設任務（user_work_profiles.default_task）優先對應
@@ -305,13 +307,15 @@ async function syncEntries(userId: string, conn: any, entryIds?: string[]) {
   const prefTask = prof?.default_task || "";
   let ok = 0; const fails: string[] = [];
   for (const e of entries) {
-    const start = new Date(e.work_datetime);
-    const hours = Math.max(0.5, Number(e.estimated_hours) || 1);
-    const end = new Date(start.getTime() + hours * 36e5);
+    const start = e.started_at ? new Date(e.started_at) : new Date(`${e.work_date}T09:00:00+08:00`);
+    const hours = Math.max(0.5, Number(e.hours) || 1);
+    const end = e.ended_at && new Date(e.ended_at) > start ? new Date(e.ended_at) : new Date(start.getTime() + hours * 36e5);
     const ym = fmtTpe(start).slice(0, 7).replace("-", "");
     const tname = (t: any) => String(t.FName || t.name || "");
     const prefYm = prefTask.replace(/^\d{6}/, ym);
-    const task = taskList.find((t: any) => tname(t) === prefYm)
+    const snap = String(e.ecp_task_name_snapshot || "");
+    const task = taskList.find((t: any) => snap && tname(t) === snap)
+      || taskList.find((t: any) => tname(t) === prefYm)
       || taskList.find((t: any) => tname(t) === prefTask)
       || taskList.find((t: any) => tname(t).startsWith(ym)) || taskList[0];
     try {
@@ -331,9 +335,14 @@ async function syncEntries(userId: string, conn: any, entryIds?: string[]) {
       fails.push(`${e.title || e.id}：${err instanceof Error ? err.message : err}`);
     }
   }
+  const message = ok || fails.length
+    ? `同步完成：成功 ${ok} 筆、跳過已同步 ${skipped} 筆${fails.length ? `、失敗 ${fails.length} 筆：${fails.join("；")}` : ""}`
+    : all.length
+      ? `沒有新增：${fromMonth} 之後 ${all.length} 筆工時都已同步過（跳過 ${skipped} 筆）`
+      : `沒有同步到任何工時：航行日誌在 ${fromMonth} 之後沒有工時紀錄，請確認起始月份與工時是否已填`;
   await db(`helm_ecp_connections?user_uuid=eq.${userId}`, "PATCH",
-    { last_status: fails.length ? "partial" : "ok", last_error: fails.join("；") || null, last_synced_at: new Date().toISOString(), updated_at: new Date().toISOString() }, "return=minimal");
-  return { synced: ok, failed: fails.length, errors: fails, pending: entries.length };
+    { last_status: fails.length ? "partial" : ok ? "ok" : "empty", last_error: fails.join("；") || null, ...(ok ? { last_synced_at: new Date().toISOString() } : {}), updated_at: new Date().toISOString() }, "return=minimal");
+  return { synced: ok, skipped, failed: fails.length, errors: fails, total: all.length, pending: entries.length, message };
 }
 
 Deno.serve(async (req) => {

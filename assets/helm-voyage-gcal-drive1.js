@@ -517,7 +517,7 @@
     var btnSync = h('button', { cls: 'hs-btn hs-go', text: '同步工時到 ECP', on: { click: function () {
       busy('同步中…');
       ecpCall({ action: 'sync' }).then(function (j) {
-        busy('同步完成：新增 ' + j.synced + ' 筆' + (j.failed ? '，失敗 ' + j.failed + ' 筆：' + (j.errors || []).join('；') : ''));
+        busy(j.message || ('同步完成：成功 ' + j.synced + ' 筆、跳過 ' + (j.skipped || 0) + ' 筆' + (j.failed ? '，失敗 ' + j.failed + ' 筆：' + (j.errors || []).join('；') : '')));
         return loadEcp().then(render);
       }).catch(fail);
     } } });
