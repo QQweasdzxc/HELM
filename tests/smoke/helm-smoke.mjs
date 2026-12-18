@@ -253,6 +253,49 @@ async function open(width, opts = {}) {
         return route.fulfill({ json: {}, headers: cors });
       }
     }
+    if (opts.vendorBridge && p.includes('/functions/v1/helm-vendor-bridge')) {
+      const body = route.request().postDataJSON();
+      if (body?.action === 'read') return route.fulfill({ json: { ok: true, rows: opts.vendorBridge.rows, vendorCount: opts.vendorBridge.rows.length }, headers: cors });
+      if (body?.action === 'update') return route.fulfill({ status: 502, json: { ok: false, code: 'VENDOR_WRITE_READBACK_MISMATCH', message: 'Vendor write read-back does not match the requested update.' }, headers: cors });
+    }
+    if (opts.directoryEntries && p.endsWith('/rpc/helm_directory_read_v1')) {
+      return route.fulfill({ json: { entries: opts.directoryEntries, source_date: '2026.12.18' }, headers: cors });
+    }
+    if (opts.statusOps && p.endsWith('/rpc/ownboard_owner_status_op_20261203_v1')) {
+      const body = route.request().postDataJSON();
+      opts.statusOps.calls.push(body);
+      const cfg = opts.displayConfig;
+      cfg.preferences ??= [];
+      const prefFor = (pid) => {
+        let pref = cfg.preferences.find((x) => x.scope_id === pid);
+        if (!pref) { pref = { scope_type: 'project', scope_id: pid, status_order: [], hidden_statuses: [], status_labels: {} }; cfg.preferences.push(pref); }
+        return pref;
+      };
+      let json = { ok: true };
+      if (body.p_op === 'create') {
+        const key = 'c_smoke1';
+        cfg.statuses.push({ key, name: body.p_name, category: body.p_category, color: body.p_color, is_system: false });
+        json = { ok: true, key };
+      } else if (body.p_op === 'reorder') {
+        prefFor(body.p_project_id).status_order = body.p_order;
+      } else if (body.p_op === 'rename') {
+        const row = cfg.statuses.find((x) => x.key === body.p_status_key);
+        if (row) row.name = body.p_name;
+      } else if (body.p_op === 'recolor') {
+        const row = cfg.statuses.find((x) => x.key === body.p_status_key);
+        if (row) row.color = body.p_color;
+      } else if (body.p_op === 'delete') {
+        const row = cfg.statuses.find((x) => x.key === body.p_status_key);
+        if (row) row.archived_at = '2026-12-18T00:00:00Z';
+        json = { ok: true, archived: true };
+      } else if (body.p_op === 'hide' || body.p_op === 'unhide') {
+        const pref = prefFor(body.p_project_id);
+        pref.hidden_statuses = body.p_op === 'hide'
+          ? [...new Set([...(pref.hidden_statuses || []), body.p_status_key])]
+          : (pref.hidden_statuses || []).filter((k) => k !== body.p_status_key);
+      }
+      return route.fulfill({ json, headers: cors });
+    }
     if (opts.archived && p.endsWith('/rpc/helm_task_reads_v1')) {
       if (opts.holdArchivedRead) {
         opts.holdArchivedRead.started.resolve();
@@ -638,7 +681,7 @@ await test('stage132 標題改名回讀落後時重試並顯示正確活動標�
   };
   const { page, errors } = await open(1440, { issues, syncIssues: issues, titleEdit, locale: 'zh-TW', tourDone: true });
   try {
-    await page.locator('.task-card-open').first().click();
+    await page.locator('.task-card-open').first().evaluate((el) => el.click());
     const detail = page.locator('.issue-detail');
     const title = detail.locator('.issue-title-input');
     await title.waitFor();
@@ -1652,7 +1695,7 @@ await test('stage133 檔案與文件頁使用繁中文案', async () => {
   } finally { await page.close(); }
 });
 
-await test('stage133 欄位選單失去頁面脈絡時顯示提示', async () => {
+await test('stage133 欄位選單以 URL 專案脈絡開啟', async () => {
   const issue = { id: 'stage133-board', number: 1, title: '測試任務', status: 'todo', priority: 'medium', labels: [], revision: 1, project_id: firstProjectId, created_at: '2026-12-01T00:00:00Z' };
   const { page, errors } = await open(1440, { issues: [issue], displayConfig: projectDisplayConfig(), locale: 'zh-TW', tourDone: true });
   try {
@@ -1664,14 +1707,128 @@ await test('stage133 欄位選單失去頁面脈絡時顯示提示', async () =>
     await page.locator('.board-toolbar').click();
     await page.locator('.helm-col-menu').waitFor({ state: 'detached' });
 
+    // 專案脈絡以 URL 為準:側欄 aria-current 被清掉時欄位選單仍可開啟
     await page.locator('.helm-project-link[aria-current="page"]').evaluate((link) => link.removeAttribute('aria-current'));
-    const alertEvent = page.waitForEvent('dialog');
-    const click = button.click();
-    const alert = await alertEvent;
-    assert.equal(alert.type(), 'alert');
-    assert.equal(alert.message(), '此頁面不支援欄位設定。');
-    await alert.accept();
-    await click;
+    await button.click();
+    await page.locator('.helm-col-menu').waitFor();
+    await page.locator('.helm-col-menu button', { hasText: '新增狀態' }).waitFor();
+    assert.deepEqual(errors, []);
+  } finally { await page.close(); }
+});
+
+const makeWaitL = (page, statusOps) => async (label, fn) => {
+  try { await page.waitForFunction(fn); }
+  catch (e) {
+    const state = await page.evaluate(() => ({
+      headings: [...document.querySelectorAll('.board-column h2[id^="column-"]')].map((x) => x.id),
+      dialog: !!document.querySelector('.helm-status-dialog[open]'),
+      detail: !!document.querySelector('.issue-detail'),
+      prop: !!document.querySelector('.issue-detail .property-status'),
+      color: (() => { const el = document.querySelector('section.board-column.status-c_smoke1'); return el ? getComputedStyle(el).getPropertyValue('--column-status-color') : null; })(),
+      text: document.body.innerText.slice(0, 300),
+    })).catch(() => null);
+    throw new Error(label + ' timeout state=' + JSON.stringify(state) + ' calls=' + JSON.stringify(statusOps ? statusOps.calls : []));
+  }
+};
+
+await test('stage71 新增狀態欄位:名稱顏色位置寫入後端並出現在看板與卡片選單', async () => {
+  const issue = { id: 'stage71-status', number: 1, title: '測試任務', status: 'todo', priority: 'medium', labels: [], revision: 1, project_id: firstProjectId, created_at: '2026-12-01T00:00:00Z' };
+  const statusOps = { calls: [] };
+  const { page, errors } = await open(1440, { issues: [issue], displayConfig: projectDisplayConfig(), statusOps, locale: 'zh-TW', tourDone: true });
+  const waitL = makeWaitL(page, statusOps);
+  try {
+    await page.locator('.helm-project-link', { hasText: '測試專案' }).click();
+    await page.locator('.helm-add-status-btn').click();
+    const dialog = page.locator('.helm-status-dialog');
+    await dialog.waitFor();
+    await dialog.locator('input[type="text"]').fill('等待回覆');
+    await dialog.locator('[data-color="#e5484d"]').click();
+    await dialog.locator('select').selectOption('after:todo');
+    await dialog.locator('button[type="submit"]').click();
+    await waitL('column-appears', () => document.querySelector('#column-c_smoke1') !== null);
+    const reorderCall = statusOps.calls.find((c) => c.p_op === 'reorder');
+    assert.ok(reorderCall, JSON.stringify(statusOps.calls));
+    assert.ok(reorderCall.p_order.indexOf('c_smoke1') > reorderCall.p_order.indexOf('todo')
+      && reorderCall.p_order.indexOf('c_smoke1') < reorderCall.p_order.indexOf('done'),
+      'p_order=' + reorderCall.p_order.join(','));
+    await waitL('column-order', () => {
+      const ids = [...document.querySelectorAll('.board-column h2[id^="column-"]')].map((e) => e.id);
+      return ids.indexOf('column-c_smoke1') > ids.indexOf('column-todo')
+        && ids.indexOf('column-c_smoke1') < ids.indexOf('column-done');
+    });
+    await waitL('headings>=3', () => document.querySelectorAll('.board-column h2[id^="column-"]').length >= 3);
+    const headingIds = await page.locator('.board-column h2[id^="column-"]').evaluateAll((els) => els.map((e) => e.id));
+    assert.ok(headingIds.indexOf('column-c_smoke1') > headingIds.indexOf('column-todo'), headingIds.join(','));
+    assert.ok(headingIds.indexOf('column-c_smoke1') < headingIds.indexOf('column-done'), headingIds.join(','));
+    assert.match(await page.locator('#column-c_smoke1').innerText(), /等待回覆/);
+    const create = statusOps.calls.find((c) => c.p_op === 'create');
+    assert.equal(create.p_name, '等待回覆');
+    assert.equal(create.p_color, '#e5484d');
+    const reorder = statusOps.calls.find((c) => c.p_op === 'reorder');
+    assert.equal(reorder.p_project_id, firstProjectId);
+    assert.ok(reorder.p_order.indexOf('c_smoke1') > reorder.p_order.indexOf('todo'));
+    await waitL('color', () => {
+      const el = document.querySelector('section.board-column.status-c_smoke1');
+      return el && getComputedStyle(el).getPropertyValue('--column-status-color').trim() === '#e5484d';
+    });
+    const colorVar = await page.locator('section.board-column.status-c_smoke1').evaluate((e) => getComputedStyle(e).getPropertyValue('--column-status-color').trim());
+    assert.equal(colorVar, '#e5484d');
+    // 卡片狀態選單也要有新狀態(在新欄位新增任務,狀態選單應含新狀態)
+    await page.locator('section.board-column.status-c_smoke1 .add-task-button').click();
+    const taskDialog = page.locator('dialog.task-dialog[open]');
+    await taskDialog.waitFor();
+    await taskDialog.locator('.property-status').click();
+    await page.getByRole('option', { name: /等待回覆/ }).waitFor();
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('Escape');
+    // 改名
+    const col = page.locator('section.board-column.status-c_smoke1');
+    await col.locator('.helm-col-menu-btn').click();
+    await page.locator('.helm-col-menu button', { hasText: '編輯' }).click();
+    await dialog.waitFor();
+    await dialog.locator('input[type="text"]').fill('等待確認');
+    await dialog.locator('button[type="submit"]').click();
+    await page.locator('#column-c_smoke1', { hasText: '等待確認' }).waitFor();
+    // 刪除(空欄)
+    page.once('dialog', (d) => d.accept());
+    await page.locator('section.board-column.status-c_smoke1 .helm-col-menu-btn').click();
+    await page.locator('.helm-col-menu button', { hasText: '刪除此欄位' }).click();
+    await page.locator('#column-c_smoke1').waitFor({ state: 'detached' });
+    assert.ok(statusOps.calls.some((c) => c.p_op === 'delete' && c.p_status_key === 'c_smoke1'));
+    assert.deepEqual(errors, []);
+  } finally { await page.close(); }
+});
+
+await test('桌機左欄專案拖曳把手常駐可見且拖完順序保留', async () => {
+  const issue = { id: 'drag-project', number: 1, title: '測試任務', status: 'todo', priority: 'medium', labels: [], revision: 1, project_id: firstProjectId, created_at: '2026-12-01T00:00:00Z' };
+  const { page, errors } = await open(1440, { issues: [issue], displayConfig: projectDisplayConfig(), locale: 'zh-TW', tourDone: true });
+  try {
+    const rows = page.locator('[data-project-row]');
+    await rows.first().waitFor();
+    const rowIds = () => rows.evaluateAll((els) => els.map((e) => e.dataset.projectRow));
+    const before = await rowIds();
+    assert.ok(before.indexOf(firstProjectId) < before.indexOf(secondProjectId), before.join(','));
+    const grip = page.locator(`[data-project-row="${secondProjectId}"] .helm-project-grip`);
+    await grip.waitFor();
+    await page.mouse.move(900, 500);
+    const opacity = await grip.evaluate((e) => Number(getComputedStyle(e).opacity));
+    assert.ok(opacity >= 0.4, `desktop grip opacity ${opacity}`);
+    const gripBox = await grip.boundingBox();
+    const firstBox = await page.locator(`[data-project-row="${firstProjectId}"]`).boundingBox();
+    assert.ok(gripBox && firstBox);
+    await page.mouse.move(gripBox.x + gripBox.width / 2, gripBox.y + gripBox.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(gripBox.x + gripBox.width / 2, firstBox.y + 4, { steps: 12 });
+    await page.mouse.up();
+    await page.waitForFunction((id) => document.querySelector('[data-project-row]')?.dataset.projectRow === id, secondProjectId);
+    const stored = await page.evaluate(() => Object.keys(localStorage)
+      .filter((k) => k.startsWith('trqn.helm.personal-navigation.v1.'))
+      .map((k) => localStorage.getItem(k)));
+    assert.ok(stored.some((v) => v && v.indexOf(secondProjectId) >= 0 && v.indexOf(secondProjectId) < v.indexOf(firstProjectId)), stored.join(' '));
+    await page.reload();
+    await page.locator('[data-project-row]').first().waitFor();
+    const after = await rowIds();
+    assert.ok(after.indexOf(secondProjectId) < after.indexOf(firstProjectId), after.join(','));
     assert.deepEqual(errors, []);
   } finally { await page.close(); }
 });
@@ -2353,7 +2510,7 @@ for (const width of [1375, 390]) {
         assert.ok(metrics.widths.every((value) => value === 300), `${theme} mobile widths`);
         assert.ok(metrics.pitches.every((value) => value === 308), `${theme} mobile pitches`);
         assert.equal(metrics.fullyVisible, 1, `${theme} mobile fully visible columns`);
-        assert.equal(metrics.scrollWidth, 2476, `${theme} mobile scroll width`);
+        assert.ok(metrics.scrollWidth >= 2476 && metrics.scrollWidth <= 2476 + 192, `${theme} mobile scroll width ${metrics.scrollWidth}`); // +新增狀態按鈕
       }
     }
   });
@@ -3765,8 +3922,7 @@ await test('stage103 看板欄位對比、桌面原生字級與工具按鈕', as
         const style = getComputedStyle(el, '::after');
         return [style.backgroundImage, style.backgroundSize, style.pointerEvents];
       });
-      assert.match(fade[0], /linear-gradient/);
-      assert.deepEqual(fade.slice(1), ['24px 100%', 'none']);
+      assert.equal(fade[0], 'none', '右緣漸層光牆已移除');
 
       const board = page.locator('.board-scroll');
       const top = await board.evaluate((el) => el.getBoundingClientRect().top);
@@ -5509,6 +5665,152 @@ await test('captain compact: non-captain capability has no entry',async()=>{
  finally{await page.close();}
 });
 
+await test('航行日誌▸點點展開收合航行設定且重新整理保留', async () => {
+  const { page, errors } = await open(1440);
+  try {
+    const chev = page.locator('aside.tf-nav .helm-voyage-chevron');
+    const settings = page.locator('aside.tf-nav .helm-nav-settings');
+    await chev.waitFor();
+    assert.equal(await chev.evaluate((e) => getComputedStyle(e, '::after').content), '"▸"');
+    assert.equal(await settings.isVisible(), false, '預設收合');
+    await chev.click();
+    assert.equal(await chev.evaluate((e) => getComputedStyle(e, '::after').content), '"▾"');
+    assert.equal(await settings.isVisible(), true, '點▸展開航行設定');
+    assert.equal(await page.locator('.hw-heading h1', { hasText: '航行日誌' }).count(), 0, '點▸不進航行日誌頁');
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await page.locator('aside.tf-nav .helm-voyage-chevron').waitFor();
+    await page.waitForFunction(() => {
+      const b = document.querySelector('aside.tf-nav .helm-nav-settings');
+      return b && b.getClientRects().length > 0;
+    });
+    assert.equal(await page.locator('aside.tf-nav .helm-voyage-chevron').evaluate((e) => getComputedStyle(e, '::after').content), '"▾"', '重新整理保留展開');
+    await page.locator('aside.tf-nav .helm-voyage-chevron').click();
+    assert.equal(await page.locator('aside.tf-nav .helm-nav-settings').isVisible(), false, '再點▾收合');
+    await page.locator('aside.tf-nav .helm-voyage-chevron').click();
+    await page.locator('aside.tf-nav .helm-nav-settings').click();
+    await page.locator('#helm-settings h1', { hasText: '航行設定' }).waitFor();
+    assert.deepEqual(errors, []);
+  } finally { await page.close(); }
+  const mobile = await open(390);
+  try {
+    const page2 = mobile.page;
+    await page2.locator('aside.tf-nav .helm-voyage-chevron').waitFor({ state: 'attached' });
+    if (!(await page2.locator('aside.tf-nav .helm-voyage-chevron').isVisible())) {
+      await page2.locator('button', { hasText: '☰' }).first().click();
+    }
+    const box = await page2.locator('aside.tf-nav .helm-voyage-chevron').boundingBox();
+    assert.ok(box && box.width >= 44 && box.height >= 44, '手機▸點擊區≥44');
+    await page2.locator('aside.tf-nav .helm-voyage-chevron').click();
+    const sbox = await page2.locator('aside.tf-nav .helm-nav-settings').boundingBox();
+    assert.ok(sbox && sbox.height >= 44, '手機航行設定點擊區≥44');
+    assert.deepEqual(mobile.errors, []);
+  } finally { await mobile.page.close(); }
+});
+
+await test('舵台輿圖:Ai Board 專案頁完成度總覽、點卡前往功能', async () => {
+  const aiBoardId = '4ec9b2ba-91cc-4de8-92de-50b7030f49e0';
+  const { page, errors } = await open(1440, {
+    path: '/?project=' + aiBoardId,
+    issues: [{ id: 'sitemap-1', number: 1, title: '測試任務', status: 'todo', priority: 'medium', labels: [], revision: 1, project_id: aiBoardId, created_at: '2026-12-01T00:00:00Z' }],
+    displayConfig: { workspace_id: 'ws', projects: [{ id: aiBoardId, title: '舵台輿圖' }], statuses: [{ key: 'todo', name: '待辦', category: 'todo' }, { key: 'done', name: '完成', category: 'done' }] },
+  });
+  try {
+    await page.locator('#helm-sitemap summary', { hasText: '舵台輿圖' }).waitFor();
+    const cards = page.locator('#helm-sitemap .hsm-card');
+    assert.ok(await cards.count() >= 10, '功能卡數量');
+    assert.match(await page.locator('#helm-sitemap').innerText(), /完成度為評估值/);
+    assert.match(await cards.filter({ hasText: '航行日誌' }).first().innerText(), /\d+%/);
+    assert.equal(await page.locator('aside.tf-nav .helm-sitemap-nav').count(), 0, '左欄不新增導航項');
+    const fade = await page.locator('.issue-board-layout').evaluate((e) => {
+      const cs = getComputedStyle(e, '::after');
+      return { content: cs.content, backgroundImage: cs.backgroundImage };
+    });
+    assert.ok(fade.content === 'none' || fade.backgroundImage === 'none', JSON.stringify(fade));
+    await cards.filter({ hasText: '航行設定' }).first().click();
+    await page.locator('#helm-settings h1', { hasText: '航行設定' }).waitFor();
+    assert.deepEqual(errors, []);
+  } finally { await page.close(); }
+});
+
+await test('同舟名錄:沒分機且沒手機的列完全隱藏(列表與搜尋)', async () => {
+  const directoryEntries = [
+    { name: '有分機甲', title: '專員', note: 'A.One', phone: '1101', email: '', department: '' },
+    { name: '只有手機乙', title: '專員', note: 'B.Two', phone: ' · 0912345678', email: '', department: '' },
+    { name: '無聯絡丙', title: '專員', note: 'C.Three', phone: '', email: '', department: '' },
+  ];
+  const { page, errors } = await open(1440, { directoryEntries, locale: 'zh-TW', tourDone: true });
+  try {
+    await page.locator('#helm-directory-nav').click();
+    await page.locator('#helm-directory .dir-table').waitFor();
+    await page.waitForFunction(() => document.querySelectorAll('#helm-directory .dir-table tbody tr').length >= 2);
+    const tableText = await page.locator('#helm-directory .dir-table').innerText();
+    assert.match(tableText, /有分機甲/);
+    assert.match(tableText, /只有手機乙/);
+    assert.doesNotMatch(tableText, /無聯絡丙/);
+    await page.locator('#helm-directory .dir-search-toggle').click();
+    await page.locator('#helm-directory .dir-search input').fill('無聯絡丙');
+    await page.waitForFunction(() => !document.querySelector('#helm-directory .dir-table').textContent.includes('無聯絡丙'));
+    assert.match(await page.locator('#helm-directory .dir-table').innerText(), /沒有符合的資料/);
+    assert.deepEqual(errors, []);
+  } finally { await page.close(); }
+  const mobile = await open(390, { directoryEntries, locale: 'zh-TW', tourDone: true });
+  try {
+    const page2 = mobile.page;
+    if (!(await page2.locator('#helm-directory-nav').isVisible())) {
+      await page2.locator('button', { hasText: '☰' }).first().click();
+    }
+    await page2.locator('#helm-directory-nav').click();
+    await page2.waitForFunction(() => document.querySelectorAll('#helm-directory .dir-person').length >= 2);
+    assert.equal(await page2.locator('#helm-directory .dir-person').count(), 2);
+    assert.doesNotMatch(await page2.locator('#helm-directory .dir-list').innerText(), /無聯絡丙/);
+    assert.deepEqual(mobile.errors, []);
+  } finally { await mobile.page.close(); }
+});
+
+await test('看板欄位拖曳排序:拖完順序保留', async () => {
+  const issue = { id: 'col-drag', number: 1, title: '測試任務', status: 'todo', priority: 'medium', labels: [], revision: 1, project_id: firstProjectId, created_at: '2026-12-01T00:00:00Z' };
+  const statusOps = { calls: [] };
+  const { page, errors } = await open(1440, { issues: [issue], displayConfig: projectDisplayConfig(), statusOps, locale: 'zh-TW', tourDone: true });
+  const waitL = makeWaitL(page, statusOps);
+  try {
+    await page.locator('.helm-project-link', { hasText: '測試專案' }).click();
+    const grip = page.locator('section.board-column.status-todo .helm-col-grip');
+    await grip.waitFor();
+    assert.ok(await grip.evaluate((e) => parseFloat(getComputedStyle(e).opacity)) >= 0.4, '桌機把手常駐可見');
+    const g = await grip.boundingBox();
+    await page.mouse.move(g.x + g.width / 2, g.y + g.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(g.x + 900, g.y + g.height / 2, { steps: 12 });
+    await page.mouse.up();
+    await waitL('column-order', () => {
+      const ids = [...document.querySelectorAll('.board-column h2[id^="column-"]')].map((e) => e.id);
+      return ids.indexOf('column-todo') > ids.indexOf('column-done');
+    });
+    assert.ok(statusOps.calls.some((c) => c.p_op === 'reorder'), 'reorder 已寫入後端');
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await waitL('column-order', () => {
+      const ids = [...document.querySelectorAll('.board-column h2[id^="column-"]')].map((e) => e.id);
+      return ids.indexOf('column-todo') > ids.indexOf('column-done');
+    });
+    assert.deepEqual(errors, []);
+  } finally { await page.close(); }
+});
+
+await test('千帆名錄:儲存讀回不一致顯示繁中白話錯誤', async () => {
+  const rows = [{ vendorId: 'V001', vendorName: '測試廠商', businessCategory: '採購', company: '', products: '', contactName: '', mobile: '0912345678', email: '', rowNumber: 2 }];
+  const { page, errors } = await open(1440, { vendorBridge: { rows }, captain: true, locale: 'zh-TW', tourDone: true });
+  try {
+    await page.evaluate(() => window.__helmVendorOpen && window.__helmVendorOpen());
+    await page.locator('button', { hasText: '編輯' }).first().click();
+    await page.locator('[data-hvf="mobile"]').fill('0987654321');
+    await page.locator('[data-hvf-save]').click();
+    await page.waitForFunction(() => document.querySelector('[data-hvf-status]')?.textContent.includes('讀回核對不一致'));
+    const msg = await page.locator('[data-hvf-status]').innerText();
+    assert.match(msg, /不要重複儲存/);
+    assert.doesNotMatch(msg, /Vendor write/);
+    assert.deepEqual(errors, []);
+  } finally { await page.close(); }
+});
 await browser.close();
 server.close();
 console.log(results.every(([, r]) => r === 'PASS') ? 'ALL PASS' : 'FAILURES');

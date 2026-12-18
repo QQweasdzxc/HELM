@@ -10,10 +10,10 @@
   var theme = 'native';
   try { var v = localStorage.getItem('helm.theme.v2'); if (v) theme = v; } catch (e) {}
   window.__helmSkin = theme;
-  /* 全外觀共用(不限原生):頂欄不顯示節慶鈕與字樣;看板隱藏沒有卡片的狀態欄(有卡片自動出現)。只限頂欄與看板。 */
+  /* 全外觀共用(不限原生):頂欄不顯示節慶鈕與字樣;看板隱藏沒有卡片的預設狀態欄(自訂欄位空欄也顯示,才能拖卡進去)。只限頂欄與看板。 */
   var cs = document.createElement('style'); cs.id = 'helm-common-ui';
   cs.textContent = 'html .helm-topbar .helm-deco82, html .helm-topbar > span{display:none !important}'
-    + 'html .board .board-column:has(> .column-list > .column-empty){display:none !important}'
+    + 'html .board .board-column:not(.helm-custom-col):has(> .column-list > .column-empty){display:none !important}'
     + '.project-automation-trigger{display:none !important}';
   document.documentElement.appendChild(cs);
   /* 全頁面一致:「全部專案」頁補一顆與單一專案頁相同的灰色停用「自動化」鈕(不可點、無功能;單一專案頁已有原生鈕時不加)。 */

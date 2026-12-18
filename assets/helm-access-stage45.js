@@ -997,6 +997,8 @@
       var tr = document.createDocumentFragment(), list = document.createDocumentFragment();
       (dirState.entries || []).forEach(function (x) {
         var parts = phones(x);
+        /* 顯示層隱藏沒分機且沒手機的列(列表與搜尋都不顯示);資料保留,匯入整批取代自動套用 */
+        if (!parts[0] && !parts[1]) return;
         var hay = [x.name, x.phone, x.note, x.title].join(' ').toLowerCase();
         if (q && hay.indexOf(q) === -1 && !(digits && parts.some(function (part) { return part.replace(/[^0-9]/g, '').indexOf(digits) !== -1; }))) return;
         tr.appendChild(rowCells(x, parts)); list.appendChild(personCard(x, parts));

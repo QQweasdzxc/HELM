@@ -56,7 +56,22 @@
     var tok = await accessToken();
     var r = await fetch(SB + '/functions/v1/helm-vendor-bridge', {method:'POST', headers:{'Content-Type':'application/json', apikey:ANON, Authorization:'Bearer '+(tok||ANON)}, body:JSON.stringify(body)});
     var j = await r.json().catch(function(){ return {}; });
-    if (!r.ok || j.ok === false) throw new Error(j.message || ('寫入失敗（HTTP ' + r.status + '）'));
+    if (!r.ok || j.ok === false) {
+      var zh = {
+        VENDOR_WRITE_READBACK_MISMATCH: '已寫入 Google Sheet，但讀回核對不一致，請重新整理確認內容，不要重複儲存。',
+        VENDOR_WRITE_READBACK_MISSING: '已送出寫入，但讀回時找不到這筆廠商，請重新整理確認。',
+        VENDOR_NOT_FOUND: '在 Google Sheet 找不到這筆廠商，可能已被刪除，請重新整理。',
+        GOOGLE_SHEETS_WRITE_FAILED: '寫入 Google Sheet 失敗，請稍後再試。',
+        GOOGLE_SHEETS_READ_FAILED: '讀取 Google Sheet 失敗，請稍後再試。',
+        GAS_VENDOR_BRIDGE_FAILED: '千帆名錄寫回失敗（伺服器錯誤），請重新整理確認是否已寫入，不要重複儲存。',
+        FEATURE_DISABLED: '千帆名錄目前未開放，請到艦長大小事確認功能開關。',
+        APP_ACCESS_REQUIRED: '尚未通過登艦核准，無法使用千帆名錄。',
+        GOOGLE_AUTH_FAILED: 'Google 授權失敗，請稍後再試。',
+        GOOGLE_REQUEST_TIMEOUT: 'Google 回應逾時，請重新整理確認是否已寫入，不要重複儲存。',
+        GOOGLE_NETWORK_ERROR: '連不上 Google，請稍後再試。'
+      };
+      throw new Error(zh[j.code] || j.message || ('寫入失敗（HTTP ' + r.status + '）'));
+    }
     return j;
   }
   var FIELDS = [

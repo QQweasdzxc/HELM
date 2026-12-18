@@ -75,6 +75,11 @@ html.helm-settings-open #helm-settings{display:flex;flex:1 1 auto;min-width:0;}
 .tf-nav .helm-sub-wrap{display:none;}
 .tf-nav .helm-sub-wrap.hs-exp{display:block;}
 .tf-nav .helm-sub-wrap button.helm-nav-settings{width:100%;text-align:left;padding-left:34px;font-size:.95em;}
+.tf-nav .helm-voyage-chevron{position:absolute;top:0;bottom:0;right:36px;width:44px;display:grid;place-items:center;font-size:13px;line-height:1;opacity:.65;cursor:pointer;z-index:3;border-radius:6px;}
+.tf-nav .helm-voyage-chevron:hover{opacity:1;background:rgba(127,163,178,.16);}
+.tf-nav button[aria-expanded="false"] .helm-voyage-chevron::after{content:'▸';}
+.tf-nav button[aria-expanded="true"] .helm-voyage-chevron::after{content:'▾';}
+@media (pointer:coarse){.tf-nav .helm-voyage-chevron{min-height:44px;}}
 html.helm-settings-open .tf-nav button[aria-current="page"]:not(.helm-nav-settings){background:transparent;color:var(--text-secondary,inherit);font-weight:inherit;}
 #helm-settings .hs-pick{position:relative;width:100%;}
 #helm-settings .hs-pk-btn{display:flex !important;align-items:center;justify-content:space-between;gap:10px;width:100% !important;height:38px !important;box-sizing:border-box !important;padding:0 12px !important;margin:0 !important;border:0 !important;border-radius:10px !important;background:rgba(118,118,128,.24) !important;color:inherit !important;font-size:14px !important;text-align:left;cursor:pointer;transition:opacity .15s;}
