@@ -5637,3 +5637,43 @@ if (process.env.GITHUB_STEP_SUMMARY) {
     `## smoke 結果：${results.length - fails.length}/${results.length} PASS\n\n` +
     (fails.length ? fails.map(([n, , m]) => `- FAIL ${n} — ${String(m || '').replaceAll('\n', ' ')}`).join('\n') + '\n' : '全部通過\n'));
 }
+await test('航行日誌▸點點展開收合航行設定且重新整理保留', async () => {
+  const { page, errors } = await open(1440);
+  try {
+    const chev = page.locator('aside.tf-nav .helm-voyage-chevron');
+    const settings = page.locator('aside.tf-nav .helm-nav-settings');
+    await chev.waitFor();
+    assert.equal(await chev.innerText(), '▸');
+    assert.equal(await settings.isVisible(), false, '預設收合');
+    await chev.click();
+    assert.equal(await chev.innerText(), '▾');
+    assert.equal(await settings.isVisible(), true, '點▸展開航行設定');
+    assert.equal(await page.locator('.hw-heading h1', { hasText: '航行日誌' }).count(), 0, '點▸不進航行日誌頁');
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await page.locator('aside.tf-nav .helm-voyage-chevron').waitFor();
+    await page.waitForFunction(() => {
+      const b = document.querySelector('aside.tf-nav .helm-nav-settings');
+      return b && b.offsetParent !== null;
+    });
+    assert.equal(await page.locator('aside.tf-nav .helm-voyage-chevron').innerText(), '▾', '重新整理保留展開');
+    await page.locator('aside.tf-nav .helm-voyage-chevron').click();
+    assert.equal(await page.locator('aside.tf-nav .helm-nav-settings').isVisible(), false, '再點▾收合');
+    await page.locator('aside.tf-nav .helm-voyage-chevron').click();
+    await page.locator('aside.tf-nav .helm-nav-settings').click();
+    await page.locator('#helm-settings h1', { hasText: '航行設定' }).waitFor();
+    assert.deepEqual(errors, []);
+  } finally { await page.close(); }
+  const mobile = await open(390);
+  try {
+    const page2 = mobile.page;
+    if (!(await page2.locator('aside.tf-nav .helm-voyage-chevron').isVisible())) {
+      await page2.locator('button', { hasText: '☰' }).first().click();
+    }
+    const box = await page2.locator('aside.tf-nav .helm-voyage-chevron').boundingBox();
+    assert.ok(box && box.width >= 44 && box.height >= 44, '手機▸點擊區≥44');
+    await page2.locator('aside.tf-nav .helm-voyage-chevron').click();
+    const sbox = await page2.locator('aside.tf-nav .helm-nav-settings').boundingBox();
+    assert.ok(sbox && sbox.height >= 44, '手機航行設定點擊區≥44');
+    assert.deepEqual(mobile.errors, []);
+  } finally { await mobile.page.close(); }
+});
