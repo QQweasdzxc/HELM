@@ -8,7 +8,7 @@ const SITE = '桃園蘆竹';
 const ZONE = '航空城堡 / A 1F大門口';
 
 const ASSET_HEADER = ['資產編號', '名稱', '型號', '序號', '據點', '區域', '保管人', '專案', '狀態', '品牌', '產地', '類型', '製造年份', 'PO編號', '採購日期', '啟用日期', '保固到期', '來源', '建立時間', '建立人', '最後異動時間', '使用部門', '舊帳記錄鍵', '舊帳出處', '舊帳快照', '資料補入時間'];
-const SESSION_HEADER = ['場次鍵', '據點', '區域', '定位方式', '緯度', '經度', '定位精度', '專案範圍', '經手人', '開始時間', '狀態', '結束時間', '使用部門', '共同場次標記'];
+const SESSION_HEADER = ['場次鍵', '據點', '區域', '定位方式', '緯度', '經度', '定位精度', '專案範圍', '經手人', '開始時間', '狀態', '結束時間', '使用部門', '共同盤點識別'];
 const RECORD_HEADER = ['場次鍵', '資產編號', '判定', '現場據點', '現場區域', '時間', '次數', '處置', '使用部門', '本次專案', '經手人'];
 const SEAT_HEADER = ['事件鍵', '類型', '圖版本', '據點', '區域', '座位編號', '資產編號', '內容JSON', '時間', '經手人'];
 const OBSERVATION_HEADER = ['觀察鍵', '場次鍵', '據點', '區域', '圖版本', '座位編號', '標籤狀態', '掃碼原文', '設備序號', '型號', '備註', '掃描時間', '保存時間', '經手人', '核對狀態', '位置盤點鍵'];
@@ -33,7 +33,7 @@ async function makeContext(browser, origin, { signedIn = true, gate = () => true
   }
   const reads = {
     '資產': { header: ASSET_HEADER, rows: [['EQ-ROUTE-01', '測試話機', 'T54W', 'SN-1', SITE, ZONE, '保管人', '', '使用中', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '', '']] },
-    '盤點場次': { header: SESSION_HEADER, rows: [[SESSION, SITE, ZONE, '', '', '', '', '', ACCOUNT, new Date().toISOString(), '進行中', '', '', 'erp-shared-round-v1']] },
+    '盤點場次': { header: SESSION_HEADER, rows: [[SESSION, SITE, ZONE, '手機盤點', '', '', '', '測試專案', ACCOUNT, new Date().toISOString(), '進行中', '', '測試部門', 'erp-shared-round-v1']] },
     '盤點紀錄': { header: RECORD_HEADER, rows: [] },
     '座位圖': { header: SEAT_HEADER, rows: [] },
     '現場觀察': { header: OBSERVATION_HEADER, rows: [] },
