@@ -810,12 +810,12 @@
       '#helm-directory .dir-person{box-sizing:border-box;display:flex;align-items:center;gap:12px;min-width:0;padding:12px 14px;border:1px solid var(--border,#e1e1e1);border-radius:16px;background:var(--surface,#fff);color:var(--text-primary,#1d1d1f);}' +
       '#helm-directory .dir-avatar{flex:0 0 44px;width:44px;height:44px;border-radius:50%;display:grid;place-items:center;color:#fff;font-size:18px;font-weight:700;line-height:1;}' +
       '#helm-directory .dir-main{flex:1 1 auto;min-width:0;}' +
-      '#helm-directory .dir-name-row{display:flex;align-items:baseline;gap:8px;min-width:0;}' +
+      '#helm-directory .dir-name-row{display:flex;align-items:baseline;gap:14px;min-width:0;}' +
       '#helm-directory .dir-person h2{flex:0 1 auto;min-width:0;margin:0;font-size:1.0625rem;line-height:1.3;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}' +
-      '#helm-directory .dir-person .dir-title{flex:1 1 auto;min-width:0;margin:0;color:var(--text-secondary,#555);font-size:.8125rem;line-height:1.35;font-weight:400;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}' +
+      '#helm-directory .dir-person .dir-title{flex:0 1 auto;min-width:0;margin:0;color:var(--text-secondary,#555);font-size:.8125rem;line-height:1.35;font-weight:400;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}' +
       '#helm-directory .dir-sub{display:flex;align-items:center;gap:8px;min-width:0;margin-top:2px;color:var(--text-secondary,#555);font-size:.8125rem;line-height:1.35;}' +
       '#helm-directory .dir-ext{flex:none;white-space:nowrap;font-variant-numeric:tabular-nums;}' +
-      '#helm-directory .dir-en{flex:1 1 auto;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}' +
+      '#helm-directory .dir-en{flex:1 1 auto;min-width:0;color:var(--text-secondary,#555);font-size:.8125rem;line-height:1.35;font-weight:400;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}' +
       '#helm-directory .dir-call{flex:0 0 44px;width:44px;height:44px;margin-left:auto;display:grid;place-items:center;border-radius:50%;background:rgba(48,209,88,.16);color:#30d158;text-decoration:none;touch-action:manipulation;}' +
       '#helm-directory .dir-call:focus-visible{outline:2px solid currentColor;outline-offset:2px;}' +
       '#helm-directory .dir-call svg{display:block;}' +
@@ -969,13 +969,15 @@
       var name = x.name || '未命名';
       var hash = 0;
       for (var ci = 0; ci < name.length; ci++) hash = (hash * 31 + name.charCodeAt(ci)) >>> 0;
-      var avatar = el('div', { class: 'dir-avatar', 'aria-hidden': 'true', style: 'background:' + dirAvatarGradients[hash % dirAvatarGradients.length] + ';', text: Array.from(name)[0] || '?' });
+      // !important: helm-ui-extras avatars() recolors every [class*=avatar] and
+      // would overwrite this per-person gradient with a single flat color.
+      var avatar = el('div', { class: 'dir-avatar', 'aria-hidden': 'true', style: 'background:' + dirAvatarGradients[hash % dirAvatarGradients.length] + ' !important;', text: Array.from(name)[0] || '?' });
       var nameRow = el('div', { class: 'dir-name-row' }, [el('h2', { text: name })]);
       if (x.title) nameRow.appendChild(el('p', { class: 'dir-title', text: x.title }));
+      if (x.note) nameRow.appendChild(el('span', { class: 'dir-en', text: x.note }));
       var main = el('div', { class: 'dir-main' }, [nameRow]);
       var sub = el('div', { class: 'dir-sub' });
       if (parts[0]) sub.appendChild(el('span', { class: 'dir-ext', text: '\u260e 分機 ' + parts[0] }));
-      if (x.note) sub.appendChild(el('span', { class: 'dir-en', text: x.note }));
       if (sub.childNodes.length) main.appendChild(sub);
       var card = el('li', { class: 'dir-person' }, [avatar, main]);
       var dial = String(parts[1] || '').replace(/[()\s.-]/g, '');

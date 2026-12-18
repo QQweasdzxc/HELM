@@ -862,7 +862,9 @@ if(document.body)start();else document.addEventListener('DOMContentLoaded',start
   var AVA_COLORS = ['#7fd4a8', '#f2b66d', '#8fb8ff', '#e89bb0', '#b7a4f0', '#6fd0d8'];
   function avatars() {
     $$('[class*=avatar],[class*=Avatar]').forEach(function (a) {
-      if (a.__ava81 || a.querySelector('img') || !a.offsetParent) return;
+      // Skip avatars that already carry their own background (e.g. 同舟名錄
+      // per-person gradients); this pass only colors uncolored avatars.
+      if (a.__ava81 || a.querySelector('img') || !a.offsetParent || a.style.backgroundImage || a.style.backgroundColor) return;
       a.__ava81 = 1;
       var card = a.closest('.task-card,[class*=row],[class*=Row]');
       var nm = '';
