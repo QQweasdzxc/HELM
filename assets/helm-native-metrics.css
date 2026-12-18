@@ -423,8 +423,7 @@ html body .issue-board-layout::after { content: none !important; background: non
    （專案群組 margin 10px、eyebrow margin 等），手機截圖功能列距約 58px、
    專案列距約 45px，不等距。本段最後載入統一強制，三主題皆生效。 */
 html body aside.tf-nav {
-  display: flex !important;
-  flex-direction: column !important;
+  /* 不設 display:抽屜關閉靠 .tf-nav-closed{display:none},覆寫會讓導航蓋住內容 */
   justify-content: flex-start !important;
   gap: 2px !important;
 }
