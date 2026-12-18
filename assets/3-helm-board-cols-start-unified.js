@@ -538,15 +538,7 @@
         if (!moved) return;
         target = dropTarget(ev.clientX);
         clearDrop();
-        if (target) {
-          target.sec.classList.add(target.before ? 'helm-col-drop-before' : 'helm-col-drop-after');
-          /* 拖曳中即時換位(Trello 式平順),放開只做背景持久化 */
-          var parent = sec.parentElement;
-          if (parent && target.sec.parentElement === parent) {
-            if (target.before) { if (sec.nextElementSibling !== target.sec) parent.insertBefore(sec, target.sec); }
-            else if (target.sec.nextElementSibling !== sec) parent.insertBefore(sec, target.sec.nextElementSibling);
-          }
-        }
+        if (target) target.sec.classList.add(target.before ? 'helm-col-drop-before' : 'helm-col-drop-after');
       }
       function up(ev) {
         grip.removeEventListener('pointermove', move);
@@ -556,8 +548,11 @@
         var t = (moved && ev.type !== 'pointercancel') ? (target || dropTarget(ev.clientX)) : null;
         clearDrop();
         var k = dragKey; dragKey = null; dragSec = null;
-        if (!t || !k) { reorderDom(prevKeys); return; }
-        var keys = mainSections().map(colKey).filter(Boolean);
+        if (!t || !k) return;
+        var keys = prevKeys.filter(function (x) { return x !== k; });
+        var ti = keys.indexOf(colKey(t.sec));
+        if (ti < 0) return;
+        keys.splice(t.before ? ti : ti + 1, 0, k);
         if (keys.join(',') === prevKeys.join(',')) return;
         commitOrder(keys, prevKeys);
       }
