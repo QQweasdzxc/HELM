@@ -5826,7 +5826,7 @@ await test('千帆名錄:儲存讀回不一致顯示繁中白話錯誤', async (
 await test('順序跨裝置同步:專案順序與欄位顯示順序存 helm_ui_prefs 跟帳號', async () => {
   const sync = await readFile(join(repo, 'assets/helm-order-sync.js'), 'utf8');
   const index = await readFile(join(repo, 'index.html'), 'utf8');
-  assert.match(index, /helm-order-sync\.js\?v=1/);
+  assert.match(index, /helm-order-sync\.js\?v=2/);
   assert.match(sync, /project-order-v1/);
   assert.match(sync, /board-view-v1/);
   assert.match(sync, /helm_ui_prefs/);
