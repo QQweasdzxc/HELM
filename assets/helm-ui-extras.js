@@ -436,15 +436,11 @@ if(document.body)start();else document.addEventListener('DOMContentLoaded',start
   var css = ''
     /* ② 手機 */
     + '@media (max-width:700px){'
-    + '.board-toolbar{flex-wrap:wrap !important;gap:6px !important;flex:0 0 auto !important;height:auto !important;min-height:0 !important;max-height:none !important;overflow:visible !important;padding-bottom:6px !important;}'
-    + '.board-toolbar .view-tabs{flex:1 1 100% !important;display:grid !important;grid-template-columns:repeat(4,1fr) !important;gap:2px !important;padding:2px !important;border-radius:10px !important;background:rgba(127,163,178,.12) !important;overflow:hidden !important;}'
-    + '.board-toolbar .view-tabs .view-tab{flex:1 1 auto !important;min-width:0 !important;padding:7px 2px !important;font-size:12px !important;white-space:nowrap !important;overflow:hidden !important;text-overflow:ellipsis !important;text-align:center !important;min-height:34px !important;}'
-    + '.board-toolbar .toolbar-tools{flex:1 1 100% !important;justify-content:flex-end !important;}'
+    /* 手機工具列恢復原生單列橫向（頁籤列內橫捲、工具鈕固定右側），數值見 helm-native-metrics.css */
     + '.helm-xmas-sym:not(.hx-hat){display:none !important;}'
     + '#helm-ai-summary-btn{bottom:10px !important;right:10px !important;opacity:.85;}'
     + '.workspace{padding-bottom:0 !important;}'
     + '.helm-colbar{display:flex !important;}'
-    + '.icon-button,.view-tab,.add-task-button{min-width:34px;min-height:34px;}'
     + '}'
     + '.helm-colbar{display:none;gap:6px;overflow-x:auto;padding:4px 2px 8px;position:sticky;top:0;z-index:5;-webkit-overflow-scrolling:touch;scrollbar-width:none;}'
     + '.helm-colbar::-webkit-scrollbar{display:none;}'

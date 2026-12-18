@@ -2339,10 +2339,12 @@ for (const width of [1375, 390]) {
     const native = measurements.get('native');
     if (width === 1375) {
       assert.ok(native.fullyVisible > 0, 'native has fully visible columns');
+      assert.ok(native.widths.every((value) => value >= 300 && value <= 400), `native column widths: ${native.widths}`);
+      assert.ok(native.pitches.every((value, index) => Math.abs(value - native.widths[index] - 24) <= 1), `native column pitches: ${native.pitches}`);
       for (const [theme, metrics] of measurements) {
         if (theme === 'native') continue;
-        assert.ok(metrics.widths.every((value) => value <= 301), `${theme} column widths: ${metrics.widths}`);
-        assert.ok(metrics.pitches.every((value) => value <= 325), `${theme} column pitches: ${metrics.pitches}`);
+        assert.ok(metrics.widths.every((value) => value >= 300 && value <= 400), `${theme} column widths: ${metrics.widths}`);
+        assert.ok(metrics.pitches.every((value, index) => Math.abs(value - metrics.widths[index] - 24) <= 1), `${theme} column pitches: ${metrics.pitches}`);
         assert.equal(metrics.fullyVisible, native.fullyVisible, `${theme} fully visible columns`);
       }
     } else {
@@ -2747,14 +2749,14 @@ await test('stage104 側欄選取對比、手機列高與桌面外觀按鈕', as
       const office = nav.locator('.helm-nav-footer a[href*="pixel-office-3d"]');
       assert.equal(await office.count(), 1);
       assert.equal(await office.isVisible(), false);
-      assert.equal(await office.evaluate(fontSize), mobile ? '14px' : '12px');
+      assert.equal(await office.evaluate(fontSize), '11px');
 
       const footerLabel = nav.locator('.helm-nav-footer .helm-eyebrow', { hasText: /^連動與帳號$/ });
-      assert.equal(await footerLabel.evaluate(fontSize), '12px');
+      assert.equal(await footerLabel.evaluate(fontSize), '11px');
       const counts = nav.locator('.helm-projects summary > small, .helm-project-link > small');
       const countSizes = await counts.evaluateAll((elements) => elements.map((el) => parseFloat(getComputedStyle(el).fontSize)));
       assert.ok(countSizes.length > 0, 'sidebar count badges exist');
-      assert.ok(countSizes.every((size) => size === 12), `badge sizes at ${width}px`);
+      assert.ok(countSizes.every((size) => size === 11), `badge sizes at ${width}px`);
 
       if (mobile) {
         const rows = nav.locator('.helm-fn:visible, .helm-project-link:visible, .helm-projects summary:visible, .helm-nav-footer :is(a, button):visible');
@@ -2813,7 +2815,7 @@ await test('stage97 手機看板的觸控區與底部留白（390px）', async (
       };
     }, controls);
     assert.ok(layout.pageWidth <= 390 && layout.bodyWidth <= 390, 'page fits the viewport');
-    assert.ok(layout.bodyFont >= 14, 'body font ≥14px');
+    assert.equal(layout.bodyFont, 12, 'body font is native 12px');
     const { left, right, top, bottom } = layout.summary;
     assert.ok(left >= 0 && right <= 390 && top >= 0 && bottom <= layout.viewportHeight, 'fab fits the viewport');
     const replay = layout.buttons[0];
@@ -2921,7 +2923,7 @@ for (const [width, locale] of [[390, 'en-US'], [1440, 'zh-TW']]) {
       for (const label of ['儀表板', '任務看板', '清單', '甘特圖']) {
         assert.equal(await tabs.getByRole('button', { name: label, exact: true }).count(), 1);
       }
-      assert.ok(await tabs.evaluate((el) => el.scrollWidth <= el.clientWidth), 'view tabs fit');
+      assert.ok(await tabs.evaluate((el) => el.getBoundingClientRect().right <= innerWidth + 1), 'view tabs container fits viewport');
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'page fits viewport');
       assert.deepEqual(errors, []);
     } finally { await page.close(); }
@@ -3033,7 +3035,7 @@ await test('stage109 看板標籤對比與手機點擊區（1440px／390px）', 
     try {
       const headingSizes = await page.locator('.board .column-heading h2').evaluateAll((elements) =>
         elements.map((el) => parseFloat(getComputedStyle(el).fontSize)));
-      assert.ok(headingSizes.length > 0 && headingSizes.every((size) => size >= 12), `column heading sizes at ${width}px`);
+      assert.ok(headingSizes.length > 0 && headingSizes.every((size) => size === 11), `column heading sizes at ${width}px`);
 
       const high = page.locator('.board .priority-chip-high').first();
       const low = page.locator('.board .priority-chip-low').first();
@@ -3044,7 +3046,7 @@ await test('stage109 看板標籤對比與手機點擊區（1440px／390px）', 
       await label.waitFor({ state: 'visible' });
       await due.waitFor({ state: 'visible' });
       for (const chip of [high, low, label, due]) {
-        assert.ok(await chip.evaluate((el) => parseFloat(getComputedStyle(el).fontSize) >= 12), `${await chip.innerText()} font size`);
+        assert.equal(await chip.evaluate((el) => parseFloat(getComputedStyle(el).fontSize)), 10, `${await chip.innerText()} font size`);
       }
       assert.equal((await high.innerText()).trim(), '高');
       assert.equal((await low.innerText()).trim(), '低');
@@ -3113,7 +3115,7 @@ await test('stage109 甘特圖文字、點擊區與 390px 版面（1440px／390p
       assert.ok((await page.locator('.gantt_grid_data').innerText()).includes('進行中'), 'the in-progress group is visible');
 
       const smallText = await page.evaluate(() => {
-        const selector = '.view-tabs .view-tab, .gantt-hide-completed, .gantt-hide-completed span, .gantt-today-button, .gantt-toolbar-controls input, .gantt-scale-weekday, .gantt_task_scale .gantt_scale_cell, .gantt-today-marker > span, .helm-unsched .tgl';
+        const selector = '.gantt-hide-completed, .gantt-hide-completed span, .gantt-today-button, .gantt-toolbar-controls input, .gantt-scale-weekday, .gantt_task_scale .gantt_scale_cell, .gantt-today-marker > span, .helm-unsched .tgl';
         return [...document.querySelectorAll(selector)].map((el) => ({
           name: el.className || el.getAttribute('aria-label') || el.textContent.trim(),
           size: parseFloat(getComputedStyle(el).fontSize),
@@ -3386,7 +3388,7 @@ await test('stage111 看板卡片專案標籤字級與寬度（1440px／390px）
 
   console.log('stage111 project chip font sizes:', measurements.map(({ width, fontSize }) => `${width}px=${fontSize}px`).join(', '));
   for (const { width, fontSize, fitsCard, textOverflow, truncated } of measurements) {
-    assert.ok(fontSize >= 12, `project chip text is ${fontSize}px at ${width}px`);
+    assert.equal(fontSize, 10, `project chip text is ${fontSize}px at ${width}px`);
     assert.ok(fitsCard, `project chip fits its card at ${width}px`);
     assert.equal(textOverflow, 'ellipsis');
     assert.ok(truncated, `long project name truncates at ${width}px`);
@@ -3438,7 +3440,7 @@ for (const [locale, status, dialogLabel, boardLabel] of [
   });
 }
 
-await test('stage112 桌面側欄可見文字至少 12px（1440px）', async () => {
+await test('stage112 桌面側欄可見文字至少 11px（原生，1440px）', async () => {
   const { page } = await open(1440, { locale: 'zh-TW', theme: 'native', tourDone: true });
   try {
     const sidebar = page.locator('aside.tf-nav');
@@ -3466,7 +3468,7 @@ await test('stage112 桌面側欄可見文字至少 12px（1440px）', async () 
     for (const label of ['舵台 · 工作空間', '連動與帳號', '測試專案', '1']) {
       assert.ok(text.some((entry) => entry.label === label), `sidebar contains visible text: ${label}`);
     }
-    assert.deepEqual(text.filter(({ fontSize }) => fontSize < 12), [], 'sidebar text below 12px');
+    assert.deepEqual(text.filter(({ fontSize }) => fontSize < 11), [], 'sidebar text below 11px');
   } finally { await page.close(); }
 });
 
@@ -3477,7 +3479,7 @@ await test('stage97 手機專案分頁與深色捷徑（390px）', async () => {
     await page.locator('.helm-project-link', { hasText: '測試專案' }).click();
     const tabs = page.locator('.view-tabs');
     assert.equal(await tabs.getByRole('button').count(), 6);
-    assert.ok(await tabs.evaluate((el) => el.scrollWidth <= el.clientWidth), 'project tabs fit');
+    assert.ok(await tabs.evaluate((el) => el.getBoundingClientRect().right <= innerWidth + 1), 'project tabs container fits viewport');
 
     await openNav(page, /捷徑/);
     const panel = page.locator('.helm-shortcuts-panel');
@@ -3510,8 +3512,8 @@ await test('stage97 桌面看板捲軸、捷徑與總覽停靠（1440px）', asy
         overflow: el.scrollWidth > el.clientWidth,
       };
     });
-    assert.equal(scrollbar.left, 246, 'desktop board left edge');
-    assert.equal(scrollbar.width, 1176, 'desktop board width');
+    assert.equal(scrollbar.left, 258, 'desktop board left edge');
+    assert.equal(scrollbar.width, 1164, 'desktop board width');
     assert.ok(scrollbar.bottom <= scrollbar.viewportHeight && scrollbar.overflow && scrollbar.height >= 8);
     assert.ok(await board.evaluate((el) => {
       el.scrollLeft = el.scrollWidth;
@@ -3537,8 +3539,8 @@ await test('stage97 桌面看板捲軸、捷徑與總覽停靠（1440px）', asy
         headBottom: rect('#helm-invest-overlay .hi-head').bottom,
       };
     });
-    assert.deepEqual(layout.nav, [0, 48, 228]);
-    assert.deepEqual(layout.overview, [228, 48]);
+    assert.deepEqual(layout.nav, [0, 44, 240]);
+    assert.deepEqual(layout.overview, [240, 44]);
     assert.equal(layout.tabTop, layout.headBottom);
   } finally { await page.close(); }
 });
@@ -3662,7 +3664,7 @@ await test('HIG 批次：手機專案六頁籤觸控目標 44px', async () => {
   } finally { await page.close(); }
 });
 
-await test('HIG 批次：看板卡片密度接近原生、字級與觸控目標不變', async () => {
+await test('原生數值：看板卡片 padding16/min-height80/gap10、column-list gap8', async () => {
   const issues = Array.from({ length: 18 }, (_, i) => ({
     id: 'density-' + i, number: i + 1, title: '密度測試任務 ' + (i + 1),
     status: 'todo', priority: 'medium', labels: [], revision: 1, project_id: 'p1',
@@ -3682,10 +3684,10 @@ await test('HIG 批次：看板卡片密度接近原生、字級與觸控目標�
           fontSize: getComputedStyle(el.querySelector('h3') || el).fontSize,
         };
       });
-      assert.equal(metrics.padding, '10px 12px', `${width}px card padding`);
-      assert.equal(metrics.minHeight, '0px', `${width}px card min-height`);
-      assert.equal(metrics.gap, '6px', `${width}px card gap`);
-      assert.equal(metrics.listGap, '6px', `${width}px column gap`);
+      assert.equal(metrics.padding, '16px', `${width}px card padding`);
+      assert.equal(metrics.minHeight, '80px', `${width}px card min-height`);
+      assert.equal(metrics.gap, '10px', `${width}px card gap`);
+      assert.equal(metrics.listGap, '8px', `${width}px column gap`);
       const row = await page.locator('.issue-list-row').first().evaluate((el) => getComputedStyle(el).minHeight).catch(() => null);
       if (row !== null) assert.ok(parseFloat(row) <= 44, `${width}px list row density ${row}`);
       const clearance = await page.evaluate(() => {
@@ -3706,7 +3708,7 @@ await test('HIG 批次：看板卡片密度接近原生、字級與觸控目標�
   }
 });
 
-await test('stage103 看板欄位對比、桌面字級與工具按鈕', async () => {
+await test('stage103 看板欄位對比、桌面原生字級與工具按鈕', async () => {
   for (const theme of ['native', 'hig-dark', 'christmas']) {
     const { page } = await open(1440, { theme });
     try {
@@ -3743,10 +3745,10 @@ await test('stage103 看板欄位對比、桌面字級與工具按鈕', async ()
       const tabs = page.locator('.view-tabs .view-tab');
       assert.equal(await tabs.count(), 4);
       for (const tab of await tabs.all()) {
-        assert.equal(await tab.evaluate((el) => getComputedStyle(el).fontSize), '12px');
+        assert.equal(await tab.evaluate((el) => getComputedStyle(el).fontSize), '10px');
       }
       assert.equal(await page.locator('.board-scroll .task-card .task-identifier').first()
-        .evaluate((el) => getComputedStyle(el).fontSize), '12px');
+        .evaluate((el) => getComputedStyle(el).fontSize), '11px');
       const icons = page.locator('.toolbar-tools :is(.task-filter-trigger, .other-tasks-trigger)');
       assert.ok(await icons.count() >= 2);
       for (const icon of await icons.all()) {
@@ -3754,7 +3756,7 @@ await test('stage103 看板欄位對比、桌面字級與工具按鈕', async ()
           const style = getComputedStyle(el);
           return [parseFloat(style.minWidth), parseFloat(style.minHeight)];
         });
-        assert.ok(width >= 32 && height >= 32, 'desktop toolbar icon minimum size');
+        assert.ok(width === 28 && height === 28, 'desktop toolbar icon native 28px');
       }
       const fade = await page.locator('.issue-board-layout').evaluate((el) => {
         const style = getComputedStyle(el, '::after');
@@ -3789,11 +3791,13 @@ await test('stage103 手機看板分頁與專案選單觸控區', async () => {
         assert.ok(await control.evaluate((el) => parseFloat(getComputedStyle(el).minHeight) >= 44));
         await control.click({ trial: true });
         const box = await control.boundingBox();
-        assert.ok(box && box.height >= 44 && box.x >= 0 && box.x + box.width <= width);
+        assert.ok(box && box.height >= 44 && box.x >= 0);
         boxes.push(box);
       }
+      assert.ok(boxes[4].x + boxes[4].width <= width, 'project selector fits viewport');
       assert.ok(boxes.slice(0, 4).every((box) => box.y === boxes[0].y), 'tabs share one row');
-      assert.ok(await page.locator('.view-tabs').evaluate((el) => el.scrollWidth <= el.clientWidth));
+      assert.ok(await page.locator('.view-tabs').evaluate((el) => el.getBoundingClientRect().right <= innerWidth + 1), 'tabs container fits viewport');
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'page fits viewport');
       assert.equal(await page.locator('.issue-board-layout')
         .evaluate((el) => getComputedStyle(el, '::after').content), 'none');
     } finally { await page.close(); }
