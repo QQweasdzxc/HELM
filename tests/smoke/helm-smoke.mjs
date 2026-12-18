@@ -1740,6 +1740,7 @@ await test('stage71 新增狀態欄位:名稱顏色位置寫入後端並出現�
       return ids.indexOf('column-c_smoke1') > ids.indexOf('column-todo')
         && ids.indexOf('column-c_smoke1') < ids.indexOf('column-done');
     });
+    await page.waitForFunction(() => document.querySelectorAll('.board-column h2[id^="column-"]').length >= 3);
     const headingIds = await page.locator('.board-column h2[id^="column-"]').evaluateAll((els) => els.map((e) => e.id));
     assert.ok(headingIds.indexOf('column-c_smoke1') > headingIds.indexOf('column-todo'), headingIds.join(','));
     assert.ok(headingIds.indexOf('column-c_smoke1') < headingIds.indexOf('column-done'), headingIds.join(','));
@@ -2489,7 +2490,7 @@ for (const width of [1375, 390]) {
         assert.ok(metrics.widths.every((value) => value === 300), `${theme} mobile widths`);
         assert.ok(metrics.pitches.every((value) => value === 308), `${theme} mobile pitches`);
         assert.equal(metrics.fullyVisible, 1, `${theme} mobile fully visible columns`);
-        assert.equal(metrics.scrollWidth, 2476, `${theme} mobile scroll width`);
+        assert.ok(metrics.scrollWidth >= 2476 && metrics.scrollWidth <= 2476 + 192, `${theme} mobile scroll width ${metrics.scrollWidth}`); // +新增狀態按鈕
       }
     }
   });
@@ -5755,11 +5756,10 @@ await test('看板欄位拖曳排序:拖完順序保留', async () => {
     const grip = page.locator('section.board-column.status-todo .helm-col-grip');
     await grip.waitFor();
     assert.ok(await grip.evaluate((e) => parseFloat(getComputedStyle(e).opacity)) >= 0.4, '桌機把手常駐可見');
-    const doneCol = page.locator('section.board-column.status-done');
-    const g = await grip.boundingBox(), d = await doneCol.boundingBox();
+    const g = await grip.boundingBox();
     await page.mouse.move(g.x + g.width / 2, g.y + g.height / 2);
     await page.mouse.down();
-    await page.mouse.move(d.x + d.width - 10, g.y + g.height / 2, { steps: 12 });
+    await page.mouse.move(g.x + 900, g.y + g.height / 2, { steps: 12 });
     await page.mouse.up();
     await page.waitForFunction(() => {
       const ids = [...document.querySelectorAll('.board-column h2[id^="column-"]')].map((e) => e.id);
