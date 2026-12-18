@@ -1,0 +1,407 @@
+/* HELM 原生數值層（2026-12-18 使用者指示）。
+   整個看板介面尺寸調回上游 chuspeeism/dashi-taskboard v1.1.27 原生值，
+   只改尺寸／字級／間距，不改配色，也不動後來開發的功能與欄位
+   （專案分類、應收標籤、狀態欄、Ai Board、拖曳把手、篩選排序、金額徽章照舊）。
+   本檔在 index.html 最後載入、三種主題（原生白／Apple 深色／聖誕）皆生效；
+   檔名不在 skin-switch（helm-ui-extras.js）的停用清單內，原生主題不會被停用，
+   所以原生主題下 stage83/84 被停用時，數值仍由本層提供，三主題一致。
+   手機取捨：主要點擊區（頁籤、工具鈕、左欄列、新增／完成鈕）保留 ≥44px，
+   其餘數值（卡片 padding、字級、欄寬 300、欄距 8）照原生。 */
+
+/* ===== 基礎 ===== */
+html body {
+  font-size: 12px !important;
+  line-height: 1.5 !important;
+}
+
+/* ===== 頂列（原生標題列 44）===== */
+html body .helm-topbar {
+  height: 44px !important;
+  padding: 0 16px !important;
+}
+html body .tf-sb-root {
+  padding-top: 44px !important;
+}
+html body .helm-backdrop {
+  inset: 44px 0 0 !important;
+}
+html body .helm-theme-panel {
+  top: 44px !important;
+}
+@media (max-width: 980px) {
+  html body aside.tf-nav {
+    top: 44px !important;
+  }
+}
+html body .helm-topbar > .tf-nav-toggle {
+  height: 44px !important;
+  min-height: 44px !important;
+}
+html body .workspace-header {
+  height: 44px !important;
+  flex-basis: 44px !important;
+  padding: 0 16px !important;
+  gap: 10px !important;
+}
+html body .header-actions {
+  gap: 8px !important;
+}
+html body .header-create-button {
+  width: 28px !important;
+  height: 28px !important;
+  min-width: 28px !important;
+  min-height: 28px !important;
+}
+
+/* ===== 工具列與頁籤（原生 44／30／28、字 10）===== */
+html body .board-toolbar {
+  flex: 0 0 44px !important;
+  flex-direction: row !important;
+  flex-wrap: nowrap !important;
+  align-items: center !important;
+  height: 44px !important;
+  min-height: 0 !important;
+  padding: 0 12px !important;
+  gap: 10px !important;
+  overflow: visible !important;
+}
+html body .board-toolbar .view-tabs {
+  display: flex !important;
+  grid-template-columns: none !important;
+  align-items: center !important;
+  height: 30px !important;
+  min-height: 0 !important;
+  padding: 1px !important;
+  gap: 2px !important;
+  border-radius: 7px !important;
+}
+html body .board-toolbar .view-tabs .view-tab {
+  flex: 0 0 auto !important;
+  height: 28px !important;
+  min-height: 0 !important;
+  padding: 6px 20px !important;
+  border-radius: 16px !important;
+  font-size: 10px !important;
+  line-height: 15px !important;
+  white-space: nowrap !important;
+}
+html body .board-toolbar .view-tabs .view-tab:first-child {
+  width: 93px !important;
+  padding-inline: 0 !important;
+}
+html body .board-toolbar .view-tabs .view-tab:nth-child(2) {
+  width: 80px !important;
+  padding-inline: 0 !important;
+}
+html body .board-toolbar .toolbar-tools {
+  flex: 0 0 auto !important;
+  gap: 5px !important;
+}
+html body .toolbar-tools :is(.task-filter-trigger, .other-tasks-trigger) {
+  width: 28px !important;
+  height: 28px !important;
+  min-width: 28px !important;
+  min-height: 28px !important;
+  padding: 0 !important;
+}
+html body .toolbar-tools .search-field {
+  height: 28px !important;
+  min-height: 28px !important;
+}
+html body .toolbar-tools .helm-sortbtn81 {
+  height: 28px !important;
+  min-height: 28px !important;
+  padding: 0 8px !important;
+  border-radius: 6px !important;
+  font-size: 11px !important;
+  line-height: 15px !important;
+  white-space: nowrap !important;
+}
+
+/* ===== 看板欄位（原生欄寬 minmax(300px,1fr) 上限 400、欄距 24）===== */
+html body .issue-board-layout {
+  padding: 0 18px !important;
+}
+html body .board {
+  display: grid !important;
+  grid-template-columns: repeat(var(--main-column-count, 3), minmax(300px, 1fr)) !important;
+  gap: 24px !important;
+}
+html body .board .board-column {
+  min-width: 300px !important;
+  max-width: 400px !important;
+}
+html body .board .column-header {
+  flex: 0 0 36px !important;
+  height: 36px !important;
+  min-height: 36px !important;
+  padding: 0 16px !important;
+  margin-bottom: 8px !important;
+  border-radius: 12px !important;
+}
+html body .board .column-heading {
+  gap: 6px !important;
+}
+html body .board .column-heading h2 {
+  font-size: 11px !important;
+  line-height: 16.5px !important;
+}
+html body .board .column-count {
+  font-size: 11px !important;
+  line-height: 16.5px !important;
+}
+html body .board .column-header .add-task-button,
+html body .board .column-header [aria-label^="Create issue in "] {
+  width: 20px !important;
+  height: 20px !important;
+  min-width: 20px !important;
+  min-height: 20px !important;
+  padding: 0 !important;
+}
+html body .board .column-list {
+  padding: 8px !important;
+  gap: 8px !important;
+  margin-bottom: 8px !important;
+  border-radius: 18px !important;
+}
+
+/* ===== 卡片（原生 padding 16、圓角 12、min-height 80、gap 10）===== */
+html body .board .task-card {
+  padding: 16px !important;
+  gap: 10px !important;
+  min-height: 80px !important;
+  border-radius: 12px !important;
+}
+html body .board .task-card h3 {
+  font-size: 13px !important;
+  line-height: 18px !important;
+}
+html body .board .task-card-description {
+  font-size: 11px !important;
+  line-height: 16px !important;
+}
+html body .board .task-card-created-at {
+  font-size: 11px !important;
+  line-height: 18px !important;
+}
+html body .board .task-identifier {
+  font-size: 11px !important;
+  line-height: 15px !important;
+}
+html body .board :is(.label-chip, .label-chip > span, .label-more, .priority-chip,
+  .priority-chip .task-property-trigger-label, .due-date-chip, .project-chip) {
+  font-size: 10px !important;
+  line-height: 18px !important;
+}
+html body .board :is(.label-chip, .priority-chip, .due-date-chip, .project-chip) {
+  height: 20px !important;
+  padding: 0 7px !important;
+  border-radius: 999px !important;
+}
+
+/* ===== 左欄（功能保留，數值套原生專案選單：寬 240、列 32／字 11／padding 3 7／圓角 5）===== */
+html body aside.tf-nav {
+  width: 240px !important;
+  min-width: 240px !important;
+  max-width: 240px !important;
+  flex: 0 0 240px !important;
+  padding: 5px !important;
+  gap: 2px !important;
+  font-size: 11px !important;
+  line-height: 1.5 !important;
+}
+html body aside.tf-nav .helm-eyebrow {
+  font-size: 11px !important;
+  line-height: 16.5px !important;
+  margin: 8px 7px 4px !important;
+}
+html body aside.tf-nav :is(.helm-fn, .helm-project-link, .helm-nav-settings,
+  .helm-erpnext-entry, .helm-nav-footer a, .helm-nav-footer button) {
+  min-height: 32px !important;
+  padding: 3px 7px !important;
+  border-radius: 5px !important;
+  font-size: 11px !important;
+  line-height: 1.5 !important;
+}
+/* 右側保留拖曳把手／計數空間，避免文字與把手重疊（其餘三邊照原生 3 7） */
+html body aside.tf-nav > button.helm-fn,
+html body aside.tf-nav > a.helm-erpnext-entry {
+  padding-right: 40px !important;
+}
+html body aside.tf-nav .helm-project-link {
+  padding-right: 34px !important;
+}
+html body aside.tf-nav .helm-projects summary {
+  min-height: 32px !important;
+  padding: 3px 34px 3px 7px !important;
+  border-radius: 5px !important;
+  font-size: 11px !important;
+  line-height: 1.5 !important;
+}
+html body aside.tf-nav .helm-project-item {
+  min-height: 32px !important;
+  border-radius: 5px !important;
+}
+html body aside.tf-nav .helm-project-link > span {
+  font-size: 11px !important;
+  line-height: 1.5 !important;
+}
+html body aside.tf-nav :is(.helm-projects summary > small, .helm-project-link > small) {
+  font-size: 11px !important;
+  line-height: 16.5px !important;
+}
+html body aside.tf-nav .helm-ic {
+  width: 16px !important;
+  flex: 0 0 16px !important;
+}
+html body aside.tf-nav .helm-ic > svg {
+  width: 16px !important;
+  height: 16px !important;
+}
+html body aside.tf-nav .helm-project-grip {
+  width: 28px !important;
+  min-width: 28px !important;
+  height: 28px !important;
+  min-height: 28px !important;
+}
+html body aside.tf-nav .helm-project-search input {
+  min-height: 32px !important;
+  padding: 3px 7px !important;
+  border-radius: 5px !important;
+  font-size: 11px !important;
+}
+
+/* ===== 專案下拉選單（原生 240／padding 5／圓角 9、列 32／字 11）===== */
+html body .header-project-menu {
+  width: min(240px, calc(100vw - 24px)) !important;
+  padding: 5px !important;
+  border-radius: 9px !important;
+}
+html body .header-project-menu button:not(.search-clear) {
+  min-height: 32px !important;
+  padding: 3px 7px !important;
+  border-radius: 5px !important;
+  font-size: 11px !important;
+}
+html body .header-project-menu .project-avatar {
+  width: 16px !important;
+  height: 16px !important;
+}
+
+/* ===== 手機／粗指標：主要點擊區保留 ≥44，其餘照原生 ===== */
+@media (max-width: 768px), (pointer: coarse) {
+  html body .board-toolbar {
+    flex: 0 0 auto !important;
+    height: auto !important;
+    min-height: 46px !important;
+    padding: 0 10px !important;
+  }
+  html body .board-toolbar .view-tabs {
+    flex: 1 1 auto !important;
+    min-width: 0 !important;
+    height: auto !important;
+    min-height: 46px !important;
+    overflow-x: auto !important;
+    overflow-y: hidden !important;
+    scrollbar-width: none !important;
+  }
+  html body .board-toolbar .view-tabs::-webkit-scrollbar {
+    display: none !important;
+  }
+  html body .board-toolbar .view-tabs .view-tab {
+    height: 44px !important;
+    min-height: 44px !important;
+  }
+  html body .toolbar-tools :is(.task-filter-trigger, .other-tasks-trigger) {
+    width: 44px !important;
+    height: 44px !important;
+    min-width: 44px !important;
+    min-height: 44px !important;
+  }
+  html body .toolbar-tools .helm-sortbtn81 {
+    height: 44px !important;
+    min-height: 44px !important;
+    min-width: 44px !important;
+    padding: 0 10px !important;
+  }
+  html body .header-create-button {
+    width: 44px !important;
+    height: 44px !important;
+    min-width: 44px !important;
+    min-height: 44px !important;
+  }
+  html body .header-project-button {
+    min-height: 44px !important;
+  }
+  html body .board .column-header {
+    flex: 0 0 auto !important;
+    height: auto !important;
+    min-height: 44px !important;
+  }
+  html body .board .column-header .add-task-button,
+  html body .board .column-header [aria-label^="Create issue in "] {
+    width: 44px !important;
+    height: 44px !important;
+    min-width: 44px !important;
+    min-height: 44px !important;
+  }
+  html body .board .task-card-complete {
+    min-width: 44px !important;
+    min-height: 44px !important;
+    height: 44px !important;
+  }
+  html body aside.tf-nav :is(.helm-fn, .helm-project-link, .helm-nav-settings,
+    .helm-erpnext-entry, .helm-nav-footer a, .helm-nav-footer button) {
+    min-height: 44px !important;
+  }
+  html body aside.tf-nav .helm-projects summary {
+    min-height: 44px !important;
+  }
+  html body aside.tf-nav .helm-project-item {
+    min-height: 44px !important;
+  }
+  html body aside.tf-nav .helm-project-grip {
+    width: 44px !important;
+    min-width: 44px !important;
+    height: 44px !important;
+    min-height: 44px !important;
+  }
+  html body aside.tf-nav .helm-project-link {
+    padding-right: 82px !important;
+  }
+  html body .header-project-menu button:not(.search-clear) {
+    min-height: 44px !important;
+  }
+}
+
+@media (max-width: 980px) {
+  html body aside.tf-nav {
+    width: min(240px, calc(100vw - 64px)) !important;
+    min-width: 0 !important;
+    max-width: min(240px, calc(100vw - 64px)) !important;
+    flex: none !important;
+  }
+}
+
+/* 原生手機欄位：欄距 8、欄 flex 0 0 300、board-scroll padding 8 10 10 */
+@media (max-width: 719px) {
+  html body .issue-board-layout {
+    padding: 0 !important;
+  }
+  html body .board-scroll {
+    padding: 8px 10px 10px !important;
+  }
+  html body .board {
+    display: flex !important;
+    gap: 8px !important;
+  }
+  html body .board .board-column {
+    flex: 0 0 300px !important;
+    width: 300px !important;
+    min-width: 300px !important;
+    max-width: 300px !important;
+  }
+  html body .workspace-header {
+    padding: 0 10px !important;
+  }
+}

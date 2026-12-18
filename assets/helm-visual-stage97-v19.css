@@ -90,20 +90,11 @@
 }
 
 @media (max-width: 640px) {
-  body {
-    font-size: 14px;
-  }
-  .app-shell:not(.embedded) .task-card h3,
-  .tf-nav :is(.helm-fn, .helm-project-link),
+  /* 看板／左欄字級照原生（body 12、卡標題 13、左欄 11），見 helm-native-metrics.css */
   body #helm-vendor-overlay .hv-table {
     font-size: 14px;
   }
-  .app-shell:not(.embedded) :is(.task-identifier, .project-chip, .task-property-trigger,
-    .task-property-trigger-label, .column-count, .view-tabs .view-tab, .workspace-kicker,
-    .helm-mobtab82, .helm-filterbar82),
-  .app-shell:not(.embedded) .board :is(.column-heading h2, .task-card-description, .task-card-created-at),
   body #helm-invest-overlay .hi-card span,
-  .tf-nav .helm-nav-settings,
   .hw-page :is(.hw-week small, .hw-week-month, .hw-heading p),
   #helm-shortcuts-overlay .helm-shortcut-tile button {
     font-size: 12px !important;
@@ -156,32 +147,7 @@
     margin-bottom: max(62px, calc(env(safe-area-inset-bottom) + 52px));
   }
 
-  .app-shell:not(.embedded) .board-toolbar {
-    flex: 0 0 auto !important;
-    flex-direction: column;
-    align-items: stretch;
-    height: auto !important;
-    gap: 4px !important;
-    padding-block: 4px !important;
-    overflow: visible !important;
-  }
-  .app-shell:not(.embedded) .board-toolbar .toolbar-tools {
-    justify-content: flex-end !important;
-  }
-  .app-shell:not(.embedded) .board-toolbar .view-tabs {
-    display: grid !important;
-    grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
-    height: auto;
-  }
-  .app-shell:not(.embedded) .board-toolbar .view-tabs:has(.view-tab:nth-child(5)) {
-    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
-  }
-  .app-shell:not(.embedded) .board-toolbar .view-tabs .view-tab {
-    min-width: 0;
-    padding: 4px !important;
-    white-space: normal !important;
-    text-align: center !important;
-  }
+  /* 手機工具列恢復原生單列橫向，不再直向堆疊／grid，見 helm-native-metrics.css */
   .app-shell:not(.embedded) :is(.header-actions, .toolbar-tools) :is(
     .project-automation-trigger, .header-create-button, .task-filter-trigger, .helm-sortbtn81),
   #helm-shortcuts-overlay .helm-shortcuts-head button,
@@ -314,14 +280,7 @@
 
 @media (min-width: 769px) {
   .app-shell:not(.embedded) .workspace:has(.issue-board-layout):has(.view-tabs > .view-tab:nth-child(4):last-child) {
-    .board-toolbar .view-tabs .view-tab,
-    .board-scroll .task-card .task-identifier {
-      font-size: 12px;
-    }
-    .board-toolbar .toolbar-tools :is(.task-filter-trigger, .other-tasks-trigger, .helm-sortbtn81) {
-      min-width: 32px !important;
-      min-height: 32px !important;
-    }
+    /* 頁籤字 10、編號字 11、工具鈕 28 照原生，見 helm-native-metrics.css */
 
     /* Overlay the scrollport's grid area and leave the scrollbar exposed. */
     .issue-board-layout:not(.has-other-tasks):has(> .board-scroll)::after {
@@ -348,7 +307,7 @@ aside.tf-nav > p.helm-eyebrow {
   display: none !important;
 }
 .tf-nav .helm-nav-footer a[href*="/pixel-office-3d/"] {
-  font-size: 12px;
+  font-size: 11px;
 }
 
 @media (max-width: 768px) {
@@ -357,11 +316,11 @@ aside.tf-nav > p.helm-eyebrow {
   }
 
   .tf-nav :is(.helm-eyebrow, .helm-projects summary > small, .helm-project-link > small) {
-    font-size: 12px;
+    font-size: 11px;
   }
 
   .tf-nav .helm-nav-footer a[href*="/pixel-office-3d/"] {
-    font-size: 14px;
+    font-size: 11px;
   }
 }
 
@@ -747,10 +706,6 @@ html body #helm-settings summary:focus-visible {
 }
 
 /* stage109 gantt review */
-.app-shell:not(.embedded) .workspace:has(.view-tabs > .view-tab:nth-child(4):last-child) .view-tabs .view-tab {
-  font-size: 12px !important;
-}
-
 .app-shell:not(.embedded) .workspace:has(.view-tabs > .view-tab:nth-child(4):last-child) .gantt-toolbar-controls :is(.gantt-hide-completed, .gantt-hide-completed span, .gantt-today-button) {
   font-size: 12px !important;
 }
@@ -784,13 +739,7 @@ html body #helm-settings summary:focus-visible {
   font-size: 12.5px !important;
 }
 
-.app-shell:not(.embedded) .workspace:has(.view-tabs > .view-tab:nth-child(4):last-child) .board .column-heading h2 {
-  font-size: 12px !important;
-}
-
-.app-shell:not(.embedded) .workspace:has(.view-tabs > .view-tab:nth-child(4):last-child) .board :is(.label-chip, .label-chip > span, .label-more, .priority-chip, .priority-chip .task-property-trigger-label, .due-date-chip) {
-  font-size: 12px !important;
-}
+/* 欄標題字 11、chip 字 10 照原生，見 helm-native-metrics.css */
 
 :root:not([data-theme="dark"], [data-helm-theme="night"], [data-helm-theme="christmas"], [data-helm-theme="tron"]) .app-shell:not(.embedded) .workspace:has(.view-tabs > .view-tab:nth-child(4):last-child) .board .priority-chip-high,
 :root:not([data-theme="dark"], [data-helm-theme="night"], [data-helm-theme="christmas"], [data-helm-theme="tron"]) .app-shell:not(.embedded) .workspace:has(.view-tabs > .view-tab:nth-child(4):last-child) .board .priority-chip-high .task-property-trigger-label {
@@ -896,9 +845,9 @@ html body #helm-settings summary:focus-visible {
   }
 }
 
-/* stage111 chip font */
+/* stage111 chip font（原生字 10） */
 .app-shell:not(.embedded) .board .task-card .project-chip {
-  font-size: 12px;
+  font-size: 10px;
   max-width: min(132px, 100%);
   min-width: 0;
 }
@@ -909,16 +858,8 @@ html body #helm-settings summary:focus-visible {
   aside.tf-nav .helm-eyebrow,
   aside.tf-nav .helm-projects summary > small,
   aside.tf-nav .helm-project-link > small {
-    font-size: 12px;
+    font-size: 11px;
     line-height: 16.5px;
-  }
-
-  aside.tf-nav .helm-eyebrow {
-    margin-block: 11px;
-  }
-
-  aside.tf-nav .helm-projects summary > small {
-    line-height: 16.25px;
   }
 }
 
@@ -945,15 +886,7 @@ html body #helm-settings summary:focus-visible {
   --helm-amount-tone: var(--success);
 }
 
-/* 2026-12 HIG 批次：看板卡片密度接近原生 taskboard（一屏更多卡），字級與觸控目標不變。 */
-.board .task-card {
-  min-height: 0;
-  padding: 10px 12px;
-  gap: 6px;
-}
-.board .column-list {
-  gap: 6px;
-}
+/* 卡片密度已調回原生（padding 16、min-height 80、gap 10、column-list gap 8），見 helm-native-metrics.css */
 
 /* 2026-12 HIG 批次：手機頁籤觸控目標 44px；原規則只涵蓋恰好 4 個頁籤的看板，專案 6 頁籤補上。 */
 @media (max-width: 768px) {

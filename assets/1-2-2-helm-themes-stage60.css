@@ -12,23 +12,14 @@
   border-radius: 6px;
 }
 
-/* Minimum readable sizes: view tabs 10px -> 12px, column headings and card labels 11px -> 12px */
-.view-tab { font-size: 12px !important; min-height: 36px; }
-.column-heading h2 { font-size: 12px !important; line-height: 18px !important; }
-.task-card-description { font-size: 12px !important; line-height: 17px !important; }
-.task-card-created-at { font-size: 12px !important; line-height: 16px !important; }
+/* 尺寸已調回原生（view-tab 字 10、欄標題／卡片描述字 11），由 helm-native-metrics.css 統一提供。 */
 
 /* Card titles and headings read in proportional type; IDs/data keep the existing monospace rules */
 .task-card h3, .column-heading h2, .view-tab {
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang TC", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif !important;
 }
 
-/* Pointer targets: grow the hit area toward 36-44px without enlarging the visible icon (Apple HIG 44pt default) */
-[aria-label="Create issue"], [aria-label="Filter issues"], [aria-label="Display settings"], [aria-label="Open other issues"] {
-  min-width: 36px !important; min-height: 36px !important;
-}
-[aria-label^="Create issue in "] { min-width: 36px !important; min-height: 36px !important; }
-[aria-label^="拖曳排序"], [aria-label^="拖曳調整"] { min-width: 36px !important; }
+/* 工具鈕原生 28x28、欄標題新增鈕原生 20x20（手機／粗指標 ≥44 由原生數值層處理）。 */
 .dialog-close, .dialog-expand { min-width: 36px; min-height: 36px; }
 
 /* Column heading colors route through each theme's status tokens (bundle hardcodes light-theme hexes) */
