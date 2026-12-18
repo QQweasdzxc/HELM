@@ -417,3 +417,88 @@ html body .header-project-menu .project-avatar {
 
 /* 右緣光牆:stage97 的 ::after 漸層遮罩在深色主題與背景不一致,形成突兀亮線;三主題一律移除 */
 html body .issue-board-layout::after { content: none !important; background: none !important; }
+
+/* ===== 左欄導航等間距（HELM-PRINCIPLES 導航規範優先於原生數值）=====
+   原則原文：導航列高一律 44px；一般功能列之間 4px；專案群組內各列 2px；
+   導航文字 14px、圖示置中於 20px 固定欄、文字起始全列對齊。
+   現況問題：各覆寫層 margin 不一（專案群組 margin 10px、eyebrow margin、
+   功能列與專案列列高/間距不一致），手機截圖功能列距約 58px、專案列距約 45px。
+   本段最後載入統一強制，三主題皆生效。 */
+html body aside.tf-nav {
+  display: flex !important;
+  flex-direction: column !important;
+  justify-content: flex-start !important;
+  gap: 4px !important;
+}
+html body aside.tf-nav > * {
+  margin-top: 0 !important;
+  margin-bottom: 0 !important;
+  flex: none !important;
+}
+html body aside.tf-nav > .helm-nav-footer {
+  margin-top: auto !important;
+}
+html body aside.tf-nav :is(.helm-fn, .helm-project-link, .helm-nav-settings,
+  .helm-erpnext-entry, .helm-nav-footer a, .helm-nav-footer button,
+  .helm-projects summary, .helm-project-item) {
+  min-height: 44px !important;
+  font-size: 14px !important;
+  line-height: 1.5 !important;
+  margin-top: 0 !important;
+  margin-bottom: 0 !important;
+}
+html body aside.tf-nav .helm-project-link > span {
+  font-size: 14px !important;
+}
+html body aside.tf-nav .helm-ic {
+  width: 20px !important;
+  flex: 0 0 20px !important;
+}
+html body aside.tf-nav .helm-ic > svg {
+  width: 20px !important;
+  height: 20px !important;
+}
+/* 專案群組內 2px */
+html body aside.tf-nav .helm-project-list {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 2px !important;
+}
+html body aside.tf-nav .helm-projects {
+  margin: 0 !important;
+}
+/* 展開點點統一最前面：專案 summary ▸/▾ 與航行日誌 ▸/▾ 同位置同字級 */
+html body aside.tf-nav .helm-projects summary::before {
+  content: "▸" !important;
+  font-size: 11px !important;
+  flex: 0 0 20px !important;
+  text-align: center !important;
+}
+html body aside.tf-nav .helm-projects[open] summary::before {
+  content: "▾" !important;
+}
+html body aside.tf-nav .helm-voyage-chevron {
+  position: absolute !important;
+  top: 0 !important;
+  bottom: 0 !important;
+  left: 0 !important;
+  right: auto !important;
+  width: 44px !important;
+  min-height: 44px !important;
+  display: grid !important;
+  place-items: center !important;
+  padding-right: 24px !important;
+  box-sizing: border-box !important;
+  font-size: 11px !important;
+  line-height: 1 !important;
+  opacity: .65;
+  cursor: pointer;
+  z-index: 3;
+  border-radius: 6px;
+  background: none !important;
+}
+/* 航行日誌列左側留點點欄，圖示與文字跟著右移，不與點點重疊 */
+html body aside.tf-nav button.helm-fn[aria-expanded] {
+  position: relative !important;
+  padding-left: 27px !important;
+}

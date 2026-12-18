@@ -5712,6 +5712,27 @@ await test('航行日誌▸點點展開收合航行設定且重新整理保留',
     }
     const box = await page2.locator('aside.tf-nav .helm-voyage-chevron').boundingBox();
     assert.ok(box && box.width >= 44 && box.height >= 44, '手機▸點擊區≥44');
+    const navMetrics = await page2.evaluate(() => {
+      const nav = document.querySelector('aside.tf-nav');
+      const cs = getComputedStyle(nav);
+      const fns = [...nav.querySelectorAll(':scope > button.helm-fn')].filter((e) => e.getClientRects().length);
+      const list = nav.querySelector('.helm-project-list');
+      const chev = nav.querySelector('.helm-voyage-chevron');
+      const cal = chev.closest('button');
+      const navBox = nav.getBoundingClientRect();
+      const chevBox = chev.getBoundingClientRect();
+      const calBox = cal.getBoundingClientRect();
+      return {
+        gap: cs.rowGap,
+        fnHeights: fns.map((e) => Math.round(e.getBoundingClientRect().height)),
+        projectGap: list ? getComputedStyle(list).rowGap : null,
+        chevAtFront: Math.abs(chevBox.left - calBox.left) <= 1 && chevBox.left - navBox.left < 20,
+      };
+    });
+    assert.equal(navMetrics.gap, '4px', '導航功能列間距4px（原則）');
+    assert.ok(navMetrics.fnHeights.length > 0 && navMetrics.fnHeights.every((h) => h >= 44), '導航列高44px（原則）: ' + navMetrics.fnHeights.join(','));
+    if (navMetrics.projectGap !== null) assert.equal(navMetrics.projectGap, '2px', '專案群組內間距2px（原則）');
+    assert.equal(navMetrics.chevAtFront, true, '航行日誌▸點點在最前面，與專案統一');
     await page2.locator('aside.tf-nav .helm-voyage-chevron').click();
     const sbox = await page2.locator('aside.tf-nav .helm-nav-settings').boundingBox();
     assert.ok(sbox && sbox.height >= 44, '手機航行設定點擊區≥44');
