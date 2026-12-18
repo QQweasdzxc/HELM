@@ -554,7 +554,7 @@ async function remountWorkspace(page, section) {
 async function test(name, fn) {
   if (process.env.HELM_SMOKE_FILTER && !name.includes(process.env.HELM_SMOKE_FILTER)) return;
   try { await fn(); results.push([name, 'PASS']); console.log('PASS', name); }
-  catch (e) { results.push([name, 'FAIL']); console.log('FAIL', name, '\n', e.message); console.log(`::error title=smoke FAIL::${name} - ${String(e.message).replaceAll('%', '%25').replaceAll('\r', '%0D').replaceAll('\n', '%0A')}`); process.exitCode = 1; }
+  catch (e) { results.push([name, 'FAIL', String(e.message).slice(0, 500)]); console.log('FAIL', name, '\n', e.message); console.log(`::error title=smoke FAIL::${name} - ${String(e.message).replaceAll('%', '%25').replaceAll('\r', '%0D').replaceAll('\n', '%0A')}`); process.exitCode = 1; }
 }
 
 await test('calendar fix: empty, private and independent at both widths', async () => {
@@ -5475,3 +5475,10 @@ await test('captain compact: non-captain capability has no entry',async()=>{
 await browser.close();
 server.close();
 console.log(results.every(([, r]) => r === 'PASS') ? 'ALL PASS' : 'FAILURES');
+if (process.env.GITHUB_STEP_SUMMARY) {
+  const { appendFile } = await import('node:fs/promises');
+  const fails = results.filter(([, r]) => r === 'FAIL');
+  await appendFile(process.env.GITHUB_STEP_SUMMARY,
+    `## smoke 結果：${results.length - fails.length}/${results.length} PASS\n\n` +
+    (fails.length ? fails.map(([n, , m]) => `- FAIL ${n} — ${String(m || '').replaceAll('\n', ' ')}`).join('\n') + '\n' : '全部通過\n'));
+}
