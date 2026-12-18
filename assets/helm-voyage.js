@@ -377,7 +377,7 @@
     var s = session(true);
     if (!s) return Promise.reject(new Error('登入已過期，請重新登入 HELM'));
     return fetch(ECP_FN, { method: 'POST', headers: { apikey: ANON, Authorization: 'Bearer ' + s.t, 'Content-Type': 'application/json' }, body: JSON.stringify(body), credentials: 'omit', cache: 'no-store', referrerPolicy: 'no-referrer' })
-      .then(function (r) { return r.json().catch(function () { return null; }).then(function (j) { if (!r.ok) throw new Error((j && j.error) || ('HTTP ' + r.status)); return j; }); });
+      .then(function (r) { return r.json().catch(function () { return null; }).then(function (j) { if (!r.ok) throw new Error((j && j.error) || 'ECP 同步發生問題，請稍後再試'); return j; }); });
   }
   function loadEcp() {
     return ecpCall({ action: 'status' })
@@ -407,7 +407,7 @@
         .then(function () { inPw.value = ''; busy('已儲存，按「測試連線」確認登入'); return loadEcp().then(render); })
         .catch(fail);
     } } });
-    var btnTest = h('button', { cls: 'hs-btn', text: '測試連線', on: { click: function () {
+    var btnTest = h('button', { cls: 'hs-btn hs-sub', text: '測試連線', on: { click: function () {
       busy('登入 ECP 中…');
       ecpCall({ action: 'test' }).then(function (j) { busy(j.message || '登入成功'); return loadEcp().then(render); }).catch(fail);
     } } });
@@ -420,7 +420,7 @@
     } } });
     card.appendChild(h('div', { cls: 'hs-add' }, inName, inPw, btnSave));
     var inMonth = h('input', { type: 'month', value: st.syncFromMonth || '2026-12' });
-    var btnMonth = h('button', { cls: 'hs-btn', text: '儲存起始月份', on: { click: function () {
+    var btnMonth = h('button', { cls: 'hs-btn hs-sub', text: '儲存起始月份', on: { click: function () {
       busy('儲存中…');
       ecpCall({ action: 'set_sync_from', month: inMonth.value }).then(function () { busy('起始月份已設為 ' + inMonth.value + '，之前的工時不同步'); }).catch(fail);
     } } });
