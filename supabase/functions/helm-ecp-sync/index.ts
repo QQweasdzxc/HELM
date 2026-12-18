@@ -91,11 +91,12 @@ class EcpError extends Error { code: string; constructor(code: string, msg: stri
 export function buildActivityPayload(e: {
   title: string; start: string; end: string; hours: number;
   userId: string; userName: string; deptId: string; deptName: string;
-  taskId: string | null; taskName: string;
+  taskId: string | null; taskName: string; entityId?: string | null;
 }) {
   const rel = (k: string) => ({ [k]: null, [k + "$"]: "" });
   return {
     data: [{
+      ...(e.entityId ? { FId: e.entityId } : {}),
       FName: e.title, FSerailNumber: null, FType: null,
       FStatus: "New", "FStatus$": "新增",
       FStartTime: e.start, FEndTime: e.end, FHours: e.hours.toFixed(1),
@@ -111,6 +112,53 @@ export function buildActivityPayload(e: {
       FUpdateUserId: null, "FUpdateUserId$": "",
     }],
   };
+}
+
+
+export function extractTasks(raw: unknown): { id: string; name: string }[] {
+  const guidRe = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/;
+  const out: { id: string; name: string }[] = []; const seen = new Set<string>();
+  const walk = (o: unknown, d = 0) => {
+    if (!o || typeof o !== "object" || d > 7) return;
+    if (Array.isArray(o)) { o.forEach((x) => walk(x, d + 1)); return; }
+    const rec = o as Record<string, unknown>;
+    const name = [rec.FName, rec.name, rec.FTaskName, rec.taskName, rec.FSubject, rec.text, rec.label]
+      .find((v) => typeof v === "string" && v.trim()) as string | undefined;
+    const id = [rec.FId, rec.id, rec.FTaskId, rec.taskId, rec.FGuid, rec.guid, rec.value]
+      .find((v) => typeof v === "string" && guidRe.test(v)) as string | undefined;
+    if (name && id && !seen.has(id)) { seen.add(id); out.push({ id, name: name.trim() }); }
+    Object.values(rec).forEach((v) => walk(v, d + 1));
+  };
+  walk(raw); return out;
+}
+export function extractActivities(raw: unknown): { id: string; name: string; start: string; taskId: string }[] {
+  const guidRe = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/;
+  const out: { id: string; name: string; start: string; taskId: string }[] = []; const seen = new Set<string>();
+  const walk = (o: unknown, d = 0) => {
+    if (!o || typeof o !== "object" || d > 8) return;
+    if (Array.isArray(o)) { o.forEach((x) => walk(x, d + 1)); return; }
+    const r = o as Record<string, unknown>;
+    const str = (...ks: string[]) => ks.map((k) => r[k]).find((v) => typeof v === "string" && v.trim()) as string | undefined;
+    const id = [r.FId, r.id, r.entityId, r.FGuid].find((v) => typeof v === "string" && guidRe.test(v)) as string | undefined;
+    const name = str("FName", "name", "title", "text", "subject");
+    const start = str("FStartTime", "start", "startTime", "start_time", "date");
+    if (id && name && start && /\d{4}-\d{2}-\d{2}/.test(start) && !seen.has(id)) {
+      seen.add(id);
+      out.push({ id, name: name.trim(), start, taskId: typeof r.FTaskId === "string" ? r.FTaskId : "" });
+    }
+    Object.values(r).forEach((v) => walk(v, d + 1));
+  };
+  walk(raw); return out;
+}
+export function shapeOf(o: unknown, d = 0): string {
+  if (o === null) return "null";
+  if (Array.isArray(o)) return `array:${o.length}[${o.length ? shapeOf(o[0], d + 1) : ""}]`;
+  if (typeof o === "object") {
+    if (d > 3) return "obj";
+    return "{" + Object.entries(o as object).slice(0, 12).map(([k, v]) =>
+      `${k}:${typeof v === "string" ? "s" + Math.min(v.length, 40) : shapeOf(v, d + 1)}`).join(",") + "}";
+  }
+  return typeof o;
 }
 
 class Ecp {
@@ -173,9 +221,44 @@ class Ecp {
     return ret;
   }
   // 開新增表單取得本人 FUserId/部門/當月任務（表單開啟時自動帶入）
-  async formDefaults() {
-    const tasks = await this.call("Ecp.Task.getTimeReportTasks", {}, "Ecp.Activity.Form").catch(() => null);
-    return tasks;
+  taskDiag = "";
+  async formDefaults(userId = "") {
+    const now = fmtTpe(new Date());
+    const variants: unknown[] = [{}, { FUserId: userId }, { date: now.slice(0, 10) },
+      { FStartTime: now.slice(0, 7) + "-01", FEndTime: now.slice(0, 10) },
+      { month: now.slice(0, 7) }, { yearMonth: now.slice(0, 7).replace("-", "") }];
+    const diags: string[] = [];
+    for (const args of variants) {
+      try {
+        const raw = await this.call("Ecp.Task.getTimeReportTasks", args, "Ecp.Activity.Form");
+        const list = extractTasks(raw);
+        diags.push(`${JSON.stringify(args)}=>${shapeOf(raw)} tasks:${list.length}${list[0] ? " first:" + list[0].name : ""}`);
+        if (list.length) { this.taskDiag = diags.join(" | "); return list; }
+      } catch (e) { diags.push(`${JSON.stringify(args)}=>ERR ${e instanceof Error ? e.message.slice(0, 40) : ""}`); }
+    }
+    this.taskDiag = diags.join(" | ");
+    return [];
+  }
+  async fetchActivities(fromMonth: string) {
+    const start = `${fromMonth}-01`, end = fmtTpe(new Date()).slice(0, 10);
+    const tries: [string, unknown, string][] = [
+      ["Ecp.CalendarSetup.getCalendarJson", { type: "activity", value: "Ecp.Activity", startDate: start, endDate: end }, "Ecp.Calendar"],
+      ["Ecp.CalendarSetup.getCalendarJson", { startDate: start, endDate: end }, "Ecp.Calendar"],
+      ["Ecp.CalendarSetup.getCalendarJson", { FStartTime: start, FEndTime: end }, "Ecp.Calendar"],
+      ["Ecp.CalendarSetup.getCalendarJson", {}, "Ecp.Calendar"],
+      ["Ecp.Activity.getList", {}, "Ecp.Activity.List"],
+      ["Ecp.Activity.query", {}, "Ecp.Activity.List"],
+      ["Ecp.Activity.getData", {}, "Ecp.Activity.List"],
+    ];
+    let best: ReturnType<typeof extractActivities> = [];
+    for (const [name, args, pc] of tries) {
+      try {
+        const list = extractActivities(await this.call(name, args, pc));
+        if (list.length > best.length) best = list;
+        if (best.length >= 15) break;
+      } catch { /* 試下一種 */ }
+    }
+    return best;
   }
   async page(path: string) {
     const r = await fetch(ECP + path, {
@@ -300,33 +383,35 @@ async function syncEntries(userId: string, conn: any, entryIds?: string[]) {
   const all = (await db(q) || []).filter((e: any) => e.status !== "deleted");
   const entries = all.filter((e: any) => !done.has(e.id));
   const skipped = all.length - entries.length;
-  const tasks = await ecp.formDefaults();
-  const taskList: any[] = Array.isArray(tasks) ? tasks : (tasks?.data || tasks?.items || []);
+  const taskList = await ecp.formDefaults(conn.ecp_user_id);
   // 沿用既有 ECP 設定：預設任務（user_work_profiles.default_task）優先對應
   const prof = (await db(`user_work_profiles?user_uuid=eq.${userId}&select=default_task,ecp_responsible_person,ecp_department`))?.[0];
   const prefTask = prof?.default_task || "";
+  const pickTask = (e: any, start: Date) => {
+    const ym = fmtTpe(start).slice(0, 7).replace("-", "");
+    const prefYm = prefTask.replace(/^\d{6}/, ym);
+    const snap = String(e.ecp_task_name_snapshot || "");
+    return { ym, prefYm, snap, task: taskList.find((t: any) => snap && t.name === snap)
+      || taskList.find((t: any) => t.name === prefYm)
+      || taskList.find((t: any) => t.name === prefTask)
+      || taskList.find((t: any) => t.name.startsWith(ym)) || taskList[0] };
+  };
   let ok = 0; const fails: string[] = [];
   for (const e of entries) {
     const start = e.started_at ? new Date(e.started_at) : new Date(`${e.work_date}T09:00:00+08:00`);
     const hours = Math.max(0.5, Number(e.hours) || 1);
     const end = e.ended_at && new Date(e.ended_at) > start ? new Date(e.ended_at) : new Date(start.getTime() + hours * 36e5);
-    const ym = fmtTpe(start).slice(0, 7).replace("-", "");
-    const tname = (t: any) => String(t.FName || t.name || "");
-    const prefYm = prefTask.replace(/^\d{6}/, ym);
-    const snap = String(e.ecp_task_name_snapshot || "");
-    const task = taskList.find((t: any) => snap && tname(t) === snap)
-      || taskList.find((t: any) => tname(t) === prefYm)
-      || taskList.find((t: any) => tname(t) === prefTask)
-      || taskList.find((t: any) => tname(t).startsWith(ym)) || taskList[0];
+    const { prefYm, snap, task } = pickTask(e, start);
     try {
       const payload = buildActivityPayload({
         title: e.title || "工時", start: fmtTpe(start), end: fmtTpe(end), hours,
         userId: conn.ecp_user_id, userName: conn.ecp_user_name || prof?.ecp_responsible_person || "",
         deptId: conn.ecp_department_id, deptName: conn.ecp_department_name || prof?.ecp_department || "",
-        taskId: task?.FId || task?.id || null, taskName: task?.FName || task?.name || "",
+        taskId: task?.id || null, taskName: task?.name || snap || prefYm || "",
       });
       const ret = await ecp.call("Ecp.Activity.save", payload, "Ecp.Activity.Form");
-      const entityId = ret?.entityId || ret?.data?.[0]?.FId || ret?.id || null;
+      const guidM = JSON.stringify(ret ?? {}).match(/[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}/);
+      const entityId = ret?.entityId || ret?.data?.[0]?.FId || ret?.id || guidM?.[0] || null;
       await db("helm_ecp_sync_bindings", "POST",
         { entry_id: e.id, user_uuid: userId, ecp_entity_id: entityId, status: "synced" },
         "resolution=merge-duplicates,return=minimal");
@@ -335,14 +420,43 @@ async function syncEntries(userId: string, conn: any, entryIds?: string[]) {
       fails.push(`${e.title || e.id}：${err instanceof Error ? err.message : err}`);
     }
   }
-  const message = ok || fails.length
-    ? `同步完成：成功 ${ok} 筆、跳過已同步 ${skipped} 筆${fails.length ? `、失敗 ${fails.length} 筆：${fails.join("；")}` : ""}`
+  // 補正已同步但任務空白的舊活動（bindings 無 entityId 時由活動列表比對名稱+開始時間）
+  let repaired = 0;
+  const boundEntries = all.filter((e: any) => done.has(e.id));
+  if (boundEntries.length && taskList.length) {
+    const acts = await ecp.fetchActivities(fromMonth).catch(() => []);
+    for (const e of boundEntries) {
+      const start = e.started_at ? new Date(e.started_at) : new Date(`${e.work_date}T09:00:00+08:00`);
+      const hours = Math.max(0.5, Number(e.hours) || 1);
+      const end = e.ended_at && new Date(e.ended_at) > start ? new Date(e.ended_at) : new Date(start.getTime() + hours * 36e5);
+      const { prefYm, snap, task } = pickTask(e, start);
+      if (!task?.id) continue;
+      const wantStart = fmtTpe(start);
+      const act = acts.find((a) => a.name === String(e.title || "").trim() && a.start.replace("T", " ").slice(0, 16) === wantStart);
+      if (!act) continue;
+      await db(`helm_ecp_sync_bindings?entry_id=eq.${e.id}`, "PATCH",
+        { ecp_entity_id: act.id, status: act.taskId === task.id ? "synced" : "repairing" }, "return=minimal").catch(() => {});
+      if (act.taskId === task.id) continue;
+      try {
+        await ecp.call("Ecp.Activity.save", buildActivityPayload({
+          title: e.title || "工時", start: wantStart, end: fmtTpe(end), hours,
+          userId: conn.ecp_user_id, userName: conn.ecp_user_name || prof?.ecp_responsible_person || "",
+          deptId: conn.ecp_department_id, deptName: conn.ecp_department_name || prof?.ecp_department || "",
+          taskId: task.id, taskName: task.name || snap || prefYm, entityId: act.id,
+        }), "Ecp.Activity.Form");
+        await db(`helm_ecp_sync_bindings?entry_id=eq.${e.id}`, "PATCH", { status: "synced" }, "return=minimal").catch(() => {});
+        repaired++;
+      } catch (err) { fails.push(`補任務 ${e.title || e.id}：${err instanceof Error ? err.message : err}`); }
+    }
+  }
+  const message = ok || fails.length || repaired
+    ? `同步完成：成功 ${ok} 筆${repaired ? `、補上任務 ${repaired} 筆` : ""}、跳過已同步 ${skipped} 筆${fails.length ? `、失敗 ${fails.length} 筆：${fails.join("；")}` : ""}`
     : all.length
       ? `沒有新增：${fromMonth} 之後 ${all.length} 筆工時都已同步過（跳過 ${skipped} 筆）`
       : `沒有同步到任何工時：航行日誌在 ${fromMonth} 之後沒有工時紀錄，請確認起始月份與工時是否已填`;
   await db(`helm_ecp_connections?user_uuid=eq.${userId}`, "PATCH",
-    { last_status: fails.length ? "partial" : ok ? "ok" : "empty", last_error: fails.join("；") || null, ...(ok ? { last_synced_at: new Date().toISOString() } : {}), updated_at: new Date().toISOString() }, "return=minimal");
-  return { synced: ok, skipped, failed: fails.length, errors: fails, total: all.length, pending: entries.length, message };
+    { last_status: fails.length ? "partial" : ok || repaired ? "ok" : "empty", last_error: fails.join("；") || null, ...(ok || repaired ? { last_synced_at: new Date().toISOString() } : {}), updated_at: new Date().toISOString() }, "return=minimal");
+  return { synced: ok, repaired, skipped, failed: fails.length, errors: fails, total: all.length, pending: entries.length, message };
 }
 
 Deno.serve(async (req) => {
@@ -398,13 +512,13 @@ Deno.serve(async (req) => {
       const pw = await decryptPw(conn.password_cipher, conn.password_iv);
       const ecp = new Ecp();
       const loginRet = await ecp.login(conn.login_name, pw);
-      const tasks = await ecp.formDefaults();
+      const tasks = await ecp.formDefaults(conn.ecp_user_id || "");
       const ident = await ecp.discoverIdentity(loginRet).catch(() => null);
       await db(`helm_ecp_connections?user_uuid=eq.${user.id}`, "PATCH", {
         last_status: "login_ok", last_error: null, updated_at: new Date().toISOString(),
         ...(ident ? { ecp_user_id: ident.userId, ecp_user_name: ident.userName, ecp_department_id: ident.deptId, ecp_department_name: ident.deptName } : {}),
       }, "return=minimal");
-      return json({ ok: true, message: "ECP 登入成功" + (ident ? `（${ident.userName || "已取得本人資訊"}）` : "，但未取得本人資訊，同步前請再試一次"), taskCount: Array.isArray(tasks) ? tasks.length : undefined });
+      return json({ ok: true, message: "ECP 登入成功" + (ident ? `（${ident.userName || "已取得本人資訊"}）` : "，但未取得本人資訊，同步前請再試一次"), taskCount: tasks.length });
     }
     if (body.action === "sync") {
       if (!conn.enabled) return json({ error: "ECP 同步已關閉" }, 400);
