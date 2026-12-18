@@ -5712,6 +5712,27 @@ await test('航行日誌▸點點展開收合航行設定且重新整理保留',
     }
     const box = await page2.locator('aside.tf-nav .helm-voyage-chevron').boundingBox();
     assert.ok(box && box.width >= 44 && box.height >= 44, '手機▸點擊區≥44');
+    const navMetrics = await page2.evaluate(() => {
+      const nav = document.querySelector('aside.tf-nav');
+      const cs = getComputedStyle(nav);
+      const fns = [...nav.querySelectorAll(':scope > button.helm-fn')].filter((e) => e.getClientRects().length);
+      const list = nav.querySelector('.helm-project-list');
+      const chev = nav.querySelector('.helm-voyage-chevron');
+      const cal = chev.closest('button');
+      const navBox = nav.getBoundingClientRect();
+      const chevBox = chev.getBoundingClientRect();
+      const calBox = cal.getBoundingClientRect();
+      return {
+        gap: cs.rowGap,
+        fnHeights: fns.map((e) => Math.round(e.getBoundingClientRect().height)),
+        projectGap: list ? getComputedStyle(list).rowGap : null,
+        chevAtFront: Math.abs(chevBox.left - calBox.left) <= 1 && chevBox.left - navBox.left < 20,
+      };
+    });
+    assert.equal(navMetrics.gap, '2px', '導航間距原生2px統一');
+    assert.ok(navMetrics.fnHeights.length > 0 && navMetrics.fnHeights.every((h) => h >= 44), '手機導航列高44px: ' + navMetrics.fnHeights.join(','));
+    if (navMetrics.projectGap !== null) assert.equal(navMetrics.projectGap, '2px', '專案群組內間距2px（原生）');
+    assert.equal(navMetrics.chevAtFront, true, '航行日誌▸點點在最前面，與專案統一');
     await page2.locator('aside.tf-nav .helm-voyage-chevron').click();
     const sbox = await page2.locator('aside.tf-nav .helm-nav-settings').boundingBox();
     assert.ok(sbox && sbox.height >= 44, '手機航行設定點擊區≥44');
@@ -5795,11 +5816,16 @@ await test('看板欄位拖曳排序:拖完順序保留', async () => {
     await page.mouse.down();
     await page.mouse.move(g.x + 900, g.y + g.height / 2, { steps: 12 });
     await page.mouse.up();
+    /* CI 慢時背景重繪可能短暫蓋掉樂觀換位:先等 reorder 寫入後端,
+       再等畫面順序(最長 30 秒),不刪檢查。 */
+    for (let i = 0; i < 60 && !statusOps.calls.some((c) => c.p_op === 'reorder'); i++) {
+      await page.waitForTimeout(500);
+    }
+    assert.ok(statusOps.calls.some((c) => c.p_op === 'reorder'), 'reorder 已寫入後端');
     await waitL('column-order', () => {
       const ids = [...document.querySelectorAll('.board-column h2[id^="column-"]')].map((e) => e.id);
       return ids.indexOf('column-todo') > ids.indexOf('column-done');
     });
-    assert.ok(statusOps.calls.some((c) => c.p_op === 'reorder'), 'reorder 已寫入後端');
     assert.equal(await page.evaluate(() => window.__helmNoReloadMarker), 1, '欄位拖曳放開不觸發全頁 reload/工作空間恢復');
     await page.waitForFunction(() => Object.keys(localStorage).some((k) => {
       if (!k.includes('personal-board-view')) return false;

@@ -520,6 +520,13 @@
     if (!isUuid(pid)) return;
     writeLocalViewOrder(pid, keys, cfgCache.data);
     reorderDom(keys);
+    /* 背景重繪可能短暫蓋掉樂觀換位:短時間內再套一次,確保畫面順序不跳回 */
+    [400, 1200, 2500].forEach(function (ms) {
+      setTimeout(function () {
+        var now = mainSections().map(colKey).filter(Boolean);
+        if (now.join(',') !== keys.join(',')) reorderDom(keys);
+      }, ms);
+    });
     fetchCfg(false).then(function (cfg) { writeLocalViewOrder(pid, keys, cfg); });
     statusOp('reorder', { p_project_id: pid, p_order: keys }).catch(function () {
       writeLocalViewOrder(pid, prevKeys, cfgCache.data);
