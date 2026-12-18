@@ -18821,7 +18821,7 @@ function ti({ onOpenTask: e }) {
         : () => {};
     return () => {
       He.current++;
-      if (timer) clearInterval(timer);
+      if (timer && timer.clear) timer.clear();
       off();
     };
   }, [v, G]),
@@ -71597,8 +71597,8 @@ function YR() {
             k < 100 && (tm = setTimeout(() => run(k + 1), 3e3));
             return;
           }
-          It()
-            .then(() => m((x) => x + 1))
+          It({ silent: true, background: true })
+            .then((r) => { if (r !== false) m((x) => x + 1); })
             .catch(() => {});
         };
       ch.onmessage = (e) => {

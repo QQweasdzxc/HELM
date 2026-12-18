@@ -5,7 +5,7 @@
    - 瀏覽器分頁標題出現 (n) 前綴
    點開卡片詳情即標為已讀(記在 localStorage,以卡片 revision 判新舊)。
    卡被移出待驗收後自動清除紀錄,下次再進待驗收會重新提醒。
-   純前端:每 60 秒與分頁聚焦時,用既有唯讀 RPC 比對;不寫任何資料。 */
+   純前端:依「背景重新整理間隔」設定(預設 3 分鐘)與分頁聚焦時,用既有唯讀 RPC 比對;不寫任何資料。 */
 (function () {
   if (window.__helmReviewUnread78) return; window.__helmReviewUnread78 = 1;
 
@@ -32,7 +32,6 @@
   var SUPA = 'https://lenpbbhwxyyfwgvjcozf.supabase.co';
   var ANON = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImxlbnBiYmh3eHl5Zndndmpjb3pmIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODAyOTM1ODksImV4cCI6MjA5NTg2OTU4OX0.TAFfLoMC8Tqr4r7nlAtsOke3YcjBIBmr5fN1a6iwSFQ';
   var SEEN_KEY = 'helm_review_seen_v1';
-  var POLL_MS = 60000;
 
   var css = ''
     + '.helm-review-badge{display:inline-block;min-width:18px;height:18px;line-height:18px;text-align:center;'
@@ -67,7 +66,8 @@
       headers: { apikey: ANON, Authorization: 'Bearer ' + tok, 'Content-Type': 'application/json' },
       body: JSON.stringify({ p_issue_id: null })
     }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
-      var issues = (j && j.issues) || [];
+      if (!j || !Array.isArray(j.issues)) return; /* 讀取失敗保留舊狀態，不清已讀紀錄 */
+      var issues = j.issues;
       reviewCards = issues.filter(function (i) { return i && i.status === 'in_review'; })
         .map(function (i) { return { id: i.id, number: i.number, title: i.title || '', revision: i.revision || 0 }; });
       var seen = loadSeen();
@@ -86,8 +86,17 @@
     return m ? parseInt(m[1], 10) : null;
   }
 
+  var lastPaintSig = null;
   function paint() {
     var unseenCount = Object.keys(unseenByNumber).length;
+    /* 未讀集合沒變且紅點/badge 都還在就不重建，避免 observer 自我觸發迴圈。 */
+    var sig = Object.keys(unseenByNumber).sort().join(',');
+    if (sig === lastPaintSig) {
+      var dots = document.querySelectorAll('.helm-review-dot').length;
+      var badge = document.querySelector('.helm-review-badge');
+      if (dots === unseenCount && (unseenCount === 0 || (badge && badge.textContent === String(unseenCount)))) return;
+    }
+    lastPaintSig = sig;
     /* 欄標題紅色未讀數 */
     document.querySelectorAll('h2[id="column-in_review"]').forEach(function (h) {
       var old = h.parentElement && h.parentElement.querySelector('.helm-review-badge');
@@ -147,8 +156,15 @@
   }
   new MutationObserver(sweep).observe(document.documentElement, { childList: true, subtree: true });
 
-  poll();
-  setInterval(function () { if (!document.hidden) poll(); }, POLL_MS);
-  document.addEventListener('visibilitychange', function () { if (!document.hidden) poll(); });
-  window.addEventListener('focus', poll);
+  var lastPollAt = 0;
+  function pollThrottled() {
+    var cadence = window.HelmRefresh ? window.HelmRefresh.cadenceMs : 180000;
+    if (Date.now() - lastPollAt < cadence) return;
+    lastPollAt = Date.now(); poll();
+  }
+  poll(); lastPollAt = Date.now();
+  if (window.HelmRefresh) window.HelmRefresh.every(window.HelmRefresh.cadenceMs, function () { lastPollAt = Date.now(); poll(); });
+  else setInterval(function () { if (!document.hidden) poll(); }, 180000);
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) pollThrottled(); });
+  window.addEventListener('focus', pollThrottled);
 })();
