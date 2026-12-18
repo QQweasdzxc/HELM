@@ -1,0 +1,44 @@
+<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><meta name="robots" content="noindex,nofollow"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-Szj/MqyRCxBF+IdVjd+suWlk1dYLVRdco+XKdTYYtkU='; style-src 'unsafe-inline'; connect-src https://lenpbbhwxyyfwgvjcozf.supabase.co; form-action 'none'; base-uri 'none'"><title>司庫總賬｜確認 Mac 使用資格</title><style>
+:root{color-scheme:light dark}body{font:16px/1.6 system-ui,sans-serif;margin:24px;background:light-dark(#f4f7fb,#161a20);color:light-dark(#203148,#edf3fa)}main{box-sizing:border-box;max-width:580px;margin:auto;border:1px solid light-dark(#c9d4e1,#526074);border-radius:14px;padding:24px;background:light-dark(white,#222936)}h1{font-size:23px;line-height:1.25;margin:0 0 10px}label{font-weight:650;display:block}input,button{padding:7px 10px;min-height:44px;box-sizing:border-box;font:inherit}input{width:100%;max-width:100%;margin-bottom:10px}button{cursor:pointer}button:disabled{cursor:not-allowed}[hidden]{display:none!important}[role=status]{min-height:2.5em}a{color:light-dark(#134f83,#a6d8ff)}
+</style><script defer src="assets/erp-native/11-session.js?v=5"></script></head><body><main><h1>司庫總賬｜確認 Mac 使用資格</h1><p>只向 HELM 核對帳號資格。這裡沒有財務檔、上傳欄位或報表。</p><p id="status" role="status">正在確認 HELM 登入…</p><form hidden autocomplete="off"><label for="challenge">本機挑戰碼</label><input id="challenge" type="text" required minlength="64" maxlength="64" pattern="[0-9a-f]{64}" spellcheck="false" autocomplete="off"><button type="submit">取得本機使用資格</button></form><div id="ticket-wrap" hidden><label for="ticket">司庫授權碼</label><input id="ticket" type="text" readonly spellcheck="false" autocomplete="off"></div><p><a href="./">返回 HELM</a></p></main><script type="application/json" id="treasury-config">{"site":"https://qqweasdzxc.github.io","project":"https://lenpbbhwxyyfwgvjcozf.supabase.co","anon":"eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImxlbnBiYmh3eHl5Zndndmpjb3pmIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODAyOTM1ODksImV4cCI6MjA5NTg2OTU4OX0.TAFfLoMC8Tqr4r7nlAtsOke3YcjBIBmr5fN1a6iwSFQ"}</script><script>
+(()=>{
+'use strict';
+const config=JSON.parse(document.getElementById('treasury-config').textContent);
+const form=document.querySelector('form'), input=document.getElementById('challenge'), status=document.getElementById('status'), output=document.getElementById('ticket'), holder=document.getElementById('ticket-wrap');
+const button=form.querySelector('button');const HEX=/^[0-9a-f]{64}$/;let turn=0;
+let session;
+const safe=()=>location.origin===config.site&&window.top===window.self;
+const snapshot=()=>{try{return safe()?session?.snapshot()||null:null;}catch{return null;}};
+const hide=()=>{output.value='';holder.hidden=true;};
+function clear(){turn++;hide();form.hidden=true;form.reset();}
+async function request(action,bearer,body){
+ const approved={switches:'helm_feature_my_switches_v1',issue:'helm_month_close_local_issue_v1'};
+ if(!Object.hasOwn(approved,action))throw Error('unapproved');
+ const resp=await fetch(config.project+'/rest/v1/rpc/'+approved[action],{method:'POST',headers:{apikey:config.anon,Authorization:'Bearer '+bearer,'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify(body),cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer',redirect:'error'});
+ if(!resp.ok)throw Error('not-approved');return resp.json();
+}
+async function eligibility(){
+ clear();const n=turn, before=snapshot();
+ if(!before||before.expiresAt<=Date.now()){status.textContent='請先回 HELM 用自己的帳號登入，再開這個權限頁。';return;}
+ try{
+  const rows=await request('switches',before.token,{});if(n!==turn||!session.same(before,snapshot()))return;
+  if(!Array.isArray(rows)||!rows.some(r=>r?.feature_id==='month_close'&&r.enabled===true)){status.textContent='目前這個 HELM 帳號未開啟司庫總賬。';return;}
+  status.textContent='請貼上同一台 Mac 工作台顯示的本機挑戰碼。這裡不收任何報表或來源檔。';form.hidden=false;button.disabled=false;
+ }catch{if(n===turn)status.textContent='暫時無法確認使用資格。請回 HELM 確認帳號後再開啟本頁。';}
+}
+form.addEventListener('submit',async e=>{
+ e.preventDefault();if(form.hidden||button.disabled||!HEX.test(input.value.trim()))return;
+ const before=snapshot();if(!before||before.expiresAt<=Date.now()){void eligibility();return;}
+ const n=++turn;hide();button.disabled=true;status.textContent='正在確認司庫總賬資格…';
+ try{
+  const answer=await request('issue',before.token,{p_challenge:input.value.trim()});
+  if(n!==turn||!session.same(before,snapshot()))return;
+  if(typeof answer!=='string'||!HEX.test(answer)){status.textContent='沒有取得使用資格。請回 HELM 檢查司庫總賬是否開啟。';return;}
+  output.value=answer;holder.hidden=false;status.textContent='資格已確認。只把司庫授權碼貼回同一台 Mac 的工作台；授權最長兩小時。';output.focus();output.select();
+ }catch{if(n===turn)status.textContent='請求未通過，沒有交付授權碼。';}
+ finally{if(n===turn)button.disabled=false;}
+});
+addEventListener('storage',e=>{if(e.key===globalThis.ErpCanonicalSession.key||e.key===globalThis.ErpCanonicalSession.epochKey||e.key===null)void eligibility();});
+addEventListener('pagehide',clear);addEventListener('pageshow',e=>{if(e.persisted)void eligibility();});addEventListener('DOMContentLoaded',()=>{session=globalThis.ErpCanonicalSession?.create({storage:localStorage});void eligibility();},{once:true});
+})();
+</script></body></html>
