@@ -419,12 +419,13 @@ const scheduleSilentRetry = () => {
 };
 const reloadWorkspace = (0, f.useCallback)(({silent = false, background = false} = {}) => {
   if (background && backgroundReloadInFlight.current) return backgroundReloadInFlight.current;
+  if (background && window.__helmBgAppliedAt && Date.now() - window.__helmBgAppliedAt < 10000) return Promise.resolve(true); /* 同一輪多路背景刷新只套用一次 */
   const notice = `正在更新資料…`;
   if (!background) v(notice);
   const refresh = It(background ? { quietIfUnchanged: true, canApply: () => !isWorkspaceInteractionActive() } : undefined)
     .then(result => {
       if (background) {
-        if (!result.applied) scheduleSilentRetry();
+        if (!result.applied) scheduleSilentRetry(); else window.__helmBgAppliedAt = Date.now();
         return result.applied;
       }
       m(e => e + 1);
