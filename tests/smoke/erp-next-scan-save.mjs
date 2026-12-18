@@ -97,6 +97,7 @@ export async function registerErpNextScanSaveTests({ test, browser, origin }) {
     let rejectNextObservation = false;
     let failNextPositionOpen = false;
     let holdNextSeatRead = null;
+    let inventoryReadCount = 0;
     let holdNextObservationStatus = null;
     const cancelledPositionOpens = new Set();
     const positionStatusLookups = [];
@@ -177,12 +178,7 @@ export async function registerErpNextScanSaveTests({ test, browser, origin }) {
         return route.fulfill({ json:{id:`${MAP}-${seat}`,assigned:[],items:[],state:'尚無紀錄'}, headers:corsHeaders() });
       }
       if (method === 'GET' && action === 'inventory-read') {
-        if (holdNextSeatRead) {
-          const hold = holdNextSeatRead;
-          holdNextSeatRead = null;
-          hold.started();
-          await hold.wait;
-        }
+        inventoryReadCount += 1;
         const place = inputPlace(Number(url.searchParams.get('seat') || 1));
         return route.fulfill({ json: { ok: true, view: inventoryView(null, place) }, headers: corsHeaders() });
       }
@@ -366,16 +362,25 @@ export async function registerErpNextScanSaveTests({ test, browser, origin }) {
       assert.deepEqual(observationPosts.at(-1), seatSwitchBody, '背景補送沿用原完整 payload');
       await page.locator('#mobileScreen').getByText('已保存', { exact: true }).waitFor();
       assert.equal(await page.locator('#mobileScreen .step-head').getByText('A-02', { exact: true }).count(), 1, '背景對帳完成後仍留在使用者目前選取的座位');
+      const inventoryReadsBeforeReturn = inventoryReadCount;
       await page.locator('[data-action="mobile-back-seats"]').click();
       await selectSeat(1);
       await page.locator('[data-action="scan-manual-submit"]').waitFor();
       await page.locator('#mobileScreen .step-head').getByText('A-01', { exact: true }).waitFor();
+      // 回座位後 panel 會 async 載入並整頁重繪，未等結算就填值會被重繪清空（城堡版因多一步讀取時序不同未中招）。
+      for (let attempt = 0; attempt < 40 && inventoryReadCount === inventoryReadsBeforeReturn; attempt += 1) await page.waitForTimeout(50);
+      await page.waitForTimeout(300);
 
       let signalPrecheck, releasePrecheck;
       const precheckStarted = new Promise(resolve => { signalPrecheck = resolve; });
       const precheckGate = new Promise(resolve => { releasePrecheck = resolve; });
-      holdNextSeatRead = { started: signalPrecheck, wait: precheckGate };
       await page.locator('#manualScanCode').fill('QR-SMOKE-OBS-DESKTOP-GUARD');
+      for (let attempt = 0; attempt < 10 && (await page.locator('#manualScanCode').inputValue()) !== 'QR-SMOKE-OBS-DESKTOP-GUARD'; attempt += 1) {
+        await page.waitForTimeout(150);
+        await page.locator('#manualScanCode').fill('QR-SMOKE-OBS-DESKTOP-GUARD');
+      }
+      assert.equal(await page.locator('#manualScanCode').inputValue(), 'QR-SMOKE-OBS-DESKTOP-GUARD', '送出前手動輸入值未被重繪清空');
+      holdNextSeatRead = { started: signalPrecheck, wait: precheckGate };
       await page.locator('[data-action="scan-manual-submit"]').click();
       await Promise.race([precheckStarted,new Promise((_,reject)=>setTimeout(()=>reject(Error('Fixture stalled: precheckStarted')),7000))]);
       await page.setViewportSize({width:1440,height:900});
