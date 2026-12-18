@@ -103,7 +103,7 @@ function fix(s){
 var ATTRS=['title','aria-label','placeholder'];
 function walk(root){
   if(!root)return;
-  if(root.nodeType===3){var n=fix(root.nodeValue);if(n!==root.nodeValue)root.nodeValue=n;return;}
+  if(root.nodeType===3){var pe=root.parentElement;if(pe&&(pe.isContentEditable||(pe.closest&&pe.closest('.ProseMirror,[contenteditable=true],textarea'))))return;var n=fix(root.nodeValue);if(n!==root.nodeValue)root.nodeValue=n;return;}
   if(root.nodeType!==1)return;
   var tag=root.tagName;if(tag==='SCRIPT'||tag==='STYLE'||tag==='TEXTAREA')return;
   if(root.isContentEditable||(root.closest&&root.closest('.ProseMirror,[contenteditable=true]')))return;
@@ -305,6 +305,9 @@ if(document.body)start();else document.addEventListener('DOMContentLoaded',start
     /* tooltip */
     var nextLabel = (idx === STEPS.length - 1) ? '完成' : '下一步';
     var showNext = !s.waitFor || (s.manualAfterWait && s._waited);
+    var tipSig = idx + '|' + showNext + '|' + s.title;
+    if (ui._tipSig === tipSig) { place(ui.tip, target); return; }
+    ui._tipSig = tipSig;
     ui.tip.innerHTML = '';
     var h = document.createElement('h4'); h.textContent = s.title; ui.tip.appendChild(h);
     var p = document.createElement('p'); p.textContent = s.body; ui.tip.appendChild(p);
@@ -703,6 +706,7 @@ if(document.body)start();else document.addEventListener('DOMContentLoaded',start
         var p = n.parentElement; if (!p) return NodeFilter.FILTER_REJECT;
         var tn = p.tagName; if (tn === 'SCRIPT' || tn === 'STYLE' || tn === 'TEXTAREA' || tn === 'INPUT') return NodeFilter.FILTER_REJECT;
         if (p.closest && p.closest('.gantt-view')) return NodeFilter.FILTER_REJECT;
+        if (p.isContentEditable || (p.closest && p.closest('.ProseMirror,[contenteditable=true]'))) return NodeFilter.FILTER_REJECT;
         var v = n.nodeValue; if (!v || v.length > 300) return NodeFilter.FILTER_REJECT;
         return NodeFilter.FILTER_ACCEPT;
       }
@@ -767,7 +771,9 @@ if(document.body)start();else document.addEventListener('DOMContentLoaded',start
     if (!inp || !q) return;
     if (!inp.isConnected) { if (bar) bar.remove(); sbState.inp = null; sbState.bar = null; sbState.q = ''; return; }
     var n = $$('.task-card').filter(function (c) { return c.offsetParent; }).length;
-    var s = bar.querySelector('span'); if (s) s.innerHTML = '<b>' + n + '</b> 筆符合「' + q.replace(/[<>&]/g, '') + '」';
+    var s = bar.querySelector('span');
+    var html = '<b>' + n + '</b> 筆符合「' + q.replace(/[<>&]/g, '') + '」';
+    if (s && s.innerHTML !== html) s.innerHTML = html; /* 相同不寫，避免 observer 自我迴圈 */
   }
   function searchBar() {
     if (window.__helmFb82) return;
@@ -983,6 +989,9 @@ if(document.body)start();else document.addEventListener('DOMContentLoaded',start
     var parts = [];
     if (q) parts.push('搜尋「' + q.replace(/[<>&]/g, '') + '」');
     parts = parts.concat(conds.map(function (c) { return c.text; }));
+    var fbSig = parts.join(' ＋ ') + '|' + n;
+    if (fbBar.__sig === fbSig && fbBar.querySelector('button')) return; /* 相同不重建，保住焦點 */
+    fbBar.__sig = fbSig;
     fbBar.innerHTML = '';
     var span = document.createElement('span');
     span.textContent = '篩選中：' + parts.join(' ＋ ') + ' ・ ' + n + ' 筆';
@@ -1017,6 +1026,9 @@ if(document.body)start();else document.addEventListener('DOMContentLoaded',start
       mobTabs = document.createElement('div'); mobTabs.className = 'helm-mobtabs82';
       board.insertAdjacentElement('beforebegin', mobTabs);
     }
+    var mobSig = cols.map(function (c) { var h = c.querySelector('h2'); return ((h && h.textContent) || '').trim() + (c.classList.contains('helm-mobcol82') ? '*' : ''); }).join('|');
+    if (mobTabs.__sig === mobSig && mobTabs.children.length === cols.length) return; /* 相同不重建 */
+    mobTabs.__sig = mobSig;
     mobTabs.innerHTML = '';
     cols.forEach(function (c) {
       var h = c.querySelector('h2'); var name = h ? (h.textContent || '').trim() : '?';
