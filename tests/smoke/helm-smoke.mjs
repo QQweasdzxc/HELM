@@ -5827,6 +5827,29 @@ await test('順序跨裝置同步:專案順序與欄位顯示順序存 helm_ui_p
   assert.match(sync, /dialog\[open\]/); // 輸入/彈窗中不套用,不打斷前台
 });
 
+await test('管理狀態:沒卡片的自訂欄列在管理清單可刪除', async () => {
+  const cfg = projectDisplayConfig();
+  cfg.statuses.push({ key: 'c_asd', name: 'asd', category: 'started', color: '#e5484d', is_system: false });
+  const statusOps = { calls: [] };
+  const issue = { id: 'mgmt-1', number: 1, title: '測試任務', status: 'todo', priority: 'medium', labels: [], revision: 1, project_id: firstProjectId, created_at: '2026-12-01T00:00:00Z' };
+  const { page, errors } = await open(1440, { issues: [issue], displayConfig: cfg, statusOps, locale: 'zh-TW', tourDone: true });
+  try {
+    await page.locator('.helm-project-link', { hasText: '測試專案' }).click();
+    const manageBtn = page.locator('.helm-manage-status-btn');
+    await manageBtn.waitFor();
+    await manageBtn.click();
+    const row = page.locator('.helm-status-manage-row[data-status-key="c_asd"]');
+    await row.waitFor();
+    assert.match(await row.innerText(), /asd/);
+    assert.match(await row.innerText(), /自訂/);
+    page.once('dialog', (d) => d.accept());
+    await row.locator('button[title="刪除"]').click();
+    await page.waitForFunction(() => !document.querySelector('.helm-status-manage-row[data-status-key="c_asd"]'));
+    assert.ok(statusOps.calls.some((c) => c.p_op === 'delete' && c.p_status_key === 'c_asd'), 'delete 已寫入後端');
+    assert.deepEqual(errors, []);
+  } finally { await page.close(); }
+});
+
 await browser.close();
 server.close();
 console.log(results.every(([, r]) => r === 'PASS') ? 'ALL PASS' : 'FAILURES');
