@@ -1420,6 +1420,20 @@ await test('stage133 新增任務對話框使用繁中文案', async () => {
   const issue = { id: 'stage133-issue', number: 1, title: '測試任務', status: 'todo', priority: 'medium', labels: [], revision: 1, project_id: firstProjectId, created_at: '2026-12-01T00:00:00Z' };
   const { page, errors } = await open(1440, { issues: [issue], displayConfig: projectDisplayConfig(), locale: 'zh-TW', tourDone: true });
   try {
+    const waitL = async (label, fn) => {
+      try { await page.waitForFunction(fn); }
+      catch (e) {
+        const state = await page.evaluate(() => ({
+          headings: [...document.querySelectorAll('.board-column h2[id^="column-"]')].map((x) => x.id),
+          dialog: !!document.querySelector('.helm-status-dialog[open]'),
+          detail: !!document.querySelector('.issue-detail'),
+          prop: !!document.querySelector('.issue-detail .property-status'),
+          color: (() => { const el = document.querySelector('section.board-column.status-c_smoke1'); return el ? getComputedStyle(el).getPropertyValue('--column-status-color') : null; })(),
+          text: document.body.innerText.slice(0, 300),
+        })).catch(() => null);
+        throw new Error(label + ' timeout state=' + JSON.stringify(state) + ' calls=' + JSON.stringify(statusOps.calls));
+      }
+    };
     await page.locator('.helm-project-link', { hasText: '測試專案' }).click();
     await page.locator('.header-create-button').click();
     const dialog = page.locator('dialog.task-dialog[open]');
@@ -1729,18 +1743,18 @@ await test('stage71 新增狀態欄位:名稱顏色位置寫入後端並出現�
     await dialog.locator('[data-color="#e5484d"]').click();
     await dialog.locator('select').selectOption('after:todo');
     await dialog.locator('button[type="submit"]').click();
-    await page.waitForFunction(() => document.querySelector('#column-c_smoke1') !== null);
+    await waitL('column-appears', () => document.querySelector('#column-c_smoke1') !== null);
     const reorderCall = statusOps.calls.find((c) => c.p_op === 'reorder');
     assert.ok(reorderCall, JSON.stringify(statusOps.calls));
     assert.ok(reorderCall.p_order.indexOf('c_smoke1') > reorderCall.p_order.indexOf('todo')
       && reorderCall.p_order.indexOf('c_smoke1') < reorderCall.p_order.indexOf('done'),
       'p_order=' + reorderCall.p_order.join(','));
-    await page.waitForFunction(() => {
+    await waitL('column-order', () => {
       const ids = [...document.querySelectorAll('.board-column h2[id^="column-"]')].map((e) => e.id);
       return ids.indexOf('column-c_smoke1') > ids.indexOf('column-todo')
         && ids.indexOf('column-c_smoke1') < ids.indexOf('column-done');
     });
-    await page.waitForFunction(() => document.querySelectorAll('.board-column h2[id^="column-"]').length >= 3);
+    await waitL('headings>=3', () => document.querySelectorAll('.board-column h2[id^="column-"]').length >= 3);
     const headingIds = await page.locator('.board-column h2[id^="column-"]').evaluateAll((els) => els.map((e) => e.id));
     assert.ok(headingIds.indexOf('column-c_smoke1') > headingIds.indexOf('column-todo'), headingIds.join(','));
     assert.ok(headingIds.indexOf('column-c_smoke1') < headingIds.indexOf('column-done'), headingIds.join(','));
@@ -1751,7 +1765,7 @@ await test('stage71 新增狀態欄位:名稱顏色位置寫入後端並出現�
     const reorder = statusOps.calls.find((c) => c.p_op === 'reorder');
     assert.equal(reorder.p_project_id, firstProjectId);
     assert.ok(reorder.p_order.indexOf('c_smoke1') > reorder.p_order.indexOf('todo'));
-    await page.waitForFunction(() => {
+    await waitL('color', () => {
       const el = document.querySelector('section.board-column.status-c_smoke1');
       return el && getComputedStyle(el).getPropertyValue('--column-status-color').trim() === '#e5484d';
     });
@@ -1761,7 +1775,7 @@ await test('stage71 新增狀態欄位:名稱顏色位置寫入後端並出現�
     await page.locator('.task-card-open').first().evaluate((el) => el.click());
     const detail = page.locator('.issue-detail');
     await detail.waitFor();
-    await page.waitForFunction(() => document.querySelector('.issue-detail .property-status'));
+    await waitL('property-status', () => document.querySelector('.issue-detail .property-status'));
     await detail.locator('.property-status').evaluate((el) => el.scrollIntoView({ block: 'center' }));
     await detail.locator('.property-status').click({ force: true });
     await page.getByRole('option', { name: /等待回覆/ }).waitFor();
@@ -5767,13 +5781,13 @@ await test('看板欄位拖曳排序:拖完順序保留', async () => {
     await page.mouse.down();
     await page.mouse.move(g.x + 900, g.y + g.height / 2, { steps: 12 });
     await page.mouse.up();
-    await page.waitForFunction(() => {
+    await waitL('column-order', () => {
       const ids = [...document.querySelectorAll('.board-column h2[id^="column-"]')].map((e) => e.id);
       return ids.indexOf('column-todo') > ids.indexOf('column-done');
     });
     assert.ok(statusOps.calls.some((c) => c.p_op === 'reorder'), 'reorder 已寫入後端');
     await page.reload({ waitUntil: 'domcontentloaded' });
-    await page.waitForFunction(() => {
+    await waitL('column-order', () => {
       const ids = [...document.querySelectorAll('.board-column h2[id^="column-"]')].map((e) => e.id);
       return ids.indexOf('column-todo') > ids.indexOf('column-done');
     });
