@@ -113,10 +113,10 @@
       if (panel && panel.isConnected) panel.remove();
       return;
     }
-    if (panel && panel.isConnected && board.contains(panel)) return;
+    if (panel && panel.isConnected && panel.nextSibling === board) return;
     if (!panel) buildPanel();
-    var scroll = board.querySelector('.board-scroll');
-    if (scroll) board.insertBefore(panel, scroll); else board.appendChild(panel);
+    /* 放在看板 section 外面,避免干擾 React 管理的 DOM */
+    board.parentElement.insertBefore(panel, board);
   }
   new MutationObserver(ensure).observe(document.documentElement, { childList: true, subtree: true });
   ensure();

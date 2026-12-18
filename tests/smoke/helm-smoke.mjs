@@ -253,6 +253,11 @@ async function open(width, opts = {}) {
         return route.fulfill({ json: {}, headers: cors });
       }
     }
+    if (opts.vendorBridge && p.includes('/functions/v1/helm-vendor-bridge')) {
+      const body = route.request().postDataJSON();
+      if (body?.action === 'read') return route.fulfill({ json: { ok: true, rows: opts.vendorBridge.rows, vendorCount: opts.vendorBridge.rows.length }, headers: cors });
+      if (body?.action === 'update') return route.fulfill({ status: 502, json: { ok: false, code: 'VENDOR_WRITE_READBACK_MISMATCH', message: 'Vendor write read-back does not match the requested update.' }, headers: cors });
+    }
     if (opts.directoryEntries && p.endsWith('/rpc/helm_directory_read_v1')) {
       return route.fulfill({ json: { entries: opts.directoryEntries, source_date: '2026.12.18' }, headers: cors });
     }
@@ -5766,6 +5771,22 @@ await test('看板欄位拖曳排序:拖完順序保留', async () => {
       const ids = [...document.querySelectorAll('.board-column h2[id^="column-"]')].map((e) => e.id);
       return ids.indexOf('column-todo') > ids.indexOf('column-done');
     });
+    assert.deepEqual(errors, []);
+  } finally { await page.close(); }
+});
+
+await test('千帆名錄:儲存讀回不一致顯示繁中白話錯誤', async () => {
+  const rows = [{ vendorId: 'V001', vendorName: '測試廠商', businessCategory: '採購', company: '', products: '', contactName: '', mobile: '0912345678', email: '', rowNumber: 2 }];
+  const { page, errors } = await open(1440, { vendorBridge: { rows }, captain: true, locale: 'zh-TW', tourDone: true });
+  try {
+    await page.evaluate(() => window.__helmVendorOpen && window.__helmVendorOpen());
+    await page.locator('button', { hasText: '編輯' }).first().click();
+    await page.locator('[data-hvf="mobile"]').fill('0987654321');
+    await page.locator('[data-hvf-save]').click();
+    await page.waitForFunction(() => document.querySelector('[data-hvf-status]')?.textContent.includes('讀回核對不一致'));
+    const msg = await page.locator('[data-hvf-status]').innerText();
+    assert.match(msg, /不要重複儲存/);
+    assert.doesNotMatch(msg, /Vendor write/);
     assert.deepEqual(errors, []);
   } finally { await page.close(); }
 });
