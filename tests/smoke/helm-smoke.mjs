@@ -5735,7 +5735,7 @@ await test('航行日誌▸點點展開收合航行設定且重新整理保留',
       const calBox = cal.getBoundingClientRect();
       const textLeft = (e) => { const n = [...e.childNodes].find((c) => c.nodeType === 3 && c.textContent.trim()); if (!n) return null; const rg = document.createRange(); rg.selectNodeContents(n); return Math.round(rg.getBoundingClientRect().left); };
       const fn = [...nav.querySelectorAll(':scope > button.helm-fn')].find((e) => e.getClientRects().length && e.querySelector('.helm-ic'));
-      const projSpan = nav.querySelector('.helm-project-link > span');
+      const projSpan = [...nav.querySelectorAll('.helm-project-link > span')].find((e) => e.textContent.trim());
       const summary = nav.querySelector('.helm-projects summary');
       return {
         gap: cs.rowGap, rows, pitches,
