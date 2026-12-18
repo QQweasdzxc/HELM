@@ -2748,7 +2748,7 @@ await test('stage97 手機看板的觸控區與底部留白（390px）', async (
   }));
   const { page } = await open(390, { issues });
   try {
-    const controls = ['.helm-tour-replay', '#helm-theme-fab'];
+    const controls = ['.helm-tour-replay'];
     assert.equal(await page.locator('.helm-deco82').count(), 0, 'decoration toggle only appears in the christmas theme');
     for (const selector of controls) {
       await page.locator(selector).click({ trial: true });
@@ -2780,6 +2780,8 @@ await test('stage97 手機看板的觸控區與底部留白（390px）', async (
       assert.ok(layout.summary.left - box.right >= 12, 'summary has at least 12px of clearance');
       if (i) assert.ok(box.left > layout.buttons[i - 1].right, 'adjacent controls have clearance');
     }
+    const themeFab = await page.locator('#helm-theme-fab').boundingBox();
+    assert.ok(themeFab && themeFab.width >= 44 && themeFab.height >= 44 && themeFab.y < 48, 'appearance button stays in the top bar with a 44px target');
     assert.ok(layout.lastCard.top >= layout.list.top && layout.lastCard.bottom <= layout.list.bottom);
     assert.ok(layout.lastCard.bottom < Math.min(layout.buttons[0].top, layout.summary.top), 'last card clears floating controls');
 
@@ -3817,7 +3819,7 @@ await test('啟用中的補丁不含舊 session 與私自刷新', async () => {
   assert.ok(scripts.length > 10);
   for (const f of scripts) {
     const text = await readFile(join(repo, 'assets', f), 'utf8');
-    assert.ok(!text.includes('zhuge_ai_os_session_v1'), f + ' must not use the old session key');
+    assert.ok(!/(?:getItem|setItem)\(\s*['"`]zhuge_ai_os_session_v1['"`]/.test(text), f + ' must not read or write the old session key (removeItem cleanup is allowed)');
     if (f === 'erp-native/6-3-entry-formal-r1.js') {
       // Standalone 天眼鑑庫殼沒有主站 session 管理，經 ErpCanonicalSession（locks 序列化）續期是刻意設計；
       // 只允許這一處，且必須走 canonical session，不得私自讀寫舊鍵。
@@ -4144,7 +4146,7 @@ await test('看板金額標章：應收分頁讀取後同步金額', async () =>
     taskAmounts[0].amount = 6100;
     await badge.click();
     const overlay = page.locator('#helm-invest-overlay');
-    await overlay.locator('[data-hi-tcamt] input[data-f=amount][value="6100"]').waitFor();
+    await overlay.locator('[data-hi-tcamt] tr[data-id="i1"]').getByText('6,100', { exact: true }).waitFor();
     await openNav(page, /全部任務/);
     await badge.filter({ hasText: '應收 6,100' }).waitFor();
     assert.deepEqual(errors, []);
@@ -4266,7 +4268,7 @@ await test('海門望潮總覽：三色塊著陸並可進入對應區塊', async
     assert.match(await blocks.nth(2).innerText(), /訂閱服務/);
     await blocks.nth(1).click();
     await overlay.locator('[data-hi-tab="recv"].on').waitFor();
-    await overlay.getByRole('heading', { name: '應收款', exact: true }).waitFor();
+    await overlay.locator('[data-hi-tcamt]').getByText('未收合計', { exact: true }).waitFor();
     await overlay.locator('[data-hi-tab="overview"]').click();
     await overlay.getByRole('heading', { name: '最近交易（20 筆）' }).waitFor();
     assert.equal(await overlay.locator('#hi-recv, [data-hi-tcamt]').count(), 0);
@@ -4674,7 +4676,7 @@ await test('stage119 海門望潮內建頁復原、捲動與切換', async () =>
   }
 });
 
-await test('stage119 海門望潮在主工作區重掛後保留應收輸入與捲動', async () => {
+await test('stage119 海門望潮在主工作區重掛後保留應收搜尋與捲動', async () => {
   const taskAmounts = [{ id: 'i1', number: 1, title: '測試任務', amount: 5000, amount_kind: '應收' }];
   const { page, errors } = await open(1375, { height: 550, taskAmounts, tourDone: true });
   const main = page.locator('main.workspace');
@@ -4682,8 +4684,8 @@ await test('stage119 海門望潮在主工作區重掛後保留應收輸入與�
   try {
     await openNav(page, /海門望潮/);
     await root.getByRole('button', { name: '應收', exact: true }).click();
-    const amount = root.locator('[data-hi-tcamt] input[data-f=amount]').first();
-    await amount.fill('6789');
+    const amount = root.locator('[data-hi-tcamt] input[data-f=filter]').first();
+    await amount.fill('測試任務');
     const original = await root.elementHandle();
     const scrollTop = await original.evaluate(async (el) => {
       const content = el.querySelector('[data-hi-main]');
@@ -4703,7 +4705,7 @@ await test('stage119 海門望潮在主工作區重掛後保留應收輸入與�
     await main.waitFor({ state: 'hidden' });
     assert.ok(await original.evaluate((el) => el.isConnected));
     assert.equal(await root.locator('[data-hi-tab].on').getAttribute('data-hi-tab'), 'recv');
-    assert.equal(await amount.inputValue(), '6789');
+    assert.equal(await amount.inputValue(), '測試任務');
     assert.equal(await root.locator('[data-hi-main]').evaluate((el) => el.scrollTop), scrollTop);
 
     await openNav(page, /全部任務/);
@@ -4866,21 +4868,21 @@ await test('stage125 詳情金額驗證、明確儲存及共用資料同步', as
     // Keep the detail mounted while opening the existing table so both can observe a refresh.
     await page.evaluate(() => window.__helmInvestOpen('recv'));
     const tableRow = page.locator('#helm-invest-overlay [data-hi-tcamt] tr[data-id="i1"]');
-    const tableAmount = tableRow.locator('input[data-f=amount]');
-    const tableKind = tableRow.locator('select[data-f=kind]');
-    await waitForValue('#helm-invest-overlay [data-hi-tcamt] input[data-f=amount]', '1234.56');
-    assert.equal(await tableKind.inputValue(), '應付');
+    await tableRow.getByText('1,234.56', { exact: true }).waitFor();
+    await tableRow.getByText('應付', { exact: true }).waitFor();
+    assert.equal(await tableRow.locator('input, select, button').count(), 0, 'receivables table is read-only');
 
     Object.assign(taskAmounts[0], { amount: 88, amount_kind: '代墊' });
     await page.evaluate(() => window.__helmBoardAmounts.refresh());
-    await waitForValue('#helm-invest-overlay [data-hi-tcamt] input[data-f=amount]', '88');
+    await tableRow.getByText('88', { exact: true }).waitFor();
     await waitForValue('.helm-detail-amount-row input', '88');
-    assert.equal(await tableKind.inputValue(), '應收');
+    await tableRow.getByText('應收', { exact: true }).waitFor();
 
-    await tableAmount.fill('742.5');
-    await tableKind.selectOption('應收');
-    await tableRow.locator('button[data-f=save]').click();
-    await waitForValue('.helm-detail-amount-row input', '742.5');
+    await amount.fill('742.5');
+    await kind.selectOption('應收');
+    await save.click();
+    await feedback.getByText('已儲存').waitFor();
+    await tableRow.getByText('742.5', { exact: true }).waitFor();
     assert.equal(await kind.inputValue(), '應收');
     await openNav(page, /全部任務/);
     await badge.filter({ hasText: '應收 742.5' }).waitFor();
@@ -4916,8 +4918,8 @@ await test('stage125 390px 手機三種主題的詳情金額屬性', async () =>
       await page.locator('.task-card-open').click();
       const detail = page.locator('.issue-detail');
       const rows = detail.locator('.helm-detail-amount-row');
-      assert.deepEqual(await rows.locator('.detail-property-label').allTextContents(), ['金額', '金額類型']);
-      assert.equal(await rows.locator('input').inputValue(), '', theme);
+      assert.deepEqual(await rows.locator('.detail-property-label').allTextContents(), ['金額', '金額類型', '收款狀態', '實收日']);
+      assert.equal(await detail.getByRole('spinbutton', { name: '金額', exact: true }).inputValue(), '', theme);
       assert.equal(await page.locator('html').getAttribute('data-helm-theme'), theme);
       const controls = detail.locator('.helm-detail-amount-row :is(input,select), .helm-detail-amount-actions button');
       for (const control of await controls.all()) {
@@ -4925,8 +4927,8 @@ await test('stage125 390px 手機三種主題的詳情金額屬性', async () =>
         const { x, width, height } = await control.boundingBox();
         assert.ok(width >= 44 && height >= 44 && x >= 0 && x + width <= 390, theme);
       }
-      await rows.locator('input').fill('0.5');
-      await rows.locator('select').selectOption('應收');
+      await detail.getByRole('spinbutton', { name: '金額', exact: true }).fill('0.5');
+      await detail.getByLabel('金額類型').selectOption('應收');
       assert.equal(log.filter(({ kind }) => kind === 'tcset').length, 0, theme);
       assert.deepEqual(errors, [], theme);
     } finally { await page.close(); }
@@ -4991,10 +4993,10 @@ await test('stage126 舊代墊安全併入應收，瀏覽不改資料，收款�
   } finally { await page.close(); }
 });
 
-await test('海門望潮應收分頁：既有登記唯讀，任務卡金額可編輯', async () => {
+await test('海門望潮應收分頁：任務卡金額唯讀表與合計', async () => {
   const log = [];
   const taskAmounts = [{ id: 'i1', number: 1, title: '測試任務', status: 'todo', project_title: '測試專案', amount: 5000, amount_kind: '代墊' }];
-  const { page, errors } = await open(1440, { log, failFirstTaskSave: true, taskAmounts });
+  const { page, errors } = await open(1440, { log, taskAmounts });
   try {
     const badge = page.locator('.board [data-task-id="i1"] .helm-issue-amount-badge');
     await badge.filter({ hasText: '應收 5,000' }).waitFor();
@@ -5003,40 +5005,19 @@ await test('海門望潮應收分頁：既有登記唯讀，任務卡金額可�
     await openNav(page, /海門望潮/);
     const overlay = page.locator('#helm-invest-overlay');
     await overlay.locator('[data-hi-tab="recv"]').click();
-    const legacyHeading = overlay.getByRole('heading', { name: '既有應收登記（金銀島舊資料 · 唯讀）' });
-    await legacyHeading.waitFor();
-    const legacyTable = overlay.locator('.hi-table').first();
-    assert.match(await legacyTable.innerText(), /測試對象/);
-    assert.equal(await legacyTable.locator('input, select, button').count(), 0);
-    await overlay.getByRole('heading', { name: /^任務卡金額/ }).waitFor();
     const tc = overlay.locator('[data-hi-tcamt]');
-    await tc.getByText(/測試任務/).waitFor();
-    assert.match(await tc.innerText(), /應收合計.*應付合計/s);
+    const row = tc.locator('tr[data-id="i1"]');
+    await row.getByText(/測試任務/).waitFor();
+    await row.getByText('5,000', { exact: true }).waitFor();
+    await row.getByText('應收', { exact: true }).waitFor();
+    assert.equal(await row.locator('input, select, button').count(), 0, 'receivables rows are read-only; editing lives in task detail');
+    assert.match(await tc.innerText(), /未收合計.*已收合計.*應付合計/s);
     assert.ok(await tc.getByPlaceholder('搜尋 TQ 代號、標題或專案').isVisible());
     assert.ok(await tc.getByLabel('只看有金額').isChecked());
-    const amount = tc.locator('input[data-f=amount]').first();
-    const kind = tc.locator('select[data-f=kind]').first();
-    const save = tc.locator('button[data-f=save]').first();
-    await amount.fill('6000');
-    await kind.selectOption('');
-    await save.click();
-    await tc.getByText('金額和類型要一起填，或一起清空。').waitFor();
-    assert.equal(await amount.inputValue(), '6000');
-    assert.equal(await kind.inputValue(), '');
     assert.equal(log.some((x) => x.kind === 'tcset'), false);
-    await kind.selectOption('應收');
-    await save.click();
-    await tc.getByText(/HTTP 500/).waitFor();
-    assert.equal(await amount.inputValue(), '6000');
-    assert.equal(await kind.inputValue(), '應收');
-    await save.click();
-    await tc.getByText('6,000', { exact: true }).waitFor();
-    const call = log.find((x) => x.kind === 'tcset');
-    assert.ok(call, 'set-amount rpc called');
-    assert.equal(call.body.p_amount, 6000);
-    assert.equal(call.body.p_amount_kind, '應收');
+    assert.equal(log.some((x) => x.kind === 'legacyReceivables'), false, 'legacy receivables section is gone');
     await openNav(page, /全部任務/);
-    await badge.filter({ hasText: '應收 6,000' }).waitFor();
+    await badge.filter({ hasText: '應收 5,000' }).waitFor();
     assert.deepEqual(errors, []);
   } finally { await page.close(); }
 });
@@ -5062,8 +5043,8 @@ await test('海門望潮總覽：待收卡只計算任務卡正數應收', async
     assert.ok(await overlay.locator('.hi-b-subs').isVisible());
     await recv.getByText('查看待收 ›', { exact: true }).click();
     await overlay.locator('[data-hi-tab="recv"].on').waitFor();
-    await overlay.getByRole('heading', { name: '既有應收登記（金銀島舊資料 · 唯讀）' }).waitFor();
-    assert.equal(log.some((entry) => entry.kind === 'legacyReceivables'), true);
+    await overlay.locator('[data-hi-tcamt] tr[data-id="recv-1"]').waitFor();
+    assert.equal(log.some((entry) => entry.kind === 'legacyReceivables'), false, 'legacy receivables section is gone');
     assert.deepEqual(errors, []);
   } finally { await page.close(); }
 });
