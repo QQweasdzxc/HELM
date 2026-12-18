@@ -5551,7 +5551,7 @@ async function openCaptainDeck(width,theme,deck,admin=true){
   return {page,errors,panel};
 }
 await test('captain compact: horizontal catalog, account, roles and responsive targets',async()=>{
-  for(const [w,theme,expected,png] of [[1280,'hig-dark',[9],'desktop-dark'],[390,'hig-dark',[5,4],'mobile-dark'],[320,'hig-dark',[5,4],'mobile-320'],[1280,'native',[9],'desktop-native'],[390,'christmas',[5,4],'mobile-christmas']]){
+  for(const [w,theme,expected,png] of [[1280,'hig-dark',[5,4],'desktop-dark'],[390,'hig-dark',[5,4],'mobile-dark'],[320,'hig-dark',[5,4],'mobile-320'],[1280,'native',[5,4],'desktop-native'],[390,'christmas',[5,4],'mobile-christmas']]){
     const deck=captainDeckFixture(),{page,errors,panel}=await openCaptainDeck(w,theme,deck);
     try {
       const cards=panel.locator('.hcm-card');assert.equal(await cards.count(),11);assert.equal(await cards.first().getAttribute('aria-label'),'林映帆');
@@ -5569,9 +5569,9 @@ await test('captain compact: horizontal catalog, account, roles and responsive t
         const rows=Object.values([...bar.children].reduce((a,b)=>(a[b.offsetTop]=(a[b.offsetTop]||0)+1,a),{}));
         const iconOnly=[...bar.children].every(b=>!b.textContent.trim()&&b.getAttribute('aria-label')&&b.querySelector('svg'));
         const email=card.querySelector('.hcm-account');const name=card.querySelector('.hcm-name');
-        return {rows,width:card.clientWidth,overflow:sc.scrollWidth-sc.clientWidth,hMin:Math.min(...boxes.map(x=>x.height)),wMin:Math.min(...boxes.map(x=>x.width)),tile:[boxes[3].width,boxes[3].height],iconOnly,emailFits:email.scrollWidth===email.clientWidth,nameFits:name.scrollWidth===name.clientWidth};
+        const cards=[...e.querySelectorAll('.hcm-card')];const firstTop=cards[0].offsetTop;const perRow=cards.filter(c=>c.offsetTop===firstTop).length;const cellPaths=[...bar.children].map(b=>b.querySelector('svg path')?.getAttribute('d'));return {rows,perRow,cellPaths,width:card.clientWidth,overflow:sc.scrollWidth-sc.clientWidth,hMin:Math.min(...boxes.map(x=>x.height)),wMin:Math.min(...boxes.map(x=>x.width)),tile:[boxes[3].width,boxes[3].height],iconOnly,emailFits:email.scrollWidth===email.clientWidth,nameFits:name.scrollWidth===name.clientWidth};
       });
-      console.log(w,theme,bounds);assert.deepEqual(bounds.rows,expected);assert.equal(bounds.overflow,0);assert.ok(bounds.hMin>=44&&bounds.wMin>=44&&bounds.iconOnly&&bounds.emailFits&&bounds.nameFits);
+      console.log(w,theme,bounds);assert.deepEqual(bounds.rows,expected);assert.equal(bounds.perRow,w>=1080?3:1,'艦員卡並排欄數 w='+w+' perRow='+bounds.perRow);assert.ok(bounds.cellPaths.every(d=>d&&d.length>10),'權限格線條圖示');assert.equal(bounds.overflow,0);assert.ok(bounds.hMin>=44&&bounds.wMin>=44&&bounds.iconOnly&&bounds.emailFits&&bounds.nameFits);
       await captainScreenshot(page, `HELM-captain-horizontal-${png}.png`);assert.deepEqual(errors,[]);
     }finally{await page.close();}
   }
@@ -5784,9 +5784,19 @@ await test('航行日誌▸點點展開收合航行設定且重新整理保留',
     assert.equal(navMetrics.chevAtTrail, true, '航行日誌 chevron 在列尾');
     if (process.env.HELM_NAV_SHOT) console.log('NAVROWS', JSON.stringify(navMetrics.rows));
     if (process.env.HELM_NAV_SHOT) await page2.screenshot({ path: process.env.HELM_NAV_SHOT });
-    if (navMetrics.fnTextLeft !== null && navMetrics.projTextLeft !== null) assert.ok(Math.abs(navMetrics.fnTextLeft - navMetrics.projTextLeft) <= 2, `文字起始對齊 fn=${navMetrics.fnTextLeft} proj=${navMetrics.projTextLeft} ${JSON.stringify(navMetrics.projDebug)}`);
+    if (navMetrics.fnTextLeft !== null && navMetrics.projTextLeft !== null) assert.ok(Math.abs(navMetrics.projTextLeft - navMetrics.fnTextLeft - 20) <= 2, `專案子項縮排一階 fn=${navMetrics.fnTextLeft} proj=${navMetrics.projTextLeft} ${JSON.stringify(navMetrics.projDebug)}`);
     if (navMetrics.fnTextLeft !== null && navMetrics.summaryTextLeft !== null) assert.ok(Math.abs(navMetrics.fnTextLeft - navMetrics.summaryTextLeft) <= 2, `summary 文字對齊 fn=${navMetrics.fnTextLeft} summary=${navMetrics.summaryTextLeft}`);
     await page2.locator('aside.tf-nav .helm-voyage-chevron').click();
+    const hier = await page2.evaluate(() => {
+      const nav = document.querySelector('aside.tf-nav');
+      const summary = nav.querySelector('.helm-projects summary');
+      const settings = nav.querySelector('.helm-nav-settings');
+      const textLeft = (e) => { const n = [...e.childNodes].find((c) => c.nodeType === 3 && c.textContent.trim()); if (!n) return null; const rg = document.createRange(); rg.selectNodeContents(n); return Math.round(rg.getBoundingClientRect().left); };
+      return { debug: settings ? { pad: getComputedStyle(settings).paddingLeft, rect: settings.getBoundingClientRect().toJSON(), cls: settings.className, html: settings.innerHTML.slice(0,80), wrap: settings.parentElement.className } : null, summaryIcon: !!summary?.querySelector(':scope > .helm-ic svg'), settingsIcon: !!settings?.querySelector('.helm-ic'), settingsLeft: settings ? textLeft(settings) : null, summaryLeft: summary ? textLeft(summary) : null };
+    });
+    assert.equal(hier.summaryIcon, true, '專案第一層有圖示');
+    assert.equal(hier.settingsIcon, false, '航行設定子階層無圖示');
+    if (hier.settingsLeft !== null && hier.summaryLeft !== null) assert.ok(Math.abs(hier.settingsLeft - hier.summaryLeft - 20) <= 2, `航行設定縮排一階 summary=${hier.summaryLeft} settings=${hier.settingsLeft} ${JSON.stringify(hier.debug)}`);
     const sbox = await page2.locator('aside.tf-nav .helm-nav-settings').boundingBox();
     assert.ok(sbox && sbox.height >= 44, '手機航行設定點擊區≥44');
     assert.deepEqual(mobile.errors, []);
