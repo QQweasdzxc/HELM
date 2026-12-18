@@ -5741,7 +5741,7 @@ await test('航行日誌▸點點展開收合航行設定且重新整理保留',
         gap: cs.rowGap, rows, pitches,
         chevAtTrail: calBox.right - chevBox.right >= 40 && calBox.right - chevBox.right <= 56,
         fnTextLeft: fn ? textLeft(fn) : null,
-        projTextLeft: projSpan ? Math.round(projSpan.getBoundingClientRect().left) : null,
+        projTextLeft: projSpan ? Math.round(projSpan.getBoundingClientRect().left) : null, projDebug: projSpan ? { cls: projSpan.className, linkPad: getComputedStyle(projSpan.closest('.helm-project-link')).paddingLeft, linkLeft: Math.round(projSpan.closest('.helm-project-link').getBoundingClientRect().left), html: projSpan.closest('.helm-project-link').innerHTML.slice(0,120) } : null,
         summaryTextLeft: summary ? textLeft(summary) : null,
       };
     });
@@ -5750,7 +5750,7 @@ await test('航行日誌▸點點展開收合航行設定且重新整理保留',
     assert.ok(navMetrics.rows.every((r) => r.height === 44), '手機每列同高44: ' + JSON.stringify(navMetrics.rows));
     assert.ok(navMetrics.pitches.every((p) => p === 46), '手機列 pitch 一致46: ' + navMetrics.pitches.join(',') + ' ' + JSON.stringify(navMetrics.rows));
     assert.equal(navMetrics.chevAtTrail, true, '航行日誌 chevron 在列尾');
-    if (navMetrics.fnTextLeft !== null && navMetrics.projTextLeft !== null) assert.ok(Math.abs(navMetrics.fnTextLeft - navMetrics.projTextLeft) <= 2, `文字起始對齊 fn=${navMetrics.fnTextLeft} proj=${navMetrics.projTextLeft}`);
+    if (navMetrics.fnTextLeft !== null && navMetrics.projTextLeft !== null) assert.ok(Math.abs(navMetrics.fnTextLeft - navMetrics.projTextLeft) <= 2, `文字起始對齊 fn=${navMetrics.fnTextLeft} proj=${navMetrics.projTextLeft} ${JSON.stringify(navMetrics.projDebug)}`);
     if (navMetrics.fnTextLeft !== null && navMetrics.summaryTextLeft !== null) assert.ok(Math.abs(navMetrics.fnTextLeft - navMetrics.summaryTextLeft) <= 2, `summary 文字對齊 fn=${navMetrics.fnTextLeft} summary=${navMetrics.summaryTextLeft}`);
     await page2.locator('aside.tf-nav .helm-voyage-chevron').click();
     const sbox = await page2.locator('aside.tf-nav .helm-nav-settings').boundingBox();
