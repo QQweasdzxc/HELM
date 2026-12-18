@@ -236,9 +236,17 @@
         if (k && k.indexOf(prefix) === 0 && k.slice(-(pid.length + 1)) === '.' + pid) { key = k; break; }
       }
       if (!key) {
-        var s = sess(); if (!s) return;
+        var s = sess(); if (!s) return false;
         var ws = (cfg && cfg.workspace_id) || '';
-        if (!ws) return;
+        if (!ws) {
+          /* cfg 還沒抓到時,從同帳號既有個人顯示鍵推 workspace,避免拖完立刻重整順序遺失 */
+          var head = prefix + encodeURIComponent(s.u) + '.';
+          for (var j = 0; j < localStorage.length && !ws; j++) {
+            var kk = localStorage.key(j);
+            if (kk && kk.indexOf(head) === 0) ws = decodeURIComponent(kk.slice(head.length).split('.')[0] || '');
+          }
+        }
+        if (!ws) return false;
         key = prefix + encodeURIComponent(s.u) + '.' + encodeURIComponent(ws) + '.' + pid;
       }
       var cur = null;
@@ -250,7 +258,8 @@
         cover: !!(cur && cur.cover), body: !!(cur && cur.body), createdAt: !!(cur && cur.createdAt)
       };
       localStorage.setItem(key, JSON.stringify(view));
-    } catch (e) {}
+      return true;
+    } catch (e) { return false; }
   }
   function buildOrder(pid, newKey, position, cfg) {
     var prefs = (cfg && cfg.preferences) || [];
@@ -533,6 +542,7 @@
       if (e.button !== undefined && e.button !== 0) return;
       e.preventDefault(); e.stopPropagation();
       dragKey = key; dragSec = sec;
+      fetchCfg(false); /* 預抓 cfg,放開時能同步寫本機順序 */
       var startX = e.clientX, moved = false, target = null;
       var prevKeys = mainSections().map(colKey).filter(Boolean);
       sec.classList.add('helm-col-drag-src'); grip.classList.add('helm-col-dragging');
