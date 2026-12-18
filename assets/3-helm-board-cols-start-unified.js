@@ -479,6 +479,7 @@
     }
     applyStatusColors();
     mainSections().forEach(function (sec) {
+      if (!SYS[colKey(sec)]) sec.classList.add('helm-custom-col');
       var head = sec.querySelector('.column-header');
       if (!head || head.__helmColDecorated) return; head.__helmColDecorated = 1;
       var key = colKey(sec); if (!key) return;

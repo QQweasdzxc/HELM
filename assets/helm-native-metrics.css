@@ -263,6 +263,15 @@ html body aside.tf-nav .helm-project-grip {
   min-width: 28px !important;
   height: 28px !important;
   min-height: 28px !important;
+  /* 桌機把手常駐可見（底層 CSS 是 opacity:0 只在 hover 出現，使用者以為功能不見了） */
+  opacity: .45 !important;
+  z-index: 2;
+  cursor: grab;
+}
+html body aside.tf-nav .helm-project-item:hover .helm-project-grip,
+html body aside.tf-nav .helm-project-grip:hover,
+html body aside.tf-nav .helm-project-grip:focus-visible {
+  opacity: .9 !important;
 }
 html body aside.tf-nav .helm-project-search input {
   min-height: 32px !important;
