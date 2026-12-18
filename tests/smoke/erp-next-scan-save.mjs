@@ -435,8 +435,11 @@ export async function registerErpNextScanSaveTests({ test, browser, origin }) {
       const mismatchBody = observationPosts.at(-1);
       assert.equal(mismatchBody.scanRaw, 'QR-SMOKE-OBS-MISMATCH');
       await page.waitForTimeout(1100);
-      await page.evaluate(() => window.__erpNextThirtySecondTimers[0]?.());
-      for (let attempt = 0; attempt < 100 && !statusLookups.some(item => item.observationId === mismatchBody.observationId); attempt += 1) await page.waitForTimeout(50);
+      // 計時器可能尚未註冊或 [0] 是舊輪的:等註冊後觸發全部,直到查到為止。
+      for (let attempt = 0; attempt < 200 && !statusLookups.some(item => item.observationId === mismatchBody.observationId); attempt += 1) {
+        await page.evaluate(() => { (window.__erpNextThirtySecondTimers || []).forEach(cb => { try { cb(); } catch (e) {} }); });
+        await page.waitForTimeout(50);
+      }
       assert.ok(statusLookups.some(item => item.observationId === mismatchBody.observationId), '30 秒掃描頁計時器會自動查詢待查結果');
       assert.equal(observationPosts.filter(body => body.observationId === mismatchBody.observationId).length, 1, '成功但回讀不符只自動查詢，不自動補送');
 

@@ -570,8 +570,10 @@ async function pauseBrowserClock(page) {
 
 async function openNav(page, name) {
   const item = page.locator('aside.tf-nav').getByRole('button', { name }).first();
-  if (!(await item.isVisible())) await page.locator('button', { hasText: '☰' }).first().click().catch(() => {});
-  await item.click({ timeout: 4000 }).catch(async () => { await item.evaluate((el) => el.click()); });
+  // CI 慢時導航可能晚出現:先等項目掛載(最多 20 秒),避免 evaluate 等不到元素逾時。
+  await item.waitFor({ state: 'attached', timeout: 20000 }).catch(() => {});
+  if (!(await item.isVisible().catch(() => false))) await page.locator('button', { hasText: '☰' }).first().click().catch(() => {});
+  await item.click({ timeout: 8000 }).catch(async () => { await item.evaluate((el) => el.click()); });
 }
 
 async function goVoyage(page) {
