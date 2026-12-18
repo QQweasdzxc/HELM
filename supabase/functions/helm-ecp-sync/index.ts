@@ -135,7 +135,16 @@ class Ecp {
     const t = await r.text();
     let j: any = null; try { j = JSON.parse(t); } catch { /* html = session invalid */ }
     if (!j) throw new EcpError("session", "ECP 登入狀態失效，請更新帳密後再試");
-    if (j.success === false || j.errorMessage) throw new EcpError("ecp", /[\u4e00-\u9fff]/.test(String(j.errorMessage||"")) ? String(j.errorMessage) : "ECP 回應失敗，請稍後再試");
+    if (j._failed === true || j.success === false || j.errorMessage) {
+      const code = String(j.code || "");
+      const raw = String(j.errorMessage || j.message || "");
+      if (code.includes("PasswordInputLeaveTimes") || /password entry error/i.test(raw)) {
+        const left = raw.match(/(\d+)\s*entry opportunities/i)?.[1];
+        throw new EcpError("login_failed", `ECP 登入失敗，帳號或密碼可能已變更，請在航行設定更新 ECP 帳密${left ? `（ECP 還剩 ${left} 次輸入機會，請確認密碼正確再試，避免鎖帳）` : ""}`);
+      }
+      if (code.includes("SessionInvalid")) throw new EcpError("session", "ECP 登入狀態失效，請更新帳密後再試");
+      throw new EcpError("ecp", /[\u4e00-\u9fff]/.test(raw) ? raw : "ECP 回應失敗，請稍後再試");
+    }
     return j.json ?? j;
   }
   async login(loginName: string, password: string) {
@@ -150,6 +159,7 @@ class Ecp {
         totpCode: "", extraArgs: null, checkRelogin: true,
       }, "Qs.OnlineUser.Login");
     } catch (e) {
+      if (e instanceof EcpError && e.code === "login_failed") throw e;
       if (e instanceof EcpError) throw new EcpError("login_failed", "ECP 登入失敗，帳號或密碼可能已變更，請在航行設定更新 ECP 帳密");
       throw e;
     }
@@ -175,22 +185,84 @@ class Ecp {
     this.takeCookies(r);
     return await r.text();
   }
-  // 登入後從日曆/主框架頁面解析本人 FUserId 與部門（clientData 內含）
-  async discoverIdentity() {
-    const guid = "[0-9a-fA-F-]{36}";
-    for (const p of [
-      'Ecp.Calendar.page?args=' + encodeURIComponent('{"type":"activity","value":"Ecp.Activity"}'),
-      "Qs.MainFrame.page",
-    ]) {
-      const html = await this.page(p).catch(() => "");
-      const uid = html.match(new RegExp(`"FUserId"\\s*:\\s*"(${guid})"`))?.[1]
-        || html.match(new RegExp(`userId"\\s*:\\s*"(${guid})"`, "i"))?.[1];
-      const dept = html.match(new RegExp(`"FDepartmentId"\\s*:\\s*"(${guid})"`))?.[1];
-      const uname = html.match(/"FUserId\$"\s*:\s*"([^"]+)"/)?.[1];
-      const dname = html.match(/"FDepartmentId\$"\s*:\s*"([^"]+)"/)?.[1];
-      if (uid) return { userId: uid, userName: uname || "", deptId: dept || "", deptName: dname || "" };
+  // 本人資訊解析：登入回應 -> 主框架/日曆/表單/列表頁 -> OnlineUser/日曆 .data 端點
+  // 只認欄位名對應的 GUID，不寫死任何使用者 GUID。
+  identityFromObject(obj: unknown, found: any, depth = 0) {
+    if (!obj || typeof obj !== "object" || depth > 6) return;
+    const guidRe = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/;
+    const userKeys = ["FUserId", "userId", "UserId", "currentUserId", "onlineUserId", "loginUserId", "FCreateUserId"];
+    const deptKeys = ["FDepartmentId", "departmentId", "DepartmentId", "deptId", "FDeptId", "FCreateDepartmentId"];
+    for (const [k, v] of Object.entries(obj as Record<string, unknown>)) {
+      if (typeof v === "string" && guidRe.test(v)) {
+        if (!found.userId && userKeys.includes(k)) found.userId = v;
+        if (!found.deptId && deptKeys.includes(k)) found.deptId = v;
+      } else if (typeof v === "string" && v) {
+        if (!found.userName && ["FUserId$", "userName", "UserName", "FCreateUserId$"].includes(k)) found.userName = v;
+        if (!found.deptName && ["FDepartmentId$", "departmentName", "DepartmentName", "FCreateDepartmentId$"].includes(k)) found.deptName = v;
+      } else if (v && typeof v === "object") this.identityFromObject(v, found, depth + 1);
     }
-    return null;
+  }
+  identityFromText(html: string, found: any) {
+    const t = html.replace(/\\"/g, '"').replace(/\\u0022/g, '"');
+    const guid = "([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})";
+    const pick = (keys: string[]) => {
+      for (const k of keys) {
+        const m = t.match(new RegExp(`["']${k.replace("$", "\\$")}["']\\s*[:=]\\s*["']${guid}["']`));
+        if (m) return m[1];
+      }
+    };
+    const pickName = (keys: string[]) => {
+      for (const k of keys) {
+        const m = t.match(new RegExp(`["']${k.replace("$", "\\$")}["']\\s*[:=]\\s*["']([^"']{1,40})["']`));
+        if (m) return m[1];
+      }
+    };
+    found.userId ||= pick(["FUserId", "userId", "UserId", "currentUserId", "onlineUserId", "loginUserId"]);
+    found.deptId ||= pick(["FDepartmentId", "departmentId", "DepartmentId", "deptId", "FDeptId"]);
+    found.userName ||= pickName(["FUserId$", "userName", "UserName"]);
+    found.deptName ||= pickName(["FDepartmentId$", "departmentName", "DepartmentName"]);
+  }
+  async discoverIdentity(loginRet?: unknown, diag?: any[]) {
+    const found: any = { userId: "", userName: "", deptId: "", deptName: "" };
+    const note = (src: string, extra: any = {}) => diag?.push({
+      src, ...extra,
+      userId: found.userId ? found.userId.slice(0, 8) + "…" : "",
+      deptId: found.deptId ? found.deptId.slice(0, 8) + "…" : "",
+      userName: found.userName || "", deptName: found.deptName || "",
+    });
+    if (loginRet) { this.identityFromObject(loginRet, found); note("loginRet", { code: (loginRet as any)?.code, failed: (loginRet as any)?._failed, message: String((loginRet as any)?.message||"").slice(0,120), keys: loginRet && typeof loginRet === "object" ? Object.keys(loginRet as object).slice(0, 30) : typeof loginRet }); }
+    const pages: [string, string][] = [
+      ["Qs.MainFrame.page", "Qs.MainFrame.page"],
+      ["Ecp.Calendar.page", "Ecp.Calendar.page?args=" + encodeURIComponent('{"type":"activity","value":"Ecp.Activity"}')],
+      ["Ecp.Activity.Form.page", "Ecp.Activity.Form.page?args=" + encodeURIComponent('{"unitCode":"Ecp.Activity","addToLastOpen":false}')],
+      ["Ecp.Activity.List.page", "Ecp.Activity.List.page"],
+    ];
+    for (const [name, path] of pages) {
+      if (found.userId && found.deptId) break;
+      const html = await this.page(path).catch(() => "");
+      const guids = new Set(html.match(/[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}/g) || []);
+      this.identityFromText(html, found);
+      note(name, { len: html.length, guidCount: guids.size, title: html.match(/<title>([^<]*)</)?.[1] || "", snippet: html.replace(/<[^>]+>/g," ").replace(/\s+/g," ").slice(0,160) });
+    }
+    const endpoints: [string, unknown, string][] = [
+      ["Qs.OnlineUser.getCurrentUser", {}, "Qs.MainFrame"],
+      ["Qs.OnlineUser.getOnlineUser", {}, "Qs.MainFrame"],
+      ["Qs.OnlineUser.getUserInfo", {}, "Qs.MainFrame"],
+      ["Qs.OnlineUser.getLoginInfo", {}, "Qs.MainFrame"],
+      ["Qs.Misc.getCurrentUser", {}, "Qs.MainFrame"],
+      ["Qs.Misc.getClientData", {}, "Qs.MainFrame"],
+      ["Ecp.CalendarSetup.getCalendarJson", {}, "Ecp.Calendar"],
+      ["Ecp.Task.getTimeReportTasks", {}, "Ecp.Activity.Form"],
+    ];
+    for (const [name, args, pc] of endpoints) {
+      if (found.userId && found.deptId) break;
+      try {
+        const ret = await this.call(name, args, pc);
+        this.identityFromObject(ret, found);
+        note(name, { ok: true, code: (ret as any)?.code, failed: (ret as any)?._failed, message: String((ret as any)?.message||"").slice(0,120), keys: ret && typeof ret === "object" ? (Array.isArray(ret) ? `array:${ret.length}` : Object.keys(ret).slice(0, 30)) : typeof ret });
+      } catch (e) { note(name, { ok: false, err: e instanceof Error ? e.message.slice(0, 60) : "" }); }
+    }
+    return found.userId ? found : null;
   }
 }
 
@@ -203,7 +275,20 @@ function fmtTpe(d: Date) {
 async function syncEntries(userId: string, conn: any, entryIds?: string[]) {
   const pw = await decryptPw(conn.password_cipher, conn.password_iv);
   const ecp = new Ecp();
-  await ecp.login(conn.login_name, pw);
+  const loginRet = await ecp.login(conn.login_name, pw);
+  if (!conn.ecp_user_id || !conn.ecp_department_id) {
+    const ident = await ecp.discoverIdentity(loginRet).catch(() => null);
+    if (ident) {
+      conn.ecp_user_id ||= ident.userId; conn.ecp_user_name ||= ident.userName;
+      conn.ecp_department_id ||= ident.deptId; conn.ecp_department_name ||= ident.deptName;
+      await db(`helm_ecp_connections?user_uuid=eq.${userId}`, "PATCH", {
+        ecp_user_id: conn.ecp_user_id, ecp_user_name: conn.ecp_user_name,
+        ecp_department_id: conn.ecp_department_id, ecp_department_name: conn.ecp_department_name,
+        updated_at: new Date().toISOString(),
+      }, "return=minimal");
+    }
+    if (!conn.ecp_user_id) throw new EcpError("identity", "ECP 登入成功，但未取得本人資訊，請稍後再按一次測試連線");
+  }
   // 本人資訊：優先用已存的；沒有就從任務/表單推（第一次測試連線時補）
   const bound = await db(`helm_ecp_sync_bindings?user_uuid=eq.${userId}&select=entry_id`);
   const done = new Set((bound || []).map((b: any) => b.entry_id));
@@ -254,6 +339,7 @@ async function syncEntries(userId: string, conn: any, entryIds?: string[]) {
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
   try {
+    const body = await req.clone().json().catch(() => ({}));
     const token = (req.headers.get("Authorization") || "").replace("Bearer ", "");
     const ur = await fetch(`${SUPA}/auth/v1/user`, { headers: { apikey: ANON, Authorization: `Bearer ${token}` } });
     if (!ur.ok) return json({ error: "登入已過期，請重新登入 HELM" }, 401);
@@ -265,7 +351,6 @@ Deno.serve(async (req) => {
     });
     if ((await fr.json()) !== true) return json({ error: "ECP 同步功能未開啟，請找艦長在艦長大小事開啟" }, 403);
 
-    const body = await req.json().catch(() => ({}));
     const rows = await db(`helm_ecp_connections?user_uuid=eq.${user.id}&select=*`);
     const conn = rows?.[0] || null;
 
@@ -303,9 +388,9 @@ Deno.serve(async (req) => {
     if (body.action === "test") {
       const pw = await decryptPw(conn.password_cipher, conn.password_iv);
       const ecp = new Ecp();
-      await ecp.login(conn.login_name, pw);
+      const loginRet = await ecp.login(conn.login_name, pw);
       const tasks = await ecp.formDefaults();
-      const ident = await ecp.discoverIdentity().catch(() => null);
+      const ident = await ecp.discoverIdentity(loginRet).catch(() => null);
       await db(`helm_ecp_connections?user_uuid=eq.${user.id}`, "PATCH", {
         last_status: "login_ok", last_error: null, updated_at: new Date().toISOString(),
         ...(ident ? { ecp_user_id: ident.userId, ecp_user_name: ident.userName, ecp_department_id: ident.deptId, ecp_department_name: ident.deptName } : {}),
@@ -314,7 +399,6 @@ Deno.serve(async (req) => {
     }
     if (body.action === "sync") {
       if (!conn.enabled) return json({ error: "ECP 同步已關閉" }, 400);
-      if (!conn.ecp_user_id) return json({ error: "尚未取得 ECP 本人資訊，請先按測試連線" }, 400);
       return json(await syncEntries(user.id, conn, body.entryIds));
     }
     return json({ error: "不支援的操作" }, 400);

@@ -50,3 +50,13 @@ assert.equal(privateDecrypt({ key: privateKey, padding: constants.RSA_PKCS1_PADD
 assert(!src.includes("RSAES-PKCS1-v1_5\" }, key"), "no WebCrypto PKCS1");
 assert(src.includes("ECP 同步發生問題，請稍後再試"), "zh generic error");
 console.log("rsa pkcs1 tests OK");
+
+// _failed 錯誤判定：登入失敗不可誤判成功（2026-12-19 實測真因）
+assert(src.includes("j._failed === true"), "_failed treated as error");
+assert(src.includes("PasswordInputLeaveTimes"), "password attempts warning");
+assert(src.includes("避免鎖帳"), "lock warning zh");
+assert(!src.includes("diag_identity") && !src.includes("ECP_DIAG_SECRET"), "no diag backdoor");
+// 本人資訊多路徑解析
+for (const k of ["Qs.MainFrame.page", "Ecp.Calendar.page", "Ecp.Activity.Form.page", "Ecp.CalendarSetup.getCalendarJson", "FDepartmentId"])
+  assert(src.includes(k), "identity source " + k);
+console.log("identity + _failed tests OK");
