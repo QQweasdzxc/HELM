@@ -79,3 +79,12 @@ eval(am + ";globalThis.__acts = extractActivities");
 const al = globalThis.__acts({ data: [{ FId: "123e4567-e89b-12d3-a456-426614174001", FName: "蘆竹送件", FStartTime: "2026-12-04 09:00", FTaskId: null }] });
 assert.equal(al.length, 1); assert.equal(al[0].taskId, "");
 console.log("task/activity extract tests OK");
+
+// 請假/空快照不套任務 + 同步結果常駐（2026-12-19 收尾）
+assert(src.includes('e.event_type === "LEAVE" || !snap'), "leave/empty snapshot no task");
+assert(src.includes("last_result: message"), "sync result persisted");
+assert(src.includes("lastResult: conn.last_result"), "status returns last result");
+assert(src.includes("移除請假任務"), "leave task removal reported");
+const voyage = readFileSync(new URL("../../assets/helm-voyage-gcal-drive1.js", import.meta.url), "utf8");
+assert(voyage.includes("上次同步結果"), "frontend shows persistent result");
+console.log("leave + persistent result tests OK");
