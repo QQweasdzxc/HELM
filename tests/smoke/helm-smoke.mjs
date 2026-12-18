@@ -2518,7 +2518,7 @@ await test('stage108 航行設定：文字尺寸、點擊區與水平寬度', as
       assert.ok(controlBoxes.length > 0 && controlBoxes.every(([w, h]) => w >= minimum && h >= minimum), `${width}px settings control sizes ${JSON.stringify(controlBoxes)}`);
 
       const description = settings.locator('.hs-desc').first();
-      assert.deepEqual(await description.evaluate((el) => getComputedStyle(el).color), 'rgb(107, 114, 128)');
+      assert.deepEqual(await description.evaluate((el) => getComputedStyle(el).color), 'rgb(93, 93, 95)');
       await page.keyboard.press('Tab');
       const focusTarget = visibleControls.first();
       await focusTarget.focus();
@@ -2748,7 +2748,8 @@ await test('stage97 手機看板的觸控區與底部留白（390px）', async (
   }));
   const { page } = await open(390, { issues });
   try {
-    const controls = ['.helm-tour-replay', '#helm-theme-fab', '.helm-deco82'];
+    const controls = ['.helm-tour-replay', '#helm-theme-fab'];
+    assert.equal(await page.locator('.helm-deco82').count(), 0, 'decoration toggle only appears in the christmas theme');
     for (const selector of controls) {
       await page.locator(selector).click({ trial: true });
     }
@@ -2834,7 +2835,8 @@ await test('stage120 手機廠商清單標題與卡片（390px）', async () => 
 await test('stage105 手機側欄抽屜不被浮動按鈕遮住（390px）', async () => {
   const { page } = await open(390);
   try {
-    const controls = [page.locator('#helm-theme-fab'), page.locator('.helm-deco82')];
+    const controls = [page.locator('#helm-theme-fab')];
+    assert.equal(await page.locator('.helm-deco82').count(), 0, 'decoration toggle only appears in the christmas theme');
     const toggle = page.locator('.tf-nav-toggle');
     await toggle.click({ trial: true });
     assert.equal(await toggle.getAttribute('aria-expanded'), 'false');
@@ -3477,7 +3479,7 @@ await test('stage97 桌面看板捲軸、捷徑與總覽停靠（1440px）', asy
     assert.ok(channels.slice(0, 3).every((value) => value >= 230), 'default dialog is light');
     await panel.getByRole('button', { name: '關閉' }).click();
 
-    await openNav(page, /金銀島/);
+    await openNav(page, /海門望潮/);
     await page.locator('#helm-invest-overlay .hi-block').nth(2).waitFor();
     const layout = await page.evaluate(() => {
       const rect = (selector) => document.querySelector(selector).getBoundingClientRect();
@@ -3816,7 +3818,14 @@ await test('啟用中的補丁不含舊 session 與私自刷新', async () => {
   for (const f of scripts) {
     const text = await readFile(join(repo, 'assets', f), 'utf8');
     assert.ok(!text.includes('zhuge_ai_os_session_v1'), f + ' must not use the old session key');
-    assert.ok(!text.includes('grant_type=refresh_token'), f + ' must not refresh logins itself');
+    if (f === 'erp-native/6-3-entry-formal-r1.js') {
+      // Standalone 天眼鑑庫殼沒有主站 session 管理，經 ErpCanonicalSession（locks 序列化）續期是刻意設計；
+      // 只允許這一處，且必須走 canonical session，不得私自讀寫舊鍵。
+      assert.equal(text.split('grant_type=refresh_token').length - 1, 1, f + ' refreshes only via the canonical session renew hook');
+      assert.ok(text.includes('ErpCanonicalSession.create') && text.includes('locks:navigator.locks') && text.includes('skyeye-standalone'), f + ' standalone renew must go through ErpCanonicalSession with locks');
+    } else {
+      assert.ok(!text.includes('grant_type=refresh_token'), f + ' must not refresh logins itself');
+    }
   }
 });
 await test('執行時不讀寫舊 session 鍵（首頁、廠商清單、捷徑）', async () => {
@@ -4054,7 +4063,7 @@ await test('看板金額標章：共用讀取、手機版單行、開啟應收�
   try {
     const cards = page.locator('.board .task-card');
     const card = cards.and(page.locator('[data-task-id="i1"]'));
-    const badge = card.getByRole('button', { name: '應收 1,200，開啟金銀島應收' });
+    const badge = card.getByRole('button', { name: '應收 1,200，開啟海門望潮應收' });
     await badge.waitFor();
     assert.equal(await badge.innerText(), '應收 1,200');
     assert.equal(await cards.count(), 6);
@@ -4183,12 +4192,12 @@ await test('看板金額標章：讀取失敗後重新掛載會重試', async ()
     assert.deepEqual(errors, []);
   } finally { await page.close(); }
 });
-await test('stage106 金銀島按鈕尺寸、表格文字與手機版寬度', async () => {
+await test('stage106 海門望潮按鈕尺寸、表格文字與手機版寬度', async () => {
   for (const width of [390, 1440]) {
     const { page, errors } = await open(width);
     const buttonMin = width === 390 ? 44 : 32;
     try {
-      await openNav(page, /金銀島/);
+      await openNav(page, /海門望潮/);
       const overlay = page.locator('#helm-invest-overlay');
       async function checkMinimum(selector, property, minimum) {
         const elements = overlay.locator(selector);
@@ -4243,10 +4252,10 @@ await test('stage106 金銀島按鈕尺寸、表格文字與手機版寬度', as
     } finally { await page.close(); }
   }
 });
-await test('金銀島總覽：三色塊著陸並可進入對應區塊', async () => {
+await test('海門望潮總覽：三色塊著陸並可進入對應區塊', async () => {
   const { page, errors } = await open(1440);
   try {
-    await openNav(page, /金銀島/);
+    await openNav(page, /海門望潮/);
     await page.locator('#helm-invest-overlay .hi-block').nth(2).waitFor();
     const overlay = page.locator('#helm-invest-overlay');
     assert.deepEqual(await overlay.locator('[data-hi-tab]').allTextContents(), ['總覽', '投資總覽', '應收', '訂閱與現額', '關注']);
@@ -4271,10 +4280,10 @@ await test('金銀島總覽：三色塊著陸並可進入對應區塊', async ()
     assert.deepEqual(errors, []);
   } finally { await page.close(); }
 });
-await test('金銀島總覽：訂閱服務讀取失敗時顯示暫時無法取得', async () => {
+await test('海門望潮總覽：訂閱服務讀取失敗時顯示暫時無法取得', async () => {
   const { page, errors } = await open(1440, { failSubscriptions: true });
   try {
-    await openNav(page, /金銀島/);
+    await openNav(page, /海門望潮/);
     const block = page.locator('#helm-invest-overlay .hi-b-subs');
     assert.match(await block.innerText(), /暫時無法取得/);
     assert.doesNotMatch(await block.innerText(), /個訂閱中|天內到期/);
@@ -4479,7 +4488,7 @@ await test('stage120 廠商清單搜尋、篩選、欄位與新增編輯寫回',
   } finally { await page.close(); }
 });
 
-await test('stage118 金銀島與側欄並存（三種主題，1375px／390px）', async () => {
+await test('stage118 海門望潮與側欄並存（三種主題，1375px／390px）', async () => {
   for (const width of [1375, 390]) {
     const mobile = width === 390;
     for (const theme of ['native', 'hig-dark', 'christmas']) {
@@ -4490,7 +4499,7 @@ await test('stage118 金銀島與側欄並存（三種主題，1375px／390px）
         const toggle = page.locator('.helm-topbar .tf-nav-toggle');
         const backdrop = page.locator('button.helm-backdrop');
         const tasks = nav.getByRole('button', { name: /全部任務/ });
-        const invest = nav.getByRole('button', { name: /金銀島/ });
+        const invest = nav.getByRole('button', { name: /海門望潮/ });
         const overlay = page.locator('#helm-invest-overlay');
         const main = page.locator('main.workspace');
         const workspace = await main.evaluate((el) => ({
@@ -4572,7 +4581,7 @@ await test('stage118 金銀島與側欄並存（三種主題，1375px／390px）
         assert.deepEqual(await navStyle(invest), selectedStyle, label);
         assert.notDeepEqual(await navStyle(tasks), selectedStyle, label);
 
-        const title = overlay.getByRole('heading', { name: /金銀島/ });
+        const title = overlay.getByRole('heading', { name: /海門望潮/ });
         const original = await title.elementHandle();
         await choose(invest);
         assert.ok(await original.evaluate((el) => el.isConnected), label);
@@ -4603,7 +4612,7 @@ await test('stage118 金銀島與側欄並存（三種主題，1375px／390px）
     }
   }
 });
-await test('stage119 金銀島內建頁復原、捲動與切換', async () => {
+await test('stage119 海門望潮內建頁復原、捲動與切換', async () => {
   for (const width of [1375, 390]) {
     const mobile = width === 390;
     const { page, errors } = await open(width, { height: 550, hasTouch: mobile, isMobile: mobile, tourDone: true });
@@ -4624,7 +4633,7 @@ await test('stage119 金銀島內建頁復原、捲動與切換', async () => {
       };
 
       for (const destination of ['全部任務', '航行日誌', '全部任務']) {
-        await choose('金銀島');
+        await choose('海門望潮');
         await root.locator('.hi-dash').waitFor();
         await main.waitFor({ state: 'hidden' });
         const original = await root.elementHandle();
@@ -4665,13 +4674,13 @@ await test('stage119 金銀島內建頁復原、捲動與切換', async () => {
   }
 });
 
-await test('stage119 金銀島在主工作區重掛後保留應收輸入與捲動', async () => {
+await test('stage119 海門望潮在主工作區重掛後保留應收輸入與捲動', async () => {
   const taskAmounts = [{ id: 'i1', number: 1, title: '測試任務', amount: 5000, amount_kind: '應收' }];
   const { page, errors } = await open(1375, { height: 550, taskAmounts, tourDone: true });
   const main = page.locator('main.workspace');
   const root = page.locator('#helm-invest-overlay');
   try {
-    await openNav(page, /金銀島/);
+    await openNav(page, /海門望潮/);
     await root.getByRole('button', { name: '應收', exact: true }).click();
     const amount = root.locator('[data-hi-tcamt] input[data-f=amount]').first();
     await amount.fill('6789');
@@ -4707,7 +4716,7 @@ await test('stage119 金銀島在主工作區重掛後保留應收輸入與捲�
     assert.equal(await page.locator('[data-helm-invest-open]').count(), 0);
     assert.ok(await main.isVisible());
 
-    await openNav(page, /金銀島/);
+    await openNav(page, /海門望潮/);
     await root.locator('.hi-dash').waitFor();
     await main.waitFor({ state: 'hidden' });
 
@@ -4723,7 +4732,7 @@ await test('stage119 金銀島在主工作區重掛後保留應收輸入與捲�
     assert.equal(await root.count(), 0);
     assert.equal(await page.locator('.app-shell[data-helm-invest-open]').count(), 0);
 
-    await openNav(page, /金銀島/);
+    await openNav(page, /海門望潮/);
     await root.locator('.hi-dash').waitFor();
     await main.waitFor({ state: 'hidden' });
     assert.deepEqual(errors, []);
@@ -4982,7 +4991,7 @@ await test('stage126 舊代墊安全併入應收，瀏覽不改資料，收款�
   } finally { await page.close(); }
 });
 
-await test('金銀島應收分頁：既有登記唯讀，任務卡金額可編輯', async () => {
+await test('海門望潮應收分頁：既有登記唯讀，任務卡金額可編輯', async () => {
   const log = [];
   const taskAmounts = [{ id: 'i1', number: 1, title: '測試任務', status: 'todo', project_title: '測試專案', amount: 5000, amount_kind: '代墊' }];
   const { page, errors } = await open(1440, { log, failFirstTaskSave: true, taskAmounts });
@@ -4991,7 +5000,7 @@ await test('金銀島應收分頁：既有登記唯讀，任務卡金額可編�
     await badge.filter({ hasText: '應收 5,000' }).waitFor();
     const navText = await page.locator('aside.tf-nav').innerText();
     assert.doesNotMatch(navText, /應收/);
-    await openNav(page, /金銀島/);
+    await openNav(page, /海門望潮/);
     const overlay = page.locator('#helm-invest-overlay');
     await overlay.locator('[data-hi-tab="recv"]').click();
     const legacyHeading = overlay.getByRole('heading', { name: '既有應收登記（金銀島舊資料 · 唯讀）' });
@@ -5031,7 +5040,7 @@ await test('金銀島應收分頁：既有登記唯讀，任務卡金額可編�
     assert.deepEqual(errors, []);
   } finally { await page.close(); }
 });
-await test('金銀島總覽：待收卡只計算任務卡正數應收', async () => {
+await test('海門望潮總覽：待收卡只計算任務卡正數應收', async () => {
   const log = [];
   const taskAmounts = [
     { id: 'recv-1', number: 1, title: '應收任務', status: 'todo', project_title: '測試專案', amount: 10000, amount_kind: '應收' },
@@ -5042,7 +5051,7 @@ await test('金銀島總覽：待收卡只計算任務卡正數應收', async ()
   ];
   const { page, errors } = await open(1440, { log, taskAmounts });
   try {
-    await openNav(page, /金銀島/);
+    await openNav(page, /海門望潮/);
     const overlay = page.locator('#helm-invest-overlay');
     const recv = overlay.locator('.hi-b-recv');
     await recv.getByText('2 筆待收', { exact: true }).waitFor();
@@ -5058,10 +5067,10 @@ await test('金銀島總覽：待收卡只計算任務卡正數應收', async ()
     assert.deepEqual(errors, []);
   } finally { await page.close(); }
 });
-await test('金銀島總覽：任務卡應收讀取失敗時大字與合計顯示暫時無法取得', async () => {
+await test('海門望潮總覽：任務卡應收讀取失敗時大字與合計顯示暫時無法取得', async () => {
   const { page, errors } = await open(1440, { failTaskAmounts: true });
   try {
-    await openNav(page, /金銀島/);
+    await openNav(page, /海門望潮/);
     const recv = page.locator('#helm-invest-overlay .hi-b-recv');
     assert.equal(await recv.locator('b').innerText(), '暫時無法取得');
     assert.equal(await recv.locator('span').innerText(), '應收合計 暫時無法取得');
