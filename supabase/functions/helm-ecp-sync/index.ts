@@ -168,9 +168,11 @@ async function syncEntries(userId: string, conn: any, entryIds?: string[]) {
   // 本人資訊：優先用已存的；沒有就從任務/表單推（第一次測試連線時補）
   const bound = await db(`helm_ecp_sync_bindings?user_uuid=eq.${userId}&select=entry_id`);
   const done = new Set((bound || []).map((b: any) => b.entry_id));
-  let q = `worklog_entries?user_id=eq.${userId}&select=id,title,work_datetime,estimated_hours,status&order=work_datetime.asc`;
+  // 單向寫入 HELM->ECP；只同步起始月份（含）之後，歷史工時不同步
+  const fromMonth = /^\d{4}-\d{2}$/.test(conn.sync_from_month || "") ? conn.sync_from_month : "2026-12";
+  const fromIso = new Date(`${fromMonth}-01T00:00:00+08:00`).toISOString();
+  let q = `worklog_entries?user_id=eq.${userId}&select=id,title,work_datetime,estimated_hours,status&order=work_datetime.asc&work_datetime=gte.${fromIso}`;
   if (entryIds?.length) q += `&id=in.(${entryIds.join(",")})`;
-  else q += `&work_datetime=gte.${new Date(Date.now() - 62 * 864e5).toISOString()}`;
   const entries = (await db(q) || []).filter((e: any) => !done.has(e.id) && e.status !== "deleted");
   const tasks = await ecp.formDefaults();
   const taskList: any[] = Array.isArray(tasks) ? tasks : (tasks?.data || tasks?.items || []);
@@ -232,7 +234,7 @@ Deno.serve(async (req) => {
       return json(conn ? {
         connected: true, loginName: conn.login_name, enabled: conn.enabled,
         ecpUserName: conn.ecp_user_name, lastStatus: conn.last_status,
-        lastError: conn.last_error, lastSyncedAt: conn.last_synced_at,
+        lastError: conn.last_error, lastSyncedAt: conn.last_synced_at, syncFromMonth: conn.sync_from_month || '2026-12',
       } : { connected: false });
     }
     if (body.action === "save_credentials") {
@@ -245,6 +247,14 @@ Deno.serve(async (req) => {
         enabled: true, last_status: null, last_error: null, updated_at: new Date().toISOString(),
       }, "resolution=merge-duplicates,return=minimal");
       return json({ ok: true });
+    }
+    if (body.action === "set_sync_from") {
+      const m = String(body.month || "");
+      if (!/^\d{4}-\d{2}$/.test(m)) return json({ error: "起始月份格式要像 2026-12" }, 400);
+      if (!conn) return json({ error: "請先儲存 ECP 帳密" }, 400);
+      await db(`helm_ecp_connections?user_uuid=eq.${user.id}`, "PATCH",
+        { sync_from_month: m, updated_at: new Date().toISOString() }, "return=minimal");
+      return json({ ok: true, syncFromMonth: m });
     }
     if (body.action === "disconnect") {
       await db(`helm_ecp_connections?user_uuid=eq.${user.id}`, "DELETE", undefined, "return=minimal");
