@@ -56,7 +56,16 @@
     var tok = await accessToken();
     var r = await fetch(SB + '/functions/v1/helm-vendor-bridge', {method:'POST', headers:{'Content-Type':'application/json', apikey:ANON, Authorization:'Bearer '+(tok||ANON)}, body:JSON.stringify(body)});
     var j = await r.json().catch(function(){ return {}; });
-    if (!r.ok || j.ok === false) throw new Error(j.message || ('寫入失敗（HTTP ' + r.status + '）'));
+    if (!r.ok || j.ok === false) {
+      var zh = {
+        VENDOR_WRITE_READBACK_MISMATCH: '已寫入 Google Sheet，但讀回核對不一致，請重新整理確認內容，不要重複儲存。',
+        VENDOR_WRITE_READBACK_MISSING: '已送出寫入，但讀回時找不到這筆廠商，請重新整理確認。',
+        VENDOR_NOT_FOUND: '在 Google Sheet 找不到這筆廠商，可能已被刪除，請重新整理。',
+        GOOGLE_SHEETS_WRITE_FAILED: '寫入 Google Sheet 失敗，請稍後再試。',
+        GOOGLE_SHEETS_READ_FAILED: '讀取 Google Sheet 失敗，請稍後再試。'
+      };
+      throw new Error(zh[j.code] || j.message || ('寫入失敗（HTTP ' + r.status + '）'));
+    }
     return j;
   }
   var FIELDS = [
