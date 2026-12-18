@@ -42,6 +42,49 @@ async function db(path: string, method = "GET", body?: unknown, prefer?: string)
   return t ? JSON.parse(t) : null;
 }
 
+
+// ---------- RSA PKCS#1 v1.5（ECP Rsa.js/JSEncrypt 相容；Deno WebCrypto 不支援此演算法，手寫） ----------
+function derRead(buf: Uint8Array, off: number): [number, number, number] {
+  const tag = buf[off]; let len = buf[off + 1]; let hdr = 2;
+  if (len & 0x80) { const n = len & 0x7f; len = 0; for (let i = 0; i < n; i++) len = (len << 8) | buf[off + 2 + i]; hdr = 2 + n; }
+  return [tag, off + hdr, len];
+}
+export function parseRsaPublicKey(der: Uint8Array): { n: bigint; e: bigint } {
+  // SPKI: SEQ { SEQ { OID, NULL }, BITSTRING { SEQ { INT n, INT e } } }
+  // 或 PKCS#1: SEQ { INT n, INT e }
+  let [, body] = derRead(der, 0);
+  let [tag, b2, l2] = derRead(der, body);
+  if (tag === 0x30) { // SPKI algorithm seq -> skip to bitstring
+    const [, bb, bl] = derRead(der, body + l2 + (b2 - body));
+    body = bb + 1; // skip unused-bits byte
+    [, body] = derRead(der, body);
+  }
+  const readInt = (off: number): [bigint, number] => {
+    const [, b, l] = derRead(der, off);
+    let v = 0n; for (let i = 0; i < l; i++) v = (v << 8n) | BigInt(der[b + i]);
+    return [v, b + l];
+  };
+  const [n, next] = readInt(body);
+  const [e] = readInt(next);
+  return { n, e };
+}
+export function rsaPkcs1EncryptB64(publicKeyB64OrPem: string, plain: string): string {
+  const der = unb64(publicKeyB64OrPem.replace(/-----[^-]+-----/g, "").replace(/\s/g, ""));
+  const { n, e } = parseRsaPublicKey(der);
+  const k = Math.ceil(n.toString(16).length / 2);
+  const msg = new TextEncoder().encode(plain);
+  if (msg.length > k - 11) throw new EcpError("login_failed", "ECP 登入失敗，帳號或密碼可能已變更，請在航行設定更新 ECP 帳密");
+  const ps = new Uint8Array(k - msg.length - 3);
+  for (let i = 0; i < ps.length;) { const r = crypto.getRandomValues(new Uint8Array(ps.length - i)); for (const b of r) if (b !== 0 && i < ps.length) ps[i++] = b; }
+  const em = new Uint8Array(k); em[1] = 2; em.set(ps, 2); em.set(msg, k - msg.length);
+  let m = 0n; for (const b of em) m = (m << 8n) | BigInt(b);
+  let c = 1n, base = m % n, exp = e;
+  while (exp > 0n) { if (exp & 1n) c = (c * base) % n; base = (base * base) % n; exp >>= 1n; }
+  const out = new Uint8Array(k);
+  for (let i = k - 1; i >= 0; i--) { out[i] = Number(c & 0xffn); c >>= 8n; }
+  return b64(out);
+}
+
 // ---------- ECP client ----------
 class EcpError extends Error { code: string; constructor(code: string, msg: string) { super(msg); this.code = code; } }
 
@@ -92,22 +135,18 @@ class Ecp {
     const t = await r.text();
     let j: any = null; try { j = JSON.parse(t); } catch { /* html = session invalid */ }
     if (!j) throw new EcpError("session", "ECP 登入狀態失效，請更新帳密後再試");
-    if (j.success === false || j.errorMessage) throw new EcpError("ecp", String(j.errorMessage || "ECP 回應失敗"));
+    if (j.success === false || j.errorMessage) throw new EcpError("ecp", /[\u4e00-\u9fff]/.test(String(j.errorMessage||"")) ? String(j.errorMessage) : "ECP 回應失敗，請稍後再試");
     return j.json ?? j;
   }
   async login(loginName: string, password: string) {
     const page = await fetch(ECP + "Qs.OnlineUser.Login.page", { redirect: "manual" });
     this.takeCookies(page); await page.text();
     const { publicKey } = await this.call("Qs.Misc.getLoginPublicKey", null, "Qs.OnlineUser.Login");
-    const pem = publicKey.includes("BEGIN") ? publicKey
-      : `-----BEGIN PUBLIC KEY-----\n${publicKey}\n-----END PUBLIC KEY-----`;
-    const der = unb64(pem.replace(/-----[^-]+-----/g, "").replace(/\s/g, ""));
-    const key = await crypto.subtle.importKey("spki", der, { name: "RSAES-PKCS1-v1_5" }, false, ["encrypt"]);
-    const enc = await crypto.subtle.encrypt({ name: "RSAES-PKCS1-v1_5" }, key, new TextEncoder().encode(password));
+    const encB64 = rsaPkcs1EncryptB64(String(publicKey), password);
     let ret: any;
     try {
       ret = await this.call("Qs.OnlineUser.login", {
-        loginName, password: b64(new Uint8Array(enc)), language: "zh-tw",
+        loginName, password: encB64, language: "zh-tw",
         totpCode: "", extraArgs: null, checkRelogin: true,
       }, "Qs.OnlineUser.Login");
     } catch (e) {
@@ -116,7 +155,7 @@ class Ecp {
     }
     if (ret?.relogin) { // 已在別處登入：確認接管
       ret = await this.call("Qs.OnlineUser.login", {
-        loginName, password: b64(new Uint8Array(enc)), language: "zh-tw", totpCode: "", extraArgs: null,
+        loginName, password: encB64, language: "zh-tw", totpCode: "", extraArgs: null,
       }, "Qs.OnlineUser.Login");
     }
     if (ret?.requireTotp || ret?.requireTotpSetup)
@@ -278,9 +317,10 @@ Deno.serve(async (req) => {
       if (!conn.ecp_user_id) return json({ error: "尚未取得 ECP 本人資訊，請先按測試連線" }, 400);
       return json(await syncEntries(user.id, conn, body.entryIds));
     }
-    return json({ error: "unknown action" }, 400);
+    return json({ error: "不支援的操作" }, 400);
   } catch (e) {
-    const msg = e instanceof Error ? e.message : String(e);
+    console.error(e);
+    const msg = e instanceof EcpError ? e.message : "ECP 同步發生問題，請稍後再試；若持續失敗，請在航行設定更新 ECP 帳密";
     return json({ error: msg, code: e instanceof EcpError ? e.code : undefined }, e instanceof EcpError ? 400 : 500);
   }
 });

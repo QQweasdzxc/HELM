@@ -32,3 +32,21 @@ assert(!statusBlock.includes("password_cipher") && !statusBlock.includes("passwo
 // Feature gate server-side.
 assert(src.includes('p_feature: "ecp_sync"'));
 console.log("ecp-sync mock tests OK");
+
+// RSA PKCS1 v1.5 manual encrypt (Deno WebCrypto lacks RSAES-PKCS1-v1_5).
+import { generateKeyPairSync, privateDecrypt, constants } from "node:crypto";
+const rm = src.match(/function derRead[\s\S]*?\n}\n(?=\n\/\/ ---------- ECP client)/)[0]
+  .replace(/export function/g, "function").replace(/: Uint8Array/g, "").replace(/: number/g, "")
+  .replace(/: string/g, "").replace(/: \[number, number, number\]/g, "")
+  .replace(/: \{ n: bigint; e: bigint \}/g, "").replace(/: \[bigint, number\]/g, "");
+const unb64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+const b64 = (b) => btoa(String.fromCharCode(...b));
+class EcpError extends Error { constructor(c, msg) { super(msg); this.code = c; } }
+eval(rm + ";globalThis.__rsa = rsaPkcs1EncryptB64");
+const { publicKey, privateKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
+const pubPem = publicKey.export({ type: "spki", format: "pem" });
+const enc = globalThis.__rsa(pubPem, "test-password-123");
+assert.equal(privateDecrypt({ key: privateKey, padding: constants.RSA_PKCS1_PADDING }, Buffer.from(enc, "base64")).toString(), "test-password-123");
+assert(!src.includes("RSAES-PKCS1-v1_5\" }, key"), "no WebCrypto PKCS1");
+assert(src.includes("ECP 同步發生問題，請稍後再試"), "zh generic error");
+console.log("rsa pkcs1 tests OK");
