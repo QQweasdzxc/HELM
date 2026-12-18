@@ -416,6 +416,16 @@ async function open(width, opts = {}) {
     if (p.endsWith('/helm_ui_prefs')) {
       const request = route.request();
       const autohide = opts.autohide;
+      const prefKey = url.searchParams.get('pref_key');
+      if (prefKey === 'eq.project-order-v1' || prefKey === 'eq.board-view-v1') {
+        return route.fulfill({ json: [], headers: cors });
+      }
+      if (request.method() === 'POST') {
+        const body = request.postDataJSON();
+        if (body?.pref_key === 'project-order-v1' || body?.pref_key === 'board-view-v1') {
+          return route.fulfill({ status: 201, headers: cors });
+        }
+      }
       if (request.method() === 'GET' && url.searchParams.get('pref_key') === 'eq.nav-autohide') {
         autohide?.reads.push(url.searchParams.get('user_id'));
         if (autohide?.hold) await autohide.hold.promise;
