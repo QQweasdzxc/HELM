@@ -1,18 +1,13 @@
 /* HELM stage72 v2: 靜默背景同步（2026-12-03 本人反映：同步太頻繁、會刷屏）。
    作法：背景定期用 RPC 拉一次任務清單並讀取既有顯示設定，計算任務修訂號與專案指紋，沒變 → 完全不做任何事；
    有變 → 呼叫 App 與手動重讀共用的背景函式，不顯示提示並保留捲動位置。打字中 / 對話框或選單開著 / 拖曳中 → 延後；分頁隱藏 → 暫停。
-   間隔調整：改下面 INTERVAL_MIN（分鐘）即可；或在主控台執行
-   localStorage.setItem('helm_sync_interval_min','5') 後重新整理，免改程式。
+   間隔調整：航行設定「背景重新整理間隔」（localStorage 'helm_sync_interval_min'，預設 3 分鐘），
+   由 helm-refresh-controller 統一讀取，所有背景刷新路徑共用，改了立即生效。
    */
 (function () {
   if (window.__helmSync72) return; window.__helmSync72 = 4;
 
-  var INTERVAL_MIN = 3; /* ← 輪詢間隔（分鐘），只改這一行 */
-  try {
-    var ov = parseFloat(localStorage.getItem('helm_sync_interval_min'));
-    if (ov >= 1 && ov <= 60) INTERVAL_MIN = ov;
-  } catch (e) {}
-  var INTERVAL = INTERVAL_MIN * 60000;
+  function intervalMin() { return window.HelmRefresh ? window.HelmRefresh.intervalMin() : 3; }
   var MINGAP = 30000; /* 兩次檢查的最小間隔（毫秒） */
 
   var SUPA = 'https://lenpbbhwxyyfwgvjcozf.supabase.co';
@@ -56,7 +51,7 @@
 
   function busy() {
     var a = document.activeElement;
-    if (a && (a.tagName === 'TEXTAREA' || a.tagName === 'INPUT' || a.isContentEditable)) return true;
+    if (a && (a.tagName === 'TEXTAREA' || a.tagName === 'INPUT' || a.tagName === 'SELECT' || a.isContentEditable)) return true;
     if (document.querySelector('[role="dialog"], dialog[open], .project-dialog, .helm-col-menu, [role="menu"], .context-menu')) return true;
     if (document.querySelector('.helm-nav-dragging, .helm-col-drag-src, .is-dragging')) return true;
     if (document.querySelector('.tf-read-notice')) return true; /* App 正在提示操作狀態，別插隊 */
@@ -96,12 +91,19 @@
     document.documentElement.classList.add('helm-silent-sync');
     var settled = false;
     var n = 0;
+    var userScrolled = false;
+    function onUserScroll() { userScrolled = true; }
+    window.addEventListener('wheel', onUserScroll, { passive: true });
+    window.addEventListener('touchmove', onUserScroll, { passive: true });
     var iv = setInterval(function () {
-      restoreScroll(saved);
-      if (++n >= 12 && settled) finish();
+      /* 只在套用後短暫還原捲動；使用者一捲動就停手，不跟前台對打。 */
+      if (!userScrolled) restoreScroll(saved);
+      if (userScrolled || (++n >= 4 && settled)) finish();
     }, 500);
     function finish() {
       clearInterval(iv);
+      window.removeEventListener('wheel', onUserScroll);
+      window.removeEventListener('touchmove', onUserScroll);
       document.documentElement.classList.remove('helm-silent-sync');
       refreshing = false;
     }
@@ -150,10 +152,10 @@
     });
   }
 
-  window.HelmRefresh.every(INTERVAL,()=>tick('interval'));
+  window.HelmRefresh.every(window.HelmRefresh.cadenceMs,()=>tick('interval'));
   setTimeout(function () { tick('init'); }, 4000); /* 啟動先建基線，免得錯過載入後第一個變動 */
   window.HelmRefresh.onReturn(tick);
   window.__helmSyncStatus = function () { /* 驗證用 */
-    return { intervalMin: INTERVAL_MIN, checks: stat.checks, skips: stat.skips, changes: stat.changes, refreshes: stat.refreshes, lastResult: stat.lastResult, lastAt: stat.lastAt };
+    return { intervalMin: intervalMin(), checks: stat.checks, skips: stat.skips, changes: stat.changes, refreshes: stat.refreshes, lastResult: stat.lastResult, lastAt: stat.lastAt };
   };
 })();

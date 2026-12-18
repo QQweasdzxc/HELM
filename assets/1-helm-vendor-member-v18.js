@@ -238,8 +238,12 @@
     } catch (e) { return; } /* 背景更新失敗保留目前清單，下次再試 */
     if (!current() || !next) return;
     rows = next;
-    root.querySelector('[data-hv-status]').textContent = '已更新 · ' + new Date().toLocaleTimeString('zh-TW', {hour:'2-digit', minute:'2-digit'});
-    render(root);
+    /* 背景資料抓回來時若正在打字/開選單，延後套用，不清輸入、不丟焦點。 */
+    window.HelmRefresh.whenIdle('vendors', function(){
+      if (!current()) return;
+      root.querySelector('[data-hv-status]').textContent = '已更新 · ' + new Date().toLocaleTimeString('zh-TW', {hour:'2-digit', minute:'2-digit'});
+      render(root);
+    });
   }
 
   function ensureStyle(){
@@ -429,7 +433,7 @@
       return openInvest.apply(this, arguments);
     }
     var closeAll = closeVendor = function(){
-      clearInterval(vendorRefreshTimer);
+      if (vendorRefreshTimer && vendorRefreshTimer.clear) vendorRefreshTimer.clear();
       vendorOffReturn();
       document.removeEventListener('click', closeOnNav, true);
       if (window.__helmInvestOpen === openInvestFromVendor) window.__helmInvestOpen = openInvest;

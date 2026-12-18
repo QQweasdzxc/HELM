@@ -53,9 +53,9 @@
           var enabled=null;try{enabled=await res.json();}catch(e){}
           if(generation!==gateGeneration||gateStamp!==key||stamp(authSnapshot())!==key)return false;
           if(res.status===401||res.status===403||enabled===false){revoke();return false;}
-          if(enabled!==true){if(hasParam()||mount||retryHost)showRetry();else revoke();return false;}
+          if(enabled!==true){if(gateAllowed&&mount)return true; /* 背景重查暫時失敗不拆正在用的畫面 */ if(hasParam()||mount||retryHost)showRetry();else revoke();return false;}
           gateAllowed=true;ensure();maybeAutoOpen();return true;
-        }catch(e){if(generation!==gateGeneration||gateStamp!==key)return false;if(hasParam()||mount||retryHost)showRetry();else revoke();return false;}
+        }catch(e){if(generation!==gateGeneration||gateStamp!==key)return false;if(gateAllowed&&mount)return true;if(hasParam()||mount||retryHost)showRetry();else revoke();return false;}
       })();
       gatePending=request;return request.finally(function(){if(gatePending===request)gatePending=null;});
     }).catch(function(){revoke();return false;});
@@ -82,7 +82,7 @@
   function loadScript(name) {
     return new Promise(function (ok, fail) {
       var s = document.createElement('script');
-      s.src = BASE + name + (name==='11-session.js' ? '?v=5' : name==='1-skyeye-county-list.js' ? '?v=14' : ['13-castle-mount.js','13-map-sheet-view.js'].includes(name) ? '?v=13' : VER);
+      s.src = BASE + name + (name==='11-session.js' ? '?v=5' : name==='1-skyeye-county-list.js' ? '?v=15' : ['13-castle-mount.js','13-map-sheet-view.js'].includes(name) ? '?v=14' : VER);
       s.onload = ok;
       s.onerror = function () { fail(new Error(name)); };
       document.head.appendChild(s);
@@ -213,7 +213,7 @@
         if(frame&&owner===key&&frame.host.isConnected)return;
         if(frame){location.reload();return;}
         owner=key;frame=createHost();standalone.replaceChildren(frame.host);await build(frame);
-      }catch{if(run===generation)status('暫時無法確認權限或載入鑑庫，請重試。');}
+      }catch{if(run===generation&&!frame?.host.isConnected)status('暫時無法確認權限或載入鑑庫，請重試。'); /* 已掛載時暫時失敗保留畫面 */}
       finally{checking=false;}
     }
     function changed(){++generation;status('登入狀態已變更，正在重新確認。');location.reload();}

@@ -33,7 +33,14 @@
    instances.set(screen,{slot,stamp,api});
   }
   function render(screen,html){
-   if(!screen)return;const old=screen.querySelector('[data-castle-workbook]'), entry=instances.get(screen);
+   if(!screen)return;
+   /* 背景/非同步重繪不得打斷前台：保存正在輸入的欄位、焦點、details 展開與內層捲動，繪完還原。 */
+   const shadow=screen.getRootNode&&screen.getRootNode();
+   const active=shadow&&shadow.activeElement&&screen.contains(shadow.activeElement)?shadow.activeElement:null;
+   const keep=active&&active.id?{id:active.id,value:'value' in active?active.value:null,start:active.selectionStart,end:active.selectionEnd}:null;
+   const openDetails=[...screen.querySelectorAll('details')].map(d=>d.open);
+   const scrolls=[...screen.querySelectorAll('.hm-sheet-scroll,[data-keep-scroll]')].map(el=>({top:el.scrollTop,left:el.scrollLeft}));
+   const old=screen.querySelector('[data-castle-workbook]'), entry=instances.get(screen);
    const marker=html.includes('data-castle-workbook');
    if(old&&marker&&entry&&isShown(screen)&&canonical.same(entry.stamp,canonical.snapshot()))old.remove();
    else if(entry){entry.api.dispose();instances.delete(screen);}
@@ -41,6 +48,9 @@
    const next=screen.querySelector('[data-castle-workbook]');
    if(next&&old&&entry&&instances.has(screen)){if(old.dataset.castleWorkbook===next.dataset.castleWorkbook)next.replaceWith(old);else{entry.api.dispose();instances.delete(screen);}}
    sync(screen);
+   [...screen.querySelectorAll('details')].forEach((d,i)=>{if(openDetails[i])d.open=true;});
+   [...screen.querySelectorAll('.hm-sheet-scroll,[data-keep-scroll]')].forEach((el,i)=>{if(scrolls[i]){el.scrollTop=scrolls[i].top;el.scrollLeft=scrolls[i].left;}});
+   if(keep){const el=screen.querySelector('#'+CSS.escape(keep.id));if(el){if(keep.value!=null&&'value' in el&&el.value!==keep.value)el.value=keep.value;el.focus({preventScroll:true});try{if(keep.start!=null)el.setSelectionRange(keep.start,keep.end);}catch(e){}}}
   }
   return {render,sync};
  }
