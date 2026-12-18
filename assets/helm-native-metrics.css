@@ -414,3 +414,6 @@ html body .header-project-menu .project-avatar {
     padding: 0 10px !important;
   }
 }
+
+/* 右緣光牆:stage97 的 ::after 漸層遮罩在深色主題與背景不一致,形成突兀亮線;三主題一律移除 */
+html body .issue-board-layout::after { content: none !important; background: none !important; }

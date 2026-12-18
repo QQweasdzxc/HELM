@@ -5680,7 +5680,12 @@ await test('航行日誌▸點點展開收合航行設定且重新整理保留',
 });
 
 await test('舵台輿圖:Ai Board 專案頁完成度總覽、點卡前往功能', async () => {
-  const { page, errors } = await open(1440, { path: '/?project=4ec9b2ba-91cc-4de8-92de-50b7030f49e0' });
+  const aiBoardId = '4ec9b2ba-91cc-4de8-92de-50b7030f49e0';
+  const { page, errors } = await open(1440, {
+    path: '/?project=' + aiBoardId,
+    issues: [{ id: 'sitemap-1', number: 1, title: '測試任務', status: 'todo', priority: 'medium', labels: [], revision: 1, project_id: aiBoardId, created_at: '2026-12-01T00:00:00Z' }],
+    displayConfig: { workspace_id: 'ws', projects: [{ id: aiBoardId, title: '舵台輿圖' }], statuses: [{ key: 'todo', name: '待辦', category: 'todo' }, { key: 'done', name: '完成', category: 'done' }] },
+  });
   try {
     await page.locator('#helm-sitemap summary', { hasText: '舵台輿圖' }).waitFor();
     const cards = page.locator('#helm-sitemap .hsm-card');
@@ -5688,6 +5693,11 @@ await test('舵台輿圖:Ai Board 專案頁完成度總覽、點卡前往功能'
     assert.match(await page.locator('#helm-sitemap').innerText(), /完成度為評估值/);
     assert.match(await cards.filter({ hasText: '航行日誌' }).first().innerText(), /\d+%/);
     assert.equal(await page.locator('aside.tf-nav button', { hasText: '舵台輿圖' }).count(), 0, '左欄不新增導航項');
+    const fade = await page.locator('.issue-board-layout').evaluate((e) => {
+      const cs = getComputedStyle(e, '::after');
+      return { content: cs.content, backgroundImage: cs.backgroundImage };
+    });
+    assert.ok(fade.content === 'none' || fade.backgroundImage === 'none', JSON.stringify(fade));
     await cards.filter({ hasText: '航行設定' }).first().click();
     await page.locator('#helm-settings h1', { hasText: '航行設定' }).waitFor();
     assert.deepEqual(errors, []);

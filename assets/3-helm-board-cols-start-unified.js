@@ -204,6 +204,34 @@
     var h2 = sec.querySelector('h2[id^="column-"]');
     return h2 ? (h2.dataset.columnLabel ?? (h2.textContent || '').replace(/\d+\s*$/, '')).trim() : colKey(sec);
   }
+
+  /* 看板欄位實際順序由個人顯示設定決定(mainStatuses,依帳號+workspace+專案存本機),
+     後端 status_order 只決定欄位是否出現;新增/拖曳排序都要同步寫這裡才會照位置顯示。 */
+  function writeLocalViewOrder(pid, order, cfg) {
+    try {
+      var prefix = 'trqn.helm.personal-board-view.v1.';
+      var key = null;
+      for (var i = 0; i < localStorage.length; i++) {
+        var k = localStorage.key(i);
+        if (k && k.indexOf(prefix) === 0 && k.slice(-(pid.length + 1)) === '.' + pid) { key = k; break; }
+      }
+      if (!key) {
+        var s = sess(); if (!s) return;
+        var ws = (cfg && cfg.workspace_id) || '';
+        if (!ws) return;
+        key = prefix + encodeURIComponent(s.u) + '.' + encodeURIComponent(ws) + '.' + pid;
+      }
+      var cur = null;
+      try { cur = JSON.parse(localStorage.getItem(key) || 'null'); } catch (e) {}
+      var view = {
+        mainStatuses: order.slice(),
+        sidebarStatuses: (cur && cur.sidebarStatuses) || ['archived'],
+        hiddenStatuses: (cur && cur.hiddenStatuses) || ['canceled'],
+        cover: !!(cur && cur.cover), body: !!(cur && cur.body), createdAt: !!(cur && cur.createdAt)
+      };
+      localStorage.setItem(key, JSON.stringify(view));
+    } catch (e) {}
+  }
   function buildOrder(pid, newKey, position, cfg) {
     var prefs = (cfg && cfg.preferences) || [];
     var pref = null;
@@ -359,6 +387,7 @@
         if (!createdKey) throw { error: 'no_key' };
         return fetchCfg(true).then(function (cfg) {
           var order = buildOrder(targetPid, createdKey, positionSelect.value, cfg || { statuses: [], preferences: [] });
+          writeLocalViewOrder(targetPid, order, cfg);
           return statusOp('reorder', { p_project_id: targetPid, p_order: order });
         });
       }).then(function () { return fetchCfg(true); })
@@ -465,6 +494,7 @@
     keys.splice(before ? ti : ti + 1, 0, dragKey);
     var pid = currentProjectId();
     if (!pid) return;
+    fetchCfg(false).then(function (cfg) { writeLocalViewOrder(pid, keys, cfg); });
     statusOp('reorder', { p_project_id: pid, p_order: keys }).then(function () { done(); }).catch(fail);
   }
   function bindBoardDnD() {
