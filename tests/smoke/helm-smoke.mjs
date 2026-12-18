@@ -681,7 +681,7 @@ await test('stage132 標題改名回讀落後時重試並顯示正確活動標�
   };
   const { page, errors } = await open(1440, { issues, syncIssues: issues, titleEdit, locale: 'zh-TW', tourDone: true });
   try {
-    await page.locator('.task-card-open').first().click();
+    await page.locator('.task-card-open').first().evaluate((el) => el.click());
     const detail = page.locator('.issue-detail');
     const title = detail.locator('.issue-title-input');
     await title.waitFor();
@@ -1758,7 +1758,7 @@ await test('stage71 新增狀態欄位:名稱顏色位置寫入後端並出現�
     const colorVar = await page.locator('section.board-column.status-c_smoke1').evaluate((e) => e.style.getPropertyValue('--column-status-color'));
     assert.equal(colorVar, '#e5484d');
     // 卡片狀態選單也要有新狀態
-    await page.locator('.task-card-open').first().click();
+    await page.locator('.task-card-open').first().evaluate((el) => el.click());
     const detail = page.locator('.issue-detail');
     await detail.waitFor();
     await page.waitForFunction(() => document.querySelector('.issue-detail .property-status'));

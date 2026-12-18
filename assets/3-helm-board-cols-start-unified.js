@@ -137,14 +137,8 @@
       return null;
     });
   }
-  var colorFetchSig = '';
   function applyStatusColors() {
-    var missing = mainSections().filter(function (sec) {
-      return !SYS[colKey(sec)] && !sec.style.getPropertyValue('--column-status-color');
-    }).map(colKey).join(',');
-    var force = !!missing && missing !== colorFetchSig;
-    if (force) colorFetchSig = missing;
-    fetchCfg(force).then(function (d) {
+    fetchCfg(false).then(function (d) {
       if (!d || !Array.isArray(d.statuses)) return;
       var colors = {};
       d.statuses.forEach(function (x) { if (x && /^#[0-9a-f]{6}$/i.test(x.color || '')) colors[x.key] = x.color; });
