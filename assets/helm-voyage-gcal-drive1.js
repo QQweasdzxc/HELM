@@ -281,6 +281,7 @@
     inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') add(); });
     card.appendChild(h('div', { cls: 'hs-add' }, fld(inp), h('button', { cls: 'hs-btn hs-go hw-primary', text: '＋ 新增 ECP 任務', on: { click: add } })));
     var tm = S.msg.tasks; if (tm && !tm.ok) card.appendChild(h('p', { cls: 'hs-msg hs-err', text: tm.t }));
+    card.appendChild(ecpSyncSection());
     return card;
   }
   function nextYm(ym) { var y = +ym.slice(0, 4), m = +ym.slice(4); m++; if (m > 12) { m = 1; y++; } return '' + y + (m < 10 ? '0' : '') + m; }
@@ -473,6 +474,65 @@
       setMsg('kb', c==='PICK_CANCELLED' ? '已取消選擇。' : c==='BAD_PICK' ? '一次最多選 5 份文件，這批未加入。' : c==='PICK_UNSUPPORTED_TYPE' ? '目前只支援 Google 文件、純文字或 Markdown；這批未加入，請重新選擇。' : c==='PICK_TOO_LARGE' ? '文件超過大小上限（384KB 文字），這批未加入。' : c==='PICKER_NOT_CONFIGURED' ? '雲端硬碟選擇器尚未完成設定。' : '無法加入文件，請稍後再試。', false);
     }).finally(function(){pickerBusy=false; render();});
   }
+  /* ---------- ECP 同步（航行日誌工時 -> ECP 活動日曆） ---------- */
+  var ECP_FN = SUPA + '/functions/v1/helm-ecp-sync';
+  function ecpCall(body) {
+    var s = session(true);
+    if (!s) return Promise.reject(new Error('登入已過期，請重新登入 HELM'));
+    return fetch(ECP_FN, { method: 'POST', headers: { apikey: ANON, Authorization: 'Bearer ' + s.t, 'Content-Type': 'application/json' }, body: JSON.stringify(body), credentials: 'omit', cache: 'no-store', referrerPolicy: 'no-referrer' })
+      .then(function (r) { return r.json().catch(function () { return null; }).then(function (j) { if (!r.ok) throw new Error((j && j.error) || ('HTTP ' + r.status)); return j; }); });
+  }
+  function loadEcp() {
+    return ecpCall({ action: 'status' })
+      .then(function (j) { S.ecp = { loaded: true, st: j }; })
+      .catch(function (e) { S.ecp = { loaded: true, err: String(e.message || e) }; });
+  }
+  function ecpSyncSection() {
+    var e = S.ecp || {};
+    var card = h('div', null, h('p', { cls: 'hs-desc', text: 'ECP 同步（工時直接進 ECP 活動日曆，匯入檔保留當備援）' }),
+      h('p', { cls: 'hs-desc', text: '填一次 ECP 帳密（加密存放在安全區，不會顯示回來），航行日誌工時單向寫入 ECP 活動日曆（不同步回來），只同步起始月份之後的工時，已同步的不會重複。登入失敗時會提示更新帳密。' }));
+    if (!e.loaded) { card.appendChild(h('p', { cls: 'hs-desc', text: '讀取同步狀態中…' })); return card; }
+    if (e.err) { card.appendChild(h('p', { cls: 'hs-msg hs-err', text: e.err })); return card; }
+    var st = e.st || {};
+    if (st.connected) {
+      card.appendChild(h('p', { cls: 'hs-desc', text: '已設定帳號：' + st.loginName + (st.ecpUserName ? '（' + st.ecpUserName + '）' : '') + (st.lastSyncedAt ? '，最近同步 ' + fmtWhen(st.lastSyncedAt) : '') }));
+      if (st.lastError) card.appendChild(h('p', { cls: 'hs-msg hs-err', text: st.lastError }));
+    } else card.appendChild(h('p', { cls: 'hs-desc', text: '尚未設定。' }));
+    var inName = h('input', { type: 'text', placeholder: 'ECP 帳號', value: st.loginName || '', autocomplete: 'username' });
+    var inPw = h('input', { type: 'password', placeholder: st.connected ? '新密碼（更新時填）' : 'ECP 密碼', autocomplete: 'current-password' });
+    var msg = h('p', { cls: 'hs-msg' });
+    function busy(t) { msg.textContent = t; msg.className = 'hs-msg'; }
+    function fail(err) { msg.textContent = String(err.message || err); msg.className = 'hs-msg hs-err'; }
+    var btnSave = h('button', { cls: 'hs-btn hs-go', text: '儲存帳密', on: { click: function () {
+      if (!inName.value.trim() || !inPw.value) { fail(new Error('請填 ECP 帳號和密碼')); return; }
+      busy('儲存中…');
+      ecpCall({ action: 'save_credentials', loginName: inName.value.trim(), password: inPw.value })
+        .then(function () { inPw.value = ''; busy('已儲存，按「測試連線」確認登入'); return loadEcp().then(render); })
+        .catch(fail);
+    } } });
+    var btnTest = h('button', { cls: 'hs-btn', text: '測試連線', on: { click: function () {
+      busy('登入 ECP 中…');
+      ecpCall({ action: 'test' }).then(function (j) { busy(j.message || '登入成功'); return loadEcp().then(render); }).catch(fail);
+    } } });
+    var btnSync = h('button', { cls: 'hs-btn hs-go', text: '同步工時到 ECP', on: { click: function () {
+      busy('同步中…');
+      ecpCall({ action: 'sync' }).then(function (j) {
+        busy('同步完成：新增 ' + j.synced + ' 筆' + (j.failed ? '，失敗 ' + j.failed + ' 筆：' + (j.errors || []).join('；') : ''));
+        return loadEcp().then(render);
+      }).catch(fail);
+    } } });
+    card.appendChild(h('div', { cls: 'hs-add' }, inName, inPw, btnSave));
+    var inMonth = h('input', { type: 'month', value: st.syncFromMonth || '2026-12' });
+    var btnMonth = h('button', { cls: 'hs-btn', text: '儲存起始月份', on: { click: function () {
+      busy('儲存中…');
+      ecpCall({ action: 'set_sync_from', month: inMonth.value }).then(function () { busy('起始月份已設為 ' + inMonth.value + '，之前的工時不同步'); }).catch(fail);
+    } } });
+    card.appendChild(h('div', { cls: 'hs-add' }, h('span', { text: '同步起始月份' }), inMonth, btnMonth));
+    if (st.connected) card.appendChild(h('div', { cls: 'hs-add' }, btnTest, btnSync));
+    card.appendChild(msg);
+    return card;
+  }
+
   function kbCard() {
     if (S.gcal && S.gcal.mode === 'member') {
       var card=h('section',{cls:'hs-card'},h('h2',{text:'知識庫'}),h('p',{cls:'hs-desc',text:'手動選擇自己的 Google 文件、純文字或 Markdown。HELM 將文字存入你的個人知識庫，不更動原檔，不會自動產生工時建議。'}));
@@ -551,7 +611,8 @@
     var pMain = loadAll().then(function () { return generate(); });
     S.drive=null;
     var pGcal = loadGcal().then(loadDrive);
-    Promise.all([pMain, pGcal]).then(render);
+    var pEcp = loadEcp();
+    Promise.all([pMain, pGcal, pEcp]).then(render);
     /* on phones the nav is a drawer: close it the way the app does (tap its backdrop) */
     var bd = document.querySelector('button.helm-backdrop'); if (bd && bd.getBoundingClientRect().width > 0) bd.click();
   }
