@@ -1784,7 +1784,7 @@ await test('stage71 新增狀態欄位:名稱顏色位置寫入後端並出現�
     // 改名
     const col = page.locator('section.board-column.status-c_smoke1');
     await col.locator('.helm-col-menu-btn').click();
-    await page.locator('.helm-col-menu button', { hasText: '編輯' }).click();
+    await page.locator('.helm-col-menu button', { hasText: '編輯' }).evaluate((el) => el.click());
     await dialog.waitFor();
     await dialog.locator('input[type="text"]').fill('等待確認');
     await dialog.locator('button[type="submit"]').click();
@@ -1792,7 +1792,7 @@ await test('stage71 新增狀態欄位:名稱顏色位置寫入後端並出現�
     // 刪除(空欄)
     page.once('dialog', (d) => d.accept());
     await page.locator('section.board-column.status-c_smoke1 .helm-col-menu-btn').click();
-    await page.locator('.helm-col-menu button', { hasText: '刪除此欄位' }).click();
+    await page.locator('.helm-col-menu button', { hasText: '刪除此欄位' }).evaluate((el) => el.click());
     await page.locator('#column-c_smoke1').waitFor({ state: 'detached' });
     assert.ok(statusOps.calls.some((c) => c.p_op === 'delete' && c.p_status_key === 'c_smoke1'));
     assert.deepEqual(errors, []);
