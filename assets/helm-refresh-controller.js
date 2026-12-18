@@ -31,7 +31,8 @@
   function blocked(){
     var doc=root.document;
     if(doc.visibilityState!=='visible')return true;
-    if(doc.querySelector('dialog[open],[aria-modal="true"],[role="dialog"],[role="menu"],[role="listbox"],.context-menu,.helm-col-menu,.project-dialog,#hv-form-wrap,.is-dragging,.helm-nav-dragging,.helm-col-drag-src'))return true;
+    var overlays=doc.querySelectorAll('dialog[open],[aria-modal="true"],[role="dialog"],[role="menu"],[role="listbox"],.context-menu,.helm-col-menu,.project-dialog,#hv-form-wrap,.is-dragging,.helm-nav-dragging,.helm-col-drag-src');
+    for(var i=0;i<overlays.length;i++){var r=overlays[i].getBoundingClientRect();if(r.width>0&&r.height>0)return true;} /* 只算看得見的，隱藏的選單殼不擋背景同步 */
     try{if(doc.querySelector(':popover-open'))return true;}catch(e){}
     return !!focusedEditable(doc);
   }
