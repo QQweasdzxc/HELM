@@ -5729,9 +5729,9 @@ await test('航行日誌▸點點展開收合航行設定且重新整理保留',
         chevAtFront: Math.abs(chevBox.left - calBox.left) <= 1 && chevBox.left - navBox.left < 20,
       };
     });
-    assert.equal(navMetrics.gap, '4px', '導航功能列間距4px（原則）');
-    assert.ok(navMetrics.fnHeights.length > 0 && navMetrics.fnHeights.every((h) => h >= 44), '導航列高44px（原則）: ' + navMetrics.fnHeights.join(','));
-    if (navMetrics.projectGap !== null) assert.equal(navMetrics.projectGap, '2px', '專案群組內間距2px（原則）');
+    assert.equal(navMetrics.gap, '2px', '導航間距原生2px統一');
+    assert.ok(navMetrics.fnHeights.length > 0 && navMetrics.fnHeights.every((h) => h >= 44), '手機導航列高44px: ' + navMetrics.fnHeights.join(','));
+    if (navMetrics.projectGap !== null) assert.equal(navMetrics.projectGap, '2px', '專案群組內間距2px（原生）');
     assert.equal(navMetrics.chevAtFront, true, '航行日誌▸點點在最前面，與專案統一');
     await page2.locator('aside.tf-nav .helm-voyage-chevron').click();
     const sbox = await page2.locator('aside.tf-nav .helm-nav-settings').boundingBox();
