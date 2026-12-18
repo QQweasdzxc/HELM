@@ -157,6 +157,11 @@
           sec.style.setProperty('--column-status-background', c + '1f');
         }
       });
+      var styleEl = document.getElementById('helm-status-colors');
+      if (!styleEl) { styleEl = document.createElement('style'); styleEl.id = 'helm-status-colors'; document.head.appendChild(styleEl); }
+      var css = Object.keys(colors).filter(function (k) { return !SYS[k] && /^[a-z0-9_]+$/i.test(k); })
+        .map(function (k) { return 'section.board-column.status-' + k + '{--column-status-color:' + colors[k] + ';--column-status-background:' + colors[k] + '1f}'; }).join('\n');
+      if (styleEl.textContent !== css) styleEl.textContent = css;
     });
   }
 

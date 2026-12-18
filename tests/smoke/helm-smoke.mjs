@@ -1753,9 +1753,9 @@ await test('stage71 新增狀態欄位:名稱顏色位置寫入後端並出現�
     assert.ok(reorder.p_order.indexOf('c_smoke1') > reorder.p_order.indexOf('todo'));
     await page.waitForFunction(() => {
       const el = document.querySelector('section.board-column.status-c_smoke1');
-      return el && el.style.getPropertyValue('--column-status-color').trim() === '#e5484d';
+      return el && getComputedStyle(el).getPropertyValue('--column-status-color').trim() === '#e5484d';
     });
-    const colorVar = await page.locator('section.board-column.status-c_smoke1').evaluate((e) => e.style.getPropertyValue('--column-status-color'));
+    const colorVar = await page.locator('section.board-column.status-c_smoke1').evaluate((e) => getComputedStyle(e).getPropertyValue('--column-status-color').trim());
     assert.equal(colorVar, '#e5484d');
     // 卡片狀態選單也要有新狀態
     await page.locator('.task-card-open').first().evaluate((el) => el.click());
