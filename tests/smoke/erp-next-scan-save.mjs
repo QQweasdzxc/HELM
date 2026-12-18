@@ -177,6 +177,12 @@ export async function registerErpNextScanSaveTests({ test, browser, origin }) {
         return route.fulfill({ json:{id:`${MAP}-${seat}`,assigned:[],items:[],state:'尚無紀錄'}, headers:corsHeaders() });
       }
       if (method === 'GET' && action === 'inventory-read') {
+        if (holdNextSeatRead) {
+          const hold = holdNextSeatRead;
+          holdNextSeatRead = null;
+          hold.started();
+          await hold.wait;
+        }
         const place = inputPlace(Number(url.searchParams.get('seat') || 1));
         return route.fulfill({ json: { ok: true, view: inventoryView(null, place) }, headers: corsHeaders() });
       }
