@@ -253,6 +253,41 @@ async function open(width, opts = {}) {
         return route.fulfill({ json: {}, headers: cors });
       }
     }
+    if (opts.statusOps && p.endsWith('/rpc/ownboard_owner_status_op_20261203_v1')) {
+      const body = route.request().postDataJSON();
+      opts.statusOps.calls.push(body);
+      const cfg = opts.displayConfig;
+      cfg.preferences ??= [];
+      const prefFor = (pid) => {
+        let pref = cfg.preferences.find((x) => x.scope_id === pid);
+        if (!pref) { pref = { scope_type: 'project', scope_id: pid, status_order: [], hidden_statuses: [], status_labels: {} }; cfg.preferences.push(pref); }
+        return pref;
+      };
+      let json = { ok: true };
+      if (body.p_op === 'create') {
+        const key = 'c_smoke1';
+        cfg.statuses.push({ key, name: body.p_name, category: body.p_category, color: body.p_color, is_system: false });
+        json = { ok: true, key };
+      } else if (body.p_op === 'reorder') {
+        prefFor(body.p_project_id).status_order = body.p_order;
+      } else if (body.p_op === 'rename') {
+        const row = cfg.statuses.find((x) => x.key === body.p_status_key);
+        if (row) row.name = body.p_name;
+      } else if (body.p_op === 'recolor') {
+        const row = cfg.statuses.find((x) => x.key === body.p_status_key);
+        if (row) row.color = body.p_color;
+      } else if (body.p_op === 'delete') {
+        const row = cfg.statuses.find((x) => x.key === body.p_status_key);
+        if (row) row.archived_at = '2026-12-18T00:00:00Z';
+        json = { ok: true, archived: true };
+      } else if (body.p_op === 'hide' || body.p_op === 'unhide') {
+        const pref = prefFor(body.p_project_id);
+        pref.hidden_statuses = body.p_op === 'hide'
+          ? [...new Set([...(pref.hidden_statuses || []), body.p_status_key])]
+          : (pref.hidden_statuses || []).filter((k) => k !== body.p_status_key);
+      }
+      return route.fulfill({ json, headers: cors });
+    }
     if (opts.archived && p.endsWith('/rpc/helm_task_reads_v1')) {
       if (opts.holdArchivedRead) {
         opts.holdArchivedRead.started.resolve();
@@ -1652,7 +1687,7 @@ await test('stage133 檔案與文件頁使用繁中文案', async () => {
   } finally { await page.close(); }
 });
 
-await test('stage133 欄位選單失去頁面脈絡時顯示提示', async () => {
+await test('stage133 欄位選單以 URL 專案脈絡開啟', async () => {
   const issue = { id: 'stage133-board', number: 1, title: '測試任務', status: 'todo', priority: 'medium', labels: [], revision: 1, project_id: firstProjectId, created_at: '2026-12-01T00:00:00Z' };
   const { page, errors } = await open(1440, { issues: [issue], displayConfig: projectDisplayConfig(), locale: 'zh-TW', tourDone: true });
   try {
@@ -1664,14 +1699,63 @@ await test('stage133 欄位選單失去頁面脈絡時顯示提示', async () =>
     await page.locator('.board-toolbar').click();
     await page.locator('.helm-col-menu').waitFor({ state: 'detached' });
 
+    // 專案脈絡以 URL 為準:側欄 aria-current 被清掉時欄位選單仍可開啟
     await page.locator('.helm-project-link[aria-current="page"]').evaluate((link) => link.removeAttribute('aria-current'));
-    const alertEvent = page.waitForEvent('dialog');
-    const click = button.click();
-    const alert = await alertEvent;
-    assert.equal(alert.type(), 'alert');
-    assert.equal(alert.message(), '此頁面不支援欄位設定。');
-    await alert.accept();
-    await click;
+    await button.click();
+    await page.locator('.helm-col-menu').waitFor();
+    await page.locator('.helm-col-menu button', { hasText: '新增狀態' }).waitFor();
+    assert.deepEqual(errors, []);
+  } finally { await page.close(); }
+});
+
+await test('stage71 新增狀態欄位:名稱顏色位置寫入後端並出現在看板與卡片選單', async () => {
+  const issue = { id: 'stage71-status', number: 1, title: '測試任務', status: 'todo', priority: 'medium', labels: [], revision: 1, project_id: firstProjectId, created_at: '2026-12-01T00:00:00Z' };
+  const statusOps = { calls: [] };
+  const { page, errors } = await open(1440, { issues: [issue], displayConfig: projectDisplayConfig(), statusOps, locale: 'zh-TW', tourDone: true });
+  try {
+    await page.locator('.helm-project-link', { hasText: '測試專案' }).click();
+    await page.locator('.helm-add-status-btn').click();
+    const dialog = page.locator('.helm-status-dialog');
+    await dialog.waitFor();
+    await dialog.locator('input[type="text"]').fill('等待回覆');
+    await dialog.locator('[data-color="#e5484d"]').click();
+    await dialog.locator('select').selectOption('after:todo');
+    await dialog.locator('button[type="submit"]').click();
+    await page.locator('#column-c_smoke1').waitFor();
+    const headingIds = await page.locator('.board-column h2[id^="column-"]').evaluateAll((els) => els.map((e) => e.id));
+    assert.ok(headingIds.indexOf('column-c_smoke1') > headingIds.indexOf('column-todo'), headingIds.join(','));
+    assert.ok(headingIds.indexOf('column-c_smoke1') < headingIds.indexOf('column-done'), headingIds.join(','));
+    assert.match(await page.locator('#column-c_smoke1').innerText(), /等待回覆/);
+    const create = statusOps.calls.find((c) => c.p_op === 'create');
+    assert.equal(create.p_name, '等待回覆');
+    assert.equal(create.p_color, '#e5484d');
+    const reorder = statusOps.calls.find((c) => c.p_op === 'reorder');
+    assert.equal(reorder.p_project_id, firstProjectId);
+    assert.ok(reorder.p_order.indexOf('c_smoke1') > reorder.p_order.indexOf('todo'));
+    const colorVar = await page.locator('section.board-column.status-c_smoke1').evaluate((e) => e.style.getPropertyValue('--column-status-color'));
+    assert.equal(colorVar, '#e5484d');
+    // 卡片狀態選單也要有新狀態
+    await page.locator('.task-card-open').first().click();
+    const detail = page.locator('.issue-detail');
+    await detail.waitFor();
+    await detail.locator('.property-status').click();
+    await page.getByRole('option', { name: /等待回覆/ }).waitFor();
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('Escape');
+    // 改名
+    const col = page.locator('section.board-column.status-c_smoke1');
+    await col.locator('.helm-col-menu-btn').click();
+    await page.locator('.helm-col-menu button', { hasText: '編輯' }).click();
+    await dialog.waitFor();
+    await dialog.locator('input[type="text"]').fill('等待確認');
+    await dialog.locator('button[type="submit"]').click();
+    await page.locator('#column-c_smoke1', { hasText: '等待確認' }).waitFor();
+    // 刪除(空欄)
+    page.once('dialog', (d) => d.accept());
+    await page.locator('section.board-column.status-c_smoke1 .helm-col-menu-btn').click();
+    await page.locator('.helm-col-menu button', { hasText: '刪除此欄位' }).click();
+    await page.locator('#column-c_smoke1').waitFor({ state: 'detached' });
+    assert.ok(statusOps.calls.some((c) => c.p_op === 'delete' && c.p_status_key === 'c_smoke1'));
     assert.deepEqual(errors, []);
   } finally { await page.close(); }
 });

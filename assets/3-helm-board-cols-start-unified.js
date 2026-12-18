@@ -1,7 +1,9 @@
-/* HELM stage71: 看板欄位管理(改名/新增/隱藏/刪除/拖曳排序,寫入後端 RPC) + 暫停處理列只
+/* HELM stage71: 看板欄位管理(新增狀態/改名/換色/隱藏/刪除/拖曳排序,寫入後端 RPC) + 暫停處理列只
    在 AI 真的接手時顯示 + 取消→已取消(僅狀態脈絡) + 版面修正(外觀按鈕移到右上、聖誕樹移到
-   右下與 AI 摘要按鈕合體)。欄位操作只在單一專案看板啟用;全部任務(聚合)看板不動。
-   後端:public.ownboard_owner_status_op_20261203_v1(stage70,已測試)。 */
+   右下與 AI 摘要按鈕合體)。新增狀態在單一專案與全部任務(聚合)看板都可操作;聚合看板需選
+   目標專案,新欄位以 reorder 寫入該專案順序才會在該專案顯示(空欄位在聚合看板本來就會顯示)。
+   後端:public.ownboard_owner_status_op_20261203_v1(create/rename/recolor/reorder/hide/unhide/delete,
+   簽名含 p_color,2026-12-18 已查證)。表單用 <dialog>,背景刷新不打斷輸入(原則第 11 條)。 */
 (function () {
   if (window.__helmBoardCols71) return; window.__helmBoardCols71 = 1;
   var SUPA = 'https://lenpbbhwxyyfwgvjcozf.supabase.co';
@@ -27,7 +29,7 @@
     + '.helm-col-grip{cursor:grab;opacity:0;font-size:15px;line-height:1;padding:2px 2px;color:inherit;user-select:none;touch-action:none;transition:opacity .15s;}'
     + '.column-header:hover .helm-col-grip,.helm-col-grip.helm-col-dragging{opacity:.55;}'
     + '@media (hover:none){.helm-col-grip{opacity:.45;}}'
-    + '.helm-col-menu-btn{opacity:0;background:none;border:none;color:inherit;font-size:16px;line-height:1;padding:2px 4px;cursor:pointer;border-radius:6px;transition:opacity .15s;}'
+    + '.helm-col-menu-btn{opacity:.45;background:none;border:none;color:inherit;font-size:16px;line-height:1;padding:2px 4px;cursor:pointer;border-radius:6px;transition:opacity .15s;}'
     + '.column-header:hover .helm-col-menu-btn,.helm-col-menu-btn.is-open{opacity:.6;}'
     + '.helm-col-menu-btn:hover{background:rgba(127,163,178,.18);}'
     + '@media (hover:none){.helm-col-menu-btn{opacity:.5;}}'
@@ -42,7 +44,25 @@
     + '.helm-col-mark-custom{font-size:10px;line-height:1;opacity:.45;margin-left:4px;user-select:none;vertical-align:1px;}'
     + 'section.board-column.helm-col-drag-src{opacity:.55;}'
     + 'section.board-column.helm-col-drop-before{box-shadow:inset 3px 0 0 var(--accent,#5ee7ff);}'
-    + 'section.board-column.helm-col-drop-after{box-shadow:inset -3px 0 0 var(--accent,#5ee7ff);}';
+    + 'section.board-column.helm-col-drop-after{box-shadow:inset -3px 0 0 var(--accent,#5ee7ff);}'
+    /* 新增狀態:看板末端可見入口 + 小表單(三主題用既有變數,手機點擊區 ≥44) */
+    + '.helm-add-status-btn{flex:0 0 176px;align-self:flex-start;min-height:44px;margin:0 4px;padding:10px 14px;border:1px dashed var(--border-strong,rgba(127,163,178,.45));border-radius:12px;background:transparent;color:var(--text-secondary,inherit);font-size:13px;cursor:pointer;text-align:left;}'
+    + '.helm-add-status-btn:hover{background:rgba(127,163,178,.12);color:var(--text-primary,inherit);}'
+    + '.helm-status-dialog{border:1px solid var(--border-strong,rgba(127,163,178,.4));border-radius:16px;padding:0;width:min(360px,calc(100vw - 32px));background:var(--surface-raised,#12232c);color:var(--text-primary,#d9eef4);box-shadow:0 18px 50px rgba(0,0,0,.45);}'
+    + '.helm-status-dialog::backdrop{background:rgba(0,0,0,.45);}'
+    + '.helm-status-form{display:flex;flex-direction:column;gap:12px;padding:18px;}'
+    + '.helm-status-form h3{margin:0;font-size:15px;}'
+    + '.helm-status-form label{display:flex;flex-direction:column;gap:6px;font-size:12px;opacity:.9;}'
+    + '.helm-status-form input[type=text],.helm-status-form select{min-height:44px;padding:8px 10px;border-radius:9px;border:1px solid var(--border-strong,rgba(127,163,178,.4));background:var(--surface,#0d1d26);color:inherit;font-size:14px;}'
+    + '.helm-status-colors{display:flex;gap:8px;flex-wrap:wrap;}'
+    + '.helm-status-color{width:44px;height:44px;border-radius:999px;border:2px solid transparent;cursor:pointer;padding:0;}'
+    + '.helm-status-color[aria-checked=true]{border-color:var(--text-primary,#fff);box-shadow:0 0 0 2px rgba(127,163,178,.5);}'
+    + '.helm-status-error{font-size:12px;color:#e5484d;min-height:1em;}'
+    + '.helm-status-actions{display:flex;gap:8px;justify-content:flex-end;}'
+    + '.helm-status-actions button{min-height:44px;padding:8px 16px;border-radius:9px;border:1px solid var(--border-strong,rgba(127,163,178,.4));background:transparent;color:inherit;cursor:pointer;font-size:13px;}'
+    + '.helm-status-actions button[type=submit]{background:var(--accent,#168b9d);border-color:transparent;color:#fff;}'
+    + '.helm-status-actions button:disabled{opacity:.5;cursor:default;}'
+    + '@media (hover:none){.helm-col-menu-btn{min-width:44px;min-height:44px;}}';
   var st = document.createElement('style'); st.textContent = css; (document.head || document.documentElement).appendChild(st);
 
   /* 12/03: 把「外觀」按鈕從 body 移進頂列,放在品牌字左邊 */
@@ -69,7 +89,7 @@
       if (!s || !s.access_token) return null;
       var p = JSON.parse(atob(s.access_token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
       if (!p.sub || !p.exp || p.exp * 1e3 <= Date.now()) return null;
-      return { t: s.access_token };
+      return { t: s.access_token, u: p.sub };
     } catch (e) { return null; }
   }
   function rpc(fn, body) {
@@ -95,19 +115,40 @@
   }
 
   function currentProjectId() {
+    try {
+      var q = new URLSearchParams(location.search).get('project');
+      if (q) return q;
+    } catch (e) {}
     var sel = document.querySelector('.helm-project-link[aria-current="page"]');
     var row = sel && sel.closest('[data-project-row]');
     return row ? row.getAttribute('data-project-row') : null;
   }
+  function isUuid(v) { return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v || ''); }
   var cfgCache = { t: 0, data: null };
-  function projectPrefs(pid) {
+  function fetchCfg(force) {
     var now = Date.now();
-    var p = cfgCache.t > now - 30000 ? Promise.resolve(cfgCache.data)
-      : rpc('ownboard_owner_display_config_20261126_v1', {}).then(function (d) { cfgCache = { t: Date.now(), data: d }; return d; }).catch(function () { return null; });
-    return p.then(function (d) {
+    if (!force && cfgCache.data && cfgCache.t > now - 30000) return Promise.resolve(cfgCache.data);
+    return rpc('ownboard_owner_display_config_20261126_v1', {}).then(function (d) { cfgCache = { t: Date.now(), data: d }; return d; }).catch(function () { return null; });
+  }
+  function projectPrefs(pid) {
+    return fetchCfg(false).then(function (d) {
       var prefs = (d && d.preferences) || [];
       for (var i = 0; i < prefs.length; i++) if (prefs[i].scope_id === pid) return prefs[i];
       return null;
+    });
+  }
+  function applyStatusColors() {
+    fetchCfg(false).then(function (d) {
+      if (!d || !Array.isArray(d.statuses)) return;
+      var colors = {};
+      d.statuses.forEach(function (x) { if (x && /^#[0-9a-f]{6}$/i.test(x.color || '')) colors[x.key] = x.color; });
+      mainSections().forEach(function (sec) {
+        var c = colors[colKey(sec)];
+        if (c && !SYS[colKey(sec)]) {
+          sec.style.setProperty('--column-status-color', c);
+          sec.style.setProperty('--column-status-background', c + '1f');
+        }
+      });
     });
   }
 
@@ -137,6 +178,7 @@
     if (e && e.error === 'in_use') m = '此欄還有 ' + (e.issue_count || '?') + ' 張卡片,請先移到其他欄位再刪除。';
     else if (e && e.error === 'system_status') m = '預設欄位不能刪除,可以改用「隱藏此欄位」。';
     else if (e && e.error === 'name_or_key_taken') m = '已有同名欄位,請換一個名稱。';
+    else if (e && e.error === 'not_found') m = '找不到此欄位,可能已被刪除,請重新整理。';
     else if (e && e.error === 'no_session') m = '登入狀態失效,請重新整理後再試。';
     try { alert(m); } catch (x) {}
   }
@@ -147,69 +189,241 @@
     menu.appendChild(b); return b;
   }
 
+
+  var STATUS_COLORS = ['#888888', '#e5484d', '#f76b15', '#ffb224', '#30a46c', '#12a594', '#0091ff', '#6e56cf', '#d6409f'];
+  var DEF_COLS = ['todo', 'backlog', 'in_progress', 'blocked', 'in_review', 'done', 'cancelled'];
+  function colName(sec) {
+    var h2 = sec.querySelector('h2[id^="column-"]');
+    return h2 ? (h2.dataset.columnLabel ?? (h2.textContent || '').replace(/\d+\s*$/, '')).trim() : colKey(sec);
+  }
+  function buildOrder(pid, newKey, position, cfg) {
+    var prefs = (cfg && cfg.preferences) || [];
+    var pref = null;
+    for (var i = 0; i < prefs.length; i++) if (prefs[i].scope_id === pid) pref = prefs[i];
+    var domKeys = mainSections().map(colKey).filter(Boolean);
+    var base;
+    if (isUuid(currentProjectId()) && currentProjectId() === pid) base = domKeys.slice();
+    else if (pref && Array.isArray(pref.status_order) && pref.status_order.length) base = pref.status_order.slice();
+    else base = DEF_COLS.filter(function (k) { return (cfg.statuses || []).some(function (x) { return x.key === k; }); });
+    // 保留既有順序/標籤裡的欄位,避免存新順序時把其他自訂欄擠掉
+    var keep = [];
+    if (pref) {
+      keep = keep.concat(pref.status_order || [], Object.keys(pref.status_labels || {}));
+    }
+    keep.forEach(function (k) { if (base.indexOf(k) < 0) base.push(k); });
+    base = base.filter(function (k) { return k !== newKey; });
+    if (position === '__first__') base.unshift(newKey);
+    else if (position && position.indexOf('after:') === 0) {
+      var idx = base.indexOf(position.slice(6));
+      if (idx < 0) base.push(newKey); else base.splice(idx + 1, 0, newKey);
+    } else base.push(newKey);
+    return base;
+  }
+  function openStatusDialog(opts) {
+    closeMenu();
+    var editing = opts.mode === 'edit';
+    var dlg = document.createElement('dialog');
+    dlg.className = 'helm-status-dialog';
+    dlg.setAttribute('aria-label', editing ? '編輯狀態欄位' : '新增狀態');
+    var form = document.createElement('form');
+    form.className = 'helm-status-form';
+    form.method = 'dialog';
+    var title = document.createElement('h3');
+    title.textContent = editing ? '編輯「' + opts.name + '」' : '新增狀態';
+    form.appendChild(title);
+    var nameLabel = document.createElement('label');
+    nameLabel.textContent = '名稱';
+    var nameInput = document.createElement('input');
+    nameInput.type = 'text'; nameInput.required = true; nameInput.maxLength = 40;
+    nameInput.value = editing ? opts.name : '';
+    nameInput.placeholder = '例如:等待回覆';
+    nameLabel.appendChild(nameInput);
+    form.appendChild(nameLabel);
+    var colorLabel = document.createElement('label');
+    colorLabel.textContent = '顏色';
+    var colorRow = document.createElement('div');
+    colorRow.className = 'helm-status-colors';
+    colorRow.setAttribute('role', 'radiogroup');
+    var chosenColor = (opts.color && STATUS_COLORS.indexOf(opts.color.toLowerCase()) >= 0) ? opts.color.toLowerCase() : STATUS_COLORS[4];
+    if (editing && opts.color && /^#[0-9a-f]{6}$/i.test(opts.color) && STATUS_COLORS.indexOf(opts.color.toLowerCase()) < 0) {
+      STATUS_COLORS = [opts.color.toLowerCase()].concat(STATUS_COLORS);
+      chosenColor = opts.color.toLowerCase();
+    }
+    STATUS_COLORS.forEach(function (c) {
+      var b = document.createElement('button');
+      b.type = 'button'; b.className = 'helm-status-color';
+      b.style.background = c; b.dataset.color = c;
+      b.setAttribute('role', 'radio');
+      b.setAttribute('aria-label', '顏色 ' + c);
+      b.setAttribute('aria-checked', c === chosenColor ? 'true' : 'false');
+      b.addEventListener('click', function () {
+        chosenColor = c;
+        colorRow.querySelectorAll('.helm-status-color').forEach(function (x) { x.setAttribute('aria-checked', x.dataset.color === c ? 'true' : 'false'); });
+      });
+      colorRow.appendChild(b);
+    });
+    colorLabel.appendChild(colorRow);
+    form.appendChild(colorLabel);
+    var pid = currentProjectId();
+    var projectSelect = null, positionSelect = null;
+    if (!editing) {
+      if (!isUuid(pid)) {
+        var projLabel = document.createElement('label');
+        projLabel.textContent = '加到哪個專案看板';
+        projectSelect = document.createElement('select');
+        projectSelect.required = true;
+        projLabel.appendChild(projectSelect);
+        form.appendChild(projLabel);
+        fetchCfg(false).then(function (cfg) {
+          ((cfg && cfg.projects) || []).filter(function (x) { return isUuid(x.id); }).forEach(function (x) {
+            var o = document.createElement('option');
+            o.value = x.id; o.textContent = x.title || x.id;
+            projectSelect.appendChild(o);
+          });
+        });
+      }
+      var posLabel = document.createElement('label');
+      posLabel.textContent = '插入位置';
+      positionSelect = document.createElement('select');
+      var first = document.createElement('option');
+      first.value = '__first__'; first.textContent = '最前面';
+      positionSelect.appendChild(first);
+      mainSections().forEach(function (sec) {
+        var o = document.createElement('option');
+        o.value = 'after:' + colKey(sec);
+        o.textContent = '在「' + colName(sec) + '」之後';
+        positionSelect.appendChild(o);
+      });
+      var last = document.createElement('option');
+      last.value = '__last__'; last.textContent = '最後面';
+      positionSelect.appendChild(last);
+      positionSelect.value = opts.afterKey ? 'after:' + opts.afterKey : '__last__';
+      posLabel.appendChild(positionSelect);
+      form.appendChild(posLabel);
+    }
+    var errorBox = document.createElement('div');
+    errorBox.className = 'helm-status-error';
+    errorBox.setAttribute('role', 'alert');
+    form.appendChild(errorBox);
+    var actions = document.createElement('div');
+    actions.className = 'helm-status-actions';
+    var cancel = document.createElement('button');
+    cancel.type = 'button'; cancel.textContent = '取消';
+    cancel.addEventListener('click', function () { dlg.close(); });
+    var submit = document.createElement('button');
+    submit.type = 'submit'; submit.textContent = editing ? '儲存' : '新增';
+    actions.appendChild(cancel); actions.appendChild(submit);
+    form.appendChild(actions);
+    dlg.appendChild(form);
+    document.body.appendChild(dlg);
+    dlg.addEventListener('close', function () { dlg.remove(); });
+    var createdKey = null;
+    form.addEventListener('submit', function (ev) {
+      ev.preventDefault();
+      var name = nameInput.value.trim();
+      if (!name) { errorBox.textContent = '請輸入名稱。'; nameInput.focus(); return; }
+      submit.disabled = true; cancel.disabled = true;
+      submit.textContent = '儲存中…'; errorBox.textContent = '';
+      function unlock(msg) {
+        submit.disabled = false; cancel.disabled = false;
+        submit.textContent = editing ? '儲存' : '新增';
+        errorBox.textContent = msg;
+      }
+      if (editing) {
+        statusOp('rename', { p_status_key: opts.key, p_name: name })
+          .then(function () { return statusOp('recolor', { p_status_key: opts.key, p_color: chosenColor }); })
+          .then(function () { return fetchCfg(true); })
+          .then(function (cfg) {
+            var row = cfg && (cfg.statuses || []).find(function (x) { return x.key === opts.key; });
+            if (!row || row.name !== name) throw { error: 'readback' };
+            dlg.close(); done();
+          })
+          .catch(function (e) { unlock(e && e.error === 'name_or_key_taken' ? '已有同名欄位,請換一個名稱。' : '儲存失敗,請稍後再試。'); });
+        return;
+      }
+      var targetPid = isUuid(pid) ? pid : (projectSelect && projectSelect.value);
+      if (!isUuid(targetPid)) { unlock('請先選擇專案。'); return; }
+      var createStep = createdKey
+        ? Promise.resolve({ key: createdKey })
+        : statusOp('create', { p_name: name, p_color: chosenColor, p_category: 'started' });
+      createStep.then(function (j) {
+        createdKey = j && j.key;
+        if (!createdKey) throw { error: 'no_key' };
+        return fetchCfg(true).then(function (cfg) {
+          var order = buildOrder(targetPid, createdKey, positionSelect.value, cfg || { statuses: [], preferences: [] });
+          return statusOp('reorder', { p_project_id: targetPid, p_order: order });
+        });
+      }).then(function () { return fetchCfg(true); })
+        .then(function (cfg) {
+          var row = cfg && (cfg.statuses || []).find(function (x) { return x.key === createdKey; });
+          var pref = cfg && (cfg.preferences || []).find(function (x) { return x.scope_id === targetPid; });
+          if (!row || row.name !== name || !pref || (pref.status_order || []).indexOf(createdKey) < 0) throw { error: 'readback' };
+          dlg.close(); done();
+        })
+        .catch(function (e) {
+          if (e && e.error === 'name_or_key_taken') unlock('已有同名欄位,請換一個名稱。');
+          else if (createdKey) unlock('欄位已建立,但順序儲存未確認;再按一次「新增」只會重試存順序,不會重複建立。');
+          else unlock('新增失敗,請稍後再試。');
+        });
+    });
+    if (dlg.showModal) dlg.showModal(); else dlg.setAttribute('open', '');
+    nameInput.focus();
+    nameInput.select();
+  }
+
   function openColMenu(sec, btn) {
     closeMenu();
     var key = colKey(sec), pid = currentProjectId();
-    if (!key || !pid) { try { alert('此頁面不支援欄位設定。'); } catch (e) {} return; }
+    if (!key) { try { alert('此頁面不支援欄位設定。'); } catch (e) {} return; }
     btn.classList.add('is-open');
     var menu = document.createElement('div'); menu.className = 'helm-col-menu';
     var isSys = !!SYS[key];
-    var h2 = sec.querySelector('h2[id^="column-"]');
-    // The rename prompt uses the original column name.
-    var curName = h2 ? (h2.dataset.columnLabel ?? (h2.textContent || '').replace(/\d+\s*$/, '')).trim() : key;
+    var curName = colName(sec);
+    var singleProject = isUuid(pid);
 
-    if (!(key === 'backlog' && window.__helmStartEnabled?.())) mkItem(menu, '重新命名「' + curName + '」…', function () {
-      var nn = prompt('欄位新名稱:', curName);
-      if (nn == null) return; nn = nn.trim(); if (!nn || nn === curName) return;
-      statusOp('label', { p_status_key: key, p_name: nn, p_project_id: pid })
-        .then(function () { done(); })
-        .catch(function (e) {
-          if (e && e.error === 'unknown_op') {
-            if (isSys) { alert('內建欄位的改名功能尚未開放,待後端小更新後即可使用;目前可先改名自訂欄位。'); return; }
-            statusOp('rename', { p_status_key: key, p_name: nn }).then(function () { done(); }).catch(fail);
-            return;
-          }
-          fail(e);
-        });
+    if (!isSys) mkItem(menu, '編輯「' + curName + '」(改名/顏色)…', function () {
+      fetchCfg(false).then(function (cfg) {
+        var row = cfg && (cfg.statuses || []).find(function (x) { return x.key === key; });
+        openStatusDialog({ mode: 'edit', key: key, name: curName, color: row && row.color });
+      });
     });
-    mkItem(menu, '新增欄位…', function () {
-      var nn = prompt('新欄位名稱:'); if (nn == null) return; nn = nn.trim(); if (!nn) return;
-      statusOp('create', { p_name: nn })
-        .then(function (j) {
-          var nk = j && j.key;
-          if (!nk) { done(); return; }
-          statusOp('label', { p_status_key: nk, p_name: nn, p_project_id: pid })
-            .then(function () { done(); })
-            .catch(function () { done(); });
-        })
-        .catch(fail);
-    });
+    mkItem(menu, '＋ 新增狀態…', function () { openStatusDialog({ mode: 'create', afterKey: key }); });
     var n = colCount(sec);
-    mkItem(menu, '隱藏此欄位', function () {
+    if (singleProject) mkItem(menu, '隱藏此欄位', function () {
       if (n > 0) { alert('此欄還有 ' + n + ' 張卡片;把卡片移到其他欄位後才能隱藏。'); return; }
       statusOp('hide', { p_status_key: key, p_project_id: pid }).then(function () { done(); }).catch(fail);
     });
     if (!isSys) {
       mkItem(menu, '刪除此欄位', function () {
+        if (n > 0) { alert('此欄還有 ' + n + ' 張卡片,請先移到其他欄位再刪除。'); return; }
         if (!confirm('確定刪除欄位「' + curName + '」?欄位內必須沒有卡片。')) return;
         statusOp('delete', { p_status_key: key }).then(function () { done(); }).catch(fail);
       });
     }
-    var sep = document.createElement('div'); sep.className = 'helm-col-sep'; menu.appendChild(sep);
-    var holder = document.createElement('div'); menu.appendChild(holder);
-    var note = document.createElement('div'); note.className = 'helm-col-note'; note.textContent = '讀取已隱藏欄位…'; holder.appendChild(note);
-    projectPrefs(pid).then(function (p) {
-      holder.removeChild(note);
-      var hid = (p && p.hidden_statuses) || [];
-      var labels = (p && p.status_labels) || {};
-      if (window.__helmStartEnabled?.()) { hid = Array.from(new Set(hid.map(function(k){return k === 'todo' ? 'backlog' : k;}))); labels = Object.assign({},labels,{backlog:'未開始'}); }
-      if (!hid.length) { var d = document.createElement('div'); d.className = 'helm-col-note'; d.textContent = '沒有已隱藏的欄位'; holder.appendChild(d); return; }
-      hid.forEach(function (hk) {
-        mkItem(holder, '顯示「' + (labels[hk] || SYS_ZH[hk] || hk) + '」', function () {
-          statusOp('unhide', { p_status_key: hk, p_project_id: pid }).then(function () { done(); }).catch(fail);
+    if (isSys) {
+      var sysNote = document.createElement('div');
+      sysNote.className = 'helm-col-note';
+      sysNote.textContent = '預設欄位不能刪除' + (singleProject ? ',可以隱藏。' : '。');
+      menu.appendChild(sysNote);
+    }
+    if (singleProject) {
+      var sep = document.createElement('div'); sep.className = 'helm-col-sep'; menu.appendChild(sep);
+      var holder = document.createElement('div'); menu.appendChild(holder);
+      var note = document.createElement('div'); note.className = 'helm-col-note'; note.textContent = '讀取已隱藏欄位…'; holder.appendChild(note);
+      projectPrefs(pid).then(function (p) {
+        if (!holder.isConnected) return;
+        holder.removeChild(note);
+        var hid = (p && p.hidden_statuses) || [];
+        var labels = (p && p.status_labels) || {};
+        if (window.__helmStartEnabled?.()) { hid = Array.from(new Set(hid.map(function(k){return k === 'todo' ? 'backlog' : k;}))); labels = Object.assign({},labels,{backlog:'未開始'}); }
+        if (!hid.length) { var d = document.createElement('div'); d.className = 'helm-col-note'; d.textContent = '沒有已隱藏的欄位'; holder.appendChild(d); return; }
+        hid.forEach(function (hk) {
+          mkItem(holder, '顯示「' + (labels[hk] || SYS_ZH[hk] || hk) + '」', function () {
+            statusOp('unhide', { p_status_key: hk, p_project_id: pid }).then(function () { done(); }).catch(fail);
+          });
         });
       });
-    });
+    }
 
     var head = sec.querySelector('.column-header') || sec;
     head.appendChild(menu); openMenu = menu;
@@ -254,12 +468,35 @@
 
   function decorate() {
     var pid = currentProjectId();
+    var board = document.querySelector('.board');
+    if (board && mainSections().length && !board.querySelector('.helm-add-status-btn')) {
+      var addBtn = document.createElement('button');
+      addBtn.type = 'button'; addBtn.className = 'helm-add-status-btn';
+      addBtn.textContent = '＋ 新增狀態';
+      addBtn.title = '新增看板狀態欄位';
+      addBtn.addEventListener('click', function () { openStatusDialog({ mode: 'create' }); });
+      board.appendChild(addBtn);
+    }
+    applyStatusColors();
     mainSections().forEach(function (sec) {
       var head = sec.querySelector('.column-header');
       if (!head || head.__helmColDecorated) return; head.__helmColDecorated = 1;
-      if (!pid) return; /* 聚合看板不提供欄位操作 */
       var key = colKey(sec); if (!key) return;
       var heading = head.querySelector('.column-heading');
+      if (!isUuid(pid)) {
+        if (!SYS[key]) {
+          var h2agg = head.querySelector('h2[id^="column-"]');
+          var markAgg = document.createElement('span');
+          markAgg.className = 'helm-col-mark-custom'; markAgg.textContent = '\u2726'; markAgg.title = '自訂欄位';
+          if (heading) heading.insertBefore(markAgg, h2agg ? h2agg.nextSibling : null);
+        }
+        var actionsAgg = head.querySelector('.column-actions');
+        var btnAgg = document.createElement('button');
+        btnAgg.type = 'button'; btnAgg.className = 'helm-col-menu-btn'; btnAgg.textContent = '⋯'; btnAgg.title = '欄位設定';
+        btnAgg.addEventListener('click', function (e) { e.stopPropagation(); openColMenu(sec, btnAgg); });
+        if (actionsAgg) actionsAgg.appendChild(btnAgg); else head.appendChild(btnAgg);
+        return;
+      }
       var grip = document.createElement('span');
       grip.className = 'helm-col-grip'; grip.textContent = '⠿'; grip.title = '拖曳調整欄位順序';
       grip.draggable = true;
