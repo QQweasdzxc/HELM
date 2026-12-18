@@ -558,7 +558,7 @@ html body aside.tf-nav .helm-projects summary {
 html body aside.tf-nav button.helm-fn[aria-expanded] {
   position: relative !important;
   padding-left: 10px !important;
-  padding-right: 92px !important;
+  padding-right: 100px !important;
 }
 html body aside.tf-nav .helm-voyage-chevron {
   position: absolute !important;
@@ -566,7 +566,7 @@ html body aside.tf-nav .helm-voyage-chevron {
   bottom: 0 !important;
   right: 52px !important;
   left: auto !important;
-  width: 40px !important;
+  width: 44px !important;
   min-height: 0 !important;
   display: grid !important;
   place-items: center !important;
@@ -601,13 +601,13 @@ html body aside.tf-nav button[aria-expanded="true"] .helm-voyage-chevron::after 
   }
   html body aside.tf-nav .helm-voyage-chevron {
     right: 44px !important;
-    width: 40px !important;
+    width: 44px !important;
   }
   html body aside.tf-nav .helm-projects summary::after {
     right: 48px !important;
   }
   html body aside.tf-nav button.helm-fn[aria-expanded] {
-    padding-right: 88px !important;
+    padding-right: 92px !important;
   }
   html body aside.tf-nav .helm-projects summary {
     padding-right: 88px !important;
