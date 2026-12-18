@@ -5740,6 +5740,35 @@ await test('同舟名錄:沒分機且沒手機的列完全隱藏(列表與搜尋
     assert.deepEqual(mobile.errors, []);
   } finally { await mobile.page.close(); }
 });
+
+await test('看板欄位拖曳排序:拖完順序保留', async () => {
+  const issue = { id: 'col-drag', number: 1, title: '測試任務', status: 'todo', priority: 'medium', labels: [], revision: 1, project_id: firstProjectId, created_at: '2026-12-01T00:00:00Z' };
+  const statusOps = { calls: [] };
+  const { page, errors } = await open(1440, { issues: [issue], displayConfig: projectDisplayConfig(), statusOps, locale: 'zh-TW', tourDone: true });
+  try {
+    await page.locator('.helm-project-link', { hasText: '測試專案' }).click();
+    const grip = page.locator('section.board-column.status-todo .helm-col-grip');
+    await grip.waitFor();
+    assert.ok(await grip.evaluate((e) => parseFloat(getComputedStyle(e).opacity)) >= 0.4, '桌機把手常駐可見');
+    const doneCol = page.locator('section.board-column.status-done');
+    const g = await grip.boundingBox(), d = await doneCol.boundingBox();
+    await page.mouse.move(g.x + g.width / 2, g.y + g.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(d.x + d.width - 10, g.y + g.height / 2, { steps: 12 });
+    await page.mouse.up();
+    await page.waitForFunction(() => {
+      const ids = [...document.querySelectorAll('.board-column h2[id^="column-"]')].map((e) => e.id);
+      return ids.indexOf('column-todo') > ids.indexOf('column-done');
+    });
+    assert.ok(statusOps.calls.some((c) => c.p_op === 'reorder'), 'reorder 已寫入後端');
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await page.waitForFunction(() => {
+      const ids = [...document.querySelectorAll('.board-column h2[id^="column-"]')].map((e) => e.id);
+      return ids.indexOf('column-todo') > ids.indexOf('column-done');
+    });
+    assert.deepEqual(errors, []);
+  } finally { await page.close(); }
+});
 await browser.close();
 server.close();
 console.log(results.every(([, r]) => r === 'PASS') ? 'ALL PASS' : 'FAILURES');
