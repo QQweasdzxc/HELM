@@ -630,3 +630,47 @@ html body aside.tf-nav :is(button, a, summary):focus-visible {
 }
 
 /* nav-equal v5 */
+
+/* ===== 導航列垂直絕對置中 v6（iOS Safari 實機修正）=====
+   實機截圖：選中藍底列文字與圖示貼列上緣、拖曳點點置中。
+   原因：iOS Safari 對 <button> 的 display:flex/align-items 置中不可靠，
+   Chromium 量測正常也擋不住。雙保險：(1) display:flex !important
+   （排除功能開關 inline display:none 與 hidden，不蓋隱藏列）；
+   (2) line-height = 列高，文字行盒本身同高置中；子元素 align-self:center。
+   選中/未選中同一規則，列高桌機32/手機44、gap2 不變。 */
+html body aside.tf-nav :is(.helm-fn, .helm-project-link, .helm-nav-settings,
+  .helm-erpnext-entry, .helm-nav-footer a, .helm-nav-footer button,
+  .helm-projects summary, .helm-project-item):not([hidden]):not([style*="display: none"]):not([style*="display:none"]) {
+  display: flex !important;
+  align-items: center !important;
+  line-height: 32px !important;
+}
+html body aside.tf-nav :is(.helm-fn, .helm-project-link, .helm-nav-settings,
+  .helm-erpnext-entry, .helm-nav-footer a, .helm-nav-footer button,
+  .helm-projects summary, .helm-project-item) > :not(.helm-nav-handle):not(.helm-voyage-chevron) {
+  align-self: center !important;
+  line-height: inherit !important;
+  margin-top: 0 !important;
+  margin-bottom: 0 !important;
+}
+html body aside.tf-nav .helm-ic {
+  align-self: center !important;
+  height: 20px !important;
+  line-height: 20px !important;
+}
+html body aside.tf-nav .helm-ic > svg {
+  display: block !important;
+  margin: auto !important;
+}
+html body aside.tf-nav .helm-nav-footer > :not(a):not(button) {
+  line-height: 32px !important;
+}
+@media (max-width: 768px), (pointer: coarse) {
+  html body aside.tf-nav :is(.helm-fn, .helm-project-link, .helm-nav-settings,
+    .helm-erpnext-entry, .helm-nav-footer a, .helm-nav-footer button,
+    .helm-projects summary, .helm-project-item):not([hidden]):not([style*="display: none"]):not([style*="display:none"]),
+  html body aside.tf-nav .helm-nav-footer > :not(a):not(button) {
+    line-height: 44px !important;
+  }
+}
+/* nav-center v6 */
