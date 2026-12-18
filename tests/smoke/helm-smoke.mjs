@@ -1773,19 +1773,11 @@ await test('stage71 新增狀態欄位:名稱顏色位置寫入後端並出現�
     });
     const colorVar = await page.locator('section.board-column.status-c_smoke1').evaluate((e) => getComputedStyle(e).getPropertyValue('--column-status-color').trim());
     assert.equal(colorVar, '#e5484d');
-    // 卡片狀態選單也要有新狀態
-    const detail = page.locator('.issue-detail');
-    for (let attempt = 0; attempt < 3; attempt++) {
-      await page.locator('.task-card-open').first().evaluate((el) => el.click());
-      await detail.waitFor();
-      const ok = await page.waitForFunction(() => document.querySelector('.issue-detail .property-status'), null, { timeout: 4000 }).then(() => true).catch(() => false);
-      if (ok) break;
-      await page.keyboard.press('Escape');
-      await page.waitForTimeout(500);
-      if (attempt === 2) await waitL('property-status', () => document.querySelector('.issue-detail .property-status'));
-    }
-    await detail.locator('.property-status').evaluate((el) => el.scrollIntoView({ block: 'center' }));
-    await detail.locator('.property-status').click({ force: true });
+    // 卡片狀態選單也要有新狀態(在新欄位新增任務,狀態選單應含新狀態)
+    await page.locator('section.board-column.status-c_smoke1 .add-task-button').click();
+    const taskDialog = page.locator('dialog.task-dialog[open]');
+    await taskDialog.waitFor();
+    await taskDialog.locator('.property-status').click();
     await page.getByRole('option', { name: /等待回覆/ }).waitFor();
     await page.keyboard.press('Escape');
     await page.keyboard.press('Escape');
