@@ -561,12 +561,22 @@
     if (navBtn) navBtn.removeAttribute('aria-current');
   }
   document.addEventListener('click', function (e) {
+    /* ▸/▾ 點點:只展開/收合航行設定,不進航行日誌頁 */
+    var chev = e.target && e.target.closest ? e.target.closest('.helm-voyage-chevron') : null;
+    if (chev) { e.preventDefault(); e.stopPropagation(); setExpanded(!expanded); return; }
     var t = e.target && e.target.closest ? e.target.closest('aside.tf-nav button, aside.tf-nav a, .helm-topbar button.tf-nav-toggle') : null;
     if (!t || t === navBtn || (navBtn && navBtn.contains(t))) return;
     if (t.classList.contains('tf-nav-toggle')) return;
     closeSettings();
     var cal = calBtn();
-    if (cal && (t === cal || cal.contains(t))) setExpanded(!expanded); else if (t.tagName === 'BUTTON' && t.closest('aside.tf-nav')) setExpanded(false);
+    /* 點航行日誌本體:進頁並展開子項;其他導航不自動收合,展開狀態記住 */
+    if (cal && (t === cal || cal.contains(t))) setExpanded(true);
+  }, true);
+  document.addEventListener('keydown', function (e) {
+    var cal = calBtn();
+    if (!cal || document.activeElement !== cal) return;
+    if (e.key === 'ArrowRight' && !expanded) { e.preventDefault(); setExpanded(true); }
+    else if (e.key === 'ArrowLeft' && expanded) { e.preventDefault(); setExpanded(false); }
   }, true);
 
   function rename() {
@@ -578,9 +588,19 @@
     }
     var hs = document.querySelectorAll('.hw-heading h1');
     [].forEach.call(hs, function (x) { if (x.textContent === OLD) x.textContent = NEW; });
-    /* 「航行設定」 sub item, directly under 「航行日誌」, collapsed until 航行日誌 is clicked */
+    /* 「航行設定」 sub item, directly under 「航行日誌」;▸/▾ 展開收合,狀態依帳號記住 */
     var cal = calBtn();
     if (a && cal) {
+      if (!expandedLoaded) { expandedLoaded = true; expanded = loadExpanded(); }
+      var chev = cal.querySelector(':scope > .helm-voyage-chevron');
+      if (!chev) {
+        chev = document.createElement('span');
+        chev.className = 'helm-voyage-chevron';
+        chev.setAttribute('aria-hidden', 'true');
+        cal.appendChild(chev);
+      }
+      chev.title = expanded ? '收合航行設定' : '展開航行設定';
+      cal.setAttribute('aria-expanded', expanded ? 'true' : 'false');
       if (!subWrap || !subWrap.isConnected || !navBtn) {
         navBtn = cal.cloneNode(true);
         navBtn.className = cal.className.replace(/\bhelm-fn\b/g, '').trim() + ' helm-nav-settings';
@@ -594,12 +614,29 @@
       if (subWrap.style.order !== cal.style.order) subWrap.style.order = cal.style.order;
     }
   }
-  var subWrap = null, expanded = false;
+  var subWrap = null, expanded = false, expandedLoaded = false;
+  function expandedKey() {
+    var s = session(true);
+    return 'helm.voyage-nav-expanded.v1:' + (s && s.u ? s.u : 'anon');
+  }
+  function loadExpanded() {
+    try { return localStorage.getItem(expandedKey()) === '1'; } catch (e) { return false; }
+  }
   function calBtn() {
     var a = document.querySelector('aside.tf-nav'); if (!a) return null;
     return [].filter.call(a.children, function (b) { return b.tagName === 'BUTTON' && b.textContent.indexOf(NEW) >= 0 && !b.classList.contains('helm-nav-settings'); })[0] || null;
   }
-  function setExpanded(v) { expanded = !!v; if (subWrap) subWrap.classList.toggle('hs-exp', expanded); }
+  function setExpanded(v) {
+    expanded = !!v; expandedLoaded = true;
+    try { localStorage.setItem(expandedKey(), expanded ? '1' : '0'); } catch (e) {}
+    if (subWrap) subWrap.classList.toggle('hs-exp', expanded);
+    var cal = calBtn();
+    if (cal) {
+      cal.setAttribute('aria-expanded', expanded ? 'true' : 'false');
+      var chev = cal.querySelector(':scope > .helm-voyage-chevron');
+      if (chev) { chev.title = expanded ? '收合航行設定' : '展開航行設定'; }
+    }
+  }
 
   /* monthly generation also runs once when the app opens (bounded wait for login, max 20 tries) */
   var bootTries = 0;
