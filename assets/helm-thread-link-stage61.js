@@ -41,21 +41,28 @@
   apply();
 })();
 
-/* stage61: 多裝置同步(方案 A 補強):分頁回到前景/取得焦點時,若離開超過 10 秒且畫面沒有在編輯,就重新讀取一次。
-   (原本已有:分頁可見且閒置 20 秒以上,每 45 秒自動重新讀取。) */
+/* stage61: 多裝置同步(方案 A 補強):分頁回到前景/取得焦點時,若離開超過「背景重新整理間隔」
+   (航行設定,預設 3 分鐘)且畫面沒有在編輯、剛回來還沒開始操作,才重新讀取一次。
+   背景更新不得打斷前台:正在輸入/開彈窗/剛捲動閱讀都不重讀,交給定時同步。 */
 (function () {
   if (window.__helmFocusRefresh) return;
   window.__helmFocusRefresh = 1;
-  var away = 0, lastRun = 0;
+  var away = 0, lastRun = 0, lastInteract = 0;
+  ['pointerdown','keydown','wheel','touchstart'].forEach(function (ev) {
+    document.addEventListener(ev, function () { lastInteract = Date.now(); }, { passive: true, capture: true });
+  });
+  function cadence() { return window.HelmRefresh ? window.HelmRefresh.cadenceMs : 180000; }
   function safe() {
     if (document.visibilityState !== 'visible') return false;
+    if (window.HelmRefresh && window.HelmRefresh.busy()) return false;
     if (document.querySelector('[role=dialog],[aria-modal=true],[role=menu],.context-menu,.tf-read-notice,.cm-focused')) return false;
     var a = document.activeElement;
     if (a && (/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) || a.isContentEditable)) return false;
+    if (Date.now() - lastInteract < 3000) return false; /* 剛回來就開始操作/閱讀,不打斷 */
     return true;
   }
   function back() {
-    if (!away || Date.now() - away < 10000 || Date.now() - lastRun < 15000) { away = 0; return; }
+    if (!away || Date.now() - away < cadence() || Date.now() - lastRun < cadence()) { away = 0; return; }
     away = 0;
     setTimeout(function () {
       try {

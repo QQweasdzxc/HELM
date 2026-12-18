@@ -857,6 +857,50 @@ await test('stage142 背景定時刷新失敗後重試，忙碌時延後更新�
   } finally { await page.close(); }
 });
 
+await test('背景刷新不打斷前台：間隔設定統一且輸入中延後套用不清除輸入', async () => {
+  const { page, errors } = await open(1440, { locale: 'zh-TW', tourDone: true });
+  try {
+    const result = await page.evaluate(async () => {
+      const out = {};
+      out.defaultMin = window.HelmRefresh.intervalMin();
+      out.defaultCadence = window.HelmRefresh.cadenceMs;
+      window.HelmRefresh.setIntervalMin(5);
+      out.afterMin = window.HelmRefresh.intervalMin();
+      out.afterCadence = window.HelmRefresh.cadenceMs;
+      out.stored = localStorage.getItem('helm_sync_interval_min');
+      window.HelmRefresh.setIntervalMin(3);
+      const input = document.createElement('input');
+      input.id = 'bg-refresh-typing';
+      document.body.append(input);
+      input.focus();
+      input.value = '打字中不要清掉';
+      out.busyWhileTyping = window.HelmRefresh.busy();
+      let applied = false;
+      window.HelmRefresh.whenIdle('smoke-bg', () => { applied = true; });
+      await new Promise((r) => setTimeout(r, 1200));
+      out.appliedWhileTyping = applied;
+      out.valueWhileTyping = input.value;
+      input.blur();
+      await new Promise((r) => setTimeout(r, 1500));
+      out.appliedAfterBlur = applied;
+      out.valueAfter = input.value;
+      input.remove();
+      return out;
+    });
+    assert.equal(result.defaultMin, 3);
+    assert.equal(result.defaultCadence, 180000);
+    assert.equal(result.afterMin, 5);
+    assert.equal(result.afterCadence, 300000);
+    assert.equal(result.stored, '5');
+    assert.equal(result.busyWhileTyping, true);
+    assert.equal(result.appliedWhileTyping, false);
+    assert.equal(result.valueWhileTyping, '打字中不要清掉');
+    assert.equal(result.appliedAfterBlur, true);
+    assert.equal(result.valueAfter, '打字中不要清掉');
+    assert.deepEqual(errors, []);
+  } finally { await page.close(); }
+});
+
 await test('stage127 艦長大小事只顯示艦員名單且隱藏專案搜尋', async () => {
   for (const width of [1440, 390]) {
     const { page, errors } = await open(width, {

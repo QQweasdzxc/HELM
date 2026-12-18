@@ -18821,7 +18821,7 @@ function ti({ onOpenTask: e }) {
         : () => {};
     return () => {
       He.current++;
-      if (timer) clearInterval(timer);
+      if (timer && timer.clear) timer.clear();
       off();
     };
   }, [v, G]),
@@ -71597,8 +71597,8 @@ function YR() {
             k < 100 && (tm = setTimeout(() => run(k + 1), 3e3));
             return;
           }
-          It()
-            .then(() => m((x) => x + 1))
+          It({ silent: true, background: true })
+            .then((r) => { if (r !== false) m((x) => x + 1); })
             .catch(() => {});
         };
       ch.onmessage = (e) => {
@@ -72115,7 +72115,7 @@ var helmRepairBinding = installHelmRepair({
 (() => {
   if (window.__helmPoll) return;
   window.__helmPoll = 1;
-  window.HelmRefresh.every(window.HelmRefresh.cadenceMs,()=>window.HelmRefresh.run('workspace','background',()=>window.__helmReloadWorkspace?.({silent:true,background:true}),{key:'workspace-poll',join:true,fetchWhileBusy:true}));
+  window.HelmRefresh.every(window.HelmRefresh.cadenceMs,()=>{if(window.__helmSync72)return;/* stage72 指紋同步已涵蓋，避免雙重輪詢刷屏 */return window.HelmRefresh.run('workspace','background',()=>window.__helmReloadWorkspace?.({silent:true,background:true}),{key:'workspace-poll',join:true,fetchWhileBusy:true})});
 })();
 (function () {
   if (window.__hdUnloadGuard) return;

@@ -115,10 +115,15 @@
     document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && overlay) overlay.style.display = 'none'; });
     document.body.appendChild(overlay);
     void window.HelmRefresh.run('shortcuts','open',()=>render(body),{current:()=>body.isConnected});
+    var lastSig = null;
     function quietRender(){
       if (!overlay || !overlay.isConnected || overlay.style.display === 'none') return false;
       var b = overlay.querySelector('[data-helm-shortcut-body]');
       if (!b || Array.from(b.querySelectorAll('input')).some(function(x){ return x.value; })) return false;
+      if (b.contains(document.activeElement)) return false; /* 焦點在捷徑區不重繪 */
+      var sig = JSON.stringify(load());
+      if (sig === lastSig) return false; /* 清單沒變完全不動畫面 */
+      lastSig = sig;
       render(b);
       return true;
     }

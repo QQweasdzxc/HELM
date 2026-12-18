@@ -232,6 +232,7 @@
   }
 
   function render(root, pos, recv, tx){
+    if (hiDefer('invest', function(){ render(root, pos, recv, tx); })) return;
     var cur = pos.filter(function(p){ return p.position_status === 'current' && Number(p.quantity) > 0; });
     var sum = {};
     cur.forEach(function(p){ var c = p.currency || '?'; sum[c] = (sum[c]||0) + Number(p.invested_cost||0); });
@@ -367,6 +368,7 @@
       '<div class="tc-num" style="color:' + color + ';font-size:18px;font-weight:600;">' + esc(value) + '</div></div>';
   }
   function tcPaint(root){
+    if (hiDefer('invest', function(){ tcPaint(root); })) return;
     var box = root.querySelector('[data-hi-tcamt]');
     if (!box) return;
     var t = {未收:0, 已收:0, 應付:0};
@@ -612,6 +614,7 @@
   }
 
   function paint(root){
+    if (hiDefer('invest', function(){ paint(root); })) return;
     root.querySelector('[data-hi-main]').innerHTML = renderSubs(root);
     bindSubs(root);
   }
@@ -706,6 +709,7 @@
     } catch (err) { if (!hiQuiet && isActiveTab(root, 'watch')) main.innerHTML = '<p class="hi-status">' + esc(err.message) + '</p>'; }
   }
   function renderWatch(root){
+    if (hiDefer('invest', function(){ renderWatch(root); })) return;
     var main = root.querySelector('[data-hi-main]');
     var lists = wlState.lists, active = wlState.active;
     var inp = 'background:var(--bg,#000000);border:1px solid rgba(63,217,255,.3);border-radius:6px;color:var(--text-primary,#1b1b1b);padding:7px 10px;font-size:13px;';
@@ -885,6 +889,7 @@
     var subsSummary = subsError ? '<b>暫時無法取得</b>' :
       '<b>' + act.length + ' 個訂閱中</b><span>' + (expired ? expired + ' 個已過期 · ' : '') + soon + ' 個 30 天內到期</span>';
     if (!isActiveTab(root, 'dash')) return;
+    if (hiDefer('invest', function(){ loadDash(root); })) return;
     main.innerHTML =
       '<div class="hi-note">海門望潮總覽 · 點色塊進入對應區塊</div>' +
       '<div class="hi-dash">' +
@@ -913,6 +918,12 @@
   var closeInvest = null;
   var investRoot = null;
   var hiQuiet = false;
+  /* 背景刷新套用守衛：正在輸入/開彈窗選單時延後重繪，閒置才套用（資料已更新在 state）。 */
+  function hiDefer(key, fn){
+    if (!hiQuiet || !window.HelmRefresh || !window.HelmRefresh.busy()) return false;
+    window.HelmRefresh.whenIdle(key, function(){ hiQuiet = true; try { fn(); } finally { hiQuiet = false; } });
+    return true;
+  }
   var investRefreshTimer = 0;
   var investOffReturn = function(){};
 
@@ -944,7 +955,7 @@
       if (button && button !== investButton) closeAll();
     };
     var closeAll = closeInvest = function(){
-      clearInterval(investRefreshTimer);
+      if (investRefreshTimer && investRefreshTimer.clear) investRefreshTimer.clear();
       investOffReturn();
       document.removeEventListener('click', closeOnNav, true);
       unmount();

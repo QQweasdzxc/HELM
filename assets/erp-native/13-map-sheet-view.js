@@ -282,7 +282,10 @@
     function navFocus() { content.querySelector('.hm-seats button')?.focus(); }
     let lastForeground = 0;
     function foreground() {
-      if (document.hidden || !host.isConnected || !api.model().loaded || Date.now()-lastForeground<1500) return;
+      /* 回前景不立刻重抓：依「背景重新整理間隔」節流，正在操作時也不打斷。 */
+      var cadence = root.HelmRefresh ? root.HelmRefresh.cadenceMs : 180000;
+      if (document.hidden || !host.isConnected || !api.model().loaded || Date.now()-lastForeground<cadence) return;
+      if (root.HelmRefresh && root.HelmRefresh.busy()) return;
       lastForeground=Date.now(); if (!status) void reload();
     }
     document.addEventListener('visibilitychange', foreground);
