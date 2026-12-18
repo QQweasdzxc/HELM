@@ -5683,21 +5683,30 @@ await test('航行日誌▸點點展開收合航行設定且重新整理保留',
     const chev = page.locator('aside.tf-nav .helm-voyage-chevron');
     const settings = page.locator('aside.tf-nav .helm-nav-settings');
     await chev.waitFor();
-    assert.equal(await chev.evaluate((e) => getComputedStyle(e, '::after').content), '"▸"');
+    const deskRows = await page.evaluate(() => {
+      const nav = document.querySelector('aside.tf-nav');
+      return [...nav.querySelectorAll(':scope > button.helm-fn, :scope > a.helm-erpnext-entry, .helm-projects summary, .helm-project-item')]
+        .filter((e) => e.getClientRects().length)
+        .map((e) => { const r = e.getBoundingClientRect(); return { label: e.textContent.trim().slice(0, 12), top: Math.round(r.top), height: Math.round(r.height) }; })
+        .sort((a, b) => a.top - b.top);
+    });
+    assert.ok(deskRows.length >= 6 && deskRows.every((r) => r.height === 32), '桌機每列同高32: ' + JSON.stringify(deskRows));
+    assert.ok(deskRows.slice(1).every((r, i) => r.top - deskRows[i].top === 34), '桌機 pitch 一致34: ' + JSON.stringify(deskRows));
+    assert.equal(await chev.evaluate((e) => getComputedStyle(e, '::after').content), '"›"', 'HIG 列尾 chevron');
     assert.equal(await settings.isVisible(), false, '預設收合');
     await chev.click();
-    assert.equal(await chev.evaluate((e) => getComputedStyle(e, '::after').content), '"▾"');
-    assert.equal(await settings.isVisible(), true, '點▸展開航行設定');
-    assert.equal(await page.locator('.hw-heading h1', { hasText: '航行日誌' }).count(), 0, '點▸不進航行日誌頁');
+    assert.equal(await chev.evaluate((e) => getComputedStyle(e, '::after').transform), 'matrix(0, 1, -1, 0, 0, 0)', '展開 chevron 旋轉90度');
+    assert.equal(await settings.isVisible(), true, '點 chevron 展開航行設定');
+    assert.equal(await page.locator('.hw-heading h1', { hasText: '航行日誌' }).count(), 0, '點 chevron 不進航行日誌頁');
     await page.reload({ waitUntil: 'domcontentloaded' });
     await page.locator('aside.tf-nav .helm-voyage-chevron').waitFor();
     await page.waitForFunction(() => {
       const b = document.querySelector('aside.tf-nav .helm-nav-settings');
       return b && b.getClientRects().length > 0;
     });
-    assert.equal(await page.locator('aside.tf-nav .helm-voyage-chevron').evaluate((e) => getComputedStyle(e, '::after').content), '"▾"', '重新整理保留展開');
+    assert.equal(await page.locator('aside.tf-nav .helm-voyage-chevron').evaluate((e) => getComputedStyle(e, '::after').transform), 'matrix(0, 1, -1, 0, 0, 0)', '重新整理保留展開');
     await page.locator('aside.tf-nav .helm-voyage-chevron').click();
-    assert.equal(await page.locator('aside.tf-nav .helm-nav-settings').isVisible(), false, '再點▾收合');
+    assert.equal(await page.locator('aside.tf-nav .helm-nav-settings').isVisible(), false, '再點 chevron 收合');
     await page.locator('aside.tf-nav .helm-voyage-chevron').click();
     await page.locator('aside.tf-nav .helm-nav-settings').click();
     await page.locator('#helm-settings h1', { hasText: '航行設定' }).waitFor();
@@ -5711,28 +5720,38 @@ await test('航行日誌▸點點展開收合航行設定且重新整理保留',
       await page2.locator('button', { hasText: '☰' }).first().click();
     }
     const box = await page2.locator('aside.tf-nav .helm-voyage-chevron').boundingBox();
-    assert.ok(box && box.width >= 44 && box.height >= 44, '手機▸點擊區≥44');
+    assert.ok(box && box.width >= 44 && box.height >= 44, '手機 chevron 點擊區≥44');
     const navMetrics = await page2.evaluate(() => {
       const nav = document.querySelector('aside.tf-nav');
       const cs = getComputedStyle(nav);
-      const fns = [...nav.querySelectorAll(':scope > button.helm-fn')].filter((e) => e.getClientRects().length);
-      const list = nav.querySelector('.helm-project-list');
+      const rowSel = ':scope > button.helm-fn, :scope > a.helm-erpnext-entry, .helm-projects summary, .helm-project-item';
+      const rows = [...nav.querySelectorAll(rowSel)].filter((e) => e.getClientRects().length)
+        .map((e) => { const r = e.getBoundingClientRect(); return { label: e.textContent.trim().slice(0, 12), top: Math.round(r.top), height: Math.round(r.height) }; })
+        .sort((a, b) => a.top - b.top);
+      const pitches = rows.slice(1).map((r, i) => r.top - rows[i].top);
       const chev = nav.querySelector('.helm-voyage-chevron');
       const cal = chev.closest('button');
-      const navBox = nav.getBoundingClientRect();
       const chevBox = chev.getBoundingClientRect();
       const calBox = cal.getBoundingClientRect();
+      const textLeft = (e) => { const n = [...e.childNodes].find((c) => c.nodeType === 3 && c.textContent.trim()); if (!n) return null; const rg = document.createRange(); rg.selectNodeContents(n); return Math.round(rg.getBoundingClientRect().left); };
+      const fn = [...nav.querySelectorAll(':scope > button.helm-fn')].find((e) => e.getClientRects().length && e.querySelector('.helm-ic'));
+      const projSpan = nav.querySelector('.helm-project-link > span');
+      const summary = nav.querySelector('.helm-projects summary');
       return {
-        gap: cs.rowGap,
-        fnHeights: fns.map((e) => Math.round(e.getBoundingClientRect().height)),
-        projectGap: list ? getComputedStyle(list).rowGap : null,
-        chevAtFront: Math.abs(chevBox.left - calBox.left) <= 1 && chevBox.left - navBox.left < 20,
+        gap: cs.rowGap, rows, pitches,
+        chevAtTrail: calBox.right - chevBox.right >= 40 && calBox.right - chevBox.right <= 56,
+        fnTextLeft: fn ? textLeft(fn) : null,
+        projTextLeft: projSpan ? Math.round(projSpan.getBoundingClientRect().left) : null,
+        summaryTextLeft: summary ? textLeft(summary) : null,
       };
     });
-    assert.equal(navMetrics.gap, '2px', '導航間距原生2px統一');
-    assert.ok(navMetrics.fnHeights.length > 0 && navMetrics.fnHeights.every((h) => h >= 44), '手機導航列高44px: ' + navMetrics.fnHeights.join(','));
-    if (navMetrics.projectGap !== null) assert.equal(navMetrics.projectGap, '2px', '專案群組內間距2px（原生）');
-    assert.equal(navMetrics.chevAtFront, true, '航行日誌▸點點在最前面，與專案統一');
+    assert.equal(navMetrics.gap, '2px', '導航間距2px統一');
+    assert.ok(navMetrics.rows.length >= 6, '導航列數 ' + JSON.stringify(navMetrics.rows));
+    assert.ok(navMetrics.rows.every((r) => r.height === 44), '手機每列同高44: ' + JSON.stringify(navMetrics.rows));
+    assert.ok(navMetrics.pitches.every((p) => p === 46), '手機列 pitch 一致46: ' + navMetrics.pitches.join(',') + ' ' + JSON.stringify(navMetrics.rows));
+    assert.equal(navMetrics.chevAtTrail, true, '航行日誌 chevron 在列尾');
+    if (navMetrics.fnTextLeft !== null && navMetrics.projTextLeft !== null) assert.ok(Math.abs(navMetrics.fnTextLeft - navMetrics.projTextLeft) <= 2, `文字起始對齊 fn=${navMetrics.fnTextLeft} proj=${navMetrics.projTextLeft}`);
+    if (navMetrics.fnTextLeft !== null && navMetrics.summaryTextLeft !== null) assert.ok(Math.abs(navMetrics.fnTextLeft - navMetrics.summaryTextLeft) <= 2, `summary 文字對齊 fn=${navMetrics.fnTextLeft} summary=${navMetrics.summaryTextLeft}`);
     await page2.locator('aside.tf-nav .helm-voyage-chevron').click();
     const sbox = await page2.locator('aside.tf-nav .helm-nav-settings').boundingBox();
     assert.ok(sbox && sbox.height >= 44, '手機航行設定點擊區≥44');
