@@ -384,12 +384,13 @@ async function syncEntries(userId: string, conn: any, entryIds?: string[]) {
     if (!conn.ecp_user_id) throw new EcpError("identity", "ECP 登入成功，但未取得本人資訊，請稍後再按一次測試連線");
   }
   // 本人資訊：優先用已存的；沒有就從任務/表單推（第一次測試連線時補）
-  const bound = await db(`helm_ecp_sync_bindings?user_uuid=eq.${userId}&select=entry_id`);
+  const bound = await db(`helm_ecp_sync_bindings?user_uuid=eq.${userId}&select=entry_id,ecp_entity_id,task_state`);
   const done = new Set((bound || []).map((b: any) => b.entry_id));
+  const bindByEntry = new Map((bound || []).map((b: any) => [b.entry_id, b]));
   // 單向寫入 HELM->ECP；只同步起始月份（含）之後，歷史工時不同步
   // 航行日誌工時在 work_entries（user_uuid/work_date/started_at/hours），不是 worklog_entries（空表）
   const fromMonth = /^\d{4}-\d{2}$/.test(conn.sync_from_month || "") ? conn.sync_from_month : "2026-12";
-  let q = `work_entries?user_uuid=eq.${userId}&select=id,title,work_date,started_at,ended_at,hours,status,ecp_task_name_snapshot&order=work_date.asc,started_at.asc&work_date=gte.${fromMonth}-01&deleted_at=is.null`;
+  let q = `work_entries?user_uuid=eq.${userId}&select=id,title,work_date,started_at,ended_at,hours,status,event_type,ecp_task_name_snapshot&order=work_date.asc,started_at.asc&work_date=gte.${fromMonth}-01&deleted_at=is.null`;
   if (entryIds?.length) q += `&id=in.(${entryIds.join(",")})`;
   const all = (await db(q) || []).filter((e: any) => e.status !== "deleted");
   const entries = all.filter((e: any) => !done.has(e.id));
@@ -401,8 +402,10 @@ async function syncEntries(userId: string, conn: any, entryIds?: string[]) {
   const pickTask = (e: any, start: Date) => {
     const ym = fmtTpe(start).slice(0, 7).replace("-", "");
     const prefYm = prefTask.replace(/^\d{6}/, ym);
-    const snap = String(e.ecp_task_name_snapshot || "");
-    return { ym, prefYm, snap, task: taskList.find((t: any) => snap && t.name === snap)
+    const snap = String(e.ecp_task_name_snapshot || "").trim();
+    // 照航行日誌每筆設定：請假或沒設 ECP 任務就不套任務，不全塞預設任務
+    if (e.event_type === "LEAVE" || !snap) return { ym, prefYm, snap, task: null, taskKey: "none" };
+    return { ym, prefYm, snap, taskKey: "applied:" + snap, task: taskList.find((t: any) => t.name === snap)
       || taskList.find((t: any) => t.name === prefYm)
       || taskList.find((t: any) => t.name === prefTask)
       || taskList.find((t: any) => t.name.startsWith(ym)) || taskList[0] };
@@ -412,19 +415,19 @@ async function syncEntries(userId: string, conn: any, entryIds?: string[]) {
     const start = e.started_at ? new Date(e.started_at) : new Date(`${e.work_date}T09:00:00+08:00`);
     const hours = Math.max(0.5, Number(e.hours) || 1);
     const end = e.ended_at && new Date(e.ended_at) > start ? new Date(e.ended_at) : new Date(start.getTime() + hours * 36e5);
-    const { prefYm, snap, task } = pickTask(e, start);
+    const { prefYm, snap, task, taskKey } = pickTask(e, start);
     try {
       const payload = buildActivityPayload({
         title: e.title || "工時", start: fmtTpe(start), end: fmtTpe(end), hours,
         userId: conn.ecp_user_id, userName: conn.ecp_user_name || prof?.ecp_responsible_person || "",
         deptId: conn.ecp_department_id, deptName: conn.ecp_department_name || prof?.ecp_department || "",
-        taskId: task?.id || null, taskName: task?.name || snap || prefYm || "",
+        taskId: task?.id || null, taskName: task?.name || "",
       });
       const ret = await ecp.call("Ecp.Activity.save", payload, "Ecp.Activity.Form");
       const guidM = JSON.stringify(ret ?? {}).match(/[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}/);
       const entityId = ret?.entityId || ret?.data?.[0]?.FId || ret?.id || guidM?.[0] || null;
       await db("helm_ecp_sync_bindings", "POST",
-        { entry_id: e.id, user_uuid: userId, ecp_entity_id: entityId, status: "synced" },
+        { entry_id: e.id, user_uuid: userId, ecp_entity_id: entityId, status: "synced", task_state: taskKey },
         "resolution=merge-duplicates,return=minimal");
       ok++;
     } catch (err) {
@@ -432,47 +435,52 @@ async function syncEntries(userId: string, conn: any, entryIds?: string[]) {
     }
   }
   // 補正已同步但任務空白的舊活動（bindings 無 entityId 時由活動列表比對名稱+開始時間）
-  let repaired = 0;
+  let repaired = 0, taskRemoved = 0;
   const boundEntries = all.filter((e: any) => done.has(e.id));
-  if (boundEntries.length && taskList.length) {
+  const needRepair = boundEntries.filter((e: any) => {
+    const { taskKey } = pickTask(e, e.started_at ? new Date(e.started_at) : new Date(`${e.work_date}T09:00:00+08:00`));
+    return (bindByEntry.get(e.id)?.task_state || null) !== taskKey;
+  });
+  if (needRepair.length) {
     const acts = await ecp.fetchActivities(fromMonth).catch(() => []);
-    for (const e of boundEntries) {
+    for (const e of needRepair) {
       const start = e.started_at ? new Date(e.started_at) : new Date(`${e.work_date}T09:00:00+08:00`);
       const hours = Math.max(0.5, Number(e.hours) || 1);
       const end = e.ended_at && new Date(e.ended_at) > start ? new Date(e.ended_at) : new Date(start.getTime() + hours * 36e5);
-      const { prefYm, snap, task } = pickTask(e, start);
-      if (!task?.id) continue;
+      const { prefYm, snap, task, taskKey } = pickTask(e, start);
+      if (taskKey !== "none" && !task?.id) continue;
       const wantStart = fmtTpe(start);
       const norm = (x: string) => x.replace(/\s+/g, "").toLowerCase();
       const wantName = norm(String(e.title || ""));
       const sameDay = (a: any) => a.start.slice(0, 10) === wantStart.slice(0, 10);
-      const act = acts.find((a) => norm(a.name) === wantName && a.start.replace("T", " ").slice(0, 16) === wantStart)
+      const boundId = bindByEntry.get(e.id)?.ecp_entity_id;
+      const act = (boundId ? acts.find((a) => a.id === boundId) || { id: boundId, name: e.title || "", start: wantStart, taskId: "__unknown__" } : undefined)
+        || acts.find((a) => norm(a.name) === wantName && a.start.replace("T", " ").slice(0, 16) === wantStart)
         || acts.find((a) => norm(a.name) === wantName && sameDay(a))
         || (acts.filter((a) => norm(a.name) === wantName).length === 1 ? acts.find((a) => norm(a.name) === wantName) : undefined);
       if (!act) continue;
       await db(`helm_ecp_sync_bindings?entry_id=eq.${e.id}`, "PATCH",
-        { ecp_entity_id: act.id, status: act.taskId === task.id ? "synced" : "repairing" }, "return=minimal").catch(() => {});
-      if (act.taskId === task.id) continue;
+        { ecp_entity_id: act.id, status: "repairing" }, "return=minimal").catch(() => {});
       try {
         await ecp.call("Ecp.Activity.save", buildActivityPayload({
           title: e.title || "工時", start: wantStart, end: fmtTpe(end), hours,
           userId: conn.ecp_user_id, userName: conn.ecp_user_name || prof?.ecp_responsible_person || "",
           deptId: conn.ecp_department_id, deptName: conn.ecp_department_name || prof?.ecp_department || "",
-          taskId: task.id, taskName: task.name || snap || prefYm, entityId: act.id,
+          taskId: task?.id || null, taskName: task?.name || "", entityId: act.id,
         }), "Ecp.Activity.Form");
-        await db(`helm_ecp_sync_bindings?entry_id=eq.${e.id}`, "PATCH", { status: "synced" }, "return=minimal").catch(() => {});
-        repaired++;
+        await db(`helm_ecp_sync_bindings?entry_id=eq.${e.id}`, "PATCH", { status: "synced", task_state: taskKey }, "return=minimal").catch(() => {});
+        if (taskKey === "none") taskRemoved++; else repaired++;
       } catch (err) { fails.push(`補任務 ${e.title || e.id}：${err instanceof Error ? err.message : err}`); }
     }
   }
-  const message = ok || fails.length || repaired
-    ? `同步完成：成功 ${ok} 筆${repaired ? `、補上任務 ${repaired} 筆` : ""}、跳過已同步 ${skipped} 筆${fails.length ? `、失敗 ${fails.length} 筆：${fails.join("；")}` : ""}`
+  const message = ok || fails.length || repaired || taskRemoved
+    ? `同步完成：成功 ${ok} 筆${repaired ? `、補上任務 ${repaired} 筆` : ""}${taskRemoved ? `、移除請假任務 ${taskRemoved} 筆` : ""}、跳過已同步 ${skipped} 筆${fails.length ? `、失敗 ${fails.length} 筆：${fails.join("；")}` : ""}`
     : all.length
       ? `沒有新增：${fromMonth} 之後 ${all.length} 筆工時都已同步過（跳過 ${skipped} 筆）`
       : `沒有同步到任何工時：航行日誌在 ${fromMonth} 之後沒有工時紀錄，請確認起始月份與工時是否已填`;
   await db(`helm_ecp_connections?user_uuid=eq.${userId}`, "PATCH",
-    { last_status: fails.length ? "partial" : ok || repaired ? "ok" : "empty", last_error: fails.join("；") || (boundEntries.length && repaired < boundEntries.length ? `DIAG acts:${(ecp as any).actDiag || ""} bound:${boundEntries.length} repaired:${repaired}`.slice(0,1900) : null), ...(ok || repaired ? { last_synced_at: new Date().toISOString() } : {}), updated_at: new Date().toISOString() }, "return=minimal");
-  return { synced: ok, repaired, skipped, failed: fails.length, errors: fails, total: all.length, pending: entries.length, message };
+    { last_status: fails.length ? "partial" : ok || repaired || taskRemoved ? "ok" : "empty", last_error: fails.join("；") || null, last_result: message, last_result_at: new Date().toISOString(), ...(ok || repaired || taskRemoved ? { last_synced_at: new Date().toISOString() } : {}), updated_at: new Date().toISOString() }, "return=minimal");
+  return { synced: ok, repaired, taskRemoved, skipped, failed: fails.length, errors: fails, total: all.length, pending: entries.length, message };
 }
 
 Deno.serve(async (req) => {
@@ -497,7 +505,7 @@ Deno.serve(async (req) => {
       return json(conn ? {
         connected: true, loginName: conn.login_name, enabled: conn.enabled,
         ecpUserName: conn.ecp_user_name, lastStatus: conn.last_status,
-        lastError: String(conn.last_error || "").startsWith("DIAG") ? null : conn.last_error, lastSyncedAt: conn.last_synced_at, syncFromMonth: conn.sync_from_month || '2026-12',
+        lastError: String(conn.last_error || "").startsWith("DIAG") ? null : conn.last_error, lastSyncedAt: conn.last_synced_at, lastResult: conn.last_result || null, lastResultAt: conn.last_result_at || null, syncFromMonth: conn.sync_from_month || '2026-12',
       } : { connected: false });
     }
     if (body.action === "save_credentials") {
