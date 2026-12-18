@@ -1420,20 +1420,6 @@ await test('stage133 新增任務對話框使用繁中文案', async () => {
   const issue = { id: 'stage133-issue', number: 1, title: '測試任務', status: 'todo', priority: 'medium', labels: [], revision: 1, project_id: firstProjectId, created_at: '2026-12-01T00:00:00Z' };
   const { page, errors } = await open(1440, { issues: [issue], displayConfig: projectDisplayConfig(), locale: 'zh-TW', tourDone: true });
   try {
-    const waitL = async (label, fn) => {
-      try { await page.waitForFunction(fn); }
-      catch (e) {
-        const state = await page.evaluate(() => ({
-          headings: [...document.querySelectorAll('.board-column h2[id^="column-"]')].map((x) => x.id),
-          dialog: !!document.querySelector('.helm-status-dialog[open]'),
-          detail: !!document.querySelector('.issue-detail'),
-          prop: !!document.querySelector('.issue-detail .property-status'),
-          color: (() => { const el = document.querySelector('section.board-column.status-c_smoke1'); return el ? getComputedStyle(el).getPropertyValue('--column-status-color') : null; })(),
-          text: document.body.innerText.slice(0, 300),
-        })).catch(() => null);
-        throw new Error(label + ' timeout state=' + JSON.stringify(state) + ' calls=' + JSON.stringify(statusOps.calls));
-      }
-    };
     await page.locator('.helm-project-link', { hasText: '測試專案' }).click();
     await page.locator('.header-create-button').click();
     const dialog = page.locator('dialog.task-dialog[open]');
@@ -1730,10 +1716,26 @@ await test('stage133 欄位選單以 URL 專案脈絡開啟', async () => {
   } finally { await page.close(); }
 });
 
+const makeWaitL = (page, statusOps) => async (label, fn) => {
+  try { await page.waitForFunction(fn); }
+  catch (e) {
+    const state = await page.evaluate(() => ({
+      headings: [...document.querySelectorAll('.board-column h2[id^="column-"]')].map((x) => x.id),
+      dialog: !!document.querySelector('.helm-status-dialog[open]'),
+      detail: !!document.querySelector('.issue-detail'),
+      prop: !!document.querySelector('.issue-detail .property-status'),
+      color: (() => { const el = document.querySelector('section.board-column.status-c_smoke1'); return el ? getComputedStyle(el).getPropertyValue('--column-status-color') : null; })(),
+      text: document.body.innerText.slice(0, 300),
+    })).catch(() => null);
+    throw new Error(label + ' timeout state=' + JSON.stringify(state) + ' calls=' + JSON.stringify(statusOps ? statusOps.calls : []));
+  }
+};
+
 await test('stage71 新增狀態欄位:名稱顏色位置寫入後端並出現在看板與卡片選單', async () => {
   const issue = { id: 'stage71-status', number: 1, title: '測試任務', status: 'todo', priority: 'medium', labels: [], revision: 1, project_id: firstProjectId, created_at: '2026-12-01T00:00:00Z' };
   const statusOps = { calls: [] };
   const { page, errors } = await open(1440, { issues: [issue], displayConfig: projectDisplayConfig(), statusOps, locale: 'zh-TW', tourDone: true });
+  const waitL = makeWaitL(page, statusOps);
   try {
     await page.locator('.helm-project-link', { hasText: '測試專案' }).click();
     await page.locator('.helm-add-status-btn').click();
@@ -5771,6 +5773,7 @@ await test('看板欄位拖曳排序:拖完順序保留', async () => {
   const issue = { id: 'col-drag', number: 1, title: '測試任務', status: 'todo', priority: 'medium', labels: [], revision: 1, project_id: firstProjectId, created_at: '2026-12-01T00:00:00Z' };
   const statusOps = { calls: [] };
   const { page, errors } = await open(1440, { issues: [issue], displayConfig: projectDisplayConfig(), statusOps, locale: 'zh-TW', tourDone: true });
+  const waitL = makeWaitL(page, statusOps);
   try {
     await page.locator('.helm-project-link', { hasText: '測試專案' }).click();
     const grip = page.locator('section.board-column.status-todo .helm-col-grip');
