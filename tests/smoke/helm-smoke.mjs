@@ -5801,6 +5801,10 @@ await test('看板欄位拖曳排序:拖完順序保留', async () => {
     });
     assert.ok(statusOps.calls.some((c) => c.p_op === 'reorder'), 'reorder 已寫入後端');
     assert.equal(await page.evaluate(() => window.__helmNoReloadMarker), 1, '欄位拖曳放開不觸發全頁 reload/工作空間恢復');
+    await page.waitForFunction(() => Object.keys(localStorage).some((k) => {
+      if (!k.includes('personal-board-view')) return false;
+      try { const v = JSON.parse(localStorage.getItem(k)); return Array.isArray(v.mainStatuses) && v.mainStatuses.indexOf('todo') > v.mainStatuses.indexOf('done'); } catch { return false; }
+    }));
     await page.reload({ waitUntil: 'domcontentloaded' });
     await waitL('column-order', () => {
       const ids = [...document.querySelectorAll('.board-column h2[id^="column-"]')].map((e) => e.id);
