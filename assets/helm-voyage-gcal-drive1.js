@@ -490,7 +490,7 @@
   function ecpSyncSection() {
     var e = S.ecp || {};
     var card = h('div', null, h('p', { cls: 'hs-desc', text: 'ECP 同步（工時直接進 ECP 活動日曆，匯入檔保留當備援）' }),
-      h('p', { cls: 'hs-desc', text: '填一次 ECP 帳密（加密存放在安全區，不會顯示回來），航行日誌的工時就能一鍵同步到 ECP 活動日曆，不用再匯入檔案。登入失敗時會提示更新帳密。' }));
+      h('p', { cls: 'hs-desc', text: '填一次 ECP 帳密（加密存放在安全區，不會顯示回來），航行日誌工時單向寫入 ECP 活動日曆（不同步回來），只同步起始月份之後的工時，已同步的不會重複。登入失敗時會提示更新帳密。' }));
     if (!e.loaded) { card.appendChild(h('p', { cls: 'hs-desc', text: '讀取同步狀態中…' })); return card; }
     if (e.err) { card.appendChild(h('p', { cls: 'hs-msg hs-err', text: e.err })); return card; }
     var st = e.st || {};
@@ -522,6 +522,12 @@
       }).catch(fail);
     } } });
     card.appendChild(h('div', { cls: 'hs-add' }, inName, inPw, btnSave));
+    var inMonth = h('input', { type: 'month', value: st.syncFromMonth || '2026-12' });
+    var btnMonth = h('button', { cls: 'hs-btn', text: '儲存起始月份', on: { click: function () {
+      busy('儲存中…');
+      ecpCall({ action: 'set_sync_from', month: inMonth.value }).then(function () { busy('起始月份已設為 ' + inMonth.value + '，之前的工時不同步'); }).catch(fail);
+    } } });
+    card.appendChild(h('div', { cls: 'hs-add' }, h('span', { text: '同步起始月份' }), inMonth, btnMonth));
     if (st.connected) card.appendChild(h('div', { cls: 'hs-add' }, btnTest, btnSync));
     card.appendChild(msg);
     return card;
