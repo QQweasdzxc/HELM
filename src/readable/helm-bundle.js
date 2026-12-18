@@ -72115,7 +72115,7 @@ var helmRepairBinding = installHelmRepair({
 (() => {
   if (window.__helmPoll) return;
   window.__helmPoll = 1;
-  window.HelmRefresh.every(window.HelmRefresh.cadenceMs,()=>{if(window.__helmSync72)return;/* stage72 指紋同步已涵蓋，避免雙重輪詢刷屏 */return window.HelmRefresh.run('workspace','background',()=>window.__helmReloadWorkspace?.({silent:true,background:true}),{key:'workspace-poll',join:true,fetchWhileBusy:true})});
+  window.HelmRefresh.every(window.HelmRefresh.cadenceMs,()=>window.HelmRefresh.run('workspace','background',()=>window.__helmReloadWorkspace?.({silent:true,background:true}),{key:'workspace-poll',join:true,fetchWhileBusy:true}));
 })();
 (function () {
   if (window.__hdUnloadGuard) return;
