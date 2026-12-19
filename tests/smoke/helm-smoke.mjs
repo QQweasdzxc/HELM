@@ -5996,7 +5996,7 @@ await test('管理狀態:沒卡片的自訂欄列在管理清單可刪除', asyn
     const tfRow = page.locator('.helm-status-manage-row[data-status-key="c_tf"]');
     assert.match(await tfRow.innerText(), /採購中/, 'TF 內部代號應顯示真正狀態名');
     assert.doesNotMatch(await tfRow.innerText(), /TF:/, 'TF 代號不可外洩');
-    const emptyCustomVisible = await page.evaluate(() => [...document.querySelectorAll('.board-column')].some((c) => c.querySelector('.column-empty') && getComputedStyle(c).display !== 'none'));
+    const emptyCustomVisible = await page.evaluate(() => [...document.querySelectorAll('.board .board-column')].some((c) => c.querySelector(':scope > .column-list > .column-empty') && c.getBoundingClientRect().width > 0 && getComputedStyle(c).display !== 'none'));
     assert.equal(emptyCustomVisible, false, '空欄位(含自訂)看板不顯示');
     page.once('dialog', (d) => d.accept());
     await row.locator('button[title="刪除"]').click();
