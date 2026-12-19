@@ -156,8 +156,7 @@
     var cur = thisMonth(), seen = {}, out = [];
     S.tasks.forEach(function (t) {
       if (!t.is_active) return;
-      var m = monthly(t.name);
-      if (m && m.ym !== cur) return;
+      var m = monthly(t.name); /* 全部任務都可選，不只本月 */
       var key = m ? m.suffix : t.name;
       if (seen[key]) return; seen[key] = 1; out.push({ key: key, label: m ? cur + m.suffix : t.name });
     });
@@ -272,11 +271,10 @@
       card.appendChild(h('div', { cls: 'hs-add' }, h('button', { cls: 'hs-btn hs-sub', text: '手動備援填寫', on: { click: function () { manual.style.display = manual.style.display === 'none' ? '' : 'none'; } } })));
     }
     card.appendChild(manual);
-    card.appendChild(h('p', { cls: 'hs-desc', text: 'ECP 任務' + (fetched ? '（每月任務自動從 ECP 清單對應）' : '') }));
+    card.appendChild(h('p', { cls: 'hs-desc', text: 'ECP 任務（共 ' + S.tasks.filter(function (t) { return t.is_active; }).length + ' 個' + (fetched ? '，全部自動從 ECP 撈取' : '') + '）' }));
     var cur = thisMonth(), shown = 0;
     S.tasks.filter(function (t) { return t.is_active; }).forEach(function (t) {
-      var m = monthly(t.name);
-      if (m && m.ym !== cur) return; /* old months leave the list; records stay in the calendar and worklogs */
+      var m = monthly(t.name); /* 全部任務顯示，含多個月份/臨時任務 */
       shown++;
       var on = m ? autoOn(m.suffix) : false;
       var sw = h('input', { type: 'checkbox', checked: on, disabled: !m, title: m ? '' : '名稱以 YYYYMM 開頭的任務才能每月自動產生' });
@@ -398,7 +396,7 @@
   function ecpSyncSection() {
     var e = S.ecp || {};
     var card = h('div', null, h('p', { cls: 'hs-desc', text: 'ECP 同步（工時直接進 ECP 活動日曆，匯入檔保留當備援）' }),
-      h('p', { cls: 'hs-desc', text: '填一次 ECP 帳密（加密存放在安全區，不會顯示回來），航行日誌工時單向寫入 ECP 活動日曆（不同步回來），只同步起始月份之後的工時，已同步的不會重複。登入失敗時會提示更新帳密。' }));
+      h('p', { cls: 'hs-desc', text: '填一次 ECP 帳密（加密存放在安全區，不會顯示回來）。單向：航行日誌工時寫入 ECP；雙向：再把 ECP 活動拉回航行日誌（已存在不重複、衝突以航行日誌為準）。只同步起始月份之後，登入失敗時會提示更新帳密。' }));
     if (!e.loaded) { card.appendChild(h('p', { cls: 'hs-desc', text: '讀取同步狀態中…' })); return card; }
     if (e.err) { card.appendChild(h('p', { cls: 'hs-msg hs-err', text: e.err })); return card; }
     var st = e.st || {};
@@ -423,7 +421,7 @@
       busy('登入 ECP 中…');
       ecpCall({ action: 'test' }).then(function (j) { busy(j.message || '登入成功'); return Promise.all([loadEcp(), loadAll()]).then(render); }).catch(fail);
     } } });
-    var btnSync = h('button', { cls: 'hs-btn hs-go', text: '同步工時到 ECP', on: { click: function () {
+    var btnSync = h('button', { cls: 'hs-btn hs-go', text: '同步工時（依方向）', on: { click: function () {
       busy('同步中…');
       ecpCall({ action: 'sync' }).then(function (j) {
         busy('同步完成：新增 ' + j.synced + ' 筆' + (j.failed ? '，失敗 ' + j.failed + ' 筆：' + (j.errors || []).join('；') : ''));
@@ -437,6 +435,14 @@
       ecpCall({ action: 'set_sync_from', month: inMonth.value }).then(function () { busy('起始月份已設為 ' + inMonth.value + '，之前的工時不同步'); }).catch(fail);
     } } });
     card.appendChild(h('div', { cls: 'hs-add' }, h('span', { text: '同步起始月份' }), inMonth, btnMonth));
+    var dir = st.syncDirection === 'two_way' ? 'two_way' : 'one_way';
+    function dirBtn(val, label) {
+      return h('button', { cls: 'hs-btn ' + (dir === val ? 'hs-go' : 'hs-sub'), text: (dir === val ? '✓ ' : '') + label, on: { click: function () {
+        if (dir === val) return; busy('儲存同步方向中…');
+        ecpCall({ action: 'set_direction', direction: val }).then(function () { busy('同步方向已設為' + label); return loadEcp().then(render); }).catch(fail);
+      } } });
+    }
+    if (st.connected) card.appendChild(h('div', { cls: 'hs-add' }, h('span', { text: '同步方向' }), dirBtn('one_way', '單向（HELM→ECP）'), dirBtn('two_way', '雙向（ECP 也拉回）')));
     if (st.connected) card.appendChild(h('div', { cls: 'hs-add' }, btnTest, btnSync));
     card.appendChild(msg);
     return card;
