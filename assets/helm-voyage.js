@@ -443,6 +443,8 @@
       } } });
     }
     if (st.connected) card.appendChild(h('div', { cls: 'hs-add' }, h('span', { text: '同步方向' }), dirBtn('one_way', '單向（HELM→ECP）'), dirBtn('two_way', '雙向（ECP 也拉回）')));
+    var g = S.gcal || {};
+    card.appendChild(h('p', { cls: 'hs-desc', text: '一對二同步：Google 日曆' + (g.status === 'connected' ? '已連結（' + (g.calendarName || '') + '），背景自動同步' + (g.lastSyncedAt ? '，最近 ' + fmtWhen(g.lastSyncedAt) : '') : '尚未連結（到上方 Google 日曆連結卡連結）') + '；ECP 按下方按鈕同步，結果常駐顯示在上方。' }));
     if (st.connected) card.appendChild(h('div', { cls: 'hs-add' }, btnTest, btnSync));
     card.appendChild(msg);
     return card;
