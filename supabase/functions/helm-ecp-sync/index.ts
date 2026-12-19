@@ -131,9 +131,9 @@ export function extractTasks(raw: unknown): { id: string; name: string }[] {
   };
   walk(raw); return out;
 }
-export function extractActivities(raw: unknown): { id: string; name: string; start: string; taskId: string }[] {
+export function extractActivities(raw: unknown): { id: string; name: string; start: string; end: string; hours: number; taskId: string; taskName: string }[] {
   const guidRe = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/;
-  const out: { id: string; name: string; start: string; taskId: string }[] = []; const seen = new Set<string>();
+  const out: { id: string; name: string; start: string; end: string; hours: number; taskId: string; taskName: string }[] = []; const seen = new Set<string>();
   const walk = (o: unknown, d = 0) => {
     if (!o || typeof o !== "object" || d > 8) return;
     if (Array.isArray(o)) { o.forEach((x) => walk(x, d + 1)); return; }
@@ -146,7 +146,9 @@ export function extractActivities(raw: unknown): { id: string; name: string; sta
     if (start) { const dm = start.match(/\/Date\((\d+)\)\//); if (dm) start = new Date(Number(dm[1])).toISOString(); }
     if (id && name && start && (/\d{4}-\d{2}-\d{2}/.test(start) || /\d{1,2}\/\d{1,2}\/\d{4}/.test(start)) && !seen.has(id)) {
       seen.add(id);
-      out.push({ id, name: name.trim(), start, taskId: typeof r.FTaskId === "string" ? r.FTaskId : "" });
+      const endRaw = str("FEndTime", "end", "endTime", "end_time", "FEnd", "endDate") || "";
+      const hrs = Number(r.FHours ?? r.hours ?? r.FHour ?? 0) || 0;
+      out.push({ id, name: name.trim(), start, end: endRaw, hours: hrs, taskId: typeof r.FTaskId === "string" ? r.FTaskId : "", taskName: str("FTaskId$", "taskName", "FTaskName") || "" });
     }
     Object.values(r).forEach((v) => walk(v, d + 1));
   };
@@ -376,22 +378,26 @@ async function refreshEcpProfile(userId: string, conn: any, tasks: { id: string;
     ...(conn.ecp_user_name ? { ecp_user_name: conn.ecp_user_name } : {}),
     ...(conn.ecp_department_name ? { ecp_department_name: conn.ecp_department_name } : {}),
   }, "return=minimal").catch(() => {});
+  // 負責人/部門欄位空白時自動填入撈回值；已填不覆蓋（顯示以 ECP 撈取為來源）
+  const curProf = (await db(`user_work_profiles?user_uuid=eq.${userId}&select=ecp_responsible_person,ecp_department,default_task`).catch(() => []))?.[0] || {};
   const profPatch: any = { updated_at: now };
-  if (conn.ecp_user_name) profPatch.ecp_responsible_person = conn.ecp_user_name;
-  if (conn.ecp_department_name) profPatch.ecp_department = conn.ecp_department_name;
+  if (conn.ecp_user_name && !String(curProf.ecp_responsible_person || "").trim()) profPatch.ecp_responsible_person = conn.ecp_user_name;
+  if (conn.ecp_department_name && !String(curProf.ecp_department || "").trim()) profPatch.ecp_department = conn.ecp_department_name;
   if (monthly) { profPatch.default_task = monthly.name; profPatch.task_effective_month = ym.slice(0, 4) + "-" + ym.slice(4); }
   await db(`user_work_profiles?user_uuid=eq.${userId}`, "PATCH", profPatch, "return=minimal").catch(() => {});
+  const curExp = (await db(`user_export_settings?user_uuid=eq.${userId}&export_profile=eq.ecp&select=ecp_owner,ecp_department`).catch(() => []))?.[0] || {};
   const expPatch: any = { updated_at: now };
-  if (conn.ecp_user_name) expPatch.ecp_owner = conn.ecp_user_name;
-  if (conn.ecp_department_name) expPatch.ecp_department = conn.ecp_department_name;
+  if (conn.ecp_user_name && !String(curExp.ecp_owner || "").trim()) expPatch.ecp_owner = conn.ecp_user_name;
+  if (conn.ecp_department_name && !String(curExp.ecp_department || "").trim()) expPatch.ecp_department = conn.ecp_department_name;
   if (Object.keys(expPatch).length > 1)
     await db(`user_export_settings?user_uuid=eq.${userId}&export_profile=eq.ecp`, "PATCH", expPatch, "return=minimal").catch(() => {});
   // 任務清單自動帶入（每月任務從 ECP 清單對應，不用手動新增）
   if (tasks.length) {
     const existing = await db(`user_ecp_tasks?user_uuid=eq.${userId}&select=id,name,is_active`).catch(() => []);
-    for (const t of tasks) {
+    let ti = 0;
+    for (const t of tasks) { ti++;
       const ex = (existing || []).find((x: any) => x.name === t.name);
-      if (!ex) await db("user_ecp_tasks", "POST", { user_uuid: userId, name: t.name, is_active: true, sort_order: 0 }, "return=minimal").catch(() => {});
+      if (!ex) await db("user_ecp_tasks", "POST", { user_uuid: userId, name: t.name, is_active: true, sort_order: ti }, "return=minimal").catch(() => {});
       else if (!ex.is_active) await db(`user_ecp_tasks?id=eq.${ex.id}`, "PATCH", { is_active: true, updated_at: now }, "return=minimal").catch(() => {});
     }
   }
@@ -506,14 +512,48 @@ async function syncEntries(userId: string, conn: any, entryIds?: string[]) {
       } catch (err) { fails.push(`補任務 ${e.title || e.id}：${err instanceof Error ? err.message : err}`); }
     }
   }
-  const message = ok || fails.length || repaired || taskRemoved
-    ? `同步完成：成功 ${ok} 筆${repaired ? `、補上任務 ${repaired} 筆` : ""}${taskRemoved ? `、移除請假任務 ${taskRemoved} 筆` : ""}、跳過已同步 ${skipped} 筆${fails.length ? `、失敗 ${fails.length} 筆：${fails.join("；")}` : ""}`
+  // 雙向同步：把 ECP 活動拉回航行日誌（起始月份後、binding/entityId 去重、衝突以 HELM 為準不覆蓋）
+  let pulled = 0, pullSkipped = 0;
+  const direction = conn.sync_direction === "two_way" ? "two_way" : "one_way";
+  if (direction === "two_way") {
+    const acts = await ecp.fetchActivities(fromMonth).catch(() => []);
+    const boundEntity = new Set((bound || []).map((b: any) => b.ecp_entity_id).filter(Boolean));
+    const norm2 = (x: string) => x.replace(/\s+/g, "").toLowerCase();
+    const existKey = new Set(all.map((e: any) => norm2(String(e.title || "")) + "|" + fmtTpe(e.started_at ? new Date(e.started_at) : new Date(`${e.work_date}T09:00:00+08:00`))));
+    const existDayName = new Set(all.map((e: any) => norm2(String(e.title || "")) + "|" + String(e.work_date)));
+    for (const a of acts) {
+      const startStr = a.start.replace("T", " ").slice(0, 16);
+      if (!/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/.test(startStr) || startStr.slice(0, 7) < fromMonth) { pullSkipped++; continue; }
+      if (boundEntity.has(a.id) || existKey.has(norm2(a.name) + "|" + startStr)) { pullSkipped++; continue; }
+      if (existDayName.has(norm2(a.name) + "|" + startStr.slice(0, 10))) { pullSkipped++; continue; } // 衝突以 HELM 為準
+      const endStr = (a.end || "").replace("T", " ").slice(0, 16);
+      const startD = new Date(startStr.replace(" ", "T") + ":00+08:00");
+      const endD = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/.test(endStr) && endStr > startStr ? new Date(endStr.replace(" ", "T") + ":00+08:00") : null;
+      const hours = a.hours > 0 ? a.hours : endD ? Math.max(0.5, (endD.getTime() - startD.getTime()) / 36e5) : 1;
+      const taskName = a.taskName || taskList.find((t: any) => t.id === a.taskId)?.name || "";
+      try {
+        const ins = await db("work_entries", "POST", {
+          user_uuid: userId, work_date: startStr.slice(0, 10), started_at: startD.toISOString(),
+          ended_at: (endD || new Date(startD.getTime() + hours * 36e5)).toISOString(),
+          hours, title: a.name, event_type: "WORK", status: "completed", source: "ecp",
+          ecp_task_name_snapshot: taskName || null,
+        }, "return=representation");
+        const newId = ins?.[0]?.id;
+        if (newId) await db("helm_ecp_sync_bindings", "POST",
+          { entry_id: newId, user_uuid: userId, ecp_entity_id: a.id, status: "synced", task_state: taskName ? "applied:" + taskName : "none" },
+          "resolution=merge-duplicates,return=minimal").catch(() => {});
+        pulled++;
+      } catch (err) { fails.push(`拉回 ${a.name}：${err instanceof Error ? err.message : err}`); }
+    }
+  }
+  const message = ok || fails.length || repaired || taskRemoved || pulled
+    ? `同步完成（${direction === "two_way" ? "雙向" : "單向"}）：成功 ${ok} 筆${repaired ? `、補上任務 ${repaired} 筆` : ""}${taskRemoved ? `、移除請假任務 ${taskRemoved} 筆` : ""}${direction === "two_way" ? `、從 ECP 拉回 ${pulled} 筆` : ""}、跳過已同步 ${skipped} 筆${fails.length ? `、失敗 ${fails.length} 筆：${fails.join("；")}` : ""}`
     : all.length
       ? `沒有新增：${fromMonth} 之後 ${all.length} 筆工時都已同步過（跳過 ${skipped} 筆）`
       : `沒有同步到任何工時：航行日誌在 ${fromMonth} 之後沒有工時紀錄，請確認起始月份與工時是否已填`;
   await db(`helm_ecp_connections?user_uuid=eq.${userId}`, "PATCH",
-    { last_status: fails.length ? "partial" : ok || repaired || taskRemoved ? "ok" : "empty", last_error: fails.join("；") || null, last_result: message, last_result_at: new Date().toISOString(), ...(ok || repaired || taskRemoved ? { last_synced_at: new Date().toISOString() } : {}), updated_at: new Date().toISOString() }, "return=minimal");
-  return { synced: ok, repaired, taskRemoved, skipped, failed: fails.length, errors: fails, total: all.length, pending: entries.length, message };
+    { last_status: fails.length ? "partial" : ok || repaired || taskRemoved || pulled ? "ok" : "empty", last_error: fails.join("；") || null, last_result: message, last_result_at: new Date().toISOString(), ...(ok || repaired || taskRemoved || pulled ? { last_synced_at: new Date().toISOString() } : {}), updated_at: new Date().toISOString() }, "return=minimal");
+  return { synced: ok, repaired, taskRemoved, pulled, pullSkipped, direction, skipped, failed: fails.length, errors: fails, total: all.length, pending: entries.length, message };
 }
 
 Deno.serve(async (req) => {
@@ -538,7 +578,7 @@ Deno.serve(async (req) => {
       return json(conn ? {
         connected: true, loginName: conn.login_name, enabled: conn.enabled,
         ecpUserName: conn.ecp_user_name, ecpDepartmentName: conn.ecp_department_name, ecpTasks: conn.ecp_tasks || [], ecpFetchedAt: conn.ecp_fetched_at || null, lastStatus: conn.last_status,
-        lastError: String(conn.last_error || "").startsWith("DIAG") ? null : conn.last_error, lastSyncedAt: conn.last_synced_at, lastResult: conn.last_result || null, lastResultAt: conn.last_result_at || null, syncFromMonth: conn.sync_from_month || '2026-12',
+        lastError: String(conn.last_error || "").startsWith("DIAG") ? null : conn.last_error, lastSyncedAt: conn.last_synced_at, lastResult: conn.last_result || null, lastResultAt: conn.last_result_at || null, syncFromMonth: conn.sync_from_month || '2026-12', syncDirection: conn.sync_direction === 'two_way' ? 'two_way' : 'one_way',
       } : { connected: false });
     }
     if (body.action === "save_credentials") {
@@ -559,6 +599,14 @@ Deno.serve(async (req) => {
       await db(`helm_ecp_connections?user_uuid=eq.${user.id}`, "PATCH",
         { sync_from_month: m, updated_at: new Date().toISOString() }, "return=minimal");
       return json({ ok: true, syncFromMonth: m });
+    }
+    if (body.action === "set_direction") {
+      const dir = body.direction === "two_way" ? "two_way" : body.direction === "one_way" ? "one_way" : "";
+      if (!dir) return json({ error: "同步方向要選單向或雙向" }, 400);
+      if (!conn) return json({ error: "請先儲存 ECP 帳密" }, 400);
+      await db(`helm_ecp_connections?user_uuid=eq.${user.id}`, "PATCH",
+        { sync_direction: dir, updated_at: new Date().toISOString() }, "return=minimal");
+      return json({ ok: true, syncDirection: dir });
     }
     if (body.action === "disconnect") {
       await db(`helm_ecp_connections?user_uuid=eq.${user.id}`, "DELETE", undefined, "return=minimal");
