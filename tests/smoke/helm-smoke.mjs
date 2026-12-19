@@ -5675,7 +5675,7 @@ await test('captain compact: pending write blocks double tap and premature undo'
    assert.equal(deck.calls.filter(w=>w.name==='helm_feature_admin_set_v1').length,1);assert.deepEqual(errors,[]);
  } finally {release(); await page.close();}
 });
-await test('captain compact: permission taps keep scroll position (mobile, multi-tap)',async()=>{
+await test('captain compact: permission taps keep scroll position (mobile, multi-tap, rerun)',async()=>{
  const deck=captainDeckFixture(); const {page,errors,panel}=await openCaptainDeck(390,'hig-dark',deck);
  const card=panel.getByRole('article',{name:'羅予岸'});
  const undo=panel.getByRole('button',{name:'復原',exact:true});
