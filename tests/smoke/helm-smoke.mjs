@@ -5817,6 +5817,15 @@ await test('舵台輿圖:Ai Board 專案頁完成度總覽、點卡前往功能'
     assert.match(await page.locator('#helm-sitemap').innerText(), /清單驅動/);
     assert.match(await cards.filter({ hasText: '航行日誌' }).first().innerText(), /\d+%/);
     assert.equal(await page.locator('aside.tf-nav .helm-sitemap-nav').count(), 0, '左欄不新增導航項');
+    /* 功能欄看板:欄位=功能、空欄保留、進度標籤+篩選 */
+    const fbCols = page.locator('#helm-sitemap .hfb-col');
+    assert.ok(await fbCols.count() >= 12, '功能欄數量(含空欄保留)');
+    assert.match(await fbCols.filter({ hasText: '航行日誌' }).first().innerText(), /清單完成 \d+\/\d+/);
+    assert.ok(await page.locator('#helm-sitemap .hfb-empty').count() >= 1, '空功能欄保留顯示');
+    assert.equal(await page.locator('#helm-sitemap .hfb-chip').count(), 6, '進度篩選:全部+五種進度');
+    await page.locator('#helm-sitemap .hfb-chip', { hasText: '暫停' }).click();
+    assert.match(await page.locator('#helm-sitemap .hfb-board').innerText(), /此進度沒有卡片|暫停/);
+    await page.locator('#helm-sitemap .hfb-chip', { hasText: '全部' }).click();
     const fade = await page.locator('.issue-board-layout').evaluate((e) => {
       const cs = getComputedStyle(e, '::after');
       return { content: cs.content, backgroundImage: cs.backgroundImage };
