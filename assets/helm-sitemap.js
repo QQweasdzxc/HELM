@@ -77,7 +77,7 @@
     return d.pending.some(function (p) { return p.indexOf('待決策') === 0; }) ? '待決策' : '待驗收';
   }
 
-  var css = '.helm-nav-pct{margin-left:auto;padding-left:6px;font-size:11px;font-weight:700;opacity:.75;font-variant-numeric:tabular-nums;pointer-events:none;white-space:nowrap;}'
+  var css = 'aside.tf-nav [data-helm-pct]::after{content:attr(data-helm-pct);margin-left:auto;padding-left:6px;font-size:11px;font-weight:700;opacity:.75;font-variant-numeric:tabular-nums;pointer-events:none;white-space:nowrap;}'
     + ''
     + '#helm-sitemap{margin:10px 14px 4px;border:1px solid var(--border-strong,rgba(127,163,178,.35));border-radius:14px;padding:10px 14px 14px;background:var(--surface-raised,rgba(127,163,178,.06));}'
     + '#helm-sitemap summary{cursor:pointer;font-size:16px;font-weight:700;min-height:44px;display:flex;align-items:center;gap:8px;}'
@@ -366,16 +366,11 @@
       for (var j = 0; j < els.length; j++) {
         var el = els[j];
         if (el.classList.contains('helm-project-link')) continue;
-        var clone = el.cloneNode(true);
-        clone.querySelectorAll('.helm-nav-pct').forEach(function (n) { n.remove(); });
-        var t = (clone.textContent || '').replace(/\s+/g, '');
+        var t = (el.textContent || '').replace(/\s+/g, '');
         var hit = names.some(function (n) { return t.indexOf(n) >= 0 && t.length <= n.length + 6; });
         if (!hit) continue;
         var pct = pctOf(d).now + '%';
-        var span = el.querySelector(':scope > .helm-nav-pct');
-        if (!span) { span = document.createElement('span'); span.className = 'helm-nav-pct'; el.appendChild(span); }
-        if (span.textContent !== pct) span.textContent = pct;
-        var ttl = d.name + '完成度 ' + pct; if (span.title !== ttl) span.title = ttl;
+        if (el.getAttribute('data-helm-pct') !== pct) el.setAttribute('data-helm-pct', pct);
         break;
       }
     });
