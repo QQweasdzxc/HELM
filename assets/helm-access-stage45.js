@@ -250,11 +250,10 @@
       '#helm-captain-page *{box-sizing:border-box;}',
       '.hc-top{display:flex;align-items:center;gap:12px;padding:12px 18px;border-bottom:1px solid #19e3ff88;box-shadow:0 0 18px #19e3ff33;background:#03060bcc;}',
       '.hc-brand{font:12px/1.4 ui-monospace,Menlo,monospace;letter-spacing:.16em;color:#19e3ff;}',
-      '.hc-title{flex:1;margin:0;font-size:20px;font-weight:700;color:#fff;text-shadow:0 0 10px #19e3ff99;}',
+      '.hc-title{flex:1;margin:0;white-space:nowrap;font-size:22px;font-weight:700;color:#fff;text-shadow:0 0 10px #19e3ff99;}',
       '.hc-body{flex:1;min-height:0;display:flex;gap:18px;padding:18px;max-width:1100px;width:100%;margin:0 auto;}',
-      '.hc-footer{flex:none;display:flex;justify-content:center;padding:10px 18px calc(10px + env(safe-area-inset-bottom, 0px));}',
-      '.hc-logout{display:flex;align-items:center;justify-content:center;gap:8px;width:min(100%,420px);min-height:52px;border:1px solid var(--error,#b3261e);border-radius:14px;background:var(--surface,#fff);color:var(--error,#b3261e);font:inherit;font-size:17px;font-weight:700;cursor:pointer;}',
-      '.hc-logout small{font-size:13px;font-weight:400;opacity:.75;}',
+      '.hc-footer{flex:none;display:flex;justify-content:center;padding:10px 18px calc(10px + env(safe-area-inset-bottom, 0px));border-top:1px solid #19e3ff88;background:#03060bcc;}',
+      '.hc-footer .hc-btn2{min-height:44px;}',
       '@media (max-width:980px){.hc-footer{padding-bottom:max(62px,calc(env(safe-area-inset-bottom, 0px) + 52px));}}',
       '.hc-nav{display:flex;flex-direction:column;gap:8px;min-width:140px;}',
       '.hc-main{flex:1;min-width:0;overflow:auto;padding-right:4px;}',
@@ -276,8 +275,9 @@
       '.hc-acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;}',
       '/* TQ-93 interaction styling only. All colors are named web roles, not stock Apple system colors. */\n#helm-captain-page.hc-settings {--bg:#f2f4f8;--surface:#fff;--label:#171b25;--muted:#4b566a;--line:#d6dbe3;--accent:#165eab;--on:#16643f;--off:#535d6c;--error:#a02636;background:var(--bg);color:var(--label);font-family:-apple-system,BlinkMacSystemFont,"PingFang TC",system-ui,sans-serif;}\n#helm-captain-page.hc-settings .hc-card {background:var(--surface);border:1px solid var(--line);border-radius:16px;box-shadow:none;padding:clamp(12px,2vw,18px);color:var(--label);}\n#helm-captain-page.hc-settings .hc-name,#helm-captain-page.hc-settings .hc-h {color:var(--label);}\n#helm-captain-page.hc-settings .hc-lab,#helm-captain-page.hc-settings .hc-real,#helm-captain-page.hc-settings .hc-mono,#helm-captain-page.hc-settings .hc-sub {color:var(--muted);}\n#helm-captain-page.hc-settings .hc-st {color:var(--muted)!important;}\n#helm-captain-page.hc-settings .hc-inp {background:var(--surface);color:var(--label);border:1px solid var(--line);}\n#helm-captain-page.hc-settings .hc-btn2 {border:1px solid var(--line);box-shadow:none;background:var(--surface);color:var(--accent);min-height:44px;}\n#helm-captain-page.hc-settings .hc-btn2:hover {background:var(--bg);}\n#helm-captain-page.hc-settings .hc-msg {color:var(--muted);}\n#helm-captain-page.hc-settings .hc-err,#helm-captain-page.hc-settings .hc-membership .hc-btn2 {color:var(--error);}\n#helm-captain-page .hc-apple-feat-title {color:var(--label);font-size:1.15rem;line-height:1.3;letter-spacing:0;margin:0;font-weight:700;}\n#helm-captain-page .hc-apple-feat-note {color:var(--muted);font-size:.875rem;line-height:1.45;margin:5px 0 12px;}\n#helm-captain-page .hc-feats {margin-top:18px;}\n#helm-captain-page .hc-feat-list {display:grid;grid-template-columns:repeat(auto-fill,minmax(158px,1fr));gap:10px;margin-top:10px;}\n#helm-captain-page .hc-feat-row {display:grid;grid-template-columns:auto minmax(0,1fr) 48px;align-items:center;gap:8px;min-height:64px;padding:10px 12px;color:var(--label);border:1px solid var(--line);border-radius:14px;background:var(--surface);}\n\n#helm-captain-page .hc-feat-icon {display:grid;place-items:center;width:1.8rem;height:1.8rem;border-radius:7px;background:var(--bg);color:var(--accent);font-size:.95rem;font-weight:650;}\n#helm-captain-page .hc-feat-name {display:block;color:var(--label);font-size:1rem;font-weight:600;line-height:1.25;overflow-wrap:anywhere;}\n#helm-captain-page .hc-feat-state {display:block;color:var(--muted);font-size:.8125rem;line-height:1.3;margin-top:2px;}\n#helm-captain-page .hc-feat-state[data-state=error] {color:var(--error);}\n#helm-captain-page .hc-toggle {position:relative;display:grid;place-items:center;width:48px;height:44px;border:0;border-radius:12px;padding:0;background:none;cursor:pointer;}\n#helm-captain-page .hc-toggle-track {position:relative;display:block;width:43px;height:25px;border-radius:999px;background:var(--off);}\n#helm-captain-page .hc-toggle-track::after {content:"";position:absolute;inset:3px auto auto 3px;width:19px;height:19px;border-radius:100%;background:#fff;}\n#helm-captain-page .hc-toggle[aria-checked=true] .hc-toggle-track {background:var(--on);}\n#helm-captain-page .hc-toggle[aria-checked=true] .hc-toggle-track::after {inset-inline-start:21px;}\n#helm-captain-page .hc-toggle[aria-disabled=true] {cursor:wait;}\n#helm-captain-page .hc-toggle:focus-visible {outline:2px solid var(--accent);outline-offset:1px;}\n#helm-captain-page .hc-membership {border-top:1px solid var(--line);margin-top:18px;padding-top:12px;}\n#helm-captain-page .hc-membership .hc-lab {margin-bottom:5px;}\n#helm-captain-page .hc-toggle:hover:not([aria-disabled=true]) {background:var(--bg);}\n@media (prefers-color-scheme:dark) {#helm-captain-page.hc-settings{--bg:#161a22;--surface:#232833;--label:#f2f4f8;--muted:#bec8d8;--line:#4b5565;--accent:#9ccaff;--on:#0e6943;--off:#596579;--error:#ffb0af;}}\n@media (prefers-contrast:more) {#helm-captain-page .hc-feat-list {border-width:2px;} #helm-captain-page .hc-toggle-track {outline:1px solid var(--label);}}\n@media (forced-colors:active) {#helm-captain-page .hc-toggle-track {outline:1px solid ButtonText;} #helm-captain-page .hc-toggle-track::after{background:ButtonText;} #helm-captain-page .hc-toggle[aria-checked=true] .hc-toggle-track {outline-width:2px;}}\n',
       '.hc-msg{min-height:1.5em;color:#8fc9d6;}',
+      '.hc-group{max-width:800px;margin:0 auto 18px;}',' .hc-group>h2{font-size:13px;letter-spacing:.08em;color:var(--muted,#8fc9d6);margin:0 0 8px;font-weight:700;}','.hc-logout{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:52px;border:1px solid var(--error,#b3261e);border-radius:14px;background:var(--surface,#fff);color:var(--error,#b3261e);font:inherit;font-size:17px;font-weight:700;cursor:pointer;}','.hc-logout small{font-size:13px;font-weight:400;opacity:.75;}','.hc-setrow{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;}','.hc-setrow select{min-height:44px;font:inherit;font-size:16px;border-radius:10px;padding:6px 10px;}',
       '.hc-err{color:#ff7a6b;}',
-      '@media (max-width:760px){.hc-body{flex-direction:column;padding:12px;gap:10px;}.hc-nav{flex-direction:row;overflow-x:auto;min-width:0;padding-bottom:4px;flex:0 0 auto;}.hc-tab{white-space:nowrap;padding:7px 14px;}.hc-list{grid-template-columns:1fr;}.hc-title{font-size:17px;}.hc-brand{display:none;}}'
+      '@media (max-width:760px){.hc-top{gap:8px;padding:10px 12px;}.hc-tab{padding:7px 10px;}.hc-body{flex-direction:column;padding:12px;gap:10px;}.hc-nav{flex-direction:row;overflow-x:auto;min-width:0;padding-bottom:4px;flex:0 0 auto;}.hc-tab{white-space:nowrap;padding:7px 14px;}.hc-list{grid-template-columns:1fr;}.hc-title{font-size:17px;}.hc-brand{display:none;}}'
     ].join('\n');
     s.textContent += '\n' + [
       "#helm-captain-page.hc-settings {--mini-on-bg:#e6f4ec;--mini-on-line:#a5d2bb;--mini-on-ink:#145b3b;--mini-off-bg:#f2f3f5;--mini-off-ink:#515966;--mini-dot:#217d53;--mini-gold:#78540a;--mini-gold-bg:#f5e9cb}",
@@ -390,24 +390,16 @@
     closeWin(); ensureCss();
     var body = el('div', { class: 'hc-main' });
     var tabs = el('div', { class: 'hc-nav', role: 'tablist' });
-    var logoutAction = document.getElementById(LOGOUT_ID);
-    var footer = logoutAction && el('footer', { class: 'hc-footer' }, [
-      el('button', { class: 'hc-logout', type: 'button', 'aria-label': '離艦（登出）', onclick: function () {
-        var action = document.getElementById(LOGOUT_ID);
-        closeWin();
-        if (action) action.click();
-      } }, ['⚓ 離艦', el('small', { text: '登出' })])
-    ]);
     win = el('div', { id: 'helm-captain-page', class: 'hc-settings', role: 'main', 'aria-label': '艦長大小事' }, [
       el('div', { class: 'hc-top' }, [
         el('button', { class: 'hc-btn2', 'aria-label': '回到任務', text: '← 回到任務', onclick: closeWin }),
         el('h1', { class: 'hc-title', text: '艦長大小事' }), tabs,
         el('span', { class: 'hc-brand', text: 'TRQN · CAPTAIN DECK' })]),
-      el('div', { class: 'hc-body' }, [body]), footer]);
+      el('div', { class: 'hc-body' }, [body])]);
     document.body.appendChild(win); placeWin();
     document.addEventListener('keydown', escClose); document.addEventListener('click', navClick, true); window.addEventListener('resize', placeWin); posTimer = setInterval(placeWin, 400);
     var sections = [['members', '艦員名單'], ['display', '顯示'], ['jira', 'Jira'], ['auto', '自動認領']];
-    var visibleSections = sections.filter(function (s) { return s[0] === 'members'; });
+    var visibleSections = [['members', '艦員名單'], ['settings', '全站設定']];
     visibleSections.forEach(function (s) {
       tabs.appendChild(el('button', { 'data-tab': s[0], class: 'hc-tab', role: 'tab', text: s[1], onclick: function (event) { if (event.currentTarget.getAttribute('aria-current') !== 'true') show(s[0]); } }));
     });
@@ -415,6 +407,7 @@
       Array.prototype.forEach.call(tabs.children, function (b) { b.setAttribute('aria-current', b.getAttribute('data-tab') === k ? 'true' : 'false'); });
       body.textContent = '';
       if (k === 'members') return renderMembers(body);
+      if (k === 'settings') return renderGlobalSettings(body);
       var map = { display: ['顯示設定', '調整任務清單的顯示方式。', '顯示設定'], jira: ['Jira', '連線或修改 Jira。', 'Jira'], auto: ['自動認領', '自動認領待辦的設定。', '自動認領'] };
       var m = map[k];
       body.appendChild(el('h2', { class: 'hc-h', text: m[0] }));
@@ -448,6 +441,39 @@
     svg.setAttribute('viewBox', '0 0 28 28'); svg.setAttribute('aria-hidden', 'true'); svg.setAttribute('focusable', 'false');
     svg.innerHTML = crewGlyphPaths[key];
     return svg;
+  }
+
+  function renderGlobalSettings(root) {
+    var cur = window.HelmRefresh ? window.HelmRefresh.intervalMin() : 3;
+    var sel = el('select', { 'aria-label': '背景重新整理間隔' });
+    [1, 2, 3, 5, 10, 15, 30, 60].forEach(function (m) {
+      var o = el('option', { value: String(m), text: '每 ' + m + ' 分鐘' });
+      if (m === cur) o.selected = true;
+      sel.appendChild(o);
+    });
+    var note = el('p', { class: 'hc-sub', text: '目前每 ' + cur + ' 分鐘在背景同步一次（任務、航行日誌、千帆名錄、海門望潮、天眼鑑庫、待驗收提醒共用）。背景更新不會打斷打字或操作，改了立即生效。' });
+    sel.addEventListener('change', function () {
+      var v = window.HelmRefresh ? window.HelmRefresh.setIntervalMin(sel.value) : Number(sel.value);
+      note.textContent = '已改為每 ' + v + ' 分鐘背景同步一次，立即生效。背景更新不會打斷打字或操作。';
+    });
+    var logoutAction = document.getElementById(LOGOUT_ID);
+    var groups = [
+      ['背景更新', el('div', { class: 'hc-card' }, [
+        el('div', { class: 'hc-setrow' }, [el('span', { class: 'hc-name', text: '背景重新整理間隔' }), sel]), note])],
+      ['同步連動', el('div', { class: 'hc-card' }, [
+        el('p', { class: 'hc-sub', text: 'Google 日曆、ECP 工時同步在「航行日誌 → 航行設定」，那是跟工時綁在一起的連動，留在原地比較好找。' })])],
+      ['外觀', el('div', { class: 'hc-card' }, [
+        el('p', { class: 'hc-sub', text: '主題在頂列「外觀」切換（原生／Apple 深色／聖誕季限定），全站共用。' })])],
+      ['帳號', el('div', { class: 'hc-card' }, [
+        logoutAction ? el('button', { class: 'hc-logout', type: 'button', 'aria-label': '離艦（登出）', onclick: function () {
+          var action = document.getElementById(LOGOUT_ID);
+          closeWin();
+          if (action) action.click();
+        } }, ['⚓ 離艦', el('small', { text: '登出' })]) : el('p', { class: 'hc-sub', text: '目前沒有可登出的帳號動作。' })])]
+    ];
+    groups.forEach(function (g) {
+      root.appendChild(el('section', { class: 'hc-group' }, [el('h2', { text: g[0] }), g[1]]));
+    });
   }
   async function renderMembers(root) {
     var count = el('span', { class: 'hcm-kicker' });
