@@ -252,8 +252,9 @@
       '.hc-brand{font:12px/1.4 ui-monospace,Menlo,monospace;letter-spacing:.16em;color:#19e3ff;}',
       '.hc-title{flex:1;margin:0;font-size:20px;font-weight:700;color:#fff;text-shadow:0 0 10px #19e3ff99;}',
       '.hc-body{flex:1;min-height:0;display:flex;gap:18px;padding:18px;max-width:1100px;width:100%;margin:0 auto;}',
-      '.hc-footer{flex:none;display:flex;justify-content:center;padding:10px 18px calc(10px + env(safe-area-inset-bottom, 0px));border-top:1px solid #19e3ff88;background:#03060bcc;}',
-      '.hc-footer .hc-btn2{min-height:44px;}',
+      '.hc-footer{flex:none;display:flex;justify-content:center;padding:10px 18px calc(10px + env(safe-area-inset-bottom, 0px));}',
+      '.hc-logout{display:flex;align-items:center;justify-content:center;gap:8px;width:min(100%,420px);min-height:52px;border:1px solid var(--error,#b3261e);border-radius:14px;background:var(--surface,#fff);color:var(--error,#b3261e);font:inherit;font-size:17px;font-weight:700;cursor:pointer;}',
+      '.hc-logout small{font-size:13px;font-weight:400;opacity:.75;}',
       '@media (max-width:980px){.hc-footer{padding-bottom:max(62px,calc(env(safe-area-inset-bottom, 0px) + 52px));}}',
       '.hc-nav{display:flex;flex-direction:column;gap:8px;min-width:140px;}',
       '.hc-main{flex:1;min-width:0;overflow:auto;padding-right:4px;}',
@@ -391,11 +392,11 @@
     var tabs = el('div', { class: 'hc-nav', role: 'tablist' });
     var logoutAction = document.getElementById(LOGOUT_ID);
     var footer = logoutAction && el('footer', { class: 'hc-footer' }, [
-      el('button', { class: 'hc-btn2', type: 'button', text: logoutAction.textContent, onclick: function () {
+      el('button', { class: 'hc-logout', type: 'button', 'aria-label': '離艦（登出）', onclick: function () {
         var action = document.getElementById(LOGOUT_ID);
         closeWin();
         if (action) action.click();
-      } })
+      } }, ['⚓ 離艦', el('small', { text: '登出' })])
     ]);
     win = el('div', { id: 'helm-captain-page', class: 'hc-settings', role: 'main', 'aria-label': '艦長大小事' }, [
       el('div', { class: 'hc-top' }, [
