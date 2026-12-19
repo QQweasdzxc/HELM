@@ -350,7 +350,12 @@
   }
 
   /* 左欄第一層大箱子完成度%:同一份 DATA 即時算,不另存數字 */
+  var navPctBusy = false;
   function navPct() {
+    if (navPctBusy) return; navPctBusy = true;
+    try { navPctInner(); } finally { navPctBusy = false; }
+  }
+  function navPctInner() {
     var nav = document.querySelector('aside.tf-nav'); if (!nav) return;
     var els = nav.querySelectorAll('button, a');
     DATA.forEach(function (d) {
@@ -368,7 +373,7 @@
         var span = el.querySelector(':scope > .helm-nav-pct');
         if (!span) { span = document.createElement('span'); span.className = 'helm-nav-pct'; el.appendChild(span); }
         if (span.textContent !== pct) span.textContent = pct;
-        span.title = d.name + '完成度 ' + pct;
+        var ttl = d.name + '完成度 ' + pct; if (span.title !== ttl) span.title = ttl;
         break;
       }
     });
