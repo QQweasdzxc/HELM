@@ -576,32 +576,24 @@
         clearDrop();
         if (!target) return;
         target.sec.classList.add(target.before ? 'helm-col-drop-before' : 'helm-col-drop-after');
-        /* 即時換位預覽(Trello 手感):拖到哪欄位就先讓位,不等放開才跳 */
-        var sig = colKey(target.sec) + (target.before ? ':b' : ':a');
-        if (sig !== lastPreview) {
-          lastPreview = sig;
-          var parent = target.sec.parentElement;
-          if (parent) {
-            if (target.before) parent.insertBefore(sec, target.sec);
-            else parent.insertBefore(sec, target.sec.nextSibling);
-          }
-        }
+        /* 拖曳欄位跟著手指走,不與其他欄位重疊跳動 */
+        sec.style.transform = 'translateX(' + (ev.clientX - startX) + 'px)';
+        sec.style.transition = 'none';
       }
       function up(ev) {
         grip.removeEventListener('pointermove', move);
         grip.removeEventListener('pointerup', up);
         grip.removeEventListener('pointercancel', up);
         sec.classList.remove('helm-col-drag-src'); grip.classList.remove('helm-col-dragging');
+        sec.style.transform = ''; sec.style.transition = '';
+        var t = (moved && ev.type !== 'pointercancel') ? (target || dropTarget(ev.clientX)) : null;
         clearDrop();
         var k = dragKey; dragKey = null; dragSec = null;
-        if (!moved || !k) { reorderDom(prevKeys); return; } /* pointercancel 常因即時換位觸發,有移動就照預覽順序提交 */
-        /* 預覽已即時換位,直接讀目前 DOM 順序提交 */
-        var keys = mainSections().map(colKey).filter(Boolean);
-        if (keys.join(',') === prevKeys.join(',') && target) {
-          keys = prevKeys.filter(function (x) { return x !== k; });
-          var ti = keys.indexOf(colKey(target.sec));
-          if (ti >= 0) keys.splice(target.before ? ti : ti + 1, 0, k);
-        }
+        if (!t || !k) return;
+        var keys = prevKeys.filter(function (x) { return x !== k; });
+        var ti = keys.indexOf(colKey(t.sec));
+        if (ti < 0) return;
+        keys.splice(t.before ? ti : ti + 1, 0, k);
         if (keys.join(',') === prevKeys.join(',')) return;
         commitOrder(keys, prevKeys);
       }

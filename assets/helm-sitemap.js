@@ -353,7 +353,7 @@
   var navPctBusy = false, navPctAt = 0;
   function navPct() {
     var now = Date.now();
-    if (navPctBusy || now - navPctAt < 800) return;
+    if (navPctBusy || now - navPctAt < 200) return;
     navPctAt = now; navPctBusy = true;
     try { navPctInner(); } finally { navPctBusy = false; }
   }
