@@ -5814,7 +5814,7 @@ await test('舵台輿圖:Ai Board 專案頁完成度總覽、點卡前往功能'
     await page.locator('#helm-sitemap summary', { hasText: '舵台輿圖' }).waitFor();
     const cards = page.locator('#helm-sitemap .hsm-card');
     assert.ok(await cards.count() >= 10, '功能卡數量');
-    assert.match(await page.locator('#helm-sitemap').innerText(), /完成度為評估值/);
+    assert.match(await page.locator('#helm-sitemap').innerText(), /清單驅動/);
     assert.match(await cards.filter({ hasText: '航行日誌' }).first().innerText(), /\d+%/);
     assert.equal(await page.locator('aside.tf-nav .helm-sitemap-nav').count(), 0, '左欄不新增導航項');
     const fade = await page.locator('.issue-board-layout').evaluate((e) => {
