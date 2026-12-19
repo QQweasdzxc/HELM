@@ -5979,6 +5979,8 @@ await test('順序跨裝置同步:專案順序與欄位顯示順序存 helm_ui_p
 await test('管理狀態:沒卡片的自訂欄列在管理清單可刪除', async () => {
   const cfg = projectDisplayConfig();
   cfg.statuses.push({ key: 'c_asd', name: 'asd', category: 'started', color: '#e5484d', is_system: false });
+  cfg.statuses.push({ key: 'c_tf', name: 'TF:p2222:internal', category: 'started', color: '#0091ff', is_system: false });
+  cfg.preferences = [{ scope_type: 'project', scope_id: firstProjectId, status_order: ['todo', 'c_asd', 'c_tf'], hidden_statuses: [], status_labels: { c_tf: '採購中' } }];
   const statusOps = { calls: [] };
   const issue = { id: 'mgmt-1', number: 1, title: '測試任務', status: 'todo', priority: 'medium', labels: [], revision: 1, project_id: firstProjectId, created_at: '2026-12-01T00:00:00Z' };
   const { page, errors } = await open(1440, { issues: [issue], displayConfig: cfg, statusOps, locale: 'zh-TW', tourDone: true });
@@ -5991,6 +5993,11 @@ await test('管理狀態:沒卡片的自訂欄列在管理清單可刪除', asyn
     await row.waitFor();
     assert.match(await row.innerText(), /asd/);
     assert.match(await row.innerText(), /自訂/);
+    const tfRow = page.locator('.helm-status-manage-row[data-status-key="c_tf"]');
+    assert.match(await tfRow.innerText(), /採購中/, 'TF 內部代號應顯示真正狀態名');
+    assert.doesNotMatch(await tfRow.innerText(), /TF:/, 'TF 代號不可外洩');
+    const emptyCustomVisible = await page.evaluate(() => [...document.querySelectorAll('.board-column')].some((c) => c.querySelector('.column-empty') && getComputedStyle(c).display !== 'none'));
+    assert.equal(emptyCustomVisible, false, '空欄位(含自訂)看板不顯示');
     page.once('dialog', (d) => d.accept());
     await row.locator('button[title="刪除"]').click();
     await page.waitForFunction(() => !document.querySelector('.helm-status-manage-row[data-status-key="c_asd"]'));

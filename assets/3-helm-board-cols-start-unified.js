@@ -591,6 +591,21 @@
       if (!cfg || !Array.isArray(cfg.statuses)) { try { alert('讀不到狀態清單,請稍後再試。'); } catch (e) {} return; }
       var pid = currentProjectId();
       var pref = (cfg.preferences || []).find(function (x) { return x.scope_id === pid; });
+      /* 真正狀態名在各專案 status_labels;statuses.name 可能是 TF: 內部代號,不可外洩 */
+      var labelMap = {};
+      (cfg.preferences || []).forEach(function (x) {
+        Object.keys(x.status_labels || {}).forEach(function (k) { if (!labelMap[k]) labelMap[k] = x.status_labels[k]; });
+      });
+      if (pref) Object.keys(pref.status_labels || {}).forEach(function (k) { labelMap[k] = pref.status_labels[k]; });
+      function displayName(row) {
+        if (labelMap[row.key]) return labelMap[row.key];
+        var n = row.name || '';
+        if (/^TF:/.test(n)) {
+          var last = n.split(':').pop();
+          return (last && !/^[0-9a-f-]{8,}$/i.test(last) && last !== n) ? last : '自訂狀態';
+        }
+        return n || SYS_ZH[row.key] || row.key;
+      }
       var order = (pref && pref.status_order) || [];
       var rows = cfg.statuses.filter(function (x) { return x && x.key && !x.archived_at; });
       rows.sort(function (a, b) {
@@ -625,7 +640,7 @@
           var dot = document.createElement('span'); dot.className = 'helm-status-manage-dot';
           if (/^#[0-9a-f]{6}$/i.test(row.color || '')) dot.style.background = row.color;
           var name = document.createElement('span'); name.className = 'helm-status-manage-name';
-          name.textContent = row.name || SYS_ZH[row.key] || row.key;
+          name.textContent = displayName(row);
           var tag = document.createElement('span'); tag.className = 'helm-status-manage-tag';
           tag.textContent = isSys ? '預設' : '自訂';
           el.appendChild(dot); el.appendChild(name); el.appendChild(tag);
@@ -638,10 +653,10 @@
           btn('↓', '下移', function () { move(idx, 1); }, !isUuid(pid) || idx === rows.length - 1);
           if (!isSys) btn('✎', '改名/換色', function () {
             dlg.close();
-            openStatusDialog({ mode: 'edit', key: row.key, name: row.name || row.key, color: row.color });
+            openStatusDialog({ mode: 'edit', key: row.key, name: displayName(row), color: row.color });
           });
           if (!isSys) btn('🗑', '刪除', function () {
-            if (!confirm('確定刪除狀態「' + (row.name || row.key) + '」?欄位內必須沒有卡片。')) return;
+            if (!confirm('確定刪除狀態「' + displayName(row) + '」?欄位內必須沒有卡片。')) return;
             statusOp('delete', { p_status_key: row.key }).then(function () {
               rows = rows.filter(function (x) { return x.key !== row.key; });
               render(); fetchCfg(true);
