@@ -594,7 +594,7 @@
         sec.classList.remove('helm-col-drag-src'); grip.classList.remove('helm-col-dragging');
         clearDrop();
         var k = dragKey; dragKey = null; dragSec = null;
-        if (!moved || ev.type === 'pointercancel' || !k) { reorderDom(prevKeys); return; }
+        if (!moved || !k) { reorderDom(prevKeys); return; } /* pointercancel 常因即時換位觸發,有移動就照預覽順序提交 */
         /* 預覽已即時換位,直接讀目前 DOM 順序提交 */
         var keys = mainSections().map(colKey).filter(Boolean);
         if (keys.join(',') === prevKeys.join(',') && target) {
