@@ -559,7 +559,7 @@ async function open(width, opts = {}) {
     : null;
   await page.goto(opts.path ? origin + opts.path : opts.date ? `${origin}/?date=${encodeURIComponent(opts.date)}` : opts.theme === 'christmas' ? origin + '/?helmdate=2026-12-25' : origin);
   if (boardAmounts) await (await boardAmounts).finished();
-  if (!opts.loggedOut && !opts.skipInitialTaskWait) await page.getByText('測試任務').first().waitFor();
+  if (!opts.loggedOut && !opts.skipInitialTaskWait) await page.getByText('測試任務').first().waitFor({ timeout: 20000 });
   return { page, errors };
 }
 
@@ -3999,7 +3999,7 @@ await test('千帆名錄：艦長與成員都用主登入刷新，成員只走�
 });
 await test('廠商清單 Apple HIG：說明文字 ≥12px、手機版點擊區 ≥44px', async () => {
  {
-   const { page, errors } = await open(1440);
+   const { page, errors } = await open(1440, { tourDone: true });
    try {
      await openNav(page, /千帆名錄/);
      const note = page.locator('#helm-vendor-overlay .hv-note');
@@ -4010,7 +4010,7 @@ await test('廠商清單 Apple HIG：說明文字 ≥12px、手機版點擊區 �
    } finally { await page.close(); }
  }
  {
-   const { page, errors } = await open(390);
+   const { page, errors } = await open(390, { tourDone: true });
    try {
      await openNav(page, /千帆名錄/);
      await page.locator('#helm-vendor-overlay .hv-note').waitFor();
