@@ -597,6 +597,11 @@
         if (!moved || ev.type === 'pointercancel' || !k) { reorderDom(prevKeys); return; }
         /* 預覽已即時換位,直接讀目前 DOM 順序提交 */
         var keys = mainSections().map(colKey).filter(Boolean);
+        if (keys.join(',') === prevKeys.join(',') && target) {
+          keys = prevKeys.filter(function (x) { return x !== k; });
+          var ti = keys.indexOf(colKey(target.sec));
+          if (ti >= 0) keys.splice(target.before ? ti : ti + 1, 0, k);
+        }
         if (keys.join(',') === prevKeys.join(',')) return;
         commitOrder(keys, prevKeys);
       }
