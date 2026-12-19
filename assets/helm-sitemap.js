@@ -1,4 +1,6 @@
-/* HELM 舵台輿圖:全站完成度總覽(清單驅動)。
+/* HELM 舵台輿圖:功能艙區完成度總覽(清單驅動)。
+   名詞定案(2026-12-19):輿圖 12 個功能箱子統稱「功能艙區」,每艙區一個功能、卡片是艙區任務;
+   左欄「專案」保留原名,裝的是真專案看板(舵台輿圖本身也是其中一個專案),兩者不混稱。
    百分比邏輯:現階段% = 已完成 ÷ (已完成 + 待驗收/待決策),即時由下方清單計算,不是靜態評估值。
    強化建議(未來可加)不拉低現階段%,另顯示「含未來%」= 已完成 ÷ 全部項目。
    維護方式:功能上線/驗收通過就把項目從 pending 移到 done;新想法加進 future;百分比自動跟著變。
@@ -273,7 +275,7 @@
   function buildFeatureBoard() {
     var wrap = document.createElement('div');
     var title = document.createElement('div'); title.className = 'hfb-title';
-    title.textContent = '功能欄看板(欄位=功能、進度=標籤)';
+    title.textContent = '功能艙區看板(欄位=功能艙區、進度=標籤)';
     var sub = document.createElement('p'); sub.className = 'hfb-sub';
     sub.textContent = '現有卡片依功能歸欄,空欄保留;暫停卡不算百分比。每欄% 與上方總覽清單連動。改進度在下方原看板拖曳或編輯,標籤自動更新;點卡開啟原卡片。';
     var filters = document.createElement('div'); filters.className = 'hfb-filters';
@@ -297,9 +299,9 @@
     panel = document.createElement('details');
     panel.id = 'helm-sitemap'; panel.open = true;
     var sum = document.createElement('summary');
-    sum.textContent = '✦ 舵台輿圖 · 全站完成度';
+    sum.textContent = '✦ 舵台輿圖 · 功能艙區完成度';
     var sub = document.createElement('p'); sub.className = 'hsm-sub';
-    sub.textContent = '清單驅動,即時計算:現階段% = 已完成 ÷ (已完成+待驗收/待決策)。強化建議是未來可加,不拉低現階段%,另標含未來%。點卡片展開清單;下方卡片看板照常推進。';
+    sub.textContent = '12 個功能艙區,一個箱子一個功能,逐箱完善。清單驅動,即時計算:現階段% = 已完成 ÷ (已完成+待驗收/待決策)。強化建議是未來可加,不拉低現階段%,另標含未來%。點卡片展開清單;下方卡片看板照常推進。';
     var grid = document.createElement('div'); grid.className = 'hsm-grid';
     DATA.forEach(function (d) {
       var p = pctOf(d);
