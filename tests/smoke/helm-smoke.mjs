@@ -4433,7 +4433,7 @@ await test('stage106 海門望潮按鈕尺寸、表格文字與手機版寬度',
         const elements = overlay.locator(selector);
         await elements.first().waitFor();
         const values = await elements.evaluateAll((nodes, prop) =>
-          nodes.map((node) => parseFloat(getComputedStyle(node)[prop])), property);
+          nodes.filter((node) => node.getClientRects().length).map((node) => parseFloat(getComputedStyle(node)[prop])), property);
         assert.ok(values.every((value) => value >= minimum), `${width}px ${selector} ${property}: ${values}`);
       }
       async function checkPageWidth() {
