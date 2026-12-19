@@ -4134,7 +4134,9 @@ await test('大副分頁：摘要招呼語時段、對話僅占位、開啟與�
     // Wait for the board's delayed settings preload and initial sync before counting requests.
     await page.waitForFunction(() => window.__helmSyncStatus?.().checks > 0 &&
       performance.getEntriesByType('resource').some((entry) =>
-        new URL(entry.name).pathname.endsWith('/rest/v1/user_ecp_tasks')));
+        new URL(entry.name).pathname.endsWith('/rest/v1/user_ecp_tasks')) &&
+      performance.getEntriesByType('resource').some((entry) =>
+        new URL(entry.name).pathname.includes('ownboard_owner_display_config')));
     await page.waitForLoadState('networkidle');
     const requests = [];
     page.on('request', (request) => requests.push(request.url()));
