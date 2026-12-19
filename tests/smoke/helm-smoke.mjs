@@ -969,7 +969,7 @@ await test('stage127 艦長大小事只顯示艦員名單且隱藏專案搜尋',
       assert.ok(await nav.locator('.helm-projects summary').first().isVisible());
       await page.locator('#helm-access-open').click();
       const panel = page.locator('#helm-captain-page');
-      assert.deepEqual(await panel.getByRole('tab', { includeHidden: true }).allTextContents(), ['艦員名單', '全站設定']);
+      assert.deepEqual(await panel.getByRole('tab', { includeHidden: true }).allTextContents(), ['艦員名單']);
       assert.equal(await panel.getByRole('tab', { name: '艦員名單' }).getAttribute('aria-current'), 'true');
       await panel.getByRole('heading', { name: '艦員名單' }).waitFor();
       if (width === 390) assert.equal(await page.locator('button.tf-nav-toggle').getAttribute('aria-expanded'), 'false');
@@ -994,16 +994,17 @@ await test('stage128 艦長與成員各自的登出入口在桌面與手機可�
         const nav = page.locator('aside.tf-nav');
         const entry = page.locator('#helm-access-open');
         const panel = page.locator('#helm-captain-page');
-        const logout = admin ? panel.getByRole('button', { name: '離艦（登出）', exact: true }) : nav.getByRole('button', { name: label, exact: true });
+        const logout = (admin ? panel.locator('footer') : nav).getByRole('button', { name: label, exact: true });
         if (admin) {
           await entry.waitFor();
           assert.equal(await nav.getByRole('button', { name: label, exact: true }).count(), 0);
           await entry.click();
           assert.equal(await panel.getByRole('tab', { name: '艦員名單' }).count(), 1);
-          await panel.getByRole('tab', { name: '全站設定' }).click();
-          await panel.getByRole('heading', { name: '背景更新' }).waitFor();
           const initial = await logout.boundingBox();
           assert.ok(initial.height >= 44 && initial.x >= 0 && initial.x + initial.width <= width);
+          assert.ok(initial.y >= 0 && initial.y + initial.height <= 640);
+          await panel.locator('.hc-main').evaluate((main) => { main.scrollTop = main.scrollHeight; });
+          assert.deepEqual(await logout.boundingBox(), initial);
           if (width < 768) {
             assert.deepEqual(await logout.evaluate((button) => {
               const b = button.getBoundingClientRect();
@@ -2221,7 +2222,7 @@ await test('stage116 三種主題的拖曳把手可見且不遮住文字與數�
         await page.mouse.move(0, 0);
         const nav = page.locator('aside.tf-nav');
         const header = nav.locator(':scope > p.helm-eyebrow', { hasText: /^工作$/ });
-        const footer = nav.locator('.helm-nav-footer .helm-eyebrow', { hasText: /^連動與帳號$/ });
+        const footer = nav.locator('.helm-nav-footer .helm-eyebrow', { hasText: /^靠港與船員$/ });
         assert.equal(await header.count(), 1);
         assert.equal(await header.isVisible(), false, `${width}px ${theme} work header`);
         assert.equal(await header.locator('.helm-nav-handle').count(), 0);
@@ -2919,7 +2920,7 @@ await test('stage104 側欄選取對比、手機列高與桌面外觀按鈕', as
       assert.equal(await office.isVisible(), false);
       assert.equal(await office.evaluate(fontSize), '11px');
 
-      const footerLabel = nav.locator('.helm-nav-footer .helm-eyebrow', { hasText: /^連動與帳號$/ });
+      const footerLabel = nav.locator('.helm-nav-footer .helm-eyebrow', { hasText: /^靠港與船員$/ });
       assert.equal(await footerLabel.evaluate(fontSize), '11px');
       const counts = nav.locator('.helm-projects summary > small, .helm-project-link > small');
       const countSizes = await counts.evaluateAll((elements) => elements.map((el) => parseFloat(getComputedStyle(el).fontSize)));
@@ -3636,7 +3637,7 @@ await test('stage112 桌面側欄可見文字至少 11px（原生，1440px）', 
       return entries;
     });
 
-    for (const label of ['舵台 · 工作空間', '連動與帳號', '測試專案', '1']) {
+    for (const label of ['舵台 · 工作空間', '靠港與船員', '測試專案', '1']) {
       assert.ok(text.some((entry) => entry.label === label), `sidebar contains visible text: ${label}`);
     }
     assert.deepEqual(text.filter(({ fontSize }) => fontSize < 11), [], 'sidebar text below 11px');

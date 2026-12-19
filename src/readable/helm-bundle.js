@@ -71864,7 +71864,7 @@ function YR() {
                     children: [
                       (0, K.jsx)(`p`, {
                         className: `helm-eyebrow`,
-                        children: `連動與帳號`,
+                        children: `靠港與船員`,
                       }),
                       (0, K.jsx)(`a`, {
                         href: `https://qqweasdzxc.github.io/zhuge-ai-os/labs/pixel-office-3d/index.html?source=tf`,
