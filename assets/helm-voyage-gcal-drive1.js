@@ -567,23 +567,6 @@
       h('div', { cls: 'hs-note', text: '知識庫這一塊尚未接上資料，會在下一階段完成（先確認 Google Drive 授權）。目前不顯示任何示範資料。' }));
   }
 
-  function refreshCard() {
-    var cur = window.HelmRefresh ? window.HelmRefresh.intervalMin() : 3;
-    var sel = h('select', { cls: 'hs-input' });
-    [1, 2, 3, 5, 10, 15, 30, 60].forEach(function (m) {
-      var o = h('option', { value: String(m), text: '每 ' + m + ' 分鐘' });
-      if (m === cur) o.selected = true;
-      sel.appendChild(o);
-    });
-    var note = h('p', { cls: 'hs-note', text: '目前每 ' + cur + ' 分鐘在背景同步一次（任務、航行日誌、千帆名錄、海門望潮、天眼鑑庫、待驗收提醒共用）。背景更新不會打斷你打字或操作，改了立即生效、不用重新整理。' });
-    sel.addEventListener('change', function () {
-      var v = window.HelmRefresh ? window.HelmRefresh.setIntervalMin(sel.value) : Number(sel.value);
-      note.textContent = '已改為每 ' + v + ' 分鐘背景同步一次，立即生效。背景更新不會打斷你打字或操作。';
-    });
-    return h('section', { cls: 'hs-card' }, h('h2', { text: '背景重新整理間隔' }),
-      h('p', { cls: 'hs-desc', text: 'HELM 在背景自動同步資料的頻率。調長一點畫面更安靜，調短一點資料更新更快。' }),
-      h('div', { cls: 'hs-add' }, sel), note);
-  }
 
   function render() {
     if (!root) return;
@@ -603,7 +586,7 @@
     right.appendChild(gcalCard());
     if (S.gcal && S.gcal.mode === 'member') right.appendChild(driveCard());
     right.appendChild(kbCard());
-    right.appendChild(refreshCard());
+    right.appendChild(h('section', { cls: 'hs-card' }, h('h2', { text: '背景重新整理間隔' }), h('p', { cls: 'hs-desc', text: '這是全站設定，已搬到「艦長大小事 → 全站設定」。' }))); 
     main.appendChild(h('div', { cls: 'hs-cols' }, left, right));
     root.scrollTop = keepScroll;
     updateExportCard();
