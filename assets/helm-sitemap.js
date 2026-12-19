@@ -1,6 +1,6 @@
 /* HELM 舵台輿圖:功能艙區完成度總覽(清單驅動)。
    名詞定案(2026-12-19):輿圖 12 個功能箱子統稱「功能艙區」,每艙區一個功能、卡片是艙區任務;
-   左欄「專案」保留原名,裝的是真專案看板(舵台輿圖本身也是其中一個專案),兩者不混稱。
+   左欄第一層每個功能都是一個大箱子,旁邊顯示完成度%(2026-12-19 使用者定案),讀本清單即時算、單一來源。
    百分比邏輯:現階段% = 已完成 ÷ (已完成 + 待驗收/待決策),即時由下方清單計算,不是靜態評估值。
    強化建議(未來可加)不拉低現階段%,另顯示「含未來%」= 已完成 ÷ 全部項目。
    維護方式:功能上線/驗收通過就把項目從 pending 移到 done;新想法加進 future;百分比自動跟著變。
@@ -77,7 +77,8 @@
     return d.pending.some(function (p) { return p.indexOf('待決策') === 0; }) ? '待決策' : '待驗收';
   }
 
-  var css = ''
+  var css = 'aside.tf-nav [data-helm-pct]::after{content:attr(data-helm-pct);margin-left:auto;padding-left:6px;font-size:11px;font-weight:700;opacity:.75;font-variant-numeric:tabular-nums;pointer-events:none;white-space:nowrap;}'
+    + ''
     + '#helm-sitemap{margin:10px 14px 4px;border:1px solid var(--border-strong,rgba(127,163,178,.35));border-radius:14px;padding:10px 14px 14px;background:var(--surface-raised,rgba(127,163,178,.06));}'
     + '#helm-sitemap summary{cursor:pointer;font-size:16px;font-weight:700;min-height:44px;display:flex;align-items:center;gap:8px;}'
     + '#helm-sitemap .hsm-sub{font-size:12.5px;opacity:.7;margin:0 0 12px;line-height:1.6;}'
@@ -347,7 +348,35 @@
     panel.append(sum, sub, grid, buildFeatureBoard());
     return panel;
   }
+
+  /* 左欄第一層大箱子完成度%:同一份 DATA 即時算,不另存數字 */
+  var navPctBusy = false, navPctAt = 0;
+  function navPct() {
+    var now = Date.now();
+    if (navPctBusy || now - navPctAt < 200) return;
+    navPctAt = now; navPctBusy = true;
+    try { navPctInner(); } finally { navPctBusy = false; }
+  }
+  function navPctInner() {
+    var nav = document.querySelector('aside.tf-nav'); if (!nav) return;
+    var els = nav.querySelectorAll('button, a');
+    DATA.forEach(function (d) {
+      if (d.name === '任務看板') return; /* 無獨立左欄入口,與全部任務同箱 */
+      var names = d.name === '專案' ? ['專案'] : (d.match.length ? d.match : [d.name]);
+      for (var j = 0; j < els.length; j++) {
+        var el = els[j];
+        if (el.classList.contains('helm-project-link') || el.closest('[data-project-row]')) continue;
+        var t = (el.textContent || '').replace(/\s+/g, '');
+        var hit = names.some(function (n) { return t.indexOf(n) >= 0 && t.length <= n.length + 14; });
+        if (!hit) continue;
+        var pct = pctOf(d).now + '%';
+        if (el.getAttribute('data-helm-pct') !== pct) el.setAttribute('data-helm-pct', pct);
+        break;
+      }
+    });
+  }
   function ensure() {
+    navPct();
     var board = document.querySelector('section.tf-board');
     /* 只在舵台輿圖專案看板顯示:艦長大小事等覆蓋頁開啟、看板不存在/隱藏、
        或切到其他專案時一律移除,避免標題列外洩到其他頁面(2026-12-19 截圖) */
@@ -363,5 +392,6 @@
     boardSig = ''; renderFeatureBoard();
   }
   new MutationObserver(ensure).observe(document.documentElement, { childList: true, subtree: true });
+  setInterval(navPct, 2000);
   ensure();
 })();
