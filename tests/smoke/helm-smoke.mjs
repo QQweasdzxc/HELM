@@ -5675,6 +5675,24 @@ await test('captain compact: pending write blocks double tap and premature undo'
    assert.equal(deck.calls.filter(w=>w.name==='helm_feature_admin_set_v1').length,1);assert.deepEqual(errors,[]);
  } finally {release(); await page.close();}
 });
+await test('captain compact: permission taps keep scroll position (mobile, multi-tap)',async()=>{
+ const deck=captainDeckFixture(); const {page,errors,panel}=await openCaptainDeck(390,'hig-dark',deck);
+ const card=panel.getByRole('article',{name:'羅予岸'});
+ const undo=panel.getByRole('button',{name:'復原',exact:true});
+ try{
+   await card.scrollIntoViewIfNeeded();
+   const before=await panel.evaluate(e=>{const sc=e.querySelector('.hc-main');const c=[...e.querySelectorAll('.hcm-card')].find(x=>x.getAttribute('aria-label')==='羅予岸');c.dataset.scrollProbe='1';return{top:sc.scrollTop,cardTop:c.getBoundingClientRect().top};});
+   assert.ok(before.top>0,'已捲到下方艦員 top='+before.top);
+   for(const name of [/千帆名錄/,/海門望潮/,/司庫總賬/]){
+     await card.getByRole('switch',{name}).click(); await undo.waitFor();
+     const now=await panel.evaluate(e=>{const sc=e.querySelector('.hc-main');const c=e.querySelector('[data-scroll-probe="1"]');return{top:sc.scrollTop,cardTop:c?c.getBoundingClientRect().top:null,same:!!c};});
+     assert.equal(now.same,true,'卡片 DOM 不重建');
+     assert.ok(Math.abs(now.top-before.top)<=1,'捲動不跳 top '+before.top+'->'+now.top);
+     assert.ok(Math.abs(now.cardTop-before.cardTop)<=1,'卡片位置不跳 '+before.cardTop+'->'+now.cardTop);
+   }
+   assert.deepEqual(errors,[]);
+ }finally{await page.close();}
+});
 await test('captain compact: non-captain capability has no entry',async()=>{
  const deck=captainDeckFixture(); const {page,errors,panel}=await openCaptainDeck(390,'native',deck,false);
  try{assert.equal(await page.locator('#helm-access-open').count(),0);assert.equal(await panel.count(),0);assert.equal(deck.calls.filter(w=>w.name==='helm_feature_admin_set_v1').length,0);assert.deepEqual(errors,[]);}
