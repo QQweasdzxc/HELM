@@ -5844,7 +5844,7 @@ await test('舵台輿圖:Ai Board 專案頁完成度總覽、點卡前往功能'
     assert.match(await page.locator('#helm-sitemap').innerText(), /功能艙區完成度/, '輿圖 12 箱統稱功能艙區');
     assert.match(await cards.filter({ hasText: '航行日誌' }).first().innerText(), /\d+%/);
     assert.equal(await page.locator('aside.tf-nav .helm-sitemap-nav').count(), 0, '左欄不新增導航項');
-    assert.ok(await page.locator('aside.tf-nav .helm-nav-pct').count() >= 1, '左欄第一層大箱子顯示完成度%');
+    assert.ok(await page.locator('aside.tf-nav [data-helm-pct]').count() >= 1, '左欄第一層大箱子顯示完成度%');
     /* 功能欄看板:欄位=功能、空欄保留、進度標籤+篩選 */
     const fbCols = page.locator('#helm-sitemap .hfb-col');
     assert.ok(await fbCols.count() >= 12, '功能欄數量(含空欄保留)');
