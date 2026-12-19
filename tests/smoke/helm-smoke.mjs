@@ -1800,6 +1800,7 @@ await test('stage71 新增狀態欄位:名稱顏色位置寫入後端並出現�
     // 改名
     const col = page.locator('section.board-column.status-c_smoke1');
     await col.locator('.helm-col-menu-btn').click();
+    await page.locator('.helm-col-menu button', { hasText: '編輯' }).waitFor({ timeout: 15000 }).catch(async () => { await col.locator('.helm-col-menu-btn').click(); await page.locator('.helm-col-menu button', { hasText: '編輯' }).waitFor({ timeout: 15000 }); });
     await page.locator('.helm-col-menu button', { hasText: '編輯' }).evaluate((el) => el.click());
     await dialog.waitFor();
     await dialog.locator('input[type="text"]').fill('等待確認');
