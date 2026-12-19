@@ -1,5 +1,65 @@
 /* HELM UI extras: former helm-skin-switch, helm-zh-polish-stage62, helm-tour-stage66 and 14-81-uiux-card, folded in their original load order. Originals are kept in legacy/extras/. */
 
+/* ===== 共用 DOM 排程 + 拖曳/busy 狀態(重構第3批) =====
+   以前每個模組各開一個 MutationObserver + 各自 sched/debounce;現在 childList 監看
+   收斂為 root(documentElement)/body 兩顆共用 observer,各模組只登記回呼與節奏:
+   mode 'raf'(合併到下一幀,原 sched 行為)/'debounce'(delay 毫秒,原 setTimeout 行為)/
+   'mutations'(observer 批次即時收到,原原生外觀停用樣式行為)。回傳 sched() 可手動觸發。
+   zh-polish 需要 characterData/attributes + 節點佇列,監看範圍不同,維持獨立 observer。
+   window.__helmDragState:左欄群組拖曳(nav-order)begin/end 登記;專案順序同步
+   (order-sync)套用前以 isBusy() 共用判斷(輸入中/彈窗開著/任一拖曳中不打斷前台)。 */
+(function () {
+  if (window.__helmDomHub) return;
+  var groups = { root: { listeners: [], observer: null }, body: { listeners: [], observer: null } };
+  function targetEl(name) { return name === 'body' ? document.body : document.documentElement; }
+  function ensureObserver(name) {
+    var g = groups[name], el = targetEl(name);
+    if (g.observer || !el) return;
+    g.observer = new MutationObserver(function (ms) {
+      g.listeners.slice().forEach(function (l) {
+        try { if (l.mode === 'mutations') l.fn(ms); else l.sched(); } catch (e) {}
+      });
+    });
+    g.observer.observe(el, { childList: true, subtree: true });
+  }
+  function on(fn, opts) {
+    opts = opts || {};
+    var name = opts.target === 'body' ? 'body' : 'root';
+    var l = { fn: fn, mode: opts.mode || 'raf', delay: opts.delay || 0, pend: 0, timer: 0, sched: null };
+    l.sched = function () {
+      if (l.mode === 'debounce') { clearTimeout(l.timer); l.timer = setTimeout(function () { l.timer = 0; l.fn(); }, l.delay); }
+      else if (l.mode === 'mutations') { l.fn([]); }
+      else if (!l.pend) { l.pend = requestAnimationFrame(function () { l.pend = 0; l.fn(); }); }
+    };
+    groups[name].listeners.push(l);
+    if (targetEl(name)) ensureObserver(name);
+    else document.addEventListener('DOMContentLoaded', function () { ensureObserver(name); }, { once: true });
+    return l.sched;
+  }
+  window.__helmDomHub = { on: on };
+  var activeDrags = {};
+  window.__helmDragState = {
+    begin: function (kind, row) {
+      activeDrags[kind] = row || true;
+      if (row && row.setAttribute) row.setAttribute('data-helm-dragging', kind);
+    },
+    end: function (kind, row) {
+      delete activeDrags[kind];
+      if (row && row.getAttribute && row.getAttribute('data-helm-dragging') === kind) row.removeAttribute('data-helm-dragging');
+    },
+    isDragging: function () {
+      return Object.keys(activeDrags).length > 0
+        || !!document.querySelector('.helm-nav-dragging, .helm-col-dragging, [data-helm-dragging]');
+    },
+    isBusy: function () {
+      var el = document.activeElement;
+      if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable)) return true;
+      if (document.querySelector('dialog[open]')) return true;
+      return window.__helmDragState.isDragging();
+    }
+  };
+})();
+
 /* ===== helm-skin-switch ===== */
 /* HELM「原生」外觀(stage85)。
    外觀選單(外觀鈕)新增一個「原生」,選了就只吃原版 taskboard 底層樣式(index css),不疊 HELM 外觀層。
@@ -20,7 +80,6 @@
   (function(){
     var ICON = "data:image/svg+xml,%3csvg%20preserveAspectRatio='none'%20overflow='visible'%20style='display:%20block;'%20width='16'%20height='16'%20viewBox='0%200%2016%2016'%20fill='none'%20xmlns='http://www.w3.org/2000/svg'%3e%3cg%20id='Iconly/Curved/Outline/Play'%3e%3cpath%20id='Stroke%20341'%20fill-rule='evenodd'%20clip-rule='evenodd'%20d='M12.5%207.99272C12.5%206.77602%205.8476%202.88368%205.09297%203.58354C4.33978%204.28341%204.26577%2011.6361%205.09297%2012.4019C5.92161%2013.1704%2012.5%209.20941%2012.5%207.99272Z'%20stroke='%235D5D5F'%20stroke-width='1.5'%20stroke-linecap='round'%20stroke-linejoin='round'/%3e%3c/g%3e%3c/svg%3e", tk = 0;
     function ensure(){
-      tk = 0;
       var a = document.querySelector('.workspace-header .header-actions');
       if (!a) return;
       var real = a.querySelector('.project-automation-trigger:not([data-helm-stub])');
@@ -41,8 +100,7 @@
       b.appendChild(im); b.appendChild(sp);
       a.insertBefore(b, c || null);
     }
-    function sched(){ if (!tk) tk = requestAnimationFrame(ensure); }
-    new MutationObserver(sched).observe(document.documentElement, {childList: true, subtree: true});
+    var sched = window.__helmDomHub.on(ensure);
     sched();
   })();
   if (theme !== 'native') return;
@@ -59,9 +117,9 @@
   }
   function scan(root) { var l = root.querySelectorAll ? root.querySelectorAll('style,link[rel=stylesheet]') : []; for (var i = 0; i < l.length; i++) off(l[i]); }
   scan(document);
-  new MutationObserver(function (ms) {
+  window.__helmDomHub.on(function (ms) {
     for (var i = 0; i < ms.length; i++) for (var j = 0; j < ms[i].addedNodes.length; j++) { var n = ms[i].addedNodes[j]; off(n); if (n.nodeType === 1) scan(n); }
-  }).observe(document.documentElement, { childList: true, subtree: true });
+  }, { mode: 'mutations' });
   var st = document.createElement('style'); st.id = 'helm-native-skin';
   st.textContent = '.helm-mobtabs82,.helm-colbar{display:none !important}'
     + '.helm-theme-fab{background:#fff;color:#374151;border:1px solid #d1d5db;border-radius:8px;min-height:44px;font:inherit;font-size:13px;cursor:pointer}'
@@ -531,7 +589,6 @@ if(document.body)start();else document.addEventListener('DOMContentLoaded',start
   });
 
   /* ② 手機:看板欄位切換列 */
-  var colTimer = 0;
   function buildColbar() {
     /* 已由三-2 mobtabs82 取代：停用舊欄位列，避免手機雙列 */
     $$('.helm-colbar').forEach(function (n) { n.remove(); }); return;
@@ -641,10 +698,8 @@ if(document.body)start();else document.addEventListener('DOMContentLoaded',start
     hs.scrollLeft = hs.scrollLeft + delta; hs.dispatchEvent(new Event('scroll'));
   }
 
-  var mo = new MutationObserver(function () {
-    clearTimeout(colTimer); colTimer = setTimeout(function () { buildColbar(); ganttTick(); }, 250);
-  });
-  function start() { mo.observe(document.body, { childList: true, subtree: true }); buildColbar(); ganttTick(); }
+  window.__helmDomHub.on(function () { buildColbar(); ganttTick(); }, { target: 'body', mode: 'debounce', delay: 250 });
+  function start() { buildColbar(); ganttTick(); }
   if (document.body) start(); else document.addEventListener('DOMContentLoaded', start);
 })();
 
@@ -877,7 +932,6 @@ if(document.body)start();else document.addEventListener('DOMContentLoaded',start
     });
   }
 
-  var t = 0;
   var ACT_FIELD = { status: '狀態', priority: '優先順序', project: '專案', assignee: '負責人', title: '標題', labels: '標籤', label: '標籤', description: '描述', parent: '上層任務' };
   /* 活動句框中文化：句子被拆成「 changed X from 」「值」「 to 」「值」多個文字節點，逐節點處理 */
   function actFrame() {
@@ -892,8 +946,8 @@ if(document.body)start();else document.addEventListener('DOMContentLoaded',start
     });
   }
   function tick81() { fixText(); actFrame(); skelPass(); mergeSubtask(); sortBtn(); searchBar(); emptyDedup(); sidebarGuard(); blockedToast(); pausedBadges(); avatars(); if (sbState.bar) sbRefresh(); }
-  var mo = new MutationObserver(function () { clearTimeout(t); t = setTimeout(tick81, 300); });
-  function start() { mo.observe(document.body, { childList: true, subtree: true }); tick81(); }
+  window.__helmDomHub.on(tick81, { target: 'body', mode: 'debounce', delay: 300 });
+  function start() { tick81(); }
   if (document.body) start(); else document.addEventListener('DOMContentLoaded', start);
 })();
 
@@ -1039,10 +1093,9 @@ if(document.body)start();else document.addEventListener('DOMContentLoaded',start
     });
   }
 
-  var t82 = 0;
   function tick82() { decoBtn(); filterBar82(); mobileCols82(); }
-  var mo82 = new MutationObserver(function () { clearTimeout(t82); t82 = setTimeout(tick82, 300); });
-  function start82() { mo82.observe(document.body, { childList: true, subtree: true }); tick82(); }
+  window.__helmDomHub.on(tick82, { target: 'body', mode: 'debounce', delay: 300 });
+  function start82() { tick82(); }
   if (document.body) start82(); else document.addEventListener('DOMContentLoaded', start82);
   matchMedia('(max-width:768px)').addEventListener('change', function () { decoApply(); tick82(); });
 })();
@@ -1061,9 +1114,7 @@ if(document.body)start();else document.addEventListener('DOMContentLoaded',start
       if (t === '＄應收' || t === '$應收') b.remove();
     });
   }
-  var pend = 0;
-  function sched() { if (pend) return; pend = requestAnimationFrame(function () { pend = 0; strip(); }); }
-  new MutationObserver(sched).observe(document.documentElement, { childList: true, subtree: true });
+  var sched = window.__helmDomHub.on(strip);
   sched();
 })();
-;(()=>{var st=document.createElement('style');st.id='helm-bottom-fill';st.textContent='.issue-board-layout{flex:1 1 auto !important;min-height:0 !important;margin-bottom:0 !important}.board-scroll{height:100% !important}@media (max-width:768px){html body #helm-theme-fab.helm-theme-fab{position:static !important;margin:0 10px 0 auto !important;height:auto !important;min-height:44px !important;width:auto !important;left:auto !important;bottom:auto !important;}}';document.head.appendChild(st);function hideAR(){var bs=document.querySelectorAll('button');for(var i=0;i<bs.length;i++){var b=bs[i];if((b.textContent||'').replace(/[\s　]/g,'')==='＄應收'){b.style.display='none';}}}var pend=false;function sched2(){if(pend)return;pend=requestAnimationFrame(function(){pend=0;hideAR();});}new MutationObserver(sched2).observe(document.documentElement,{childList:true,subtree:true});sched2();})();
+;(()=>{var st=document.createElement('style');st.id='helm-bottom-fill';st.textContent='.issue-board-layout{flex:1 1 auto !important;min-height:0 !important;margin-bottom:0 !important}.board-scroll{height:100% !important}@media (max-width:768px){html body #helm-theme-fab.helm-theme-fab{position:static !important;margin:0 10px 0 auto !important;height:auto !important;min-height:44px !important;width:auto !important;left:auto !important;bottom:auto !important;}}';document.head.appendChild(st);function hideAR(){var bs=document.querySelectorAll('button');for(var i=0;i<bs.length;i++){var b=bs[i];if((b.textContent||'').replace(/[\s　]/g,'')==='＄應收'){b.style.display='none';}}}var sched2=window.__helmDomHub.on(hideAR);sched2();})();
