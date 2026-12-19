@@ -5831,7 +5831,8 @@ await test('舵台輿圖:Ai Board 專案頁完成度總覽、點卡前往功能'
       return { content: cs.content, backgroundImage: cs.backgroundImage };
     });
     assert.ok(fade.content === 'none' || fade.backgroundImage === 'none', JSON.stringify(fade));
-    await cards.filter({ hasText: '航行設定' }).first().click();
+    await page.locator('.hsm-card[data-sitemap-name="航行設定"] .hsm-head').click();
+    await page.locator('.hsm-card[data-sitemap-name="航行設定"] .hsm-go').click();
     await page.locator('#helm-settings h1', { hasText: '航行設定' }).waitFor();
     assert.deepEqual(errors, []);
   } finally { await page.close(); }
