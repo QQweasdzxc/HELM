@@ -73,7 +73,7 @@
   /* 全外觀共用(不限原生):頂欄不顯示節慶鈕與字樣;看板隱藏沒有卡片的狀態欄(含自訂欄,使用者定案;空欄在管理狀態管理/刪除)。只限頂欄與看板。 */
   var cs = document.createElement('style'); cs.id = 'helm-common-ui';
   cs.textContent = 'html .helm-topbar .helm-deco82, html .helm-topbar > span{display:none !important}'
-    + 'html .board .board-column:has(> .column-list > .column-empty){display:none !important}'
+    + 'html .board .board-column:not(.helm-show-empty):has(> .column-list > .column-empty){display:none !important}'
     + '.project-automation-trigger{display:none !important}';
   document.documentElement.appendChild(cs);
   /* 全頁面一致:「全部專案」頁補一顆與單一專案頁相同的灰色停用「自動化」鈕(不可點、無功能;單一專案頁已有原生鈕時不加)。 */

@@ -167,6 +167,11 @@
       mainSections().forEach(function (sec) {
         var key = colKey(sec), c = colors[key];
         sec.classList.toggle('helm-custom-col', !SYS[key] && !!placed[key]);
+        /* 剛新增的空欄本次工作階段暫時顯示(才能加卡),之後空欄照定案隱藏 */
+        var showEmpty = null;
+        try { showEmpty = sessionStorage.getItem('helm.showEmptyCol'); } catch (e) {}
+        if (showEmpty && colCount(sec) > 0 && key === showEmpty) { try { sessionStorage.removeItem('helm.showEmptyCol'); } catch (e) {} showEmpty = null; }
+        sec.classList.toggle('helm-show-empty', !!key && key === showEmpty);
         if (c && !SYS[key]) {
           sec.style.setProperty('--column-status-color', c);
           sec.style.setProperty('--column-status-background', c + '1f');
@@ -424,6 +429,7 @@
           var row = cfg && (cfg.statuses || []).find(function (x) { return x.key === createdKey; });
           var pref = cfg && (cfg.preferences || []).find(function (x) { return x.scope_id === targetPid; });
           if (!row || row.name !== name || !pref || (pref.status_order || []).indexOf(createdKey) < 0) throw { error: 'readback' };
+          try { sessionStorage.setItem('helm.showEmptyCol', createdKey); } catch (e) {}
           dlg.close(); done();
         })
         .catch(function (e) {
