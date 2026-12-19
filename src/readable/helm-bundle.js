@@ -71824,7 +71824,7 @@ function YR() {
                         window.__helmShortcutsOpen();
                       }
                     },
-                    children: `⧉　捷徑`,
+                    children: `⧉　空橋`,
                   }),
                   (0, K.jsx)(`button`, {
                     onClick: () => {

@@ -1248,7 +1248,7 @@ await test('sidebar autohide gives both inline pages the full workspace width', 
 });
 
 const defaultNavOrder = [
-  'fn:全部任務', 'fn:工時與日曆', 'fn:千帆名錄', 'fn:海門望潮', 'fn:捷徑', 'fn:天眼鑑庫', 'fn:同舟名錄', 'projects',
+  'fn:全部任務', 'fn:工時與日曆', 'fn:千帆名錄', 'fn:海門望潮', 'fn:空橋', 'fn:天眼鑑庫', 'fn:同舟名錄', 'projects',
 ];
 
 function navHandle(page, key) {
@@ -1988,26 +1988,26 @@ await test('stage116 舊側欄順序相容且載入時不寫入', async () => {
   const cases = [
     { expected: defaultNavOrder },
     {
-      old: { blocks: ['P', 'F'], fn: ['捷徑', '工時與日曆', '全部任務', 'ERP 庫存設備', '廠商清單', '金銀島'] },
-      expected: ['projects', 'fn:捷徑', 'fn:工時與日曆', 'fn:全部任務', 'fn:千帆名錄', 'fn:海門望潮', 'fn:天眼鑑庫', 'fn:同舟名錄'],
+      old: { blocks: ['P', 'F'], fn: ['空橋', '工時與日曆', '全部任務', 'ERP 庫存設備', '廠商清單', '金銀島'] },
+      expected: ['projects', 'fn:空橋', 'fn:工時與日曆', 'fn:全部任務', 'fn:千帆名錄', 'fn:海門望潮', 'fn:天眼鑑庫', 'fn:同舟名錄'],
     },
     {
-      old: { blocks: ['F', 'P'], fn: ['金銀島', '捷徑', '廠商清單', '工時與日曆', '全部任務'] },
-      expected: ['fn:海門望潮', 'fn:捷徑', 'fn:千帆名錄', 'fn:工時與日曆', 'fn:全部任務', 'fn:天眼鑑庫', 'fn:同舟名錄', 'projects'],
+      old: { blocks: ['F', 'P'], fn: ['金銀島', '空橋', '廠商清單', '工時與日曆', '全部任務'] },
+      expected: ['fn:海門望潮', 'fn:空橋', 'fn:千帆名錄', 'fn:工時與日曆', 'fn:全部任務', 'fn:天眼鑑庫', 'fn:同舟名錄', 'projects'],
     },
     {
       old: { blocks: ['P', 'F'], fn: ['已移除', 'eyebrow', '廠商清單'] }, cloud: true,
-      expected: ['projects', 'fn:千帆名錄', 'fn:全部任務', 'fn:工時與日曆', 'fn:海門望潮', 'fn:捷徑', 'fn:天眼鑑庫', 'fn:同舟名錄'],
+      expected: ['projects', 'fn:千帆名錄', 'fn:全部任務', 'fn:工時與日曆', 'fn:海門望潮', 'fn:空橋', 'fn:天眼鑑庫', 'fn:同舟名錄'],
     },
     { legacy: '{', localV2: '{"v":2,"units":[42]}', expected: defaultNavOrder },
     {
-      localV2: JSON.stringify({ v: 2, units: ['projects', 'fn:捷徑', 'eyebrow', 'fn:廠商清單', 'fn:金銀島', 'fn:千帆名錄', 'fn:海門望潮'] }),
-      expected: ['projects', 'fn:捷徑', 'fn:千帆名錄', 'fn:海門望潮', 'fn:全部任務', 'fn:工時與日曆', 'fn:天眼鑑庫', 'fn:同舟名錄'],
+      localV2: JSON.stringify({ v: 2, units: ['projects', 'fn:空橋', 'eyebrow', 'fn:廠商清單', 'fn:金銀島', 'fn:千帆名錄', 'fn:海門望潮'] }),
+      expected: ['projects', 'fn:空橋', 'fn:千帆名錄', 'fn:海門望潮', 'fn:全部任務', 'fn:工時與日曆', 'fn:天眼鑑庫', 'fn:同舟名錄'],
     },
     {
       localV2: JSON.stringify({ v: 2, units: defaultNavOrder }),
-      cloudV2: { v: 2, units: ['fn:捷徑', 'eyebrow', 'fn:金銀島', 'projects', 'fn:已移除'] },
-      expected: ['fn:捷徑', 'fn:海門望潮', 'fn:全部任務', 'fn:工時與日曆', 'fn:千帆名錄', 'fn:天眼鑑庫', 'fn:同舟名錄', 'projects'],
+      cloudV2: { v: 2, units: ['fn:空橋', 'eyebrow', 'fn:金銀島', 'projects', 'fn:已移除'] },
+      expected: ['fn:空橋', 'fn:海門望潮', 'fn:全部任務', 'fn:工時與日曆', 'fn:千帆名錄', 'fn:天眼鑑庫', 'fn:同舟名錄', 'projects'],
     },
   ];
   for (const fixture of cases) {
@@ -2047,7 +2047,7 @@ await test('stage116 跨組拖曳、專案整組移動與重新載入', async ()
       page.waitForResponse((response) => response.request().method() === 'POST' && response.url().endsWith('/helm_ui_prefs')),
       dragNav(page, 'fn:全部任務', destination),
     ]);
-    const expected = ['fn:全部任務', 'projects', 'fn:工時與日曆', 'fn:千帆名錄', 'fn:海門望潮', 'fn:捷徑', 'fn:天眼鑑庫', 'fn:同舟名錄'];
+    const expected = ['fn:全部任務', 'projects', 'fn:工時與日曆', 'fn:千帆名錄', 'fn:海門望潮', 'fn:空橋', 'fn:天眼鑑庫', 'fn:同舟名錄'];
     assert.deepEqual(await visibleNavOrder(page), expected);
     assert.deepEqual(await storedNav(page), { v: 2, units: expected });
     assert.deepEqual(await page.evaluate(() => window.navStorageWrites), [navUserKey]);
@@ -2063,8 +2063,8 @@ await test('stage116 跨組拖曳、專案整組移動與重新載入', async ()
     await dragNav(page, 'projects', last.y + last.height);
     assert.equal((await visibleNavOrder(page)).at(-1), 'projects');
     const vendor = await navHandle(page, 'fn:千帆名錄').boundingBox();
-    await dragNav(page, 'fn:捷徑', vendor.y + 2);
-    const final = ['fn:全部任務', 'fn:工時與日曆', 'fn:捷徑', 'fn:千帆名錄', 'fn:海門望潮', 'fn:天眼鑑庫', 'fn:同舟名錄', 'projects'];
+    await dragNav(page, 'fn:空橋', vendor.y + 2);
+    const final = ['fn:全部任務', 'fn:工時與日曆', 'fn:空橋', 'fn:千帆名錄', 'fn:海門望潮', 'fn:天眼鑑庫', 'fn:同舟名錄', 'projects'];
     assert.deepEqual(await visibleNavOrder(page), final);
     await page.reload();
     assert.deepEqual(await visibleNavOrder(page), final);
@@ -2077,7 +2077,7 @@ await test('stage116 跨組拖曳、專案整組移動與重新載入', async ()
     const { page: freshPage } = await open(1375, { tourDone: true, nav: { writes, cloudV2: writes.at(-1).value } });
     try {
       await freshPage.waitForFunction(() =>
-        document.querySelector('[data-nav-unit="fn:捷徑"]')?.parentElement.style.order === '200',
+        document.querySelector('[data-nav-unit="fn:空橋"]')?.parentElement.style.order === '200',
       );
       assert.deepEqual(await visibleNavOrder(freshPage), final);
       assert.equal(await storedNav(freshPage), null);
@@ -2156,12 +2156,12 @@ await test('stage116 相同帳號的兩個分頁同步側欄順序', async () =>
     assert.deepEqual(await visibleNavOrder(b), expected);
     assert.deepEqual(writes.map(({ value }) => value.units), [firstOrder, expected]);
 
-    const shortcut = await navHandle(b, 'fn:捷徑').boundingBox();
+    const shortcut = await navHandle(b, 'fn:空橋').boundingBox();
     const x = shortcut.x + shortcut.width - 12;
     await b.mouse.move(x, shortcut.y + shortcut.height / 2);
     await b.mouse.down();
     await b.mouse.move(x, (await navHandle(b, 'fn:全部任務').boundingBox()).y + 1);
-    assert.equal((await visibleNavOrder(b))[0], 'fn:捷徑');
+    assert.equal((await visibleNavOrder(b))[0], 'fn:空橋');
     await b.evaluate((key) => {
       window.navStorageEvent = new Promise((done) => {
         window.addEventListener('storage', function onStorage(event) {
@@ -2174,7 +2174,7 @@ await test('stage116 相同帳號的兩個分頁同步側欄順序', async () =>
     await a.evaluate(({ key, units }) => localStorage.setItem(key, JSON.stringify({ v: 2, units })),
       { key: navUserKey, units: firstOrder });
     await b.evaluate(() => window.navStorageEvent);
-    assert.equal((await visibleNavOrder(b))[0], 'fn:捷徑');
+    assert.equal((await visibleNavOrder(b))[0], 'fn:空橋');
     await b.mouse.up();
     await b.waitForFunction(() =>
       document.querySelector('[data-nav-unit="fn:工時與日曆"]')?.parentElement.style.order === '0',
@@ -2201,9 +2201,9 @@ await test('stage116 同瀏覽器不同使用者的順序彼此獨立', async ()
     await switchUser(second);
     assert.deepEqual(await visibleNavOrder(page), defaultNavOrder);
     const secondFirst = await navHandle(page, 'fn:全部任務').boundingBox();
-    await dragNav(page, 'fn:捷徑', secondFirst.y + 1);
+    await dragNav(page, 'fn:空橋', secondFirst.y + 1);
     const secondOrder = await storedNav(page, navV2 + ':' + second);
-    assert.equal(secondOrder.units[0], 'fn:捷徑');
+    assert.equal(secondOrder.units[0], 'fn:空橋');
     assert.deepEqual(await storedNav(page), firstOrder);
     assert.equal(await storedNav(page, navV2), null);
     await switchUser(mockUser);
@@ -3060,7 +3060,7 @@ await test('stage105 手機側欄抽屜不被浮動按鈕遮住（390px）', asy
     for (const control of controls) await control.waitFor({ state: 'visible' });
 
     await toggle.click();
-    const lastRow = page.locator('.tf-nav').getByRole('button', { name: /捷徑/ });
+    const lastRow = page.locator('.tf-nav').getByRole('button', { name: /空橋/ });
     await lastRow.scrollIntoViewIfNeeded();
     assert.ok(await lastRow.evaluate((row) => {
       const { left, top, width, height } = row.getBoundingClientRect();
@@ -3644,7 +3644,7 @@ await test('stage112 桌面側欄可見文字至少 11px（原生，1440px）', 
   } finally { await page.close(); }
 });
 
-await test('stage97 手機專案分頁與深色捷徑（390px）', async () => {
+await test('stage97 手機專案分頁與深色空橋（390px）', async () => {
   const { page } = await open(390, { theme: 'hig-dark' });
   try {
     await page.locator('button', { hasText: '☰' }).first().click();
@@ -3653,7 +3653,7 @@ await test('stage97 手機專案分頁與深色捷徑（390px）', async () => {
     assert.equal(await tabs.getByRole('button').count(), 6);
     assert.ok(await tabs.evaluate((el) => el.getBoundingClientRect().right <= innerWidth + 1), 'project tabs container fits viewport');
 
-    await openNav(page, /捷徑/);
+    await openNav(page, /空橋/);
     const panel = page.locator('.helm-shortcuts-panel');
     const close = panel.getByRole('button', { name: '關閉' });
     const box = await close.boundingBox();
@@ -3672,7 +3672,7 @@ await test('stage97 手機專案分頁與深色捷徑（390px）', async () => {
   } finally { await page.close(); }
 });
 
-await test('stage97 桌面看板捲軸、捷徑與總覽停靠（1440px）', async () => {
+await test('stage97 桌面看板捲軸、空橋與總覽停靠（1440px）', async () => {
   const { page } = await open(1440);
   try {
     const board = page.locator('.board-scroll');
@@ -3692,7 +3692,7 @@ await test('stage97 桌面看板捲軸、捷徑與總覽停靠（1440px）', asy
       return el.scrollLeft > 0;
     }), 'board scrolls horizontally');
 
-    await openNav(page, /捷徑/);
+    await openNav(page, /空橋/);
     const panel = page.locator('.helm-shortcuts-panel');
     await panel.waitFor();
     const channels = (await panel.evaluate((el) => getComputedStyle(el).backgroundColor)).match(/\d+/g).map(Number);
@@ -4051,14 +4051,14 @@ await test('啟用中的補丁不含舊 session 與私自刷新', async () => {
     }
   }
 });
-await test('執行時不讀寫舊 session 鍵（首頁、廠商清單、捷徑）', async () => {
+await test('執行時不讀寫舊 session 鍵（首頁、廠商清單、空橋）', async () => {
   const { page } = await open(1440, { spyLegacy: true });
   try {
     await openNav(page, /千帆名錄/);
     await page.waitForTimeout(1200);
     await page.goto(origin);
     await page.getByText('測試任務').first().waitFor();
-    await openNav(page, /捷徑/);
+    await openNav(page, /空橋/);
     await page.waitForTimeout(800);
     const touched = await page.evaluate(() => window.__legacyTouched);
     assert.deepEqual(touched, []);
@@ -5528,7 +5528,7 @@ await test('ERP/index.html 是獨立天眼鑑庫殼（標題、base、容器、s
 });
 
 const deckFeatures = [
-  ['board','任務看板','board'],['worklog','航行日誌','log'],['vendors','千帆名錄','vendors'],['investment','海門望潮','investment'],['skyeye','天眼鑑庫','skyeye'],['shortcuts','捷徑','shortcuts'],['projects','專案','projects'],['directory','同舟名錄','directory'],['finance','司庫總賬','finance'],
+  ['board','任務看板','board'],['worklog','航行日誌','log'],['vendors','千帆名錄','vendors'],['investment','海門望潮','investment'],['skyeye','天眼鑑庫','skyeye'],['shortcuts','空橋','shortcuts'],['projects','專案','projects'],['directory','同舟名錄','directory'],['finance','司庫總賬','finance'],
 ].map(([feature_id,label,icon])=>({feature_id,label,icon}));
 async function captainScreenshot(page, name) {
   const output = process.env.HELM_CAPTAIN_SCREENSHOT_DIR;
