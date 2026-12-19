@@ -5960,7 +5960,7 @@ await test('順序跨裝置同步:專案順序與欄位顯示順序存 helm_ui_p
   const index = await readFile(join(repo, 'index.html'), 'utf8');
   assert.match(index, /helm-order-sync\.js\?v=3/);
   assert.match(sync, /__helmDragState/); // 拖曳/busy 共用狀態(重構第3批)
-  assert.match(index, /helm-ui-extras\.js\?v=21/);
+  assert.match(index, /helm-ui-extras\.js\?v=22/);
   assert.match(index, /helm-access-stage45\.js\?v=42/);
   assert.match(index, /helm-nav-order-stage64\.js\?v=19/);
   assert.match(sync, /project-order-v1/);
