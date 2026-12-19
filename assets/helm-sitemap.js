@@ -350,9 +350,11 @@
   }
 
   /* 左欄第一層大箱子完成度%:同一份 DATA 即時算,不另存數字 */
-  var navPctBusy = false;
+  var navPctBusy = false, navPctAt = 0;
   function navPct() {
-    if (navPctBusy) return; navPctBusy = true;
+    var now = Date.now();
+    if (navPctBusy || now - navPctAt < 1500) return;
+    navPctAt = now; navPctBusy = true;
     try { navPctInner(); } finally { navPctBusy = false; }
   }
   function navPctInner() {
