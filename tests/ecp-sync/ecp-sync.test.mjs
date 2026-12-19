@@ -72,7 +72,7 @@ const tl = globalThis.__tasks({ data: [{ text: "202612管理部月工作-採購�
 assert.equal(tl.length, 1); assert.equal(tl[0].id, "123e4567-e89b-12d3-a456-426614174000");
 const am = src.match(/export function extractActivities[\s\S]*?\n}\n/)[0]
   .replace("export function", "function").replace(/\(raw: unknown\): \{[^}]*\}\[\]/, "(raw)")
-  .replace(/: \{ id: string; name: string; start: string; taskId: string \}\[\]/g, "")
+  .replace(/: \{ id: string; name: string; start: string; end: string; hours: number; taskId: string; taskName: string \}\[\]/g, "")
   .replace(/\(o: unknown, d = 0\)/, "(o, d = 0)").replace(/as Record<string, unknown>/, "")
   .replace(/\(\.\.\.ks: string\[\]\)/, "(...ks)").replace(/as string \| undefined/g, "").replace(/Set<string>/g, "Set");
 eval(am + ";globalThis.__acts = extractActivities");
@@ -96,3 +96,18 @@ assert(src.includes("user_ecp_tasks"), "task list auto imported");
 assert(voyage.includes("已從 ECP 自動帶入"), "frontend readonly fetched");
 assert(voyage.includes("手動備援"), "manual fallback");
 console.log("auto-fetch tests OK");
+
+// 同步方向開關（單向預設/雙向拉回、伺服器端檢查）
+assert(src.includes('body.action === "set_direction"'), "set_direction action");
+assert(src.includes('conn.sync_direction === "two_way"'), "direction server check");
+assert(src.includes("從 ECP 拉回"), "pull count in result");
+assert(src.includes("衝突以 HELM 為準"), "conflict helm wins");
+assert(src.includes('source: "ecp"'), "pulled entries marked");
+// 多任務全撈 + 負責人/部門空白自動填入不覆蓋
+assert(src.includes("sort_order: ti"), "all tasks with order");
+assert(src.includes("!String(curProf.ecp_responsible_person"), "blank-only owner fill");
+assert(src.includes("!String(curExp.ecp_department"), "blank-only dept fill");
+console.log("direction/all-tasks/autofill tests OK");
+assert(src.includes('cronBody.action === "cron_sync"'), "cron auto sync");
+assert(src.includes("age < 60_000"), "1min debounce");
+console.log("cron debounce tests OK");
