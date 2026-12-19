@@ -750,7 +750,29 @@
     rpc('list_app_access_applications', {}).then(function (rows) { updateBadge(rows.filter(function (r) { return r.status === 'PENDING'; }).length); }).catch(function () {});
   }
   /* ---------- member feature gate (reads the same central switches; hide-only, server still enforces) ---------- */
+  /* 穩定識別(重構第3批):以前只靠 textContent.charAt(0) 圖示字首,換圖示/圖示改節點就失效。
+     現在解析優先序:完整標籤 > 舊字首對照(保留相容) > data-helm-feature 戳記 >
+     nav-order 蓋的 data-helm-nav-key。解析成功就蓋 data-helm-feature,之後文字/圖示再變
+     也認得;標籤若解析出不同功能以目前標籤為準(節點被重用不被舊戳綁住)。
+     功能集合與舊版相同:skyeye/projects 不在此 gate(projects 另以 .helm-projects 處理)。 */
   var FEATURE_NAV = { '\u25a4': 'board', '\u25a6': 'worklog', '\u25a9': 'vendors', '⛵': 'vendors', '\u25c8': 'investment', '\u29c9': 'shortcuts', '\u2693': 'directory' };
+  var FEATURE_LABEL = { '任務看板': 'board', '航行日誌': 'worklog', '千帆名錄': 'vendors', '海門望潮': 'investment', '空橋': 'shortcuts', '同舟名錄': 'directory' };
+  var FEATURE_SET = { board: 1, worklog: 1, vendors: 1, investment: 1, shortcuts: 1, directory: 1 };
+  var FEATURE_NAV_KEY = { board: 'board', log: 'worklog', vendors: 'vendors', investment: 'investment', shortcuts: 'shortcuts', directory: 'directory' };
+  function navFeatureOf(btn) {
+    if (btn.id === 'helm-directory-nav') return 'directory';
+    var t = (btn.textContent || '').trim();
+    var label = t.replace(/^[^\u4e00-\u9fa5A-Za-z0-9]+/, '').replace(/\s+/g, ' ').trim();
+    for (var name in FEATURE_LABEL) {
+      if (label === name || label.indexOf(name + ' ') === 0) return FEATURE_LABEL[name];
+    }
+    var legacy = FEATURE_NAV[t.charAt(0)];
+    if (legacy) return legacy;
+    var stamped = btn.getAttribute && btn.getAttribute('data-helm-feature');
+    if (stamped && FEATURE_SET[stamped]) return stamped;
+    var navKey = btn.getAttribute && btn.getAttribute('data-helm-nav-key');
+    return (navKey && FEATURE_NAV_KEY[navKey]) || null;
+  }
   var featureGateRows = null, featureGateEpoch = 0;
   var strictFeatureToken = null, strictFeatureNames = {};
   function notifyStrictFeatures() { window.dispatchEvent(new CustomEvent('helm-explicit-feature-gate')); }
@@ -759,7 +781,7 @@
     if (!aside) return;
     var btn = document.getElementById('helm-directory-nav');
     if (!btn) {
-      btn = el('button', { id: 'helm-directory-nav', class: 'helm-fn', type: 'button', text: '\u2693\u3000同舟名錄' });
+      btn = el('button', { id: 'helm-directory-nav', class: 'helm-fn', type: 'button', 'data-helm-feature': 'directory', text: '\u2693\u3000同舟名錄' });
       btn.addEventListener('click', function (e) {
         if (featureGateRows && featureGateRows.directory === false) return;
         e.preventDefault(); e.stopPropagation();
@@ -776,9 +798,9 @@
     var bs = aside.querySelectorAll('button');
     for (var i = 0; i < bs.length; i++) {
       if (bs[i].id === 'helm-access-open') continue;
-      var t = (bs[i].textContent || '').trim();
-      var f = FEATURE_NAV[t.charAt(0)];
+      var f = navFeatureOf(bs[i]);
       if (!f) continue;
+      if (bs[i].getAttribute('data-helm-feature') !== f) bs[i].setAttribute('data-helm-feature', f);
       bs[i].style.display = (featureGateRows && featureGateRows[f] === false) ? 'none' : '';
     }
     var pg = aside.querySelector('.helm-projects');
