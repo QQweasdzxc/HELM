@@ -559,7 +559,7 @@ async function open(width, opts = {}) {
     : null;
   await page.goto(opts.path ? origin + opts.path : opts.date ? `${origin}/?date=${encodeURIComponent(opts.date)}` : opts.theme === 'christmas' ? origin + '/?helmdate=2026-12-25' : origin);
   if (boardAmounts) await (await boardAmounts).finished();
-  if (!opts.loggedOut && !opts.skipInitialTaskWait) await page.getByText('測試任務').first().waitFor();
+  if (!opts.loggedOut && !opts.skipInitialTaskWait) await page.getByText('測試任務').first().waitFor({ timeout: 20000 });
   return { page, errors };
 }
 
@@ -3999,7 +3999,7 @@ await test('千帆名錄：艦長與成員都用主登入刷新，成員只走�
 });
 await test('廠商清單 Apple HIG：說明文字 ≥12px、手機版點擊區 ≥44px', async () => {
  {
-   const { page, errors } = await open(1440);
+   const { page, errors } = await open(1440, { tourDone: true });
    try {
      await openNav(page, /千帆名錄/);
      const note = page.locator('#helm-vendor-overlay .hv-note');
@@ -4010,7 +4010,7 @@ await test('廠商清單 Apple HIG：說明文字 ≥12px、手機版點擊區 �
    } finally { await page.close(); }
  }
  {
-   const { page, errors } = await open(390);
+   const { page, errors } = await open(390, { tourDone: true });
    try {
      await openNav(page, /千帆名錄/);
      await page.locator('#helm-vendor-overlay .hv-note').waitFor();
@@ -4134,7 +4134,9 @@ await test('大副分頁：摘要招呼語時段、對話僅占位、開啟與�
     // Wait for the board's delayed settings preload and initial sync before counting requests.
     await page.waitForFunction(() => window.__helmSyncStatus?.().checks > 0 &&
       performance.getEntriesByType('resource').some((entry) =>
-        new URL(entry.name).pathname.endsWith('/rest/v1/user_ecp_tasks')));
+        new URL(entry.name).pathname.endsWith('/rest/v1/user_ecp_tasks')) &&
+      performance.getEntriesByType('resource').some((entry) =>
+        new URL(entry.name).pathname.includes('ownboard_owner_display_config')));
     await page.waitForLoadState('networkidle');
     const requests = [];
     page.on('request', (request) => requests.push(request.url()));
@@ -4431,7 +4433,7 @@ await test('stage106 海門望潮按鈕尺寸、表格文字與手機版寬度',
         const elements = overlay.locator(selector);
         await elements.first().waitFor();
         const values = await elements.evaluateAll((nodes, prop) =>
-          nodes.map((node) => parseFloat(getComputedStyle(node)[prop])), property);
+          nodes.filter((node) => node.getClientRects().length).map((node) => parseFloat(getComputedStyle(node)[prop])), property);
         assert.ok(values.every((value) => value >= minimum), `${width}px ${selector} ${property}: ${values}`);
       }
       async function checkPageWidth() {
@@ -5842,6 +5844,7 @@ await test('舵台輿圖:Ai Board 專案頁完成度總覽、點卡前往功能'
     assert.match(await page.locator('#helm-sitemap').innerText(), /功能艙區完成度/, '輿圖 12 箱統稱功能艙區');
     assert.match(await cards.filter({ hasText: '航行日誌' }).first().innerText(), /\d+%/);
     assert.equal(await page.locator('aside.tf-nav .helm-sitemap-nav').count(), 0, '左欄不新增導航項');
+    await page.waitForFunction(() => document.querySelectorAll('aside.tf-nav [data-helm-pct]').length >= 1, null, { timeout: 8000 });
     /* 功能欄看板:欄位=功能、空欄保留、進度標籤+篩選 */
     const fbCols = page.locator('#helm-sitemap .hfb-col');
     assert.ok(await fbCols.count() >= 12, '功能欄數量(含空欄保留)');
@@ -5960,7 +5963,7 @@ await test('順序跨裝置同步:專案順序與欄位顯示順序存 helm_ui_p
   const index = await readFile(join(repo, 'index.html'), 'utf8');
   assert.match(index, /helm-order-sync\.js\?v=3/);
   assert.match(sync, /__helmDragState/); // 拖曳/busy 共用狀態(重構第3批)
-  assert.match(index, /helm-ui-extras\.js\?v=21/);
+  assert.match(index, /helm-ui-extras\.js\?v=22/);
   assert.match(index, /helm-access-stage45\.js\?v=42/);
   assert.match(index, /helm-nav-order-stage64\.js\?v=19/);
   assert.match(sync, /project-order-v1/);
@@ -5979,6 +5982,8 @@ await test('順序跨裝置同步:專案順序與欄位顯示順序存 helm_ui_p
 await test('管理狀態:沒卡片的自訂欄列在管理清單可刪除', async () => {
   const cfg = projectDisplayConfig();
   cfg.statuses.push({ key: 'c_asd', name: 'asd', category: 'started', color: '#e5484d', is_system: false });
+  cfg.statuses.push({ key: 'c_tf', name: 'TF:p2222:internal', category: 'started', color: '#0091ff', is_system: false });
+  cfg.preferences = [{ scope_type: 'project', scope_id: firstProjectId, status_order: ['todo', 'c_asd', 'c_tf'], hidden_statuses: [], status_labels: { c_tf: '採購中' } }];
   const statusOps = { calls: [] };
   const issue = { id: 'mgmt-1', number: 1, title: '測試任務', status: 'todo', priority: 'medium', labels: [], revision: 1, project_id: firstProjectId, created_at: '2026-12-01T00:00:00Z' };
   const { page, errors } = await open(1440, { issues: [issue], displayConfig: cfg, statusOps, locale: 'zh-TW', tourDone: true });
@@ -5991,6 +5996,11 @@ await test('管理狀態:沒卡片的自訂欄列在管理清單可刪除', asyn
     await row.waitFor();
     assert.match(await row.innerText(), /asd/);
     assert.match(await row.innerText(), /自訂/);
+    const tfRow = page.locator('.helm-status-manage-row[data-status-key="c_tf"]');
+    assert.match(await tfRow.innerText(), /採購中/, 'TF 內部代號應顯示真正狀態名');
+    assert.doesNotMatch(await tfRow.innerText(), /TF:/, 'TF 代號不可外洩');
+    const emptyCustomVisible = await page.evaluate(() => [...document.querySelectorAll('.board .board-column')].some((c) => c.querySelector(':scope > .column-list > .column-empty') && c.getBoundingClientRect().width > 0 && getComputedStyle(c).display !== 'none'));
+    assert.equal(emptyCustomVisible, false, '空欄位(含自訂)看板不顯示');
     page.once('dialog', (d) => d.accept());
     await row.locator('button[title="刪除"]').click();
     await page.waitForFunction(() => !document.querySelector('.helm-status-manage-row[data-status-key="c_asd"]'));

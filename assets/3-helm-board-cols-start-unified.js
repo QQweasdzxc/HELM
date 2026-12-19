@@ -42,7 +42,7 @@
     + '.helm-col-menu .helm-col-note{padding:6px 10px;font-size:12px;opacity:.65;}'
     /* 自訂欄小標記(12/03 本人定案:低調小符號,預設欄不加) */
     + '.helm-col-mark-custom{font-size:10px;line-height:1;opacity:.45;margin-left:4px;user-select:none;vertical-align:1px;}'
-    + 'section.board-column.helm-col-drag-src{opacity:.55;}'
+    + 'section.board-column.helm-col-drag-src{opacity:.92;box-shadow:0 12px 32px rgba(0,0,0,.45);z-index:5;position:relative;outline:2px solid var(--accent,#5ee7ff);outline-offset:-2px;}'
     + 'section.board-column.helm-col-drop-before{box-shadow:inset 3px 0 0 var(--accent,#5ee7ff);}'
     + 'section.board-column.helm-col-drop-after{box-shadow:inset -3px 0 0 var(--accent,#5ee7ff);}'
     /* 新增狀態:看板末端可見入口 + 小表單(三主題用既有變數,手機點擊區 ≥44) */
@@ -167,6 +167,12 @@
       mainSections().forEach(function (sec) {
         var key = colKey(sec), c = colors[key];
         sec.classList.toggle('helm-custom-col', !SYS[key] && !!placed[key]);
+        /* 剛新增的空欄本次工作階段暫時顯示(才能加卡),之後空欄照定案隱藏 */
+        var showEmpty = null;
+        try { showEmpty = sessionStorage.getItem('helm.showEmptyCol'); } catch (e) {}
+        if (showEmpty && colCount(sec) > 0 && key === showEmpty) { try { sessionStorage.removeItem('helm.showEmptyCol'); } catch (e) {} showEmpty = null; }
+        sec.classList.toggle('helm-show-empty', !!key && key === showEmpty);
+        if (key && key === showEmpty) sec.style.setProperty('display', 'flex', 'important');
         if (c && !SYS[key]) {
           sec.style.setProperty('--column-status-color', c);
           sec.style.setProperty('--column-status-background', c + '1f');
@@ -424,6 +430,7 @@
           var row = cfg && (cfg.statuses || []).find(function (x) { return x.key === createdKey; });
           var pref = cfg && (cfg.preferences || []).find(function (x) { return x.scope_id === targetPid; });
           if (!row || row.name !== name || !pref || (pref.status_order || []).indexOf(createdKey) < 0) throw { error: 'readback' };
+          try { sessionStorage.setItem('helm.showEmptyCol', createdKey); } catch (e) {}
           dlg.close(); done();
         })
         .catch(function (e) {
@@ -554,18 +561,31 @@
       var prevKeys = mainSections().map(colKey).filter(Boolean);
       sec.classList.add('helm-col-drag-src'); grip.classList.add('helm-col-dragging');
       try { grip.setPointerCapture(e.pointerId); } catch (x) {}
+      var lastPreview = '';
       function move(ev) {
         if (Math.abs(ev.clientX - startX) > 4) moved = true;
         if (!moved) return;
+        /* 邊緣自動捲動:手指靠近左右緣時看板跟著捲,不用放開重拖 */
+        var scroller = sec.parentElement;
+        while (scroller && scroller.scrollWidth <= scroller.clientWidth) scroller = scroller.parentElement;
+        if (scroller) {
+          if (ev.clientX < 56) scroller.scrollLeft -= 14;
+          else if (ev.clientX > window.innerWidth - 56) scroller.scrollLeft += 14;
+        }
         target = dropTarget(ev.clientX);
         clearDrop();
-        if (target) target.sec.classList.add(target.before ? 'helm-col-drop-before' : 'helm-col-drop-after');
+        if (!target) return;
+        target.sec.classList.add(target.before ? 'helm-col-drop-before' : 'helm-col-drop-after');
+        /* 拖曳欄位跟著手指走,不與其他欄位重疊跳動 */
+        sec.style.transform = 'translateX(' + (ev.clientX - startX) + 'px)';
+        sec.style.transition = 'none';
       }
       function up(ev) {
         grip.removeEventListener('pointermove', move);
         grip.removeEventListener('pointerup', up);
         grip.removeEventListener('pointercancel', up);
         sec.classList.remove('helm-col-drag-src'); grip.classList.remove('helm-col-dragging');
+        sec.style.transform = ''; sec.style.transition = '';
         var t = (moved && ev.type !== 'pointercancel') ? (target || dropTarget(ev.clientX)) : null;
         clearDrop();
         var k = dragKey; dragKey = null; dragSec = null;
@@ -591,6 +611,21 @@
       if (!cfg || !Array.isArray(cfg.statuses)) { try { alert('讀不到狀態清單,請稍後再試。'); } catch (e) {} return; }
       var pid = currentProjectId();
       var pref = (cfg.preferences || []).find(function (x) { return x.scope_id === pid; });
+      /* 真正狀態名在各專案 status_labels;statuses.name 可能是 TF: 內部代號,不可外洩 */
+      var labelMap = {};
+      (cfg.preferences || []).forEach(function (x) {
+        Object.keys(x.status_labels || {}).forEach(function (k) { if (!labelMap[k]) labelMap[k] = x.status_labels[k]; });
+      });
+      if (pref) Object.keys(pref.status_labels || {}).forEach(function (k) { labelMap[k] = pref.status_labels[k]; });
+      function displayName(row) {
+        if (labelMap[row.key]) return labelMap[row.key];
+        var n = row.name || '';
+        if (/^TF:/.test(n)) {
+          var last = n.split(':').pop();
+          return (last && !/^[0-9a-f-]{8,}$/i.test(last) && last !== n) ? last : '自訂狀態';
+        }
+        return n || SYS_ZH[row.key] || row.key;
+      }
       var order = (pref && pref.status_order) || [];
       var rows = cfg.statuses.filter(function (x) { return x && x.key && !x.archived_at; });
       rows.sort(function (a, b) {
@@ -625,7 +660,7 @@
           var dot = document.createElement('span'); dot.className = 'helm-status-manage-dot';
           if (/^#[0-9a-f]{6}$/i.test(row.color || '')) dot.style.background = row.color;
           var name = document.createElement('span'); name.className = 'helm-status-manage-name';
-          name.textContent = row.name || SYS_ZH[row.key] || row.key;
+          name.textContent = displayName(row);
           var tag = document.createElement('span'); tag.className = 'helm-status-manage-tag';
           tag.textContent = isSys ? '預設' : '自訂';
           el.appendChild(dot); el.appendChild(name); el.appendChild(tag);
@@ -638,10 +673,10 @@
           btn('↓', '下移', function () { move(idx, 1); }, !isUuid(pid) || idx === rows.length - 1);
           if (!isSys) btn('✎', '改名/換色', function () {
             dlg.close();
-            openStatusDialog({ mode: 'edit', key: row.key, name: row.name || row.key, color: row.color });
+            openStatusDialog({ mode: 'edit', key: row.key, name: displayName(row), color: row.color });
           });
           if (!isSys) btn('🗑', '刪除', function () {
-            if (!confirm('確定刪除狀態「' + (row.name || row.key) + '」?欄位內必須沒有卡片。')) return;
+            if (!confirm('確定刪除狀態「' + displayName(row) + '」?欄位內必須沒有卡片。')) return;
             statusOp('delete', { p_status_key: row.key }).then(function () {
               rows = rows.filter(function (x) { return x.key !== row.key; });
               render(); fetchCfg(true);
@@ -688,6 +723,10 @@
       board.appendChild(btnCol);
     }
     applyStatusColors();
+    try {
+      var se = sessionStorage.getItem('helm.showEmptyCol');
+      if (se) mainSections().forEach(function (sec) { if (colKey(sec) === se) { sec.classList.add('helm-show-empty'); sec.style.setProperty('display', 'flex', 'important'); } });
+    } catch (e) {}
     mainSections().forEach(function (sec) {
       var head = sec.querySelector('.column-header');
       if (!head || head.__helmColDecorated) return; head.__helmColDecorated = 1;
