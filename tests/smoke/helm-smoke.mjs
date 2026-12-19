@@ -1800,6 +1800,7 @@ await test('stage71 新增狀態欄位:名稱顏色位置寫入後端並出現�
     // 改名
     const col = page.locator('section.board-column.status-c_smoke1');
     await col.locator('.helm-col-menu-btn').click();
+    await page.locator('.helm-col-menu button', { hasText: '編輯' }).waitFor({ timeout: 15000 }).catch(async () => { await col.locator('.helm-col-menu-btn').click(); await page.locator('.helm-col-menu button', { hasText: '編輯' }).waitFor({ timeout: 15000 }); });
     await page.locator('.helm-col-menu button', { hasText: '編輯' }).evaluate((el) => el.click());
     await dialog.waitFor();
     await dialog.locator('input[type="text"]').fill('等待確認');
@@ -5674,6 +5675,24 @@ await test('captain compact: pending write blocks double tap and premature undo'
    release();await undo.waitFor();assert.equal(await tile.getAttribute('aria-checked'),'true');
    assert.equal(deck.calls.filter(w=>w.name==='helm_feature_admin_set_v1').length,1);assert.deepEqual(errors,[]);
  } finally {release(); await page.close();}
+});
+await test('captain compact: permission taps keep scroll position (mobile, multi-tap, rerun)',async()=>{
+ const deck=captainDeckFixture(); const {page,errors,panel}=await openCaptainDeck(390,'hig-dark',deck);
+ const card=panel.getByRole('article',{name:'羅予岸'});
+ const undo=panel.getByRole('button',{name:'復原',exact:true});
+ try{
+   await panel.evaluate(e=>{const sc=e.querySelector('.hc-main');sc.scrollTop=600;}); await card.getByRole('switch',{name:/千帆名錄/}).scrollIntoViewIfNeeded(); await page.waitForTimeout(300);
+   const before=await panel.evaluate(e=>{const sc=e.querySelector('.hc-main');const c=[...e.querySelectorAll('.hcm-card')].find(x=>x.getAttribute('aria-label')==='羅予岸');c.dataset.scrollProbe='1';return{top:sc.scrollTop,cardTop:c.getBoundingClientRect().top};});
+   assert.ok(before.cardTop<900,'下方艦員在畫面內 cardTop='+before.cardTop);
+   for(const name of [/千帆名錄/,/海門望潮/,/司庫總賬/]){
+     await card.getByRole('switch',{name}).click(); await undo.waitFor();
+     const now=await panel.evaluate(e=>{const sc=e.querySelector('.hc-main');const c=e.querySelector('[data-scroll-probe="1"]');return{top:sc.scrollTop,cardTop:c?c.getBoundingClientRect().top:null,same:!!c};});
+     assert.equal(now.same,true,'卡片 DOM 不重建');
+     assert.ok(Math.abs(now.top-before.top)<=1,'捲動不跳 top '+before.top+'->'+now.top);
+     assert.ok(Math.abs(now.cardTop-before.cardTop)<=1,'卡片位置不跳 '+before.cardTop+'->'+now.cardTop);
+   }
+   assert.deepEqual(errors,[]);
+ }finally{await page.close();}
 });
 await test('captain compact: non-captain capability has no entry',async()=>{
  const deck=captainDeckFixture(); const {page,errors,panel}=await openCaptainDeck(390,'native',deck,false);

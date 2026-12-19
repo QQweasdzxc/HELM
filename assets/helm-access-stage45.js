@@ -335,7 +335,7 @@
       "#helm-captain-page .hcm-toolbar{margin-bottom:6px}",
       "#helm-captain-page .hcm-config{margin-bottom:8px}",
       "#helm-captain-page .hcm-list{gap:10px}",
-      "#helm-captain-page .hcm-status{color:var(--muted);margin:0 0 7px;padding:6px 8px;border:1px solid var(--line);border-radius:8px;font-size:13px;min-height:0;overflow-wrap:anywhere}",
+      "#helm-captain-page .hcm-status{color:var(--muted);margin:0 0 7px;padding:6px 8px;border:1px solid var(--line);border-radius:8px;font-size:13px;min-height:20px;box-sizing:content-box;overflow-wrap:anywhere}",
       "#helm-captain-page .hcm-status:empty{margin:0;padding:0;border:none}",
       "#helm-captain-page .hcm-status.hc-err,#helm-captain-page [data-state=error]{color:var(--error)}",
       "#helm-captain-page .hcm-state[data-state=pending]{color:var(--mini-gold)}",
@@ -524,6 +524,7 @@
       try { var ns = await rpc('list_app_user_nicknames', {}); nickMap = {}; (ns || []).forEach(function (n) { nickMap[n.subject_user_id] = n.nickname; }); }
       catch (e) { nickMap = nickMap || {}; }
       if (keep !== true) setMsg('');
+      var scroller = root.closest('.hc-main'); var keepScroll = scroller ? scroller.scrollTop : 0;
       list.textContent = '';
       count.textContent = rows.length + ' 位艦員 · ' + rows.filter(effectiveOn).length + ' 位已登艦';
       // Keep same-state source order; put active members first as in the reviewed prototype.
@@ -533,6 +534,7 @@
       if (!rows.length) list.appendChild(el('p', { text: '目前沒有成員。' }));
       if (featuresError) list.appendChild(el('p', { class: 'hc-err', text: '暫時無法讀取各功能開關，未更動設定。' }));
       rows.forEach(function (m) { list.appendChild(card(m)); });
+      if (scroller && keepScroll) scroller.scrollTop = keepScroll;
       loading = false; refresh.disabled = featureSaving || memberSaving;
       return true;
     }
@@ -565,6 +567,19 @@
       }
       saveFeature(u.m, u.f, row, u.before, u.control, u.shown, true, true);
     }
+    function syncToggleUI(m) {
+      // 原則11：只更新該艦員權限格與計數，不重建清單、不動捲動位置。
+      var n = 0;
+      featCatalog.forEach(function (ff) {
+        var cur = featureState(m, ff); if (cur.enabled) n++;
+        var b = findToggle(m.applicant_user_id + ':' + ff.feature_id);
+        if (b) b.setAttribute('aria-checked', String(cur.enabled));
+      });
+      var b0 = findToggle(m.applicant_user_id + ':' + (featCatalog[0] || {}).feature_id);
+      var art = b0 && b0.closest('.hcm-card');
+      var strong = art && art.querySelector('.hcm-state strong');
+      if (strong) { strong.textContent = n + '/' + featCatalog.length; strong.setAttribute('aria-label', n + ' 項功能已開啟，共 ' + featCatalog.length + ' 項'); }
+    }
     async function saveFeature(m, f, st, next, control, shown, reversing, restoreFocus) {
       if (!root.isConnected || !isAdmin || featureSaving || memberSaving || loading) return;
       var token = lastToken;
@@ -581,9 +596,10 @@
       try {
         await rpc('helm_feature_admin_set_v1', { p_user_id:m.applicant_user_id, p_feature_id:f.feature_id, p_enabled:next, p_revision:st.revision }, token);
         if (!root.isConnected || token !== lastToken) return;
-        var loaded = await load(true);
+        await loadFeatures();
         if (!root.isConnected || token !== lastToken) return;
-        var current = loaded && (featByUser[m.applicant_user_id] || {})[f.feature_id];
+        var current = (featByUser[m.applicant_user_id] || {})[f.feature_id];
+        if (!featuresError) syncToggleUI(m);
         if (featuresError || !current || current.enabled !== next || current.revision !== st.revision + 1) {
           setMsg('未能核實' + action + '結果，請重新整理確認，不要重複送出。', true);
         } else {
@@ -593,8 +609,9 @@
         }
       } catch (e) {
         if (!root.isConnected || token !== lastToken) return;
-        await load(true);
+        await loadFeatures();
         if (!root.isConnected || token !== lastToken) return;
+        if (!featuresError) syncToggleUI(m);
         var message = e.status === 403 || e.status === 401 ? '沒有調整此開關的權限。' : e.status === 409 ? '開關已被其他操作更新，沒有' + action + '。請確認目前狀態。' : '未能確認' + action + '結果，請先重新整理。';
         setMsg(message, true);
       } finally {
@@ -640,7 +657,7 @@
           var st = featureState(m, f);
           var controlKey = id + ':' + f.feature_id;
           var toggle = el('button', { type:'button', role:'switch', class:'hcm-cell', 'data-feature-control':controlKey, 'aria-label':shown + ' 的' + f.label, title:f.label, 'aria-checked':String(st.enabled), 'aria-disabled':String(featureSaving), onclick: function () {
-            saveFeature(m, f, st, !st.enabled, controlKey, shown, false, document.activeElement === toggle);
+            var cur = featureState(m, f); saveFeature(m, f, cur, !cur.enabled, controlKey, shown, false, document.activeElement === toggle);
           } }, [window.__helmRenderLineIcon(f.icon) || crewGlyph(f.icon)]);
           featBox.appendChild(toggle);
         });
