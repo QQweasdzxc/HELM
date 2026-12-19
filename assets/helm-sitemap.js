@@ -353,7 +353,7 @@
   var navPctBusy = false, navPctAt = 0;
   function navPct() {
     var now = Date.now();
-    if (navPctBusy || now - navPctAt < 1500) return;
+    if (navPctBusy || now - navPctAt < 800) return;
     navPctAt = now; navPctBusy = true;
     try { navPctInner(); } finally { navPctBusy = false; }
   }
@@ -392,5 +392,6 @@
     boardSig = ''; renderFeatureBoard();
   }
   new MutationObserver(ensure).observe(document.documentElement, { childList: true, subtree: true });
+  setInterval(navPct, 2000);
   ensure();
 })();
