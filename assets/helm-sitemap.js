@@ -365,9 +365,9 @@
       var names = d.name === '專案' ? ['專案'] : (d.match.length ? d.match : [d.name]);
       for (var j = 0; j < els.length; j++) {
         var el = els[j];
-        if (el.classList.contains('helm-project-link')) continue;
+        if (el.classList.contains('helm-project-link') || el.closest('[data-project-row]')) continue;
         var t = (el.textContent || '').replace(/\s+/g, '');
-        var hit = names.some(function (n) { return t.indexOf(n) >= 0 && t.length <= n.length + 6; });
+        var hit = names.some(function (n) { return t.indexOf(n) >= 0 && t.length <= n.length + 14; });
         if (!hit) continue;
         var pct = pctOf(d).now + '%';
         if (el.getAttribute('data-helm-pct') !== pct) el.setAttribute('data-helm-pct', pct);
