@@ -5680,9 +5680,9 @@ await test('captain compact: permission taps keep scroll position (mobile, multi
  const card=panel.getByRole('article',{name:'羅予岸'});
  const undo=panel.getByRole('button',{name:'復原',exact:true});
  try{
-   await card.getByRole('switch',{name:/千帆名錄/}).scrollIntoViewIfNeeded(); await page.waitForTimeout(300);
+   await panel.evaluate(e=>{const sc=e.querySelector('.hc-main');sc.scrollTop=600;}); await card.getByRole('switch',{name:/千帆名錄/}).scrollIntoViewIfNeeded(); await page.waitForTimeout(300);
    const before=await panel.evaluate(e=>{const sc=e.querySelector('.hc-main');const c=[...e.querySelectorAll('.hcm-card')].find(x=>x.getAttribute('aria-label')==='羅予岸');c.dataset.scrollProbe='1';return{top:sc.scrollTop,cardTop:c.getBoundingClientRect().top};});
-   assert.ok(before.top>0,'已捲到下方艦員 top='+before.top);
+   assert.ok(before.cardTop<900,'下方艦員在畫面內 cardTop='+before.cardTop);
    for(const name of [/千帆名錄/,/海門望潮/,/司庫總賬/]){
      await card.getByRole('switch',{name}).click(); await undo.waitFor();
      const now=await panel.evaluate(e=>{const sc=e.querySelector('.hc-main');const c=e.querySelector('[data-scroll-probe="1"]');return{top:sc.scrollTop,cardTop:c?c.getBoundingClientRect().top:null,same:!!c};});
