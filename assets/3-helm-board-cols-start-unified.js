@@ -172,6 +172,7 @@
         try { showEmpty = sessionStorage.getItem('helm.showEmptyCol'); } catch (e) {}
         if (showEmpty && colCount(sec) > 0 && key === showEmpty) { try { sessionStorage.removeItem('helm.showEmptyCol'); } catch (e) {} showEmpty = null; }
         sec.classList.toggle('helm-show-empty', !!key && key === showEmpty);
+        if (key && key === showEmpty) sec.style.setProperty('display', 'flex', 'important');
         if (c && !SYS[key]) {
           sec.style.setProperty('--column-status-color', c);
           sec.style.setProperty('--column-status-background', c + '1f');
@@ -709,6 +710,10 @@
       board.appendChild(btnCol);
     }
     applyStatusColors();
+    try {
+      var se = sessionStorage.getItem('helm.showEmptyCol');
+      if (se) mainSections().forEach(function (sec) { if (colKey(sec) === se) { sec.classList.add('helm-show-empty'); sec.style.setProperty('display', 'flex', 'important'); } });
+    } catch (e) {}
     mainSections().forEach(function (sec) {
       var head = sec.querySelector('.column-header');
       if (!head || head.__helmColDecorated) return; head.__helmColDecorated = 1;
