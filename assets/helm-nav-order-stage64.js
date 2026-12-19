@@ -3,8 +3,6 @@
 (function () {
   if (window.__helmNavOrder) return; window.__helmNavOrder = 1;
   var KEY = 'helm.nav-order.v2', OLD_KEY = 'helm.nav-order.v1';
-  var SUPA = 'https://lenpbbhwxyyfwgvjcozf.supabase.co';
-  var ANON = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImxlbnBiYmh3eHl5Zndndmpjb3pmIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODAyOTM1ODksImV4cCI6MjA5NTg2OTU4OX0.TAFfLoMC8Tqr4r7nlAtsOke3YcjBIBmr5fN1a6iwSFQ';
   var css = '.tf-nav>button.helm-fn{position:relative;}'
     + '.tf-nav>button.helm-fn{padding-right:40px;}'
     + '.tf-nav>a.helm-erpnext-entry{position:relative;padding-right:40px;margin-top:0;margin-bottom:0;}'
@@ -24,22 +22,11 @@
     + '.board-column .column-empty::after{content:"按上方 + 新增任務";display:block;margin-top:6px;font-size:11px;opacity:.65;}';
   var st = document.createElement('style'); st.textContent = css; (document.head || document.documentElement).appendChild(st);
 
-  function sess() {
-    try {
-      var s = JSON.parse(localStorage.getItem('zhuge_ai_os_google_auth_session_v1') || 'null');
-      if (!s || !s.access_token) return null;
-      var p = JSON.parse(atob(s.access_token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
-      if (typeof p.sub !== 'string' || !p.sub || !p.exp || p.exp * 1e3 <= Date.now()) return null;
-      return { t: s.access_token, u: p.sub };
-    } catch (e) { return null; }
-  }
+  function sess() { return window.HelmPrefs ? window.HelmPrefs.session() : null; }
   function cloudPush(s, value) {
-    if (!s || !window.fetch) return;
-    fetch(SUPA + '/rest/v1/helm_ui_prefs', {
-      method: 'POST',
-      headers: { apikey: ANON, Authorization: 'Bearer ' + s.t, 'Content-Type': 'application/json', Prefer: 'resolution=merge-duplicates,return=minimal' },
-      body: JSON.stringify({ user_id: s.u, pref_key: 'nav-order-v2', value: value, updated_at: new Date().toISOString() })
-    }).catch(function () {});
+    if (!s || !window.HelmPrefs) return;
+    /* 經單一入口寫入並讀回確認;失敗由入口顯示繁中常駐提示,本機順序已保留 */
+    window.HelmPrefs.set('nav-order-v2', value, { session: s, label: '導航順序' }).catch(function () {});
   }
   function aside() { return document.querySelector('aside.tf-nav'); }
   function label(b) { return (b.textContent || '').replace(/^[^一-龥A-Za-z0-9]+/, '').replace(/\s+/g, ' ').trim().replace('航行日誌', '工時與日曆').replace('ERP 庫存設備（舊版）', 'ERP 庫存設備'); }
@@ -68,7 +55,7 @@
       && (value.fn == null || (Array.isArray(value.fn) && value.fn.every(function (name) { return typeof name === 'string'; })));
   }
 
-  var scope, cloudKey, drag = null, suppressUntil = 0, suppressedRow = null, pend = 0;
+  var scope, cloudKey, drag = null, suppressUntil = 0, suppressedRow = null;
   function localKey(session) { return session ? KEY + ':' + session.u : KEY; }
   function currentScope(session) {
     var key = localKey(session);
@@ -80,31 +67,25 @@
     // A local change in another tab must not be replaced by a fresh cloud read.
     if (key !== cloudKey) {
       cloudKey = key;
-      if (session && window.fetch) cloudPull(session, scope);
+      if (session && window.HelmPrefs) cloudPull(session, scope);
     }
     return scope;
   }
   async function cloudPull(session, active) {
-    async function read(prefKey) {
-      var response = await fetch(SUPA + '/rest/v1/helm_ui_prefs?pref_key=eq.' + prefKey + '&user_id=eq.' + encodeURIComponent(session.u) + '&select=value', {
-        headers: { apikey: ANON, Authorization: 'Bearer ' + session.t }
-      });
-      if (!response.ok) throw new Error('Sidebar preferences unavailable');
-      return (await response.json())[0];
-    }
+    if (!window.HelmPrefs) return;
     try {
-      var row = await read('nav-order-v2');
+      var value = await window.HelmPrefs.get('nav-order-v2', { session: session, label: '導航順序' });
       if (active !== scope || active.changed || active.key !== localKey(sess())) return;
-      if (row) {
-        if (validV2(row.value) && JSON.stringify(row.value.units) !== JSON.stringify(active.v2 && active.v2.units)) {
-          active.v2 = row.value;
+      if (value != null) {
+        if (validV2(value) && JSON.stringify(value.units) !== JSON.stringify(active.v2 && active.v2.units)) {
+          active.v2 = value;
           sched();
         }
       } else if (!active.v2) {
-        var legacy = await read('nav-order');
+        var legacy = await window.HelmPrefs.get('nav-order', { session: session, label: '導航順序' });
         if (active !== scope || active.changed || active.key !== localKey(sess())) return;
-        if (legacy && validV1(legacy.value)) {
-          active.v1 = legacy.value;
+        if (legacy && validV1(legacy)) {
+          active.v1 = legacy;
           sched();
         }
       }
@@ -156,10 +137,11 @@
   function wrapIcons(a) {
     if (!window.__helmRenderLineIcon) return;
     [].slice.call(a.querySelectorAll('button.helm-fn, a.helm-erpnext-entry, .helm-nav-footer button, .helm-nav-footer a')).forEach(function (row) {
-      if (row.querySelector(':scope > .helm-ic')) return;
       var first = row.firstChild, raw = first && first.nodeType === 3 ? first.textContent : '', glyph = raw.charAt(0);
       var label = row.textContent.trim();
       var key = navIcons[glyph] || (/登出/.test(label) ? 'logout' : /帳號/.test(label) && row.closest('.helm-nav-footer') ? 'account' : null);
+      if (key && row.dataset.helmNavKey !== key) row.dataset.helmNavKey = key;
+      if (row.querySelector(':scope > .helm-ic')) return;
       var svg = key && window.__helmRenderLineIcon(key);
       if (!svg) return;
       var ic = document.createElement('span');
@@ -212,15 +194,19 @@
     place(units, keys);
     return { units: units, keys: keys };
   }
-  function sched() {
-    if (pend) return;
-    pend = requestAnimationFrame(function () {
-      pend = 0;
-      var a = aside(), active = currentScope(sess());
-      if (a && !drag) apply(a, active);
-    });
+  function applySched() {
+    var a = aside(), active = currentScope(sess());
+    if (a && !drag) apply(a, active);
   }
-  new MutationObserver(sched).observe(document.documentElement, { childList: true, subtree: true });
+  var sched = window.__helmDomHub ? window.__helmDomHub.on(applySched) : (function () {
+    var pend = 0;
+    function localSched() {
+      if (pend) return;
+      pend = requestAnimationFrame(function () { pend = 0; applySched(); });
+    }
+    new MutationObserver(localSched).observe(document.documentElement, { childList: true, subtree: true });
+    return localSched;
+  })();
   window.addEventListener('storage', function (e) {
     if (e.storageArea === localStorage && (e.key === null || e.key.startsWith(KEY))) {
       if (drag) drag.refreshScope = true;
@@ -262,8 +248,11 @@
   document.addEventListener('pointermove', function (e) {
     if (!drag || e.pointerId !== drag.id) return;
     if (!drag.moved && Math.abs(e.clientY - drag.y0) <= 4) return;
-    drag.moved = true;
-    drag.row.classList.add('helm-nav-dragging');
+    if (!drag.moved) {
+      drag.moved = true;
+      drag.row.classList.add('helm-nav-dragging');
+      if (window.__helmDragState) window.__helmDragState.begin('nav-group', drag.row);
+    }
     e.preventDefault();
     var others = drag.keys.filter(function (key) { return key !== drag.key; });
     var index = others.filter(function (key) { return e.clientY > midpoint(drag.layout.units.get(key)); }).length;
@@ -276,6 +265,7 @@
     var finished = drag, session = sess();
     drag = null;
     finished.row.classList.remove('helm-nav-dragging');
+    if (window.__helmDragState) window.__helmDragState.end('nav-group', finished.row);
     if (finished.moved) {
       suppressedRow = finished.row;
       suppressUntil = Date.now() + 900;

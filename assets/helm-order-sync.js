@@ -9,8 +9,6 @@
 (function () {
   'use strict';
   if (window.__helmOrderSync) return; window.__helmOrderSync = 1;
-  var SUPA = 'https://lenpbbhwxyyfwgvjcozf.supabase.co';
-  var ANON = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImxlbnBiYmh3eHl5Zndndmpjb3pmIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODAyOTM1ODksImV4cCI6MjA5NTg2OTU4OX0.TAFfLoMC8Tqr4r7nlAtsOke3YcjBIBmr5fN1a6iwSFQ';
   var NAV_PREFIX = 'trqn.helm.personal-navigation.v1.';
   var VIEW_PREFIX = 'trqn.helm.personal-board-view.v1.';
   var KINDS = [
@@ -18,15 +16,7 @@
     { name: 'view', pref: 'board-view-v1', field: 'views', prefix: VIEW_PREFIX }
   ];
 
-  function sess() {
-    try {
-      var s = JSON.parse(localStorage.getItem('zhuge_ai_os_google_auth_session_v1') || 'null');
-      if (!s || !s.access_token) return null;
-      var p = JSON.parse(atob(s.access_token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
-      if (typeof p.sub !== 'string' || !p.sub || !p.exp || p.exp * 1e3 <= Date.now()) return null;
-      return { t: s.access_token, u: p.sub };
-    } catch (e) { return null; }
-  }
+  function sess() { return window.HelmPrefs ? window.HelmPrefs.session() : null; }
   function hash(str) {
     var h = 5381;
     for (var i = 0; i < str.length; i++) h = ((h << 5) + h + str.charCodeAt(i)) >>> 0;
@@ -73,27 +63,11 @@
     return changed;
   }
   function busy() {
+    if (window.__helmDragState) return window.__helmDragState.isBusy();
     var el = document.activeElement;
     if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable)) return true;
     if (document.querySelector('dialog[open], .helm-nav-dragging, .helm-col-dragging, [data-helm-dragging]')) return true;
     return false;
-  }
-
-  function api(session, method, prefKey, value) {
-    var url = SUPA + '/rest/v1/helm_ui_prefs';
-    var headers = { apikey: ANON, Authorization: 'Bearer ' + session.t };
-    var opts = { method: method, headers: headers };
-    if (method === 'GET') {
-      url += '?pref_key=eq.' + encodeURIComponent(prefKey) + '&user_id=eq.' + encodeURIComponent(session.u) + '&select=value';
-    } else {
-      headers['Content-Type'] = 'application/json';
-      headers.Prefer = 'resolution=merge-duplicates,return=minimal';
-      opts.body = JSON.stringify({ user_id: session.u, pref_key: prefKey, value: value, updated_at: new Date().toISOString() });
-    }
-    return fetch(url, opts).then(function (r) {
-      if (!r.ok) throw new Error('order-sync http ' + r.status);
-      return method === 'GET' ? r.json() : null;
-    });
   }
 
   var state = {}; // kind.name -> {hash, ts, pushing, pendingApply}
@@ -105,10 +79,8 @@
     st.pushing = true;
     var value = { v: 1, ts: ts };
     value[kind.field] = data;
-    return api(session, 'POST', kind.pref, value)
-      .then(function () { return api(session, 'GET', kind.pref); }) // 寫後讀回核對
-      .then(function (rows) {
-        var back = rows && rows[0] && rows[0].value;
+    return window.HelmPrefs.set(kind.pref, value, { session: session, label: '順序同步' })
+      .then(function (back) {
         if (!back || back.ts !== ts) throw new Error('order-sync readback mismatch');
         st.hash = hash(JSON.stringify(data)); st.ts = ts;
         var meta = loadMeta(session.u);
@@ -144,8 +116,7 @@
   }
 
   function pull(kind, session) {
-    return api(session, 'GET', kind.pref).then(function (rows) {
-      var value = rows && rows[0] && rows[0].value;
+    return window.HelmPrefs.get(kind.pref, { session: session, label: '順序同步' }).then(function (value) {
       var st = state[kind.name];
       if (!value || value.v !== 1 || typeof value.ts !== 'number') {
         /* 伺服器還沒有:把本機現況上傳(首次遷移),本機也空就不寫 */
