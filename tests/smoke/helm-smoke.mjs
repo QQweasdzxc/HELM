@@ -994,7 +994,7 @@ await test('stage128 艦長與成員各自的登出入口在桌面與手機可�
         const nav = page.locator('aside.tf-nav');
         const entry = page.locator('#helm-access-open');
         const panel = page.locator('#helm-captain-page');
-        const logout = (admin ? panel.locator('footer') : nav).getByRole('button', { name: label, exact: true });
+        const logout = admin ? panel.locator('footer').getByRole('button', { name: '離艦（登出）', exact: true }) : nav.getByRole('button', { name: label, exact: true });
         if (admin) {
           await entry.waitFor();
           assert.equal(await nav.getByRole('button', { name: label, exact: true }).count(), 0);
@@ -5723,6 +5723,7 @@ await test('航行日誌▸點點展開收合航行設定且重新整理保留',
     await page.locator('aside.tf-nav .helm-voyage-chevron').click();
     await page.locator('aside.tf-nav .helm-nav-settings').click();
     await page.locator('#helm-settings h1', { hasText: '航行設定' }).waitFor();
+    assert.equal(await page.locator('#helm-sitemap').count(), 0, '舵台輿圖總覽不外洩到其他頁面');
     assert.deepEqual(errors, []);
   } finally { await page.close(); }
   const mobile = await open(390);
@@ -5834,6 +5835,7 @@ await test('舵台輿圖:Ai Board 專案頁完成度總覽、點卡前往功能'
     await page.locator('.hsm-card[data-sitemap-name="航行設定"] .hsm-head').click();
     await page.locator('.hsm-card[data-sitemap-name="航行設定"] .hsm-go').click();
     await page.locator('#helm-settings h1', { hasText: '航行設定' }).waitFor();
+    assert.equal(await page.locator('#helm-sitemap').count(), 0, '舵台輿圖總覽不外洩到其他頁面');
     assert.deepEqual(errors, []);
   } finally { await page.close(); }
 });
