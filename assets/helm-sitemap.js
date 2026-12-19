@@ -347,8 +347,10 @@
   }
   function ensure() {
     var board = document.querySelector('section.tf-board');
-    if (!board) return;
-    if (!isSitemapProject()) {
+    /* 只在舵台輿圖專案看板顯示:艦長大小事等覆蓋頁開啟、看板不存在/隱藏、
+       或切到其他專案時一律移除,避免標題列外洩到其他頁面(2026-12-19 截圖) */
+    var overlay = document.getElementById('helm-captain-page');
+    if (!board || overlay || board.getClientRects().length === 0 || !isSitemapProject()) {
       if (panel && panel.isConnected) panel.remove();
       return;
     }
