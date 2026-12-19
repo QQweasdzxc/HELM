@@ -42,7 +42,7 @@
     + '.helm-col-menu .helm-col-note{padding:6px 10px;font-size:12px;opacity:.65;}'
     /* 自訂欄小標記(12/03 本人定案:低調小符號,預設欄不加) */
     + '.helm-col-mark-custom{font-size:10px;line-height:1;opacity:.45;margin-left:4px;user-select:none;vertical-align:1px;}'
-    + 'section.board-column.helm-col-drag-src{opacity:.55;}'
+    + 'section.board-column.helm-col-drag-src{opacity:.92;box-shadow:0 12px 32px rgba(0,0,0,.45);z-index:5;position:relative;outline:2px solid var(--accent,#5ee7ff);outline-offset:-2px;}'
     + 'section.board-column.helm-col-drop-before{box-shadow:inset 3px 0 0 var(--accent,#5ee7ff);}'
     + 'section.board-column.helm-col-drop-after{box-shadow:inset -3px 0 0 var(--accent,#5ee7ff);}'
     /* 新增狀態:看板末端可見入口 + 小表單(三主題用既有變數,手機點擊區 ≥44) */
@@ -561,26 +561,42 @@
       var prevKeys = mainSections().map(colKey).filter(Boolean);
       sec.classList.add('helm-col-drag-src'); grip.classList.add('helm-col-dragging');
       try { grip.setPointerCapture(e.pointerId); } catch (x) {}
+      var lastPreview = '';
       function move(ev) {
         if (Math.abs(ev.clientX - startX) > 4) moved = true;
         if (!moved) return;
+        /* 邊緣自動捲動:手指靠近左右緣時看板跟著捲,不用放開重拖 */
+        var scroller = sec.parentElement;
+        while (scroller && scroller.scrollWidth <= scroller.clientWidth) scroller = scroller.parentElement;
+        if (scroller) {
+          if (ev.clientX < 56) scroller.scrollLeft -= 14;
+          else if (ev.clientX > window.innerWidth - 56) scroller.scrollLeft += 14;
+        }
         target = dropTarget(ev.clientX);
         clearDrop();
-        if (target) target.sec.classList.add(target.before ? 'helm-col-drop-before' : 'helm-col-drop-after');
+        if (!target) return;
+        target.sec.classList.add(target.before ? 'helm-col-drop-before' : 'helm-col-drop-after');
+        /* 即時換位預覽(Trello 手感):拖到哪欄位就先讓位,不等放開才跳 */
+        var sig = colKey(target.sec) + (target.before ? ':b' : ':a');
+        if (sig !== lastPreview) {
+          lastPreview = sig;
+          var parent = target.sec.parentElement;
+          if (parent) {
+            if (target.before) parent.insertBefore(sec, target.sec);
+            else parent.insertBefore(sec, target.sec.nextSibling);
+          }
+        }
       }
       function up(ev) {
         grip.removeEventListener('pointermove', move);
         grip.removeEventListener('pointerup', up);
         grip.removeEventListener('pointercancel', up);
         sec.classList.remove('helm-col-drag-src'); grip.classList.remove('helm-col-dragging');
-        var t = (moved && ev.type !== 'pointercancel') ? (target || dropTarget(ev.clientX)) : null;
         clearDrop();
         var k = dragKey; dragKey = null; dragSec = null;
-        if (!t || !k) return;
-        var keys = prevKeys.filter(function (x) { return x !== k; });
-        var ti = keys.indexOf(colKey(t.sec));
-        if (ti < 0) return;
-        keys.splice(t.before ? ti : ti + 1, 0, k);
+        if (!moved || ev.type === 'pointercancel' || !k) { reorderDom(prevKeys); return; }
+        /* 預覽已即時換位,直接讀目前 DOM 順序提交 */
+        var keys = mainSections().map(colKey).filter(Boolean);
         if (keys.join(',') === prevKeys.join(',')) return;
         commitOrder(keys, prevKeys);
       }
