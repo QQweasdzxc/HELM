@@ -559,6 +559,28 @@ async function syncEntries(userId: string, conn: any, entryIds?: string[]) {
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
   try {
+    // 背景自動同步（pg_cron 呼叫，service role 驗證）：工時儲存後停手約1分鐘合併同步；
+    // 每天早上 force 補漏一次。背景執行，不打斷前台。Google 日曆另有每分鐘 kick 自動同步。
+    const cronBody = await req.clone().json().catch(() => ({}));
+    if (cronBody.action === "cron_sync") {
+      const auth = (req.headers.get("Authorization") || "").replace("Bearer ", "");
+      if (auth !== SERVICE && auth !== Deno.env.get("ECP_CRON_SECRET")) return json({ error: "unauthorized" }, 401);
+      const conns = await db("helm_ecp_connections?enabled=eq.true&select=*") || [];
+      const results: any[] = [];
+      for (const conn of conns) {
+        try {
+          if (!cronBody.force) {
+            const recent = await db(`work_entries?user_uuid=eq.${conn.user_uuid}&select=updated_at&order=updated_at.desc&limit=1&deleted_at=is.null`) || [];
+            const last = recent[0]?.updated_at ? new Date(recent[0].updated_at).getTime() : 0;
+            const age = Date.now() - last;
+            if (!last || age < 60_000 || age > 15 * 60_000) { results.push({ user: conn.user_uuid.slice(0, 8), skipped: "debounce" }); continue; }
+          }
+          const r = await syncEntries(conn.user_uuid, conn);
+          results.push({ user: conn.user_uuid.slice(0, 8), synced: r.synced, pulled: r.pulled, failed: r.failed });
+        } catch (e) { results.push({ user: conn.user_uuid.slice(0, 8), error: e instanceof Error ? e.message : String(e) }); }
+      }
+      return json({ ok: true, force: !!cronBody.force, results });
+    }
     const body = await req.clone().json().catch(() => ({}));
     const token = (req.headers.get("Authorization") || "").replace("Bearer ", "");
     const ur = await fetch(`${SUPA}/auth/v1/user`, { headers: { apikey: ANON, Authorization: `Bearer ${token}` } });

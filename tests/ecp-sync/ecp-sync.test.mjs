@@ -108,3 +108,6 @@ assert(src.includes("sort_order: ti"), "all tasks with order");
 assert(src.includes("!String(curProf.ecp_responsible_person"), "blank-only owner fill");
 assert(src.includes("!String(curExp.ecp_department"), "blank-only dept fill");
 console.log("direction/all-tasks/autofill tests OK");
+assert(src.includes('cronBody.action === "cron_sync"'), "cron auto sync");
+assert(src.includes("age < 60_000"), "1min debounce");
+console.log("cron debounce tests OK");
