@@ -12651,12 +12651,11 @@ function g(e, t) {
     ...(String(n).toLowerCase() === `leave` ? { ecp: ``, ecpId: null } : {}),
   };
 }
-var _ = `ac5afcc7-f045-41a9-8827-eaf085a04c0d`,
-  v = (e) =>
-    typeof e == `string` &&
-    /^\d{4}-\d{2}-\d{2}$/.test(e) &&
-    Number.isFinite(Date.parse(e + `T12:00:00Z`)) &&
-    new Date(e + `T12:00:00Z`).toISOString().slice(0, 10) === e;
+var v = (e) =>
+  typeof e == `string` &&
+  /^\d{4}-\d{2}-\d{2}$/.test(e) &&
+  Number.isFinite(Date.parse(e + `T12:00:00Z`)) &&
+  new Date(e + `T12:00:00Z`).toISOString().slice(0, 10) === e;
 function y(e) {
   if (
     !/^\d{4}-\d{2}$/.test(e) ||
@@ -12720,6 +12719,64 @@ function x(e, t = null) {
     ecp: String(e.ecp ?? ``),
   };
 }
+function helmTimedTaskWorklog(row) {
+  return !!row && !row.date_only && !!row.taskflow_issue_ref?.id;
+}
+function helmTimedTaskFields(values, row) {
+  const fail = (message) => Object.assign(Error(message), { noCommit: true });
+  if (row.hours == null || !row.started_at || !row.ended_at)
+    throw fail(`請重新開啟這筆工時，再儲存變更。`);
+  if (
+    values.date !== row.work_date ||
+    values.time !== Zr(row.started_at) ||
+    values.title !== row.title ||
+    values.note !== (row.note || ``) ||
+    String(values.taskId || ``) !== String(row.task_uuid || ``)
+  )
+    throw fail(`這筆連動工時只能修改時數與 ECP；原任務不會變更。`);
+  const changes = {};
+  if (values.hours !== Number(row.hours)) changes.hours = values.hours;
+  if (
+    values.ecp !== String(row.ecp_task_name_snapshot ?? ``) ||
+    (values.ecpId || null) !== (row.ecp_task_id || null)
+  ) {
+    changes.ecp_task_name_snapshot = values.ecp;
+    changes.ecp_task_id = values.ecpId || null;
+  }
+  if (!Object.keys(changes).length) throw fail(`沒有需要儲存的變更。`);
+  return changes;
+}
+function helmConfirmTimedTaskReceipt(current, expected) {
+  const keys = [
+    `id`,
+    `user_uuid`,
+    `work_date`,
+    `title`,
+    `source`,
+    `task_uuid`,
+    `task_title_snapshot`,
+    `date_only`,
+    `time_source`,
+    `taskflow_hours_adjusted`,
+    `ecp_task_id`,
+    `ecp_task_name_snapshot`,
+    `note`,
+    `updated_at`,
+  ];
+  const ver = (k) => Date.parse(current?.[k]) === Date.parse(expected?.[k]);
+  return (
+    !!current &&
+    keys.every((k) =>
+      k === `updated_at`
+        ? ver(k)
+        : (current[k] ?? null) === (expected[k] ?? null),
+    ) &&
+    Number(current.hours) === Number(expected.hours) &&
+    ver(`started_at`) &&
+    ver(`ended_at`) &&
+    Nr(current.taskflow_issue_ref) === Nr(expected.taskflow_issue_ref)
+  );
+}
 function S({
   request: e,
   rpc: t,
@@ -12729,10 +12786,10 @@ function S({
 }) {
   let a = () => {
       let e = n();
-      if (e?.id !== `ac5afcc7-f045-41a9-8827-eaf085a04c0d`)
-        throw Error(`請以本人帳號登入`);
+      if (e?.type !== `user` || !e.id) throw Error(`請先登入航行日誌`);
       return e.id;
     },
+    getWorklogOwner = a,
     o = async (e) => {
       let t = a(),
         i = r(),
@@ -12804,6 +12861,7 @@ function S({
         return n;
       }),
     u = async (e, n, r, i, a) => {
+      let owner = getWorklogOwner();
       let o = await t(`helm_worklog_operation_v1`, {
         p_operation: e,
         p_kind: n,
@@ -12812,10 +12870,11 @@ function S({
         p_values: a,
       });
       if (
+        getWorklogOwner() !== owner ||
         o?.operation !== e ||
         o.state !== `committed` ||
         o.row?.id !== r ||
-        o.row?.user_uuid !== `ac5afcc7-f045-41a9-8827-eaf085a04c0d`
+        o.row?.user_uuid !== owner
       )
         throw Error(`操作終態未確認，請查回或取消同識別`);
       return o.row;
@@ -12826,6 +12885,17 @@ function S({
     save: (n, r, a, s) =>
       o(async (o) => {
         let c = x(n, r);
+        if (helmTimedTaskWorklog(r)) {
+          if (!s || !r.updated_at || r.user_uuid !== o)
+            throw Error(`無法確認原工時版本`);
+          return u(
+            s,
+            `timed_task_update`,
+            r.id,
+            r.updated_at,
+            helmTimedTaskFields(c, r),
+          );
+        }
         if (r?.date_only && c.hours > 10)
           throw Object.assign(Error(`日期工時上限為10小時，未送出`), {
             noCommit: !0,
@@ -13027,8 +13097,8 @@ function S({
       }),
   };
 }
-function C(e) {
-  e.removeItem(`helm.worklog.words.v1:` + _);
+function C(e, actor) {
+  if (actor) e.removeItem(`helm.worklog.words.v1:` + actor);
 }
 function w(e) {
   return e
@@ -13043,6 +13113,12 @@ function w(e) {
           `title`,
           `task_uuid`,
           `work_date`,
+          `started_at`,
+          `ended_at`,
+          `hours`,
+          `note`,
+          `ecp_task_id`,
+          `ecp_task_name_snapshot`,
         ]
           .filter((t) => e[t] !== void 0)
           .map((t) => [t, e[t]]),
@@ -14471,9 +14547,13 @@ async function mt(e, t, n, r, __rec = null) {
         ? {
             ...t,
             userMessage:
-              t.reason_code === `40001`
-                ? `原任務已改變，請重新讀取後再操作`
-                : `此次操作不符合原任務流程，未儲存`,
+              {
+                PWH01: `日期未變更：起迄合併會移除已調整的時數，原工時已保留。`,
+                PWH02: `日期未變更：起迄合併會移除不同的 ECP 分類，原工時已保留。`,
+                PWH03: `日期未變更：起迄合併會移除已調整的時數和不同的 ECP 分類，原工時已保留。`,
+                PWH04: `日期未變更：當天沒有足以放下整筆工時的空檔，原工時已保留。`,
+                40001: `原任務已改變，請重新讀取後再操作`,
+              }[t.reason_code] || `此次操作不符合原任務流程，未儲存`,
           }
         : t;
     } catch {
@@ -14702,6 +14782,7 @@ function _t(e, t) {
     preferences: t.preferences || [],
     prefix: e.prefix,
     workspaceId: t.workspace_id,
+    startRolloutAt: t.start_rollout_at ?? null,
   };
 }
 function vt(e, t) {
@@ -14710,7 +14791,7 @@ function vt(e, t) {
     identifier: t + `-` + e.number,
     projectId: e.project_id || `local`,
     title: e.title,
-    status: e.status,
+    status: helmStartStatus(e.status),
     priority: e.priority,
     assignee: {
       type: e.assignee_type === `agent` ? `agent` : `user`,
@@ -14733,7 +14814,7 @@ function yt(e, t, n) {
     projectId: e.project_id || `local`,
     title: e.title,
     description: e.description ?? ``,
-    status: e.status,
+    status: helmStartStatus(e.status, n),
     priority: e.priority,
     labels: (e.labels || []).map((e) => e.name),
     sortOrder: e.position ?? 0,
@@ -14809,7 +14890,7 @@ function bt(e, t) {
       : null,
     o = (e) => (e.startsWith(`TF:`) ? e.slice(3) : e),
     s = a?.status_labels || {},
-    c = a?.status_order || [],
+    c = helmStartStatuses(a?.status_order || [], e),
     l = new Set([...Object.keys(s), ...c].map(o)),
     u = new Set(
       (e.preferences || [])
@@ -14821,8 +14902,9 @@ function bt(e, t) {
           ].map(o),
         ),
     ),
-    d = new Set((a?.hidden_statuses || []).map(o));
+    d = new Set(helmStartStatuses(a?.hidden_statuses || [], e).map(o));
   return e.statuses
+    .filter((x) => !helmStartEnabled(e) || x.key !== `todo`)
     .filter((e) =>
       i.has(e.key)
         ? !0
@@ -14854,18 +14936,19 @@ function bt(e, t) {
     });
 }
 function xt(e, t, n = null) {
+  if (helmStartRenamed(e) && t === `todo`) return `未開始`;
   let r = (e) => (e.startsWith(`TF:`) ? e.slice(3) : e),
     i = {
-      backlog: `待執行`,
-      todo: `待規劃`,
+      backlog: `待辦`,
+      todo: `未開始`,
       "in progress": `進行中`,
       in_progress: `進行中`,
-      "in review": `待驗收`,
-      in_review: `待驗收`,
+      "in review": `驗收中`,
+      in_review: `驗收中`,
       done: `已完成`,
       cancelled: `已取消`,
       canceled: `已取消`,
-      blocked: `遇到阻礙`,
+      blocked: `阻礙`,
       archived: `已封存`,
       none: `無`,
     },
@@ -15017,7 +15100,14 @@ async function helmWriteRequest(isWrite, request, signal, timeoutMs = 20000) {
     clearTimeout(timer);
   }
 }
-async function Pt(e, t) {
+function helmCheckWorklogFeature(feature) {
+  return Pt(
+    `helm_feature_allowed_v1`,
+    { p_feature: feature },
+    { optionalWorklogRead: true },
+  );
+}
+async function Pt(e, t, { optionalWorklogRead = false } = {}) {
   if (!Tt) throw Error(`請先登入`);
   await Nt();
   return helmWriteRequest(
@@ -15044,7 +15134,8 @@ async function Pt(e, t) {
       if (n !== Et) throw Error(`登入已改變`);
       if (!r.ok)
         throw (
-          (r.status === 401 || r.status === 403) &&
+          !optionalWorklogRead &&
+            (r.status === 401 || r.status === 403) &&
             (Mt(), window.dispatchEvent(new Event(`tf-auth-ended`))),
           Error(`雲端資料讀取未完成，沒有改用示範資料`)
         );
@@ -15147,7 +15238,7 @@ async function It({ quietIfUnchanged: e = !1, canApply: t } = {}) {
 async function Lt() {
   let e = Tt;
   if (
-    (C(localStorage),
+    (C(localStorage, Ct?.id),
     Mt(),
     Le(),
     e &&
@@ -15196,7 +15287,7 @@ function zt(e) {
   return xt(Dt, e, new URLSearchParams(location.search).get(`project`));
 }
 function Bt(e = null) {
-  return bt(Dt, e).map((e) => e.key);
+  return helmStartStatuses(bt(Dt, e).map((e) => e.key));
 }
 async function Vt(e, t) {
   let n = (t?.method || `GET`).toUpperCase();
@@ -15408,7 +15499,20 @@ function Ht(e, t) {
           let n = await e.json();
           if (o !== Et || !Ne(s) || (await Ft(n.access_token), Et !== o + 1))
             throw Error(`登入已取消`);
-          (await Ie(n, s), sn(n.access_token), t());
+          (await Ie(n, s),
+            sn(n.access_token),
+            t(),
+            (() => {
+              try {
+                let u = localStorage.getItem("trqn_login_return_v1");
+                if (u && u.indexOf(location.origin + "/HELM/erp-next/") === 0) {
+                  localStorage.removeItem("trqn_login_return_v1");
+                  setTimeout(() => {
+                    location.replace(u);
+                  }, 800);
+                }
+              } catch (e) {}
+            })());
         } catch (t) {
           (Et === o + 1 && Mt(), e(String(t)));
         }
@@ -15455,7 +15559,11 @@ async function Ut(e) {
     Number(e.slice(5)) > 12
   )
     throw Error(`月份不符`);
-  return Pt(`ownboard_owner_calendar_read_v1`, { p_month: e + `-01` });
+  return Pt(
+    `ownboard_owner_calendar_read_v1`,
+    { p_month: e + `-01` },
+    { optionalWorklogRead: true },
+  );
 }
 async function Wt() {
   await Nt();
@@ -15694,7 +15802,7 @@ async function Zt(e, t) {
         p_body: {
           title: a.title,
           description: a.description || null,
-          status: a.status,
+          status: helmStartStatus(a.status),
           priority: a.priority,
           project_id: a.projectId === `local` ? null : a.projectId,
           start_date: a.startDate || null,
@@ -16246,7 +16354,11 @@ var __helmOps = (() => {
           return {
             tasks: n.archived
               .filter((o) => !a || (o.project_id || "local") === a)
-              .map((o) => ({ ...s(o), archivedAt: o.archived_at })),
+              .map((o) => ({
+                ...s(o),
+                status: o.status,
+                archivedAt: o.archived_at,
+              })),
           };
         }
         if ((i = t.match(/^\/api\/projects\/([^/]+)\/readme$/))) {
@@ -16369,7 +16481,9 @@ var __helmOps = (() => {
           return {
             task: {
               ...s(u),
-              ...(a[2] === "archive" ? { archivedAt: u.archived_at } : {}),
+              ...(a[2] === "archive"
+                ? { status: u.status, archivedAt: u.archived_at }
+                : {}),
             },
           };
         }
@@ -16611,8 +16725,8 @@ async function en(e) {
   return (await It(), Rt(e));
 }
 async function tn(e, t = {}) {
-  if (!Tt || Ct?.id !== `ac5afcc7-f045-41a9-8827-eaf085a04c0d`)
-    throw Error(`請以本人帳號登入`);
+  const actor = Ct?.id;
+  if (!Tt || !actor) throw Error(`請先登入航行日誌`);
   if (
     !/^(work_entries|user_tasks|user_work_models|user_work_profiles|user_ecp_tasks|user_profiles|user_export_settings|recommendation_feedback|knowledge_recommendation_candidates|knowledge_sources|knowledge_units|helm_kbcard_order)\?/.test(
       e,
@@ -16620,9 +16734,11 @@ async function tn(e, t = {}) {
   )
     throw Error(`未核准工時來源`);
   await Nt();
+  if (Ct?.id !== actor) throw Error(`登入已改變`);
   return helmWriteRequest(
     /^(POST|PATCH|DELETE)$/.test(t.method?.toUpperCase()),
     async (signal) => {
+      if (Ct?.id !== actor) throw Error(`登入已改變`);
       let n = Et,
         r = await fetch(ce.url + `/rest/v1/` + e, {
           ...t,
@@ -16658,12 +16774,14 @@ async function nn(e, t) {
     ].includes(e)
   )
     throw Error(`工時操作不符`);
-  if (!Tt || Ct?.id !== `ac5afcc7-f045-41a9-8827-eaf085a04c0d`)
-    throw Error(`工時寫入尚未確認`);
+  const actor = Ct?.id;
+  if (!Tt || !actor) throw Error(`請先登入航行日誌`);
   await Nt();
+  if (Ct?.id !== actor) throw Error(`登入已改變`);
   return helmWriteRequest(
     true,
     async (signal) => {
+      if (Ct?.id !== actor) throw Error(`登入已改變`);
       let n = Et,
         r = await fetch(ce.url + `/rest/v1/rpc/` + e, {
           method: `POST`,
@@ -18729,6 +18847,7 @@ function ti({ onOpenTask: e }) {
     [ae, oe] = (0, f.useState)(null),
     [V, se] = (0, f.useState)({}),
     [worklogRetryId, setWorklogRetryId] = (0, f.useState)(null),
+    [worklogSaveFeedback, setWorklogSaveFeedback] = (0, f.useState)(``),
     [H, ce] = (0, f.useState)(null),
     [le, ue] = (0, f.useState)(``),
     [de, fe] = (0, f.useState)(null),
@@ -18794,11 +18913,62 @@ function ti({ onOpenTask: e }) {
       (ne(!0), k(``));
     }
     try {
-      let r0 = await window.HelmRefresh.run('voyage',bg||'month',()=>Promise.all([$r.month(n),Ut(n)]),{current:()=>e===He.current&&t===jt()&&Ue.current===n,join:true,maxAgeMs:bg==='focus'||bg==='visible'?window.HelmRefresh.cadenceMs:undefined});
+      let r0 = await window.HelmRefresh.run(
+        "voyage",
+        bg || "month",
+        async () => {
+          const feature = await helmCheckWorklogFeature(`worklog`);
+          if (feature !== true) throw Error(`這個帳號尚未開啟航行日誌`);
+          if (t !== jt() || Ue.current !== n) return null;
+          return $r.month(n);
+        },
+        {
+          current: () => e === He.current && t === jt() && Ue.current === n,
+          key: G + ":" + n,
+          join: true,
+          maxAgeMs:
+            bg === "focus" || bg === "visible"
+              ? window.HelmRefresh.cadenceMs
+              : undefined,
+        },
+      );
       if (!r0) return;
-      let [r, i] = r0;
       if (e !== He.current || t !== jt() || Ue.current !== n) return;
-      (D(r), ee(ei(i, n).endpoints));
+      let sig = (() => {
+        try {
+          return JSON.stringify(r0);
+        } catch {
+          return null;
+        }
+      })();
+      if (quiet && sig && window.__helmVoyageSig === G + ":" + n + ":" + sig)
+        return;
+      window.__helmVoyageSig = sig
+        ? G + ":" + n + ":" + sig
+        : window.__helmVoyageSig;
+      if (quiet && window.HelmRefresh?.busy()) {
+        window.HelmRefresh.whenIdle("voyage", () => {
+          if (e === He.current && t === jt() && Ue.current === n) D(r0);
+        });
+        return;
+      }
+      D(r0);
+      void (async () => {
+        try {
+          const board = await helmCheckWorklogFeature(`board`);
+          if (e !== He.current || t !== jt() || Ue.current !== n) return;
+          if (board !== true) {
+            ee([]);
+            return;
+          }
+          const adjunct = await Ut(n);
+          if (e === He.current && t === jt() && Ue.current === n)
+            ee(ei(adjunct, n).endpoints);
+        } catch {
+          if (!quiet && e === He.current && t === jt() && Ue.current === n)
+            P(`工時月曆已載入，任務日期暫時無法讀取。`);
+        }
+      })();
     } catch (t) {
       quiet || e !== He.current || k(String(t.message || t));
     } finally {
@@ -18806,12 +18976,10 @@ function ti({ onOpenTask: e }) {
     }
   }
   ((0, f.useEffect)(() => {
-    D(null);
-    ee([]);
-    Ye();
+    (D(null), ee([]), Ye());
     let timer = window.HelmRefresh
         ? window.HelmRefresh.every(window.HelmRefresh.cadenceMs, () => {
-            void Ye('background');
+            void Ye("background");
           })
         : 0,
       off = window.HelmRefresh
@@ -19358,6 +19526,7 @@ function ti({ onOpenTask: e }) {
   }
   function at(e = null, t = null, n = !1) {
     if (H || j) return;
+    setWorklogSaveFeedback(``);
     setWorklogRetryId(null);
     let r = null;
     if (!e && !n)
@@ -19414,8 +19583,10 @@ function ti({ onOpenTask: e }) {
   }
   async function ct() {
     if (j || H) return;
+    setWorklogSaveFeedback(``);
     try {
-      x(V, ae);
+      const values = x(V, ae);
+      if (helmTimedTaskWorklog(ae)) helmTimedTaskFields(values, ae);
     } catch (e) {
       k(String(e.message));
       return;
@@ -19439,6 +19610,11 @@ function ti({ onOpenTask: e }) {
         let n = x(V, ae);
         ot({ ...t, values: n });
         let r = await $r.save(n, ae, e, t.fenceOp);
+        if (helmTimedTaskWorklog(ae)) {
+          const [actual] = await $r.entry(e);
+          if (!helmConfirmTimedTaskReceipt(actual, r))
+            throw Error(`有儲存回條，尚未確認目前工時`);
+        }
         (st(), pt(r, ae ? `edited` : `added`));
       }),
         ie(!1),
@@ -19511,6 +19687,15 @@ function ti({ onOpenTask: e }) {
         if (wt()?.id !== G || n?.at !== e.at || n?.fenceOp !== e.fenceOp)
           throw Error(`登入或待確認狀態已變`);
         let r = await Ge.cancel(e.fenceOp, e.id);
+        if (
+          r.state === `committed` &&
+          e.kind === `save` &&
+          helmTimedTaskWorklog(e.original)
+        ) {
+          const [actual] = await $r.entry(e.id);
+          if (!helmConfirmTimedTaskReceipt(actual, r.row))
+            throw Error(`有儲存回條，尚未確認目前工時`);
+        }
         r.state === `committed` &&
           (e.batchKey &&
             (_e((t) => t.filter((t) => t.id !== e.batchKey)),
@@ -19533,6 +19718,9 @@ function ti({ onOpenTask: e }) {
             (se({ ...e.values }),
               oe(e.original || null),
               setWorklogRetryId(e.baseline ? null : e.id),
+              helmTimedTaskWorklog(e.original) &&
+                (k(``),
+                setWorklogSaveFeedback(`未儲存。這筆草稿保留，可重新儲存。`)),
               ie(true));
           }
         } else (se({}), oe(null), ie(false), xe(null));
@@ -20471,7 +20659,9 @@ function ti({ onOpenTask: e }) {
           disabled: j || A,
           onClick: p,
           children: [
-            (0, K.jsx)(`span`, { children: b.replaceAll(`-`, ` / `) }),
+            (0, K.jsx)(`span`, {
+              children: `月曆 · ` + b.replaceAll(`-`, ` / `),
+            }),
             (0, K.jsxs)(`svg`, {
               viewBox: `0 0 24 24`,
               width: `20`,
@@ -21695,7 +21885,7 @@ function ti({ onOpenTask: e }) {
                       (0, K.jsx)(`input`, {
                         type: `date`,
                         value: V.date || ``,
-                        disabled: j || !!H,
+                        disabled: j || !!H || helmTimedTaskWorklog(ae),
                         onChange: (e) => se({ ...V, date: e.target.value }),
                       }),
                     ],
@@ -21707,7 +21897,7 @@ function ti({ onOpenTask: e }) {
                         (0, K.jsx)(`input`, {
                           type: `time`,
                           value: V.time || `09:00`,
-                          disabled: j || !!H,
+                          disabled: j || !!H || helmTimedTaskWorklog(ae),
                           onChange: (e) => se({ ...V, time: e.target.value }),
                         }),
                       ],
@@ -21720,7 +21910,7 @@ function ti({ onOpenTask: e }) {
                       (0, K.jsx)(`input`, {
                         maxLength: 49,
                         value: V.title || ``,
-                        disabled: j || !!H,
+                        disabled: j || !!H || helmTimedTaskWorklog(ae),
                         onChange: (e) => se({ ...V, title: e.target.value }),
                       }),
                     ],
@@ -21763,20 +21953,69 @@ function ti({ onOpenTask: e }) {
                         }),
                       ],
                     }),
-                  (0, K.jsxs)(`label`, {
-                    children: [
-                      `時數`,
-                      (0, K.jsx)(`input`, {
-                        type: `number`,
-                        min: `0.01`,
-                        max: `24`,
-                        step: `0.25`,
-                        value: V.hours || ``,
-                        disabled: j || !!H,
-                        onChange: (e) => se({ ...V, hours: e.target.value }),
-                      }),
-                    ],
-                  }),
+                  (() => {
+                    const disabled = j || !!H,
+                      stepHours = 0.5;
+                    const next = (delta) =>
+                      Number((Number(V.hours || 0) + delta).toPrecision(15));
+                    const canStep = (delta) =>
+                      !disabled && next(delta) >= 0.01 && next(delta) <= 24;
+                    const adjust = (delta) => {
+                      if (canStep(delta))
+                        se({ ...V, hours: String(next(delta)) });
+                    };
+                    const field = (0, K.jsxs)(`label`, {
+                      children: [
+                        `時數`,
+                        (0, K.jsx)(`input`, {
+                          type: `number`,
+                          min: `0.01`,
+                          max: `24`,
+                          step: ae ? `any` : `0.25`,
+                          value: V.hours || ``,
+                          disabled,
+                          onChange: (e) => se({ ...V, hours: e.target.value }),
+                          onKeyDown: ae
+                            ? (e) => {
+                                if (
+                                  e.key === `ArrowUp` ||
+                                  e.key === `ArrowDown`
+                                ) {
+                                  e.preventDefault();
+                                  adjust(
+                                    e.key === `ArrowUp`
+                                      ? stepHours
+                                      : -stepHours,
+                                  );
+                                }
+                              }
+                            : void 0,
+                        }),
+                      ],
+                    });
+                    return ae
+                      ? (0, K.jsxs)(`div`, {
+                          className: `hw-hours-step`,
+                          children: [
+                            field,
+                            (0, K.jsx)(`button`, {
+                              type: `button`,
+                              "aria-label": `減少 0.5 小時`,
+                              disabled: !canStep(-stepHours),
+                              onClick: () => adjust(-stepHours),
+                              children: `−`,
+                            }),
+                            (0, K.jsx)(`button`, {
+                              type: `button`,
+                              "aria-label": `增加 0.5 小時`,
+                              disabled: !canStep(stepHours),
+                              onClick: () => adjust(stepHours),
+                              children: `+`,
+                            }),
+                          ],
+                        })
+                      : field;
+                  })(),
                   V.eventType?.toUpperCase() !== `LEAVE` &&
                     (0, K.jsxs)(`label`, {
                       children: [
@@ -21815,6 +22054,7 @@ function ti({ onOpenTask: e }) {
                     }),
                   V.eventType?.toUpperCase() !== `LEAVE` &&
                     !ae?.date_only &&
+                    !helmTimedTaskWorklog(ae) &&
                     (0, K.jsxs)(`label`, {
                       children: [
                         `關聯原任務`,
@@ -21862,11 +22102,25 @@ function ti({ onOpenTask: e }) {
                       `備註`,
                       (0, K.jsx)(`textarea`, {
                         value: V.note || ``,
-                        disabled: j || !!H,
+                        disabled: j || !!H || helmTimedTaskWorklog(ae),
                         onChange: (e) => se({ ...V, note: e.target.value }),
                       }),
                     ],
                   }),
+                  helmTimedTaskWorklog(ae) &&
+                    (0, K.jsx)(`p`, {
+                      role: te && !worklogSaveFeedback ? `alert` : `status`,
+                      className:
+                        te && !worklogSaveFeedback ? `hw-error` : void 0,
+                      children:
+                        worklogSaveFeedback ||
+                        te ||
+                        (j
+                          ? `正在儲存並核對這筆工時…`
+                          : H
+                            ? `正在確認雲端結果，請勿重複儲存。`
+                            : `只可修改時數與 ECP；日期、開始時間、工作名稱和備註在這裡只供查看。原任務不會變更。`),
+                    }),
                   (0, K.jsx)(`button`, {
                     className: `hw-primary`,
                     disabled: j || !!H,
@@ -21900,6 +22154,7 @@ function ti({ onOpenTask: e }) {
                 ],
               }),
           te &&
+            !helmTimedTaskWorklog(ae) &&
             (0, K.jsx)(`p`, {
               role: `alert`,
               className: `hw-error`,
@@ -21928,9 +22183,10 @@ var ni = [
   ri = [`none`, `urgent`, `high`, `medium`, `low`],
   ii = `composer.v1`;
 function ai(e, t) {
-  let n = new Set([...ni, ...t, `archived`]),
+  let n = new Set([...helmStartStatuses(ni), ...t, `archived`]),
     r = new Set(),
-    i = (e = []) => e.filter((e) => n.has(e) && !r.has(e) && !!r.add(e)),
+    i = (e = []) =>
+      helmStartStatuses(e).filter((e) => n.has(e) && !r.has(e) && !!r.add(e)),
     a = i(e.mainStatuses),
     o = i(e.sidebarStatuses),
     s = i(e.hiddenStatuses);
@@ -30338,11 +30594,11 @@ var Ep = {
   },
   Dp = {
     zh: {
-      backlog: `待執行`,
-      todo: `待規劃`,
+      backlog: `待辦`,
+      todo: `未開始`,
       in_progress: `進行中`,
-      in_review: `待驗收`,
-      blocked: `遇到阻礙`,
+      in_review: `驗收中`,
+      blocked: `阻礙`,
       done: `已完成`,
       canceled: `已取消`,
       cancelled: `已取消`,
@@ -30382,11 +30638,31 @@ function jp(e) {
   return Ep[e];
 }
 function Mp(e, t) {
-  return Dp[e][t] ?? zt(t);
+  return helmStartRenamed() && t === `todo` ? `未開始` : (Dp[e][t] ?? zt(t));
 }
+// Enable the unified start status from authoritative workspace configuration, not a UI-only alias.
+const helmStartWorkspace = `01a1247f-520e-78eb-aa58-0a0e458185f6`;
+const helmStartPublishedAt = `2026-12-11T02:00:00Z`;
+function helmStartRenamed(snapshot = Dt) {
+  return (
+    snapshot?.workspaceId === helmStartWorkspace &&
+    snapshot.statuses.some((x) => x.key === `todo` && !x.archived_at)
+  );
+}
+// Keep both real statuses independently addressable through the existing migration controls.
+function helmStartEnabled() {
+  return false;
+}
+function helmStartStatus(status, snapshot = Dt) {
+  return helmStartEnabled(snapshot) && status === `todo` ? `backlog` : status;
+}
+function helmStartStatuses(statuses, snapshot = Dt) {
+  return [...new Set(statuses.map((x) => helmStartStatus(x, snapshot)))];
+}
+window.__helmStartEnabled = () => helmStartEnabled();
 const helmBoardDisplayLabels = {
   Backlog: `待辦`,
-  "To do": `待執行`,
+  "To do": `未開始`,
   "In progress": `進行中`,
   Blocked: `阻礙`,
   "In review": `驗收中`,
@@ -30401,7 +30677,21 @@ function helmBoardDisplayLabel(label) {
     ? helmBoardDisplayLabels[label]
     : label;
 }
+function helmHistoricalStatusLabel(language, status, httpDate) {
+  if (
+    helmStartRenamed() &&
+    Number.isFinite(Date.parse(httpDate)) &&
+    Date.parse(httpDate) >= Date.parse(helmStartPublishedAt)
+  )
+    return helmBoardStatusLabel(status, Mp(language, status));
+  if (helmStartRenamed() && status === `backlog`)
+    return language === `zh` ? `待辦` : `Backlog`;
+  if (helmStartRenamed() && status === `todo`)
+    return language === `zh` ? `未開始` : `To do`;
+  return Mp(language, status);
+}
 function helmBoardStatusLabel(status, label) {
+  if (helmStartRenamed() && status === `todo`) return `未開始`;
   if (status === `backlog` && (label === `Backlog` || label === `待執行`))
     return helmBoardDisplayLabels.Backlog;
   if (status === `todo` && (label === `To do` || label === `待規劃`))
@@ -32010,6 +32300,26 @@ function eh({
     },
   });
 }
+// Task creation and task detail use the same order, labels, and stored values.
+function helmIssueAmountKindOptions(text) {
+  return [
+    ["", "—"],
+    ["應收", "Receivable"],
+    ["應付", "Payable"],
+  ].map(([value, label]) =>
+    (0, K.jsx)(
+      "option",
+      { value, children: value ? text(value, label) : label },
+      value,
+    ),
+  );
+}
+function helmIssueEditableAmountKind(stored) {
+  // Old cards and unsaved drafts may still have 代墊. Treat these as receivable
+  // when reading; only an explicit user save sends the canonical value.
+  if (stored === "代墊") return "應收";
+  return stored === "應收" || stored === "應付" ? stored : "";
+}
 function HelmIssueDetailAmount({ issueId, text }) {
   const store = window.__helmBoardAmounts;
   // Subscribing starts the existing load when the board has not loaded the store yet.
@@ -32019,6 +32329,8 @@ function HelmIssueDetailAmount({ issueId, text }) {
   const status = (0, f.useSyncExternalStore)(store.subscribe, store.status);
   const amountInput = (0, f.useRef)(null);
   const kindInput = (0, f.useRef)(null);
+  const recvStatusInput = (0, f.useRef)(null);
+  const recvDateInput = (0, f.useRef)(null);
   const dirty = (0, f.useRef)(false);
   const [saving, setSaving] = (0, f.useState)(false);
   const [message, setMessage] = (0, f.useState)("");
@@ -32034,11 +32346,20 @@ function HelmIssueDetailAmount({ issueId, text }) {
         : "";
   const amountLabel = text("金額", "Amount");
   const kindLabel = text("金額類型", "Amount type");
+  const recvStatusLabel = text("收款狀態", "Receipt status");
+  const recvDateLabel = text("實收日", "Received date");
 
   (0, f.useLayoutEffect)(() => {
     if (status !== "ready" || dirty.current) return;
     amountInput.current.value = row?.amount ?? "";
-    kindInput.current.value = store.displayKind(row?.amount_kind) ?? "";
+    kindInput.current.value = helmIssueEditableAmountKind(row?.amount_kind);
+    const recvSettled = Number(row?.received_amount) > 0;
+    recvStatusInput.current.value = recvSettled ? "received" : "";
+    recvDateInput.current.value = row?.received_at
+      ? String(row.received_at).slice(0, 10)
+      : recvSettled
+        ? new Date().toISOString().slice(0, 10)
+        : "";
   }, [row, status]);
 
   function edit() {
@@ -32076,6 +32397,16 @@ function HelmIssueDetailAmount({ issueId, text }) {
         p_amount: amount,
         p_amount_kind: kind,
       });
+      if (kind === "應收") {
+        const received = recvStatusInput.current.value === "received";
+        const recvDate =
+          recvDateInput.current.value || new Date().toISOString().slice(0, 10);
+        await window.__helmInvestRpc("helm_issue_set_receipt_v1", {
+          p_issue_id: issueId,
+          p_received_amount: received ? amount : null,
+          p_received_at: received ? recvDate : null,
+        });
+      }
       dirty.current = false;
       store.refresh();
       setMessage(text("已儲存", "Saved"));
@@ -32117,17 +32448,48 @@ function HelmIssueDetailAmount({ issueId, text }) {
             "aria-label": kindLabel,
             disabled,
             onChange: edit,
+            children: helmIssueAmountKindOptions(text),
+          }),
+        ],
+      }),
+      (0, K.jsxs)("label", {
+        className: "detail-property-row helm-detail-amount-row",
+        children: [
+          (0, K.jsx)("span", {
+            className: "detail-property-label",
+            children: recvStatusLabel,
+          }),
+          (0, K.jsxs)("select", {
+            ref: recvStatusInput,
+            "aria-label": recvStatusLabel,
+            disabled,
+            onChange: edit,
             children: [
-              (0, K.jsx)("option", { value: "", children: "—" }),
               (0, K.jsx)("option", {
-                value: "應收",
-                children: text("應收", "Receivable"),
+                value: "",
+                children: text("未收", "Unreceived"),
               }),
               (0, K.jsx)("option", {
-                value: "應付",
-                children: text("應付", "Payable"),
+                value: "received",
+                children: text("已收", "Received"),
               }),
             ],
+          }),
+        ],
+      }),
+      (0, K.jsxs)("label", {
+        className: "detail-property-row helm-detail-amount-row",
+        children: [
+          (0, K.jsx)("span", {
+            className: "detail-property-label",
+            children: recvDateLabel,
+          }),
+          (0, K.jsx)("input", {
+            ref: recvDateInput,
+            type: "date",
+            "aria-label": recvDateLabel,
+            disabled,
+            onInput: edit,
           }),
         ],
       }),
@@ -32156,21 +32518,31 @@ function HelmIssueAmountBadge({ issueId }) {
     amounts.get(issueId),
   );
   const amount = Number(row?.amount);
-  if (!Number.isFinite(amount) || amount === 0) return null;
+  if (!Number.isFinite(amount)) return null;
 
   const kind = amounts.displayKind(row.amount_kind);
-  const label = [
-    kind,
-    row.currency,
-    amount.toLocaleString("zh-TW", { maximumFractionDigits: 20 }),
-  ]
-    .filter(Boolean)
-    .join(" ");
+  const received =
+    kind === "應收" ? Math.max(Number(row?.received_amount) || 0, 0) : 0;
+  const remaining = Math.max(amount - received, 0);
+  const settled = kind === "應收" && received > 0 && remaining === 0;
+  if (amount === 0 && !settled) return null;
+  const label = settled
+    ? "已收齊"
+    : [
+        kind,
+        row.currency,
+        (kind === "應收" ? remaining : amount).toLocaleString("zh-TW", {
+          maximumFractionDigits: 20,
+        }),
+      ]
+        .filter(Boolean)
+        .join(" ");
   return (0, K.jsx)("button", {
     type: "button",
     className: "helm-issue-amount-badge",
     "data-kind": kind,
-    "aria-label": label + "，開啟金銀島應收",
+    "data-settled": settled ? "true" : void 0,
+    "aria-label": label + "，開啟海門望潮應收",
     title: label,
     onClick: (event) => {
       event.stopPropagation();
@@ -32418,11 +32790,11 @@ function th({
   });
 }
 var nh = {
-  backlog: { label: `待執行`, tone: `backlog` },
-  todo: { label: `待規劃`, tone: `todo` },
+  backlog: { label: `待辦`, tone: `backlog` },
+  todo: { label: `未開始`, tone: `todo` },
   in_progress: { label: `進行中`, tone: `progress` },
-  in_review: { label: `待驗收`, tone: `review` },
-  blocked: { label: `遇到阻礙`, tone: `blocked` },
+  in_review: { label: `驗收中`, tone: `review` },
+  blocked: { label: `阻礙`, tone: `blocked` },
   done: { label: `已完成`, tone: `done` },
   canceled: { label: `已取消`, tone: `canceled` },
   cancelled: { label: `已取消`, tone: `canceled` },
@@ -32956,8 +33328,8 @@ function sh({ settings: e, onChange: t, onReset: n }) {
                                           ? i(`已封存`, `已封存`)
                                           : t === `blocked`
                                             ? i(
-                                                `遇到阻礙（預設隱藏）`,
-                                                `遇到阻礙（預設隱藏）`,
+                                                `阻礙（預設隱藏）`,
+                                                `阻礙（預設隱藏）`,
                                               )
                                             : helmBoardStatusLabel(t, Mp(r, t)),
                                     }),
@@ -33896,8 +34268,8 @@ function wh({
           className: `dashboard-status-scope`,
           role: `note`,
           children: p(
-            `統計範圍：共 ${r.length} 筆；已完成 ${x.length} 筆、未結束 ${b.length} 筆、已取消 ${R} 筆。其中 ${L} 筆使用自訂狀態，已計入總量與完成度，未合併至原生狀態卡；原生待執行也未設獨立卡。下方含逾期等可重疊指標，並非完整、互斥的狀態分布。完成度分母為 ${w.parentCount} 筆未取消頂層任務，含子任務進度；狀態卡以 ${b.length} 筆未結束任務為分母。`,
-            `統計範圍：共 ${r.length} 筆；已完成 ${x.length} 筆、未結束 ${b.length} 筆、已取消 ${R} 筆。其中 ${L} 筆使用自訂狀態，已計入總量與完成度，未合併至原生狀態卡；原生待執行也未設獨立卡。下方含逾期等可重疊指標，並非完整、互斥的狀態分布。完成度分母為 ${w.parentCount} 筆未取消頂層任務，含子任務進度；狀態卡以 ${b.length} 筆未結束任務為分母。`,
+            `統計範圍：共 ${r.length} 筆；已完成 ${x.length} 筆、未結束 ${b.length} 筆、已取消 ${R} 筆。其中 ${L} 筆使用自訂狀態，已計入總量與完成度，未合併至原生狀態卡；原生待辦也未設獨立卡。下方含逾期等可重疊指標，並非完整、互斥的狀態分布。完成度分母為 ${w.parentCount} 筆未取消頂層任務，含子任務進度；狀態卡以 ${b.length} 筆未結束任務為分母。`,
+            `統計範圍：共 ${r.length} 筆；已完成 ${x.length} 筆、未結束 ${b.length} 筆、已取消 ${R} 筆。其中 ${L} 筆使用自訂狀態，已計入總量與完成度，未合併至原生狀態卡；原生待辦也未設獨立卡。下方含逾期等可重疊指標，並非完整、互斥的狀態分布。完成度分母為 ${w.parentCount} 筆未取消頂層任務，含子任務進度；狀態卡以 ${b.length} 筆未結束任務為分母。`,
           ),
         }),
         (0, K.jsx)(`div`, {
@@ -60754,7 +61126,9 @@ function nL({
     ref: e,
     children: (0, K.jsx)(`div`, {
       className: `issue-list-groups`,
-      children: [...new Set([...ni, ...t.map((e) => e.status)])].map((e) => {
+      children: [
+        ...new Set([...helmStartStatuses(ni), ...t.map((e) => e.status)]),
+      ].map((e) => {
         let f = t.filter((t) => t.status === e),
           p = d.has(e),
           v = helmBoardStatusLabel(e, Mp(c, e));
@@ -61172,7 +61546,7 @@ function aL({ task: e, busy: t, restoring: n, onRestore: r, onDelete: i }) {
             className: `archived-task-status`,
             children: [
               (0, K.jsx)(lm, { status: e.status, size: 14 }),
-              helmBoardStatusLabel(e.status, Mp(a, e.status)),
+              helmHistoricalStatusLabel(a, e.status, e.archivedAt),
             ],
           }),
           e.source !== `jira` &&
@@ -62103,28 +62477,46 @@ function _L({
                   "data-submenu-panel": `status`,
                   style: { "--submenu-shift": `${T}px` },
                   children: [
-                    ...new Set([
-                      ...ni,
-                      ...Bt(
-                        new URLSearchParams(location.search).get(`project`),
+                    ...[
+                      ...new Set([
+                        ...helmStartStatuses(ni),
+                        ...Bt(
+                          new URLSearchParams(location.search).get(`project`),
+                        ),
+                      ]),
+                    ].map((t, n) =>
+                      (0, K.jsx)(
+                        gL,
+                        {
+                          label: helmBoardStatusLabel(t, Mp(m, t)),
+                          icon: (0, K.jsx)(lm, {
+                            status: t,
+                            color: `currentColor`,
+                          }),
+                          shortcut: String(n + 1),
+                          checked: e.status === t,
+                          onClick: () => D(() => a(e, t)),
+                        },
+                        t,
                       ),
-                    ]),
-                  ].map((t, n) =>
+                    ),
+                    (0, K.jsx)(
+                      `div`,
+                      { className: `context-menu-divider`, role: `separator` },
+                      `__helm_new_status_divider__`,
+                    ),
                     (0, K.jsx)(
                       gL,
                       {
-                        label: Mp(m, t),
-                        icon: (0, K.jsx)(lm, {
-                          status: t,
-                          color: `currentColor`,
-                        }),
-                        shortcut: String(n + 1),
-                        checked: e.status === t,
-                        onClick: () => D(() => a(e, t)),
+                        label: h(`＋新增狀態…`, `＋ New status…`),
+                        onClick: () =>
+                          D(() =>
+                            window.__helmOpenStatusDialog?.({ mode: `create` }),
+                          ),
                       },
-                      t,
+                      `__helm_new_status__`,
                     ),
-                  ),
+                  ],
                 }),
             }),
             (0, K.jsx)(gL, {
@@ -63040,7 +63432,8 @@ function LL(e, t, n, r, i) {
       ? i(`已封存（${kL(t, r)}）`, `Archived (${kL(t, r)})`)
       : i(`未封存`, `Not archived`);
   if (t === null || t === ``) return i(`未設定`, `Not set`);
-  if (e === `status` && typeof t == `string` && t in nh) return Mp(n, t);
+  if (e === `status` && typeof t == `string` && t in nh)
+    return helmHistoricalStatusLabel(n, t);
   if (e === `priority` && typeof t == `string` && ri.includes(t))
     return Np(n, t);
   if (e === `labels` && Array.isArray(t))
@@ -63576,8 +63969,8 @@ function BL({
           fe(ip()),
           Ie.current && (Ie.current.value = ``));
         let c = await na(E.id);
-        if (pe && c.status !== `todo`) {
-          let e = await p(c, { status: `todo` });
+        if (pe && c.status !== helmStartStatus(`todo`)) {
+          let e = await p(c, { status: helmStartStatus(`todo`) });
           (D(e), (c = e), U(!1));
         }
         let l = await Ze(c, de);
@@ -64590,8 +64983,12 @@ function BL({
                                     children: [
                                       (0, K.jsx)(`span`, {
                                         children: T(
-                                          `改變狀態為-待規劃`,
-                                          `Change status to Todo`,
+                                          helmStartEnabled()
+                                            ? `改變狀態為未開始`
+                                            : `改變狀態為未開始`,
+                                          helmStartEnabled()
+                                            ? `Change status to Not started`
+                                            : `Change status to Todo`,
                                         ),
                                       }),
                                       (0, K.jsx)(`button`, {
@@ -64723,8 +65120,13 @@ function BL({
                     }),
                     (0, K.jsx)(Fm, {
                       value: E.status,
-                      options: [...new Set([...ni, ...Bt(E.projectId)])].map(
-                        (e) => ({
+                      options: [
+                        ...[
+                          ...new Set([
+                            ...helmStartStatuses(ni),
+                            ...Bt(E.projectId),
+                          ]),
+                        ].map((e) => ({
                           value: e,
                           label: helmBoardStatusLabel(e, Mp(C, e)),
                           icon: (0, K.jsx)(lm, {
@@ -64732,8 +65134,13 @@ function BL({
                             color: `currentColor`,
                             size: 14,
                           }),
-                        }),
-                      ),
+                        })),
+                        {
+                          value: `__helm_new_status__`,
+                          label: T(`＋新增狀態…`, `＋ New status…`),
+                          icon: null,
+                        },
+                      ],
                       open: N === `status`,
                       disabled: F === `status`,
                       className: `detail-property-picker`,
@@ -64759,7 +65166,13 @@ function BL({
                       }),
                       ariaLabel: T(`狀態`, `狀態`),
                       onOpenChange: (e) => P(e ? `status` : null),
-                      onChange: (e) => void Je({ status: e }, `status`),
+                      onChange: (e) => {
+                        if (e === `__helm_new_status__`) {
+                          window.__helmOpenStatusDialog?.({ mode: `create` });
+                          return;
+                        }
+                        void Je({ status: e }, `status`);
+                      },
                     }),
                   ],
                 }),
@@ -65201,7 +65614,7 @@ function JL({
     [R, z] = (0, f.useState)(o?.recurrence ?? null),
     [amountValue, setAmountValue] = (0, f.useState)(o?.amount ?? ``),
     [amountKindValue, setAmountKindValue] = (0, f.useState)(
-      o?.amountKind ?? ``,
+      helmIssueEditableAmountKind(o?.amountKind),
     ),
     [amountInvalid, setAmountInvalid] = (0, f.useState)(!1),
     [B, ie] = (0, f.useState)(o?.relations.parentId ?? null),
@@ -65583,26 +65996,39 @@ function JL({
                 (0, K.jsx)(Fm, {
                   value: ee,
                   options: [
-                    ...new Set([
-                      ...ni,
-                      ...Bt(
-                        new URLSearchParams(location.search).get(`project`),
-                      ),
-                    ]),
-                  ].map((e) => ({
-                    value: e,
-                    label: helmBoardStatusLabel(e, Mp(h, e)),
-                    icon: (0, K.jsx)(lm, {
-                      status: e,
-                      color: `currentColor`,
-                      size: 14,
-                    }),
-                  })),
+                    ...[
+                      ...new Set([
+                        ...helmStartStatuses(ni),
+                        ...Bt(
+                          new URLSearchParams(location.search).get(`project`),
+                        ),
+                      ]),
+                    ].map((e) => ({
+                      value: e,
+                      label: helmBoardStatusLabel(e, Mp(h, e)),
+                      icon: (0, K.jsx)(lm, {
+                        status: e,
+                        color: `currentColor`,
+                        size: 14,
+                      }),
+                    })),
+                    {
+                      value: `__helm_new_status__`,
+                      label: _(`＋新增狀態…`, `＋ New status…`),
+                      icon: null,
+                    },
+                  ],
                   open: le === `status`,
                   triggerClassName: `property-control property-status`,
                   ariaLabel: _(`狀態`, `Status`),
                   onOpenChange: (e) => ue(e ? `status` : null),
-                  onChange: te,
+                  onChange: (e) => {
+                    if (e === `__helm_new_status__`) {
+                      window.__helmOpenStatusDialog?.({ mode: `create` });
+                      return;
+                    }
+                    te(e);
+                  },
                 }),
                 (0, K.jsx)(Fm, {
                   value: k,
@@ -66119,24 +66545,7 @@ function JL({
                                   (setAmountKindValue(e.target.value),
                                     ye(null));
                                 },
-                                children: [
-                                  (0, K.jsx)(`option`, {
-                                    value: ``,
-                                    children: `—`,
-                                  }),
-                                  (0, K.jsx)(`option`, {
-                                    value: `應收`,
-                                    children: _(`應收`, `Receivable`),
-                                  }),
-                                  (0, K.jsx)(`option`, {
-                                    value: `應付`,
-                                    children: _(`應付`, `Payable`),
-                                  }),
-                                  (0, K.jsx)(`option`, {
-                                    value: `代墊`,
-                                    children: _(`代墊`, `Advance`),
-                                  }),
-                                ],
+                                children: helmIssueAmountKindOptions(_),
                               }),
                             ],
                           }),
@@ -66402,7 +66811,10 @@ function aR({
   function M(e) {
     let t = new Set(r.statuses);
     (t.has(e) ? t.delete(e) : t.add(e),
-      i({ ...r, statuses: ni.filter((e) => t.has(e)) }));
+      i({
+        ...r,
+        statuses: helmStartStatuses([...ni, ...t]).filter((e) => t.has(e)),
+      }));
   }
   function N(e) {
     let t = new Set(r.priorities);
@@ -66418,7 +66830,7 @@ function aR({
       () =>
         [
           ...new Set([
-            ...ni,
+            ...helmStartStatuses(ni),
             ...Bt(new URLSearchParams(location.search).get(`project`)),
           ]),
         ]
@@ -66426,7 +66838,7 @@ function aR({
             (e) =>
               e !== `canceled` ||
               !new Set([
-                ...ni,
+                ...helmStartStatuses(ni),
                 ...Bt(new URLSearchParams(location.search).get(`project`)),
               ]).has(`cancelled`),
           )
@@ -66483,7 +66895,10 @@ function aR({
         id: `statuses`,
         label: c(`狀態`, `狀態`),
         keywords: `status state`,
-        icon: (0, K.jsx)(lm, { status: `todo`, color: `currentColor` }),
+        icon: (0, K.jsx)(lm, {
+          status: helmStartStatus(`todo`),
+          color: `currentColor`,
+        }),
         summary: iR(
           r.statuses.map((e) => helmBoardStatusLabel(e, Mp(s, e))),
           c(`狀態`, `狀態`),
@@ -68545,7 +68960,7 @@ function JR() {
       draft: {
         title: ``,
         descriptionSegments: [],
-        status: `todo`,
+        status: helmStartStatus(`todo`),
         priority: `none`,
         assignee: er,
         selectedLabels: jr(e),
@@ -68556,7 +68971,7 @@ function JR() {
         relations: { parentId: e.id, relatedIds: [], subIssueIds: [] },
       },
     }),
-      Qe({ status: `todo`, projectId: e.projectId }));
+      Qe({ status: helmStartStatus(`todo`), projectId: e.projectId }));
   }
   function Nr() {
     let e = On.current ?? L,
@@ -69180,7 +69595,7 @@ function JR() {
           !e.ctrlKey &&
           L &&
           !Xn &&
-          (e.preventDefault(), Qe({ status: `todo` })),
+          (e.preventDefault(), Qe({ status: helmStartStatus(`todo`) })),
         e.key === `/` &&
           !sr &&
           L &&
@@ -69246,10 +69661,13 @@ function JR() {
     Jr = (0, f.useMemo)(
       () =>
         Object.fromEntries(
-          [...new Set([...ni, ...qr, ...Hr.map((e) => e.status)])].map((e) => [
-            e,
-            Hr.filter((t) => t.status === e),
-          ]),
+          [
+            ...new Set([
+              ...helmStartStatuses(ni),
+              ...qr,
+              ...Hr.map((e) => e.status),
+            ]),
+          ].map((e) => [e, Hr.filter((t) => t.status === e)]),
         ),
       [Hr, L, JSON.stringify(qr)],
     ),
@@ -70476,7 +70894,7 @@ function JR() {
                       (0, K.jsx)(`button`, {
                         className: `icon-button header-create-button`,
                         type: `button`,
-                        onClick: () => Qe({ status: `todo` }),
+                        onClick: () => Qe({ status: helmStartStatus(`todo`) }),
                         "aria-label": u(`新增任務`, `新增任務`),
                         title: u(`新增任務 (C)`, `新增任務 (C)`),
                         children: (0, K.jsx)(_m, {
@@ -70804,7 +71222,8 @@ function JR() {
                           (0, K.jsx)(`button`, {
                             className: `button secondary`,
                             type: `button`,
-                            onClick: () => Qe({ status: `todo` }),
+                            onClick: () =>
+                              Qe({ status: helmStartStatus(`todo`) }),
                             children: u(`新增任務`, `新增任務`),
                           }),
                         ],
@@ -71457,7 +71876,11 @@ function YR() {
     ({ silent = false, background = false } = {}) => {
       if (background && backgroundReloadInFlight.current)
         return backgroundReloadInFlight.current;
-      if (background && window.__helmBgAppliedAt && Date.now() - window.__helmBgAppliedAt < 10000)
+      if (
+        background &&
+        window.__helmBgAppliedAt &&
+        Date.now() - window.__helmBgAppliedAt < 10000
+      )
         return Promise.resolve(true); /* 同一輪多路背景刷新只套用一次 */
       const notice = `正在更新資料…`;
       if (!background) v(notice);
@@ -71601,7 +72024,9 @@ function YR() {
             return;
           }
           It({ silent: true, background: true })
-            .then((r) => { if (r !== false) m((x) => x + 1); })
+            .then((r) => {
+              if (r !== false) m((x) => x + 1);
+            })
             .catch(() => {});
         };
       ch.onmessage = (e) => {
@@ -71808,7 +72233,7 @@ function YR() {
                         window.__helmVendorOpen();
                       }
                     },
-                    children: `▩　廠商清單`,
+                    children: `⛵　千帆名錄`,
                   }),
                   (0, K.jsx)(`button`, {
                     onClick: () => {
@@ -71816,7 +72241,7 @@ function YR() {
                         window.__helmInvestOpen();
                       }
                     },
-                    children: `◈　金銀島`,
+                    children: `◈　海門望潮`,
                   }),
                   (0, K.jsx)(`button`, {
                     onClick: () => {
@@ -72118,7 +72543,14 @@ var helmRepairBinding = installHelmRepair({
 (() => {
   if (window.__helmPoll) return;
   window.__helmPoll = 1;
-  window.HelmRefresh.every(window.HelmRefresh.cadenceMs,()=>window.HelmRefresh.run('workspace','background',()=>window.__helmReloadWorkspace?.({silent:true,background:true}),{key:'workspace-poll',join:true,fetchWhileBusy:true}));
+  window.HelmRefresh.every(window.HelmRefresh.cadenceMs, () =>
+    window.HelmRefresh.run(
+      "workspace",
+      "background",
+      () => window.__helmReloadWorkspace?.({ silent: true, background: true }),
+      { key: "workspace-poll", join: true, fetchWhileBusy: true },
+    ),
+  );
 })();
 (function () {
   if (window.__hdUnloadGuard) return;

@@ -4040,7 +4040,7 @@ await test('廠商清單 Apple HIG：說明文字 ≥12px、手機版點擊區 �
 });
 await test('啟用中的補丁不含舊 session 與私自刷新', async () => {
   const html = await readFile(join(repo, 'index.html'), 'utf8');
-  const scripts = [...html.matchAll(/src="\.\/assets\/([^"?]+\.js)/g)].map((m) => m[1]).filter((f) => f !== '1-1-8-helm-docs-cards-order.js');
+  const scripts = [...html.matchAll(/src="\.\/assets\/([^"?]+\.js)/g)].map((m) => m[1]);
   assert.ok(scripts.length > 10);
   for (const f of scripts) {
     const text = await readFile(join(repo, 'assets', f), 'utf8');
@@ -5505,7 +5505,7 @@ await test('stage140 編輯工時逾時但雲端已寫入：查終態後不再�
 
 await test('stage140 載入提示使用白話文案且主 bundle 與可讀副本同步', async () => {
   const [bundle, readable] = await Promise.all([
-    readFile(resolve(repo, 'assets/1-1-8-helm-docs-cards-order.js'), 'utf8'),
+    readFile(resolve(repo, 'assets/4-helm-board-native-start-name-v11.js'), 'utf8'),
     readFile(resolve(repo, 'src/readable/helm-bundle.js'), 'utf8'),
   ]);
   for (const source of [bundle, readable]) {
@@ -5533,6 +5533,14 @@ await test('box9 狀態名稱統一與新增狀態入口錨點（上線 bundle�
   assert.equal(bundle.split('＋新增狀態…').length - 1, 3);
   assert.ok(bundle.includes('value:`__helm_new_status__`'));
 });
+await test('harbor 權限後端拒絕錨點(天眼+空橋同一套)', async () => {
+  const mig = await readFile(resolve(repo, 'supabase/migrations/20261220_harbor_feature_gate.sql'), 'utf8');
+  assert.equal(mig.split("helm_feature_allowed_v1('skyeye')").length - 1, 8);
+  assert.equal(mig.split("helm_feature_allowed_v1('shortcuts')").length - 1, 4);
+  const index = await readFile(resolve(repo, 'index.html'), 'utf8');
+  assert.match(index, /helm-access\.js\?v=43/);
+  assert.ok(!index.includes('helm-access-stage'));
+});
 await test('erp-next 版本時間使用同一發布的 Pages 成功時間而非目前時間', async () => { await import('./skyeye-version.mjs'); });
 await registerErpNextScanSaveTests({ test, browser, origin });
 await registerSkyeyeRouteTests({ test, browser, origin });
@@ -5549,7 +5557,7 @@ await test('ERP/index.html 是獨立天眼鑑庫殼（標題、base、容器、s
   assert.ok(actual.includes('assets/erp-native/11-session.js'), 'ERP/index.html 應載入 session 模組');
   assert.ok(actual.includes('assets/erp-native/1-12-helm-inventory-query-readback-r1.js'), 'ERP/index.html 應載入盤點查詢模組');
   assert.ok(actual.includes('assets/erp-native/6-3-entry-formal-r1.js'), 'ERP/index.html 應載入盤點入口模組');
-  assert.ok(!actual.includes('assets/1-1-8-helm-docs-cards-order.js'), 'ERP/index.html 獨立殼不應載入 HELM 主 bundle');
+  assert.ok(!actual.includes('assets/4-helm-board-native-start-name-v11.js'), 'ERP/index.html 獨立殼不應載入 HELM 主 bundle');
 });
 
 const deckFeatures = [
@@ -5991,7 +5999,7 @@ await test('順序跨裝置同步:專案順序與欄位顯示順序存 helm_ui_p
   assert.match(index, /helm-order-sync\.js\?v=3/);
   assert.match(sync, /__helmDragState/); // 拖曳/busy 共用狀態(重構第3批)
   assert.match(index, /helm-ui-extras\.js\?v=22/);
-  assert.match(index, /helm-access-stage45\.js\?v=42/);
+  assert.match(index, /helm-access.js\?v=43/);
   assert.match(index, /helm-nav-order-stage64\.js\?v=19/);
   assert.match(sync, /project-order-v1/);
   assert.match(sync, /board-view-v1/);
