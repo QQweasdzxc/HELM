@@ -347,6 +347,9 @@
         '<input type="text" placeholder="來源／單號（可留空）" data-sz-topup-src="'+c.id+'"><button type="button" data-sz-topup="'+c.id+'">儲值</button></div>'+
         '<div class="sz-card-acts"><button type="button" data-sz-ledger="'+c.id+'">'+(SZ.ledgerFor===c.id?'收合明細':'明細')+'</button></div>'+
         (SZ.ledgerFor===c.id?ledgerHtml(c.id):'')+
+      '</div>' +
+      '<h3>發票</h3><div class="hi-dash">' +
+        '<div class="hi-block hi-b-recv"><small>email 發票</small><b style="font-size:28px">費用彙總・對獎</b><span>資料來自 Gmail 智慧助理同步的「Gmail發票整理」試算表，HELM 只顯示入口與提醒，不重做抓信。Gmail 已斷開，同步可能停在最後一次。</span><em><a href="https://docs.google.com/spreadsheets/d/1z4JjAO5jl-rHkTfHEbYMyAW7Db5qQSuQNYenrktbDJw/edit" target="_blank" rel="noopener" style="font-weight:700;">開啟發票整理 ›</a></em></div>' +
       '</div>';
     });
 
@@ -648,7 +651,7 @@
     if (hiDefer('invest', function(){ loadDash(root); })) return;
     function big(label,value,sub,go,cls){ return '<div class="hi-block '+cls+'" data-hi-go="'+go+'"><small>'+label+'</small><b style="font-size:34px">'+value+'</b><span>'+sub+'</span><em><button class="hi-block-action" type="button">點我看 ›</button></em></div>'; }
     main.innerHTML =
-      '<div class="hi-note">跟錢有關都放一起：股票、應收代墊、訂閱消費</div>' +
+      '<div class="hi-note">跟錢有關都放一起：股票、應收代墊、訂閱消費、發票</div>' +
       '<div class="hi-dash">' +
         big('還沒收到的錢', tcError?'暫時無法取得':fmt(unrecv,0), tcError?'':unrecvCount+' 筆待收','recv','hi-b-recv') +
         big('已經收到的錢', tcError?'暫時無法取得':fmt(received,0), '任務卡應收已收合計','recv','hi-b-subs') +
