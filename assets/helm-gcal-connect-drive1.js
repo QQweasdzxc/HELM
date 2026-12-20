@@ -31,29 +31,42 @@
     });}).catch(function(){show('無法確認雲端硬碟連結。請回航行設定檢查。',true);});
     return;
   }
-  show(intent.mode === 'member' ? '正在確認你的專用日曆…' : '正在建立連結…');
-  fetch(FN, {
-    method: 'POST',
-    headers: { apikey: ANON, Authorization: 'Bearer ' + at, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ action: 'connect', connectionMode: intent.mode, expectedOwner: intent.owner, session: { access_token: at, refresh_token: rt, user: { id: sub } }, googleAccessToken: pt, googleRefreshToken: prt }),
-    credentials: 'omit', cache: 'no-store', referrerPolicy: 'no-referrer'
-  }).then(function (r) {
-    return r.json().catch(function () { return null; }).then(function (j) {
-      if (r.ok && j && j.status === 'connected') {
-        show('連結完成' + (j.calendarName ? '：' + j.calendarName : '') + '。已開啟雙向同步，首次同步結果可回航行設定查看。');
-        var a = document.createElement('a'); a.href = HOME; a.textContent = '回到 HELM';
-        out.appendChild(document.createTextNode(' ')); out.appendChild(a);
-      } else {
-        var messages = {
-          OWNER_MISMATCH: '請使用目前登入 HELM 的同一個 Google 帳號。',
-          MEMBER_SCOPE_REQUIRED: '未取得專用日曆權限；HELM 沒有建立或讀取任何日曆。',
-          CALENDAR_PROVISION_PENDING: 'HELM 尚無法確認專用日曆是否已建立。先不要重試，請聯絡管理員。',
-          CALENDAR_FORBIDDEN: '已無法存取這個專用日曆。HELM 不會改連到其他日曆，請聯絡管理員。',
-          MEMBER_PILOT_REQUIRED: '此帳號尚未開放 Google 日曆連結。',
-          CONNECTION_BUSY: '同步正在處理，請稍後從航行設定重新連結。'
-        };
-        show('連結未完成。' + (j && messages[j.code] || '請回到航行設定確認，已有資料會保留。'), true);
-      }
-    });
-  }).catch(function () { show('網路連線失敗，請回到 HELM 重試。', true); });
+  function connect(calendarId) {
+    show(calendarId ? '正在連結你選的日曆…' : (intent.mode === 'member' ? '正在讀取你擁有的日曆…' : '正在建立連結…'));
+    fetch(FN, {
+      method: 'POST',
+      headers: { apikey: ANON, Authorization: 'Bearer ' + at, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'connect', connectionMode: intent.mode, expectedOwner: intent.owner, calendarId: calendarId || '', session: { access_token: at, refresh_token: rt, user: { id: sub } }, googleAccessToken: pt, googleRefreshToken: prt }),
+      credentials: 'omit', cache: 'no-store', referrerPolicy: 'no-referrer'
+    }).then(function (r) {
+      return r.json().catch(function () { return null; }).then(function (j) {
+        if (r.ok && j && j.status === 'connected') {
+          show('連結完成' + (j.calendarName ? '：' + j.calendarName : '') + '。已開啟雙向同步，首次同步結果可回航行設定查看。');
+          var a = document.createElement('a'); a.href = HOME; a.textContent = '回到 HELM';
+          out.appendChild(document.createTextNode(' ')); out.appendChild(a);
+        } else if (r.ok && j && j.status === 'choose_calendar') {
+          var list = Array.isArray(j.calendars) ? j.calendars : [];
+          if (!list.length) { show('你還沒有自己擁有的副日曆。請先在 Google 日曆新增一本日曆（例如「HELM 航行日誌」），再回航行設定重新連結。主日曆和別人分享給你的日曆不能選。', true); return; }
+          show('請選一本你擁有的日曆，HELM 只會同步你選的這一本：');
+          list.forEach(function (c) {
+            var b = document.createElement('button');
+            b.type = 'button'; b.textContent = c.name || c.id;
+            b.style.cssText = 'display:block;width:100%;margin:10px 0;padding:12px;font-size:17px;border:1px solid #cbd5e1;border-radius:8px;background:#f8fafc;cursor:pointer;text-align:left';
+            b.addEventListener('click', function () { connect(c.id); });
+            out.appendChild(b);
+          });
+        } else {
+          var messages = {
+            OWNER_MISMATCH: '請使用目前登入 HELM 的同一個 Google 帳號。',
+            MEMBER_SCOPE_REQUIRED: '未取得日曆權限；HELM 沒有讀取或變更任何日曆。請重新連結並同意權限。',
+            CALENDAR_FORBIDDEN: '只能選你本人擁有的日曆，主日曆和別人分享的日曆不能選。請回航行設定重新連結。',
+            MEMBER_PILOT_REQUIRED: '此帳號尚未開放 Google 日曆連結。',
+            CONNECTION_BUSY: '同步正在處理，請稍後從航行設定重新連結。'
+          };
+          show('連結未完成。' + (j && messages[j.code] || '請回到航行設定確認，已有資料會保留。'), true);
+        }
+      });
+    }).catch(function () { show('網路連線失敗，請回到 HELM 重試。', true); });
+  }
+  connect('');
 })();
