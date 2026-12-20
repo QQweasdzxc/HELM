@@ -131,6 +131,14 @@
         if (state.token) headers.Authorization = 'Bearer ' + state.token;
         return headers;
       },
+      async uploadSkyeyePhoto(blob, filename) {
+        const active = options.readAuth?.();
+        if (!active?.token || !active.id) throw Error('登入失效，照片未上傳。');
+        const path = active.id + '/' + filename;
+        const res = await fetch('https://lenpbbhwxyyfwgvjcozf.supabase.co/storage/v1/object/skyeye-photos/' + path.split('/').map(encodeURIComponent).join('/'), {method:'POST',headers:{apikey:'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImxlbnBiYmh3eHl5Zndndmpjb3pmIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODAyOTM1ODksImV4cCI6MjA5NTg2OTU4OX0.TAFfLoMC8Tqr4r7nlAtsOke3YcjBIBmr5fN1a6iwSFQ',Authorization:'Bearer '+active.token,'Content-Type':'image/jpeg','x-upsert':'true'},body:blob,credentials:'omit',cache:'no-store'});
+        if (!res.ok) throw Error('照片上傳失敗（HTTP '+res.status+'），先存手機待補傳。');
+        return 'skyeye-photos/' + path;
+      },
       _url(action, tab) {
         const name = TAB_NAMES[tab] || tab;
         return options.bridgeUrl + '?action=' + action + '&tab=' + encodeURIComponent(name);
@@ -456,7 +464,7 @@
       return generation === cameraGeneration && !!cameraStream && state.mode === 'mobile' && state.mobilePage === 'scan' && !root.document.hidden && cameraContextKey() === contextKey;
     }
 
-    async function scan(raw, format, source) {
+    async function scan(raw, format, source, photoNote) {
       if(closingShared||drafts.get(account(),'shared-round-close',state.inventorySession?.id))throw Error('本輪結束結果待查，不會再送出掃描。');
       const value = String(raw || '').trim();
       if (!value) return { ok: false, message: '請輸入掃描內容。' };
@@ -468,7 +476,7 @@
 
       if (source === 'manual' || /^(qr_code|QRCode)$/i.test(format || '')) {
         const duplicate = fieldObservation.isDuplicate(value, { sessionId: session.id, zone, seatTarget: target });
-        fieldObservation.capture(value, { sessionId: session.id, zone, seatTarget: target });
+        fieldObservation.capture(value, { sessionId: session.id, zone, seatTarget: target, note: photoNote||'' });
         const deviceLabel = describeScannedAsset(value);
         scanMessage = '已辨識：' + deviceLabel;
         options.render();
@@ -562,7 +570,9 @@
         if (detected && detected.text && (!cameraDeduper || cameraDeduper.accept(detected.text))) {
           scanMessage = '已辨識 ' + String(detected.format || '條碼') + '，正在處理。';
           options.render();
-          await scan(detected.text, detected.format, 'camera');
+          let photoNote='';
+          try{ if(localStorage.getItem('skyeye-auto-photo')==='1' && fieldObservation.autoPhoto){ scanMessage='掃到了，自動拍照上傳中…'; options.render(); photoNote=await fieldObservation.autoPhoto(cameraCanvas, detected.text); } }catch(e){ photoNote=''; }
+          await scan(detected.text, detected.format, 'camera', photoNote);
         }
       } catch (error) {
         cameraError = '相機辨識暫時失敗，尚未保存；可重新開啟相機或手動輸入。';
