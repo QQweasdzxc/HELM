@@ -78,7 +78,7 @@ export async function registerSkyeyeRouteTests({ test, browser, origin }) {
       await page.goto(origin + '/HELM/ERP/');
       await page.locator('#helm-erpnext .erp-app[data-skyeye-ready]').waitFor();
       assert.ok(isErpPath(page), '進入鑑庫後網址維持 /ERP');
-      await page.locator('#skyeyeApp').getByText('第一步：選地方', { exact: true }).waitFor();
+      await page.locator('#skyeyeApp').getByText('總覽：老闆問，直接念這頁', { exact: true }).waitFor();
       await page.locator('[data-site="桃園蘆竹"]').waitFor();
       await page.locator('[data-action="go-seats"]').waitFor();
       await page.locator('[data-action="go-result"]').waitFor();
@@ -86,11 +86,11 @@ export async function registerSkyeyeRouteTests({ test, browser, origin }) {
       assert.equal(await page.locator('aside.tf-nav,#root,section.tf-board:not(#helm-erpnext)').count(),0);
       assert.ok(!requested.some(u=>/4-helm-board-native-start-name|owner_issue_read|ownboard_owner_display_config/.test(u)));
       if(process.env.HELM_ROUTE_SCREENSHOTS)await page.screenshot({path:process.env.HELM_ROUTE_SCREENSHOTS+'/helm-standalone-desktop.png',fullPage:true});
-      for(const width of [390,320]){await page.setViewportSize({width,height:850});await page.locator('#skyeyeApp').getByText('第一步：選地方', { exact: true }).waitFor();assert.equal(await page.locator('aside.tf-nav,#root').count(),0);assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));if(process.env.HELM_ROUTE_SCREENSHOTS)await page.screenshot({path:`${process.env.HELM_ROUTE_SCREENSHOTS}/helm-standalone-${width}.png`,fullPage:true});}
+      for(const width of [390,320]){await page.setViewportSize({width,height:850});await page.locator('#skyeyeApp').getByText('總覽：老闆問，直接念這頁', { exact: true }).waitFor();assert.equal(await page.locator('aside.tf-nav,#root').count(),0);assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));if(process.env.HELM_ROUTE_SCREENSHOTS)await page.screenshot({path:`${process.env.HELM_ROUTE_SCREENSHOTS}/helm-standalone-${width}.png`,fullPage:true});}
       await page.setViewportSize({width:1280,height:900});
       await page.reload();
       await page.locator('#helm-erpnext .erp-app[data-skyeye-ready]').waitFor();
-      await page.locator('#skyeyeApp').getByText('第一步：選地方', { exact: true }).waitFor();
+      await page.locator('#skyeyeApp').getByText('總覽：老闆問，直接念這頁', { exact: true }).waitFor();
       assert.ok(isErpPath(page), '整頁重整後仍停留在鑑庫');
     } finally { await context.close(); }
   });
@@ -105,10 +105,10 @@ export async function registerSkyeyeRouteTests({ test, browser, origin }) {
         if(u.pathname.includes('/zg-ledger-bridge')&&r.method()==='POST')writes.push(u.search);});
       await page.goto(origin+path);if(embedded)await page.locator('.helm-erpnext-entry').click();
       await page.locator('#helm-erpnext .erp-app[data-skyeye-ready]').waitFor();
-      await page.locator('#skyeyeApp').getByText('第一步：選地方', { exact: true }).waitFor();
+      await page.locator('#skyeyeApp').getByText('總覽：老闆問，直接念這頁', { exact: true }).waitFor();
       const scope=await page.locator('#skyeyeApp').innerText();
       assert.match(scope,/桃園・蘆竹・航空城堡/);
-      assert.match(scope,/0／1 已掃到/);
+      assert.match(scope,/已盤 0／1/);
       await page.locator('[data-action="go-result"]').click();
       await page.locator('#skyeyeApp').getByText('盤點結果', { exact: true }).waitFor();
       assert.match(await page.locator('#skyeyeApp').innerText(),/還沒掃到/);

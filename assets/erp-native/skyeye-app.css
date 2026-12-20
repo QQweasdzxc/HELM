@@ -24,3 +24,17 @@
 @media(min-width:761px){#skyeyeApp{max-width:1200px}}
 
 .sk-types{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:10px 0}.sk-type{min-height:56px;font-size:17px;border:1px solid var(--sk-border);border-radius:12px;background:var(--sk-bg);color:inherit;cursor:pointer}.sk-type.on{border-color:var(--sk-accent);box-shadow:0 0 0 2px var(--sk-accent) inset;font-weight:700}.sk-photo{width:100%;max-height:280px;object-fit:cover;border-radius:12px}.sk-photo-btn{display:flex;align-items:center;justify-content:center;min-height:56px;margin:10px 0;border:1px dashed var(--sk-border);border-radius:12px;font-size:17px;cursor:pointer}
+
+/* 手機 Dashboard 大字總覽 */
+.sk-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.sk-stat{background:var(--sk-bg);border:1px solid var(--sk-border);border-radius:12px;padding:10px 4px;text-align:center;display:flex;flex-direction:column}
+.sk-stat strong{font-size:30px;line-height:1.1}
+.sk-stat span{color:var(--sk-muted);font-size:13px}
+.sk-stat.big strong{font-size:40px;color:var(--sk-accent)}
+.sk-stat.ok strong{color:#15803d}.sk-stat.warn strong{color:#b45309}
+.sk-site-dash{min-height:72px}
+.sk-site-name{display:flex;flex-direction:column;gap:2px}
+.sk-site-name small{color:var(--sk-muted);font-size:14px}
+.sk-site-num{font-size:34px;font-weight:700;color:var(--sk-text)}
+.sk-site-num small{font-size:15px;color:var(--sk-muted);margin-left:2px}
+@media(max-width:760px){.sk-stats{grid-template-columns:repeat(4,1fr)}.sk-stat strong{font-size:26px}.sk-stat.big strong{font-size:34px}}
