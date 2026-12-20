@@ -4485,7 +4485,7 @@ await test('海門望潮總覽：大字四塊著陸並可進入對應區塊', as
     const overlay = page.locator('#helm-invest-overlay');
     assert.deepEqual(await overlay.locator('[data-hi-tab]').allTextContents(), ['總覽', '應收／應付', '訂閱與現額']);
     const blocks = overlay.locator('.hi-block');
-    assert.equal(await blocks.count(), 4);
+    assert.equal(await blocks.count(), 5);
     assert.match(await blocks.nth(0).innerText(), /還沒收到的錢/);
     assert.match(await blocks.nth(1).innerText(), /已經收到的錢/);
     assert.match(await blocks.nth(3).innerText(), /訂閱服務/);

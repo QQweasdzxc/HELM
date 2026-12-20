@@ -634,10 +634,13 @@
     var status = root.querySelector('[data-hi-status]');
     var main = root.querySelector('[data-hi-main]');
     if (!hiQuiet) { status.textContent = '讀取中…'; main.innerHTML = '<p class="hi-status">讀取中…</p>'; }
-    var subs = [], subsError = '', tcError = '';
+    var subs = [], subsError = '', tcError = '', pos = [], posError='';
+    try { pos = await q('investment_current_positions_view?select=quantity,invested_cost,realized_pnl,currency,position_status'); } catch(e){ posError=e.message; }
     try { subs = await q('investment_subscriptions?select=id,active,next_renewal_on'); } catch (e) { subsError = '訂閱服務：' + e.message; }
     var unrecvCount=0, unrecv=0, received=0, pay=0;
     try { var tcList = await rpc('helm_issue_amounts_v1', {}); tcList.forEach(function(x){ var kind=displayKind(x.amount_kind); if (x.amount==null) return; if (kind==='應收'){ received+=tcReceived(x); if (tcRemaining(x)>0){unrecvCount++; unrecv+=tcRemaining(x);} } else if (kind==='應付') pay+=Number(x.amount||0); }); } catch (e) { tcError = '任務卡金額：' + e.message; }
+    var curPos = pos.filter(function(p){ return p.position_status==='current' && Number(p.quantity)>0; });
+    var realizedMap={}; pos.forEach(function(p){ var c=p.currency||'?'; realizedMap[c]=(realizedMap[c]||0)+Number(p.realized_pnl||0); });
     var act = subs.filter(function(x){ return x.active; });
     var expired = act.filter(function(x){ return daysUntil(x.next_renewal_on) < 0; }).length;
     var soon = act.filter(function(x){ var d = daysUntil(x.next_renewal_on); return d >= 0 && d <= 30; }).length;
@@ -645,12 +648,15 @@
     if (hiDefer('invest', function(){ loadDash(root); })) return;
     function big(label,value,sub,go,cls){ return '<div class="hi-block '+cls+'" data-hi-go="'+go+'"><small>'+label+'</small><b style="font-size:34px">'+value+'</b><span>'+sub+'</span><em><button class="hi-block-action" type="button">點我看 ›</button></em></div>'; }
     main.innerHTML =
-      '<div class="hi-note">海門望潮總覽 · 持股請看股票網站，這裡看應收、應付、訂閱</div>' +
+      '<div class="hi-note">跟錢有關都放一起：股票、應收代墊、訂閱消費</div>' +
       '<div class="hi-dash">' +
         big('還沒收到的錢', tcError?'暫時無法取得':fmt(unrecv,0), tcError?'':unrecvCount+' 筆待收','recv','hi-b-recv') +
         big('已經收到的錢', tcError?'暫時無法取得':fmt(received,0), '任務卡應收已收合計','recv','hi-b-subs') +
         big('要付出去的錢', tcError?'暫時無法取得':fmt(pay,0), '任務卡應付合計','recv','hi-b-invest') +
         big('訂閱服務', subsError?'暫時無法取得':act.length+' 個', subsError?'':(expired?expired+' 個已過期 · ':'')+soon+' 個 30 天內到期','subs','hi-b-subs') +
+      '</div>' +
+      '<h3>股票</h3><div class="hi-dash">' +
+        '<div class="hi-block hi-b-invest"><small>股票監測</small><b style="font-size:34px">' + (posError?'點我看':curPos.length+' 檔在手') + '</b><span>' + (posError?'持股賺賠與一個字判讀在股票監測':'已實現損益 '+esc(moneyByCurrency(realizedMap))+' · 賺賠判讀點我看') + '</span><em><a href="https://stock-dashboard.qq1025.workers.dev/" target="_blank" rel="noopener" style="font-weight:700;">開啟股票監測 ›</a></em></div>' +
       '</div>';
     status.textContent = [subsError, tcError].filter(Boolean).join(' · ') || ('已更新 · ' + new Date().toLocaleTimeString('zh-TW', {hour:'2-digit', minute:'2-digit'}));
     Array.prototype.forEach.call(main.querySelectorAll('[data-hi-go]'), function(tile){
