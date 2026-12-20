@@ -303,7 +303,7 @@
         function setType(v){p();if(!l||c||l.autoCapture===true||!TYPES.includes(v))return;l.model=v;if(!g())d="本機草稿保留失敗，請勿離開頁面。";o();}
         function photoKey(){return l?"skyeye-photo-"+l.observationId:""}
         function photoUrl(){try{return photoKey()?localStorage.getItem(photoKey())||"":""}catch{return""}}
-        async function setPhoto(file){p();if(!l||!file)return;try{const bmp=await createImageBitmap(file),scale=Math.min(1,1200/Math.max(bmp.width,bmp.height)),cv=document.createElement("canvas");cv.width=Math.round(bmp.width*scale);cv.height=Math.round(bmp.height*scale);const ctx=cv.getContext("2d");ctx.drawImage(bmp,0,0,cv.width,cv.height);const seat=l.seatTarget?.kind==="area"?"整區":String(l.seatTarget?.seat??"")+"號座位",now=new Date(),stamp=now.toLocaleString("zh-TW",{hour12:false}),label=[l.seatTarget?.site||"",l.zone||"",seat,stamp,l.serial||""].filter(Boolean).join(" · "),fs=Math.max(20,Math.round(cv.width/22));ctx.font="bold "+fs+"px sans-serif";const bh=fs*2.2;ctx.fillStyle="rgba(0,0,0,0.72)";ctx.fillRect(0,cv.height-bh,cv.width,bh);ctx.fillStyle="#fff";ctx.textBaseline="middle";ctx.fillText(label,12,cv.height-bh/2,cv.width-24);const fname="skyeye-"+String(l.seatTarget?.site||"site").replace(/[^\w\u4e00-\u9fff-]+/g,"")+"-seat"+String(l.seatTarget?.seat??"area")+"-"+String(l.serial||l.observationId).replace(/[^\w-]+/g,"")+".jpg";localStorage.setItem(photoKey(),cv.toDataURL("image/jpeg",0.75));localStorage.setItem(photoKey()+"-name",fname);if(!(l.note||"").includes(fname))l.note=((l.note||"待查補貼")+" 已拍照:"+fname).trim();g();d="照片已烙印座位並存在這支手機，待補傳；紀錄先送出。";}catch{d="照片存不下，先送紀錄，照片請另外保留。";}o();}
+        async function setPhoto(file){p();if(!l||!file)return;try{const bmp=await createImageBitmap(file),scale=Math.min(1,1200/Math.max(bmp.width,bmp.height)),cv=document.createElement("canvas");cv.width=Math.round(bmp.width*scale);cv.height=Math.round(bmp.height*scale);const ctx=cv.getContext("2d");ctx.drawImage(bmp,0,0,cv.width,cv.height);const seat=l.seatTarget?.kind==="area"?"整區":String(l.seatTarget?.seat??"")+"號座位",now=new Date(),stamp=now.toLocaleString("zh-TW",{hour12:false}),label=[l.seatTarget?.site||"",l.zone||"",seat,stamp,l.serial||""].filter(Boolean).join(" · "),fs=Math.max(20,Math.round(cv.width/22));ctx.font="bold "+fs+"px sans-serif";const bh=fs*2.2;ctx.fillStyle="rgba(0,0,0,0.72)";ctx.fillRect(0,cv.height-bh,cv.width,bh);ctx.fillStyle="#fff";ctx.textBaseline="middle";ctx.fillText(label,12,cv.height-bh/2,cv.width-24);const fname="skyeye-"+String(l.seatTarget?.site||"site").replace(/[^\w\u4e00-\u9fff-]+/g,"")+"-seat"+String(l.seatTarget?.seat??"area")+"-"+String(l.serial||l.observationId).replace(/[^\w-]+/g,"")+".jpg";const dataUrl=cv.toDataURL("image/jpeg",0.75);localStorage.setItem(photoKey(),dataUrl);localStorage.setItem(photoKey()+"-name",fname);try{const blob=await new Promise(r=>cv.toBlob(r,"image/jpeg",0.75));const path=await a.uploadSkyeyePhoto(blob,fname);l.note=((l.note||"待查補貼").replace(/ 已拍照:\S+/,"")+" 照片:"+path).trim();localStorage.removeItem(photoKey());d="照片已烙印座位並上傳，連結寫進備註。";}catch(err){if(!(l.note||"").includes(fname))l.note=((l.note||"待查補貼")+" 已拍照待補傳:"+fname).trim();d=err.message||"照片先存手機待補傳；紀錄先送出。";}g();}catch{d="照片存不下，先送紀錄，照片請另外保留。";}o();}
         function S(t = false) {
             p();
             if(t)return "";
@@ -677,7 +677,7 @@
             if(ctx.seatTarget?.inventoryRequired||target.inventoryRequired)throw Error("請先開始此座位盤點或接續既有未定案紀錄，沒有送出。");
             if (!who) throw Error("登入身份尚未確認，未送出。");
             const saved=visibleRows().find(row=>(target.inputEpoch?row[15]===target.inputEpoch:row[1]===sessionId)&&sameTarget(rowTarget(row),target)&&(row[15]||'')===(target.inputEpoch||'')&&row[6]==='有QR'&&row[7]===String(raw));if(saved){d='這台已掃過，不重複新增。保存狀態另外顯示。';o();return saved[0];}
-            const value = {observationId:crypto.randomUUID(),inputEpoch:target.inputEpoch||"",sessionId,zone:override?.zone || ctx.zone,seatTarget:copy(target),labelStatus:"有QR",scanRaw:String(raw),serial:"",model:"",note:"",capturedAt:new Date().toISOString(),state:"queued",localAccount:who,autoCapture:true};
+            const value = {observationId:crypto.randomUUID(),inputEpoch:target.inputEpoch||"",sessionId,zone:override?.zone || ctx.zone,seatTarget:copy(target),labelStatus:"有QR",scanRaw:String(raw),serial:"",model:"",note:override?.note||"",capturedAt:new Date().toISOString(),state:"queued",localAccount:who,autoCapture:true};
             const prior = b().find(entry => {const v=entry.payload.values;return v.labelStatus === "有QR" && (v.inputEpoch||'')===(value.inputEpoch||'') && sameTarget(v.seatTarget,target) && v.sessionId === sessionId && v.scanRaw === value.scanRaw;});
             if (prior) {
                 d = "這筆原觀察已在本機保留，不重複新增；可以繼續掃其他設備。";
@@ -769,12 +769,14 @@
             scheduleQueue();
             return true;
         }
+        async function autoPhoto(srcCanvas, raw){const ctx0=s();const target=ctx0?.seatTarget;if(!target)return"";const scale=Math.min(1,1200/Math.max(srcCanvas.width,srcCanvas.height)),cv=document.createElement("canvas");cv.width=Math.round(srcCanvas.width*scale);cv.height=Math.round(srcCanvas.height*scale);const ctx=cv.getContext("2d");ctx.drawImage(srcCanvas,0,0,cv.width,cv.height);const seat=target.kind==="area"?"整區":String(target.seat??"")+"號座位",stamp=new Date().toLocaleString("zh-TW",{hour12:false}),label=[target.site||"",ctx0.zone||"",seat,stamp,String(raw||"")].filter(Boolean).join(" · "),fs=Math.max(20,Math.round(cv.width/22));ctx.font="bold "+fs+"px sans-serif";const bh=fs*2.2;ctx.fillStyle="rgba(0,0,0,0.72)";ctx.fillRect(0,cv.height-bh,cv.width,bh);ctx.fillStyle="#fff";ctx.textBaseline="middle";ctx.fillText(label,12,cv.height-bh/2,cv.width-24);const fname="skyeye-"+String(target.site||"site").replace(/[^\w\u4e00-\u9fff-]+/g,"")+"-seat"+String(target.seat??"area")+"-"+String(raw||"scan").replace(/[^\w-]+/g,"")+"-"+Date.now()+".jpg";try{const blob=await new Promise(r=>cv.toBlob(r,"image/jpeg",0.75));const path=await a.uploadSkyeyePhoto(blob,fname);return "照片:"+path;}catch{try{localStorage.setItem("skyeye-photo-auto-"+fname,cv.toDataURL("image/jpeg",0.75));}catch{}return "已拍照待補傳:"+fname;}}
         return {
             savedStamp:target=>visibleRows().filter(r=>sameTarget(rowTarget(r),target)).map(r=>r[0]).sort().join('|'),
             positionReset:()=>{l=null;d="";},
             html: S,
             field: I,
             photo: setPhoto,
+            autoPhoto,
             capture: _,
             isDuplicate:duplicateAt,
             scanHtml: N,
