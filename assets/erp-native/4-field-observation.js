@@ -64,9 +64,9 @@
                     seatTarget: JSON.parse(JSON.stringify(t.seatTarget)),
                     labelStatus: "沒有QR",
                     scanRaw: "",
-                    serial: "",
+                    serial: "暫編-" + new Date().toISOString().slice(0,10).replace(/-/g,"") + "-" + crypto.randomUUID().slice(0,4).toUpperCase(),
                     model: "",
-                    note: "",
+                    note: "待查補貼",
                     capturedAt: (new Date).toISOString(),
                     state: "draft",
                     localAccount: n()
@@ -299,11 +299,16 @@
             if(/^已保存/.test(d))return '<p class="hint green" role="status">已保存</p>';
             return saved?'<p class="hint green" role="status">已保存</p>':'';
         }
+        const TYPES=["電腦","螢幕","印表機","網路設備","話機","其他"];
+        function setType(v){p();if(!l||c||l.autoCapture===true||!TYPES.includes(v))return;l.model=v;if(!g())d="本機草稿保留失敗，請勿離開頁面。";o();}
+        function photoKey(){return l?"skyeye-photo-"+l.observationId:""}
+        function photoUrl(){try{return photoKey()?localStorage.getItem(photoKey())||"":""}catch{return""}}
+        async function setPhoto(file){p();if(!l||!file)return;try{const bmp=await createImageBitmap(file),scale=Math.min(1,1200/Math.max(bmp.width,bmp.height)),cv=document.createElement("canvas");cv.width=Math.round(bmp.width*scale);cv.height=Math.round(bmp.height*scale);const ctx=cv.getContext("2d");ctx.drawImage(bmp,0,0,cv.width,cv.height);const seat=l.seatTarget?.kind==="area"?"整區":String(l.seatTarget?.seat??"")+"號座位",now=new Date(),stamp=now.toLocaleString("zh-TW",{hour12:false}),label=[l.seatTarget?.site||"",l.zone||"",seat,stamp,l.serial||""].filter(Boolean).join(" · "),fs=Math.max(20,Math.round(cv.width/22));ctx.font="bold "+fs+"px sans-serif";const bh=fs*2.2;ctx.fillStyle="rgba(0,0,0,0.72)";ctx.fillRect(0,cv.height-bh,cv.width,bh);ctx.fillStyle="#fff";ctx.textBaseline="middle";ctx.fillText(label,12,cv.height-bh/2,cv.width-24);const fname="skyeye-"+String(l.seatTarget?.site||"site").replace(/[^\w\u4e00-\u9fff-]+/g,"")+"-seat"+String(l.seatTarget?.seat??"area")+"-"+String(l.serial||l.observationId).replace(/[^\w-]+/g,"")+".jpg";localStorage.setItem(photoKey(),cv.toDataURL("image/jpeg",0.75));localStorage.setItem(photoKey()+"-name",fname);if(!(l.note||"").includes(fname))l.note=((l.note||"待查補貼")+" 已拍照:"+fname).trim();g();d="照片已烙印座位並存在這支手機，待補傳；紀錄先送出。";}catch{d="照片存不下，先送紀錄，照片請另外保留。";}o();}
         function S(t = false) {
             p();
             if(t)return "";
-            const form=l&&l.autoCapture!==true&&l.state==="draft"?"<div><b>原位置 "+e(targetLabel(l.seatTarget))+" · 沒有QR</b><p class=\"small\">序號、型號與備註可留白。</p>"+["serial","model","note"].map((field,index)=>'<label class="lbl" style="display:block;margin:10px 0">'+["序號（選填）","型號（選填）","備註（選填）"][index]+'<input class="inp" style="display:block;box-sizing:border-box;width:100%;margin-top:4px" data-observation-field="'+field+'" maxlength="'+(field==="note"?2e3:200)+'" value="'+e(l[field])+'"></label>').join("")+"<button class=\"pill em\" data-observation-action=\"save\""+(c?" disabled":"")+">"+(c?"傳送中":"保存這台設備觀察")+"</button></div>":"";
-            return '<section class="card field-observation"><button class="pill" data-observation-action="new"'+(c?" disabled":"")+'>沒有QR，記錄這台設備</button><p class="small">未掃到 QR 時，可記錄設備序號、型號與備註。</p>'+form+"</section>";
+            const form=l&&l.autoCapture!==true&&l.state==="draft"?"<div><b>原位置 "+e(targetLabel(l.seatTarget))+" · 沒有QR／帳上沒有</b><p class=\"small\">不用打字：點種類、拍張照，就能送出。暫編號 "+e(l.serial)+"，掛待查補貼。</p><div class=\"sk-types\">"+TYPES.map(v=>'<button type="button" class="sk-type'+(l.model===v?' on':'')+'" data-observation-type="'+v+'"'+(c?' disabled':'')+'>'+v+'</button>').join("")+"</div>"+(photoUrl()?'<img class="sk-photo" alt="設備照片預覽" src="'+photoUrl()+'">':"")+'<label class="sk-photo-btn">📷 拍照（選填）<input id="observationPhoto" type="file" accept="image/*" capture="environment" hidden></label><label class="lbl" style="display:block;margin:10px 0">備註（選填）<input class="inp" style="display:block;box-sizing:border-box;width:100%;margin-top:4px" data-observation-field="note" maxlength="2000" value="'+e(l.note)+'"></label>'+"<button class=\"pill em sk-big\" data-observation-action=\"save\""+(c?" disabled":"")+">"+(c?"傳送中":"記下來，送出")+"</button></div>":"";
+            return '<section class="card field-observation"><button class="pill" data-observation-action="new"'+(c?" disabled":"")+'>沒有QR／帳上沒有，記下來</button><p class="small">點種類、拍照就好，不用打字。</p>'+form+"</section>";
         }
         let T = false, E = "", R = "", startupResumeDone = false;
         async function O() {
@@ -769,6 +774,7 @@
             positionReset:()=>{l=null;d="";},
             html: S,
             field: I,
+            photo: setPhoto,
             capture: _,
             isDuplicate:duplicateAt,
             scanHtml: N,
@@ -782,7 +788,7 @@
             canCommitObservations: canCommitObservations,
             commitObservations: commitObservations,
             reconcileUncertain: reconcileUncertain,
-            action: (t, e) => t === "new" ? m() : t === "save" ? h() : t === "status" ? w(e) : t === "retry-precheck" ? retryPrecheck(e) : t === "retry-transmission" ? retryTransmission(e) : t === "return-seats" ? returnToSeats(e) : null
+            action: (t, e) => t === "type" ? setType(e) : t === "new" ? m() : t === "save" ? h() : t === "status" ? w(e) : t === "retry-precheck" ? retryPrecheck(e) : t === "retry-transmission" ? retryTransmission(e) : t === "return-seats" ? returnToSeats(e) : null
         };
     }
     t.ErpFieldObservation = Object.freeze({

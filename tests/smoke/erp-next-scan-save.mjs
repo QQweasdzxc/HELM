@@ -270,52 +270,55 @@ export async function registerErpNextScanSaveTests({ test, browser, origin }) {
     page.on('pageerror', error => pageErrors.push(error.message));
     page.on('websocket', socket => requests.push({ method: 'WEBSOCKET', url: socket.url() }));
     async function selectSeat(number) {
-      if (!castle) return page.locator(`[data-select-seat="1"][data-seat-no="${number}"]`).click();
-      await page.locator('.hm-seats').getByRole('button', { name: `A-0${number}`, exact:true }).click();
-      await page.getByRole('button', { name: '前往這個座位掃描', exact:true }).click();
+      await page.locator(`[data-seat="${MAP}|${number}"]`).click();
+    }
+    async function backToSeats() {
+      await page.locator('[data-action="go-seats"]').click();
     }
 
     try {
       await page.goto(origin + APP_ROOT);
       await openSkyeye(page);
-      await page.locator('.source-note.connected').waitFor();
-      await page.locator('[data-mnav="inventory"]').click();
+      await page.locator('#skyeyeApp').getByText('第一步：選地方', { exact: true }).waitFor();
       await page.locator(`[data-site="${SITE}"]`).click();
-      await page.locator('[data-action="mobile-start-session"]').click();
-      await page.getByText('已加入', { exact: true }).waitFor();
+      await page.locator('[data-action="go-seats"]').click();
+      await page.locator('[data-action="start-session"]').click();
+      await page.locator('#skyeyeApp').getByText('第二步：點一個位子', { exact: true }).waitFor();
       await selectSeat(1);
-      await page.locator('[data-action="open-seat-inventory"]').waitFor();
+      await page.locator('[data-action="open-seat"]').waitFor();
       page.once('dialog', dialog => dialog.accept());
-      await page.locator('[data-action="open-seat-inventory"]').click();
+      await page.locator('[data-action="open-seat"]').click();
       await page.locator('[data-action="scan-manual-submit"]').waitFor();
 
-      await page.locator('[data-action="mobile-back-seats"]').click();
+      await backToSeats();
       await selectSeat(2);
-      await page.locator('[data-action="open-seat-inventory"]').waitFor();
+      await page.locator('[data-action="open-seat"]').waitFor();
       failNextPositionOpen = true;
       page.once('dialog', dialog => dialog.accept());
-      await page.locator('[data-action="open-seat-inventory"]').click();
+      await page.locator('[data-action="open-seat"]').click();
       await page.locator('[data-position-input="status"]').waitFor();
       assert.equal(await page.locator('[data-position-input="status"], [data-position-input="cancel"]').count(), 2, '位置開始回應遺失時顯示既有查詢與封鎖恢復動作');
-      assert.equal(await page.locator('[data-action="open-seat-inventory"]').isDisabled(), true, '待查時不會重送位置開始操作');
+      assert.equal(await page.locator('[data-action="open-seat"]').isDisabled(), true, '待查時不會重送位置開始操作');
       page.once('dialog', dialog => dialog.accept());
       await page.locator('[data-position-input="cancel"]').click();
       for (let attempt = 0; attempt < 100 && (await page.locator('[data-position-input="status"]').count()); attempt += 1) await page.waitForTimeout(50);
       assert.ok(positionStatusLookups.length, '封鎖前先查詢原位置操作結果');
-      await page.locator('[data-action="open-seat-inventory"]').waitFor();
+      await page.locator('[data-action="open-seat"]').waitFor();
       page.once('dialog', dialog => dialog.accept());
-      await page.locator('[data-action="open-seat-inventory"]').click();
+      await page.locator('[data-action="open-seat"]').click();
       await page.locator('[data-action="scan-manual-submit"]').waitFor();
-      await page.locator('[data-action="mobile-back-seats"]').click();
+      await backToSeats();
       await selectSeat(1);
       await page.locator('[data-action="scan-manual-submit"]').waitFor();
 
       await page.evaluate(() => Object.defineProperty(navigator, 'onLine', { configurable: true, value: false }));
+      await page.locator('#skyeyeApp').getByText('掃描槍嗶這裡', { exact: true }).waitFor();
       await page.locator('#manualScanCode').fill('QR-SMOKE-OBS-01');
-      await page.locator('[data-action="scan-manual-submit"]').click();
-      await page.locator('#mobileScreen').getByText('已辨識：力霸飲水機 · RB-1', { exact: false }).waitFor();
-      await page.locator('#mobileScreen').getByText('傳送中（自動重試中）', { exact: true }).waitFor();
-      assert.equal(await page.locator('#mobileScreen').getByText(/未送出草稿|待核實草稿|結果待查|查保存結果|開啟原草稿/).count(), 0, '使用者看不到可管理的傳送草稿或待查按鈕');
+      await page.locator('#manualScanCode').press('Enter');
+      await page.locator('#skyeyeApp').getByText('已辨識：力霸飲水機 · RB-1', { exact: false }).waitFor();
+      assert.equal(await page.locator('#manualScanCode').inputValue(), '', '掃描槍送出後清空可連續嗶');
+      await page.locator('#skyeyeApp').getByText('傳送中（自動重試中）', { exact: true }).waitFor();
+      assert.equal(await page.locator('#skyeyeApp').getByText(/未送出草稿|待核實草稿|結果待查|查保存結果|開啟原草稿/).count(), 0, '使用者看不到可管理的傳送草稿或待查按鈕');
       for (let attempt = 0; attempt < 100 && observationPosts.length < 1; attempt += 1) await page.waitForTimeout(50);
       assert.equal(observationPosts.length, 1, '首次不確定請求只嘗試一次');
       const firstUnknown = observationPosts[0];
@@ -323,35 +326,34 @@ export async function registerErpNextScanSaveTests({ test, browser, origin }) {
       await page.goto(origin + '/erp-next/?legacy=1#draft');
       await page.waitForURL(origin + APP_ROOT);
       await openSkyeye(page);
-      await page.locator('.source-note.connected').waitFor();
-      await page.locator('#mobileScreen').getByText('傳送中（自動重試中）', { exact: true }).waitFor();
+      await page.locator('#skyeyeApp').getByText('傳送中（自動重試中）', { exact: true }).waitFor();
       for (let attempt = 0; attempt < 120 && observationPosts.length < 2; attempt += 1) await page.waitForTimeout(50);
       assert.equal(observationPosts.length, 2, '網路恢復後未自動補送');
-      for (let attempt = 0; attempt < 80 && !(await page.locator('#mobileScreen').innerText()).includes('已保存'); attempt += 1) await page.waitForTimeout(100);
-      assert.match(await page.locator('#mobileScreen').innerText(), /已保存/, '重整後回讀保存狀態：');
+      for (let attempt = 0; attempt < 80 && !(await page.locator('#skyeyeApp').innerText()).includes('已保存'); attempt += 1) await page.waitForTimeout(100);
+      assert.match(await page.locator('#skyeyeApp').innerText(), /已保存/, '重整後回讀保存狀態：');
       assert.equal(observationPosts.length, 2, '網路恢復後查明未保存，自動以原鍵補送');
       assert.deepEqual(observationPosts[1], firstUnknown, '自動補送沿用完整相同 payload、觀察鍵及傳輸識別');
       assert.ok(statusLookups.some(item => item.observationId === firstUnknown.observationId), '補送前先呼叫唯讀 observation-status');
       assert.equal(await page.evaluate(() => Object.keys(localStorage).filter(key => key.startsWith('zg_erp_draft_v1|') && key.split('|')[2] === 'field-observation').length), 0, '回讀保存後清除內部緩衝');
-      await page.locator('#mobileScreen').getByText('1號座位 · 力霸飲水機 · RB-1 · 已保存', { exact: false }).waitFor();
+      await page.locator('#skyeyeApp').getByText('1號座位 · 力霸飲水機 · RB-1 · 已保存', { exact: false }).waitFor();
       assert.ok(requests.some(item => item.method === 'GET' && item.action === 'read' && item.tab === '盤點場次'));
       assert.ok(requests.some(item => item.method === 'GET' && item.action === 'read' && item.tab === '座位圖'));
       await page.locator('#manualScanCode').fill('QR-SMOKE-OBS-01');
       await page.locator('[data-action="scan-manual-submit"]').click();
-      await page.locator('#mobileScreen').getByText('已辨識：力霸飲水機 · RB-1', { exact: false }).waitFor();
+      await page.locator('#skyeyeApp').getByText('已辨識：力霸飲水機 · RB-1', { exact: false }).waitFor();
       assert.equal(observationPosts.length, 2, '重新掃描已保存 QR 不增加寫入');
 
       failNextObservation = true;
       await page.evaluate(() => Object.defineProperty(navigator, 'onLine', { configurable: true, value: false }));
       await page.locator('#manualScanCode').fill('QR-SMOKE-OBS-SEAT-SWITCH');
       await page.locator('[data-action="scan-manual-submit"]').click();
-      await page.locator('#mobileScreen').getByText('傳送中（自動重試中）', { exact: true }).waitFor();
+      await page.locator('#skyeyeApp').getByText('傳送中（自動重試中）', { exact: true }).waitFor();
       for (let attempt = 0; attempt < 100 && observationPosts.length < 3; attempt += 1) await page.waitForTimeout(50);
       const seatSwitchBody = observationPosts.at(-1);
-      await page.locator('[data-action="mobile-back-seats"]').click();
+      await backToSeats();
       await selectSeat(2);
       await page.locator('[data-action="scan-manual-submit"]').waitFor();
-      await page.locator('#mobileScreen .step-head').getByText('A-02', { exact: true }).waitFor();
+      await page.locator('#skyeyeApp h1').getByText('A-02', { exact: true }).waitFor();
       await page.evaluate(() => {
         Object.defineProperty(navigator, 'onLine', { configurable: true, value: true });
         window.dispatchEvent(new Event('online'));
@@ -360,13 +362,13 @@ export async function registerErpNextScanSaveTests({ test, browser, origin }) {
       assert.ok(statusLookups.some(item => item.observationId === seatSwitchBody.observationId), '切換座位後仍以原觀察鍵自動對帳');
       assert.equal(observationPosts.filter(body => body.observationId === seatSwitchBody.observationId).length, 2, '切換座位後對帳確認未保存，再用同一鍵補送');
       assert.deepEqual(observationPosts.at(-1), seatSwitchBody, '背景補送沿用原完整 payload');
-      await page.locator('#mobileScreen').getByText('已保存', { exact: true }).waitFor();
-      assert.equal(await page.locator('#mobileScreen .step-head').getByText('A-02', { exact: true }).count(), 1, '背景對帳完成後仍留在使用者目前選取的座位');
+      await page.locator('#skyeyeApp').getByText('已保存', { exact: true }).waitFor();
+      assert.equal(await page.locator('#skyeyeApp h1').getByText('A-02', { exact: true }).count(), 1, '背景對帳完成後仍留在使用者目前選取的座位');
       const inventoryReadsBeforeReturn = inventoryReadCount;
-      await page.locator('[data-action="mobile-back-seats"]').click();
+      await backToSeats();
       await selectSeat(1);
       await page.locator('[data-action="scan-manual-submit"]').waitFor();
-      await page.locator('#mobileScreen .step-head').getByText('A-01', { exact: true }).waitFor();
+      await page.locator('#skyeyeApp h1').getByText('A-01', { exact: true }).waitFor();
       // 回座位後 panel 會 async 載入並整頁重繪，未等結算就填值會被重繪清空（城堡版因多一步讀取時序不同未中招）。
       for (let attempt = 0; attempt < 40 && inventoryReadCount === inventoryReadsBeforeReturn; attempt += 1) await page.waitForTimeout(50);
       await page.waitForTimeout(300);
@@ -383,22 +385,24 @@ export async function registerErpNextScanSaveTests({ test, browser, origin }) {
       holdNextSeatRead = { started: signalPrecheck, wait: precheckGate };
       await page.locator('[data-action="scan-manual-submit"]').click();
       await Promise.race([precheckStarted,new Promise((_,reject)=>setTimeout(()=>reject(Error('Fixture stalled: precheckStarted')),7000))]);
-      await page.setViewportSize({width:1440,height:900});
-      await page.locator('[data-mode="desktop"]').evaluate(e=>e.click());
+      await page.locator('[data-action="go-result"]').click();
+      await page.locator('#skyeyeApp').getByText('盤點結果', { exact: true }).waitFor();
       releasePrecheck();
       await page.waitForTimeout(250);
-      assert.equal(observationPosts.filter(body => body.scanRaw === 'QR-SMOKE-OBS-DESKTOP-GUARD').length, 0, '讀取場次與位置途中切至電腦預覽後不送出');
-      await page.setViewportSize({width:1440,height:900});
-      await page.locator('[data-mode="mobile"]').evaluate(e=>e.click());
+      assert.equal(observationPosts.filter(body => body.scanRaw === 'QR-SMOKE-OBS-DESKTOP-GUARD').length, 0, '讀取場次與位置途中離開掃描頁後不送出');
+      await backToSeats();
+      await selectSeat(1);
+      await page.locator('[data-action="scan-manual-submit"]').waitFor();
+      await page.evaluate(() => window.dispatchEvent(new Event('online')));
       for (let attempt = 0; attempt < 100 && observationPosts.length < 5; attempt += 1) await page.waitForTimeout(50);
-      assert.equal(observationPosts.filter(body => body.scanRaw === 'QR-SMOKE-OBS-DESKTOP-GUARD').length, 1, '回到手機掃描頁後自動接續佇列');
-      await page.locator('#mobileScreen').getByText('已保存', { exact: true }).waitFor();
+      assert.equal(observationPosts.filter(body => body.scanRaw === 'QR-SMOKE-OBS-DESKTOP-GUARD').length, 1, '回到掃描頁後自動接續佇列');
+      await page.locator('#skyeyeApp').getByText('已保存', { exact: true }).waitFor();
 
       failNextObservation = true;
       await page.evaluate(() => Object.defineProperty(navigator, 'onLine', { configurable: true, value: false }));
       await page.locator('#manualScanCode').fill('QR-SMOKE-OBS-ELIGIBILITY-RECHECK');
       await page.locator('[data-action="scan-manual-submit"]').click();
-      await page.locator('#mobileScreen').getByText('傳送中（自動重試中）', { exact: true }).waitFor();
+      await page.locator('#skyeyeApp').getByText('傳送中（自動重試中）', { exact: true }).waitFor();
       for (let attempt = 0; attempt < 100 && observationPosts.length < 6; attempt += 1) await page.waitForTimeout(50);
       const eligibilityBody = observationPosts.at(-1);
       let signalStatus, releaseStatus;
@@ -410,27 +414,28 @@ export async function registerErpNextScanSaveTests({ test, browser, origin }) {
         window.dispatchEvent(new Event('online'));
       });
       await Promise.race([statusStarted,new Promise((_,reject)=>setTimeout(()=>reject(Error('Fixture stalled: statusStarted')),7000))]);
-      await page.setViewportSize({width:1440,height:900});
-      await page.locator('[data-mode="desktop"]').evaluate(e=>e.click());
+      await page.locator('[data-action="go-result"]').click();
+      await page.locator('#skyeyeApp').getByText('盤點結果', { exact: true }).waitFor();
       releaseStatus();
       await page.waitForTimeout(250);
-      assert.equal(observationPosts.filter(body => body.observationId === eligibilityBody.observationId).length, 1, '狀態查詢途中切到電腦後不補送');
+      assert.equal(observationPosts.filter(body => body.observationId === eligibilityBody.observationId).length, 1, '狀態查詢途中離開掃描頁後不補送');
       const pausedEligibility = await page.evaluate(id => Object.keys(localStorage).filter(key => key.startsWith('zg_erp_draft_v1|') && key.split('|')[2] === 'field-observation').map(key => JSON.parse(localStorage.getItem(key)).payload.values).find(value => value.observationId === id), eligibilityBody.observationId);
       assert.doesNotMatch(pausedEligibility.lastError, /僅自動查詢|原輪已結束|位置已定案/, '畫面不合資格僅暫停，保留後續自動補送資格');
-      await page.setViewportSize({width:1440,height:900});
-      await page.locator('[data-mode="mobile"]').evaluate(e=>e.click());
+      await backToSeats();
+      await selectSeat(1);
+      await page.locator('[data-action="scan-manual-submit"]').waitFor();
       await page.evaluate(() => window.dispatchEvent(new Event('online')));
       for (let attempt = 0; attempt < 120 && observationPosts.filter(body => body.observationId === eligibilityBody.observationId).length < 2; attempt += 1) await page.waitForTimeout(50);
       const eligibilityPosts = observationPosts.filter(body => body.observationId === eligibilityBody.observationId);
-      assert.equal(eligibilityPosts.length, 2, '回到手機掃描頁後重新對帳並續送');
+      assert.equal(eligibilityPosts.length, 2, '回到掃描頁後重新對帳並續送');
       assert.deepEqual(eligibilityPosts[0], eligibilityPosts[1], '暫時失去畫面資格不改 observationId 或 payload');
 
       mismatchNextObservation = true;
       await page.locator('#manualScanCode').fill('QR-SMOKE-OBS-MISMATCH');
       await page.locator('[data-action="scan-manual-submit"]').click();
-      await page.locator('#mobileScreen').getByText('已辨識：QR-SMOKE-OBS-MISMATCH', { exact: false }).waitFor();
-      await page.locator('#mobileScreen').getByText('傳送中（自動重試中）', { exact: true }).waitFor();
-      assert.equal(await page.locator('#mobileScreen').getByText(/結果待查|查保存結果|開啟原草稿/).count(), 0, '回讀不符時也不要求使用者逐筆查詢');
+      await page.locator('#skyeyeApp').getByText('已辨識：QR-SMOKE-OBS-MISMATCH', { exact: false }).waitFor();
+      await page.locator('#skyeyeApp').getByText('傳送中（自動重試中）', { exact: true }).waitFor();
+      assert.equal(await page.locator('#skyeyeApp').getByText(/結果待查|查保存結果|開啟原草稿/).count(), 0, '回讀不符時也不要求使用者逐筆查詢');
       for (let attempt = 0; attempt < 100 && observationPosts.length < 8; attempt += 1) await page.waitForTimeout(50);
       const mismatchBody = observationPosts.at(-1);
       assert.equal(mismatchBody.scanRaw, 'QR-SMOKE-OBS-MISMATCH');
@@ -446,7 +451,7 @@ export async function registerErpNextScanSaveTests({ test, browser, origin }) {
       failNextObservation = true;
       await page.locator('#manualScanCode').fill('QR-SMOKE-OBS-HISTORICAL');
       await page.locator('[data-action="scan-manual-submit"]').click();
-      await page.locator('#mobileScreen').getByText('已辨識：QR-SMOKE-OBS-HISTORICAL', { exact: false }).waitFor();
+      await page.locator('#skyeyeApp').getByText('已辨識：QR-SMOKE-OBS-HISTORICAL', { exact: false }).waitFor();
       for (let attempt = 0; attempt < 100 && observationPosts.length < 9; attempt += 1) await page.waitForTimeout(50);
       const historicalBody = observationPosts.at(-1);
       historicalIds.add(historicalBody.observationId);
@@ -466,7 +471,7 @@ export async function registerErpNextScanSaveTests({ test, browser, origin }) {
       assert.equal(observationPosts.length, 10, '沒有 QR 的現場觀察也只先送一次');
       const noQrBody = observationPosts.at(-1);
       assert.equal(noQrBody.labelStatus, '沒有QR');
-      await page.locator('#mobileScreen').getByText('傳送中（自動重試中）', { exact: true }).waitFor();
+      await page.locator('#skyeyeApp').getByText('傳送中（自動重試中）', { exact: true }).waitFor();
       await page.evaluate(() => {
         Object.defineProperty(navigator, 'onLine', { configurable: true, value: true });
         window.dispatchEvent(new Event('online'));
@@ -475,7 +480,7 @@ export async function registerErpNextScanSaveTests({ test, browser, origin }) {
       assert.equal(observationPosts.length, 11, `網路恢復後沒有 QR 的待查也自動補送 ${JSON.stringify({statusLookups:statusLookups.filter(item=>item.observationId===noQrBody.observationId), posts:observationPosts.filter(body=>body.observationId===noQrBody.observationId).length})}`);
       assert.deepEqual(observationPosts.at(-1), noQrBody, '沒有 QR 的重送沿用同一觀察鍵與原始 payload');
       assert.ok(statusLookups.some(item => item.observationId === noQrBody.observationId));
-      await page.locator('#mobileScreen').getByText('已保存', { exact: true }).waitFor();
+      await page.locator('#skyeyeApp').getByText('已保存', { exact: true }).waitFor();
 
       failNextObservation = true;
       await page.evaluate(() => Object.defineProperty(navigator, 'onLine', { configurable: true, value: false }));
@@ -504,17 +509,17 @@ export async function registerErpNextScanSaveTests({ test, browser, origin }) {
       );
       assert.notEqual(busyNoQrPosts[1].operationId, busyNoQrPosts[2].operationId);
       assert.notEqual(busyNoQrPosts[1].reservationToken, busyNoQrPosts[2].reservationToken);
-      for (let attempt = 0; attempt < 80 && !(await page.locator('#mobileScreen').innerText()).includes('已保存'); attempt += 1) await page.waitForTimeout(100);
-      assert.ok((await page.locator('#mobileScreen').innerText()).includes('已保存'), `未顯示保存狀態 ${JSON.stringify({text:await page.locator('#mobileScreen').innerText(),buffer:await page.evaluate(()=>Object.keys(localStorage).filter(key=>key.startsWith('zg_erp_draft_v1|')&&key.split('|')[2]==='field-observation').map(key=>JSON.parse(localStorage.getItem(key)).payload.values))})}`);
+      for (let attempt = 0; attempt < 80 && !(await page.locator('#skyeyeApp').innerText()).includes('已保存'); attempt += 1) await page.waitForTimeout(100);
+      assert.ok((await page.locator('#skyeyeApp').innerText()).includes('已保存'), `未顯示保存狀態 ${JSON.stringify({text:await page.locator('#skyeyeApp').innerText(),buffer:await page.evaluate(()=>Object.keys(localStorage).filter(key=>key.startsWith('zg_erp_draft_v1|')&&key.split('|')[2]==='field-observation').map(key=>JSON.parse(localStorage.getItem(key)).payload.values))})}`);
 
       rejectNextObservation = true;
       await page.locator('#manualScanCode').fill('QR-SMOKE-OBS-REJECT');
       await page.locator('[data-action="scan-manual-submit"]').click();
-      await page.locator('#mobileScreen').getByText('需處理', { exact: true }).waitFor();
+      await page.locator('#skyeyeApp').getByText('需處理', { exact: true }).waitFor();
       const rejectedBody = observationPosts.at(-1);
-      assert.equal(await page.locator('#mobileScreen [data-observation-action="status"], #mobileScreen [data-observation-action="retry-precheck"], #mobileScreen [data-observation-action="retry-transmission"], #mobileScreen [data-observation-action="return-seats"]').count(), 1, '明確拒絕時只提供一個處理動作');
-      assert.equal(await page.locator('#mobileScreen').getByText(/結果待查|未送出草稿|待核實草稿|開啟原草稿/).count(), 0, '拒絕狀態使用簡短文案');
-      await page.locator('#mobileScreen [data-observation-action="retry-transmission"]').click();
+      assert.equal(await page.locator('#skyeyeApp [data-observation-action="status"], #skyeyeApp [data-observation-action="retry-precheck"], #skyeyeApp [data-observation-action="retry-transmission"], #skyeyeApp [data-observation-action="return-seats"]').count(), 1, '明確拒絕時只提供一個處理動作');
+      assert.equal(await page.locator('#skyeyeApp').getByText(/結果待查|未送出草稿|待核實草稿|開啟原草稿/).count(), 0, '拒絕狀態使用簡短文案');
+      await page.locator('#skyeyeApp [data-observation-action="retry-transmission"]').click();
       for (let attempt = 0; attempt < 100 && !statusLookups.some(item => item.observationId === rejectedBody.observationId); attempt += 1) await page.waitForTimeout(50);
       for (let attempt = 0; attempt < 100 && observationPosts.filter(body => body.observationId === rejectedBody.observationId).length < 2; attempt += 1) await page.waitForTimeout(50);
       assert.ok(statusLookups.some(item => item.observationId === rejectedBody.observationId), '使用者要求重試時，先只讀確認保存狀態');
@@ -553,13 +558,13 @@ export async function registerErpNextScanSaveTests({ test, browser, origin }) {
       });
       await page.locator('[data-action="scan-camera-start"]').click();
       await page.waitForFunction(() => window.__decoderStarted === true);
-      await page.locator('[data-action="mobile-back-seats"]').click();
+      await backToSeats();
       await selectSeat(2);
       await page.locator('[data-action="scan-manual-submit"]').waitFor();
       await page.evaluate(() => window.__resolveStaleDecode([{ isValid: true, text: 'QR-SMOKE-STALE-SEAT', format: 'QRCode' }]));
       await page.waitForTimeout(150);
       assert.equal(observationPosts.length, 16, '相機在舊座位解碼中的結果於切換座位後丟棄');
-      assert.equal(await page.locator('#mobileScreen').getByText('QR-SMOKE-STALE-SEAT', { exact: false }).count(), 0, '舊座位相機結果不顯示在新座位');
+      assert.equal(await page.locator('#skyeyeApp').getByText('QR-SMOKE-STALE-SEAT', { exact: false }).count(), 0, '舊座位相機結果不顯示在新座位');
 
       const posts = requests.filter(item => item.method === 'POST');
       const actionTabs = posts.map(({ action, tab }) => `${action}:${tab}`).sort();

@@ -4,7 +4,7 @@
   var TARGET = './';
   var LABEL = '▣　天眼鑑庫';
   var BASE = './assets/erp-native/';
-  var SCRIPTS = ['8-scan-core.js', '5-location-seed.js', '10-seat-core.js', '6-position-input-core.js', '2-skyeye-seal-position.js', '4-field-observation.js', '3-10-skyeye-inventory-flow-r1.js', '13-map-sheet-core.js', '13-map-sheet-view.js', '13-castle-mount.js', '14-skyeye-version.js', '1-skyeye-county-list.js'];
+  var SCRIPTS = ['8-scan-core.js', '5-location-seed.js', '10-seat-core.js', '6-position-input-core.js', '2-skyeye-seal-position.js', '4-field-observation.js', '3-10-skyeye-inventory-flow-r1.js', '14-skyeye-version.js', 'skyeye-app.js'];
   var VER = '?v=8';
   var OPEN = 'helm-erpnext-open';
   var mount, retryHost, activeEntry, built = null, loaded = false;
@@ -82,7 +82,7 @@
   function loadScript(name) {
     return new Promise(function (ok, fail) {
       var s = document.createElement('script');
-      s.src = BASE + name + (name==='11-session.js' ? '?v=5' : name==='1-skyeye-county-list.js' ? '?v=15' : ['13-castle-mount.js','13-map-sheet-view.js'].includes(name) ? '?v=14' : VER);
+      s.src = BASE + name + (name==='11-session.js' ? '?v=5' : name==='skyeye-app.js' ? '?v=1' : VER);
       s.onload = ok;
       s.onerror = function () { fail(new Error(name)); };
       document.head.appendChild(s);
@@ -107,20 +107,18 @@
   }
   function build(frame) {
     if (built) return built;
-    built = fetch(BASE + '6-skyeye-inventory.html' + VER).then(function (r) { if(!r.ok)throw Error('template');return r.text(); }).then(function (markup) {
+    built = Promise.resolve().then(function () {
       var root=frame.host.attachShadow({mode:'open'});
       var statusSlot=document.createElement('slot');root.appendChild(statusSlot);
-      var link=document.createElement('link');link.rel='stylesheet';link.href=BASE+'2-2-skyeye-county-list-r1.css?v=11';
-      var app=document.createElement('div');app.className='erp-app helm-erp-embedded';app.style.display='none';app.innerHTML=markup;
+      var link=document.createElement('link');link.rel='stylesheet';link.href=BASE+'skyeye-app.css?v=1';
+      var app=document.createElement('div');app.className='erp-app helm-erp-embedded';app.style.display='none';
+      app.innerHTML='<main id="skyeyeApp" aria-label="天眼鑑庫"></main><footer class="skyeye-version"><time data-skyeye-version>版本：確認上線時間中</time></footer><div id="toast" role="status" aria-live="polite"></div>';
       frame.host.__erpApp=app;window.__erpR=root;
       var styled=new Promise(function(ok,fail){link.onload=ok;link.onerror=fail;});root.append(link,app);
-      var mapStyles=document.createElement('link');mapStyles.rel='stylesheet';mapStyles.href=BASE+'13-map-sheet.css?v=2';root.append(mapStyles);
-      if(window.HelmInventoryQuery){var styleLink=document.createElement('link');styleLink.rel='stylesheet';styleLink.href=BASE+'12-helm-inventory-query.css?v=4';root.append(styleLink); }
       return styled.then(function(){return SCRIPTS.reduce(function(p,n){return p.then(function(){return loadScript(n);});},Promise.resolve());}).then(function(){
         if(!app.hasAttribute('data-skyeye-ready'))throw Error('init');
         frame.status.remove();app.style.removeProperty('display');loaded=true;
         window.HelmSkyeyeVersion.apply(root,document.querySelector('meta[name="helm-pages-build"]')?.content);
-
       });
     });
     var timer;
