@@ -108,7 +108,7 @@ export async function registerSkyeyeRouteTests({ test, browser, origin }) {
       await page.locator('#skyeyeApp').getByText('總覽：老闆問，直接念這頁', { exact: true }).waitFor();
       const scope=await page.locator('#skyeyeApp').innerText();
       assert.match(scope,/桃園・蘆竹・航空城堡/);
-      assert.match(scope,/0／1 已掃到/);
+      assert.match(scope,/已盤 0／1/);
       await page.locator('[data-action="go-result"]').click();
       await page.locator('#skyeyeApp').getByText('盤點結果', { exact: true }).waitFor();
       assert.match(await page.locator('#skyeyeApp').innerText(),/還沒掃到/);
