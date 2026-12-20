@@ -351,7 +351,7 @@
     catch (e) { return x; }
   }
   var GCAL_INTENT = 'helm-google-calendar-intent-v2';
-  var GCAL_MEMBER_SCOPE = 'https://www.googleapis.com/auth/calendar.app.created';
+  var GCAL_MEMBER_SCOPE = 'https://www.googleapis.com/auth/calendar.calendarlist.readonly https://www.googleapis.com/auth/calendar.events.owned';
   function gcalRequest(s, action) {
     return fetch(GCAL_FN, { method: 'POST', headers: { apikey: ANON, Authorization: 'Bearer ' + s.t, 'Content-Type': 'application/json' }, body: JSON.stringify({ action: action }), credentials: 'omit', cache: 'no-store', referrerPolicy: 'no-referrer' })
       .then(function (r) { return r.json().catch(function () { return null; }).then(function (j) { if (!r.ok || !j) throw new Error((j && j.code) || ('HTTP ' + r.status)); return j; }); });
@@ -378,7 +378,7 @@
   function gcalDisconnect() {
     var s = session(true), g = S.gcal || {};
     if (!s || s.u !== g.owner || g.mode !== 'member' || g.status !== 'connected' || gcalDisconnecting) return;
-    if (!window.confirm('要停止 HELM 與專用日曆的同步嗎？Google 日曆與既有行程會保留。')) return;
+    if (!window.confirm('要停止 HELM 與你選的日曆同步嗎？Google 日曆與既有行程會保留。')) return;
     gcalDisconnecting = true; render();
     gcalRequest(s, 'disconnect').then(function (j) {
       if (j.status !== 'disconnected' || j.owner !== s.u) throw new Error('DISCONNECT_UNCONFIRMED');
@@ -390,7 +390,7 @@
   function gcalCard() {
     var g = S.gcal || {};
     var card = h('section', { cls: 'hs-card' }, h('h2', { text: 'Google 日曆連結' }),
-      h('p', { cls: 'hs-desc', text: g.mode === 'member' ? '授權後，HELM 會自動建立「HELM 航行日誌」專用日曆，只同步這個日曆，不讀取你原有日曆的行程。' : '連結後，航行日誌的工時會雙向同步到 Google 日曆：卡片上的日期會排成有時段的事件，事前 10 分鐘提醒；同步在背景進行。' }));
+      h('p', { cls: 'hs-desc', text: g.mode === 'member' ? '授權後，請選一本你擁有的日曆（例如先在 Google 新增「HELM 航行日誌」），HELM 只同步你選的這一本，不碰其他日曆。主日曆和別人分享的日曆不能選。' : '連結後，航行日誌的工時會雙向同步到 Google 日曆：卡片上的日期會排成有時段的事件，事前 10 分鐘提醒；同步在背景進行。' }));
     if (!g.loaded) card.appendChild(h('p', { cls: 'hs-desc', text: '讀取連結狀態中…' }));
     else if (g.err) card.appendChild(h('p', { cls: 'hs-msg hs-err', text: '狀態讀取失敗：' + g.err }));
     else if (g.status === 'connected') {
