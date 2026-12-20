@@ -53,3 +53,15 @@ begin
   order by i.number desc, e.created_at asc
   limit 1000;
 end $$;
+drop function if exists public.helm_issue_amounts_v1();
+create function public.helm_issue_amounts_v1()
+returns table(id uuid,number integer,title text,status text,project_title text,amount numeric,amount_kind text,received_amount numeric,received_at date,entry_id uuid,created_at timestamptz)
+language plpgsql stable security definer set search_path to 'pg_catalog','public','taskflow' as $$
+declare w uuid; v_uid uuid:=auth.uid();
+begin
+ perform tf_owner_issue_create_20261126_v1.gate(); w:=taskflow_gate.current_workspace();
+ return query select i.id,i.number,i.title,i.status,p.title,e.amount,e.amount_kind,e.received_amount,e.received_at,e.id,e.created_at
+  from taskflow.issue i left join taskflow.project p on p.id=i.project_id
+  left join public.issue_amount_entries e on e.issue_id=i.id and (e.created_by=v_uid or i.creator_id=v_uid or i.assignee_id=v_uid or e.created_by is null)
+  where i.workspace_id=w and i.triage_state is null order by i.number desc,e.created_at asc limit 1000;
+end $$;
