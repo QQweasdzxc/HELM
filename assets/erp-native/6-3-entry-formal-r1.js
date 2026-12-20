@@ -5,7 +5,7 @@
   var LABEL = '▣　天眼鑑庫';
   var BASE = './assets/erp-native/';
   var SCRIPTS = ['8-scan-core.js', '5-location-seed.js', '10-seat-core.js', '6-position-input-core.js', '2-skyeye-seal-position.js', '4-field-observation.js', '3-10-skyeye-inventory-flow-r1.js', '14-skyeye-version.js', 'skyeye-app.js'];
-  var VER = '?v=8';
+  var VER = '?v=9';
   var OPEN = 'helm-erpnext-open';
   var mount, retryHost, activeEntry, built = null, loaded = false;
   /* 天眼鑑庫專用網址：/HELM/ERP（本人 2026-12-14 指定）。ERP/index.html 是主頁複本，只由這個路徑載入。 */
@@ -82,7 +82,7 @@
   function loadScript(name) {
     return new Promise(function (ok, fail) {
       var s = document.createElement('script');
-      s.src = BASE + name + (name==='11-session.js' ? '?v=5' : name==='skyeye-app.js' ? '?v=1' : VER);
+      s.src = BASE + name + (name==='11-session.js' ? '?v=5' : name==='skyeye-app.js' ? '?v=2' : VER);
       s.onload = ok;
       s.onerror = function () { fail(new Error(name)); };
       document.head.appendChild(s);
@@ -110,7 +110,7 @@
     built = Promise.resolve().then(function () {
       var root=frame.host.attachShadow({mode:'open'});
       var statusSlot=document.createElement('slot');root.appendChild(statusSlot);
-      var link=document.createElement('link');link.rel='stylesheet';link.href=BASE+'skyeye-app.css?v=1';
+      var link=document.createElement('link');link.rel='stylesheet';link.href=BASE+'skyeye-app.css?v=2';
       var app=document.createElement('div');app.className='erp-app helm-erp-embedded';app.style.display='none';
       app.innerHTML='<main id="skyeyeApp" aria-label="天眼鑑庫"></main><footer class="skyeye-version"><time data-skyeye-version>版本：確認上線時間中</time></footer><div id="toast" role="status" aria-live="polite"></div>';
       frame.host.__erpApp=app;window.__erpR=root;
