@@ -111,7 +111,7 @@ function helmBoardDisplayLabel(label) {
 function helmHistoricalStatusLabel(language,status,httpDate){
   if(helmStartRenamed()&&Number.isFinite(Date.parse(httpDate))&&Date.parse(httpDate)>=Date.parse(helmStartPublishedAt))return helmBoardStatusLabel(status,Mp(language,status));
   if(helmStartRenamed()&&status===`backlog`)return language===`zh`?`待辦`:`Backlog`;
-  if(helmStartRenamed()&&status===`todo`)return language===`zh`?`待執行`:`To do`;
+  if(helmStartRenamed()&&status===`todo`)return language===`zh`?`未開始`:`To do`;
   return Mp(language,status);
 }
 function helmBoardStatusLabel(status, label) {
