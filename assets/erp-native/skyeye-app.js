@@ -179,14 +179,23 @@
       +siteNames().map(site=>{const d=dashboardStats(site);return '<button type="button" class="sk-site sk-site-dash'+(state.selectedSite===site?' on':'')+'" data-site="'+esc(site)+'"><span class="sk-site-name"><strong>'+esc(displaySite(site))+'</strong><small>已盤 '+d.checked+'／'+d.total+' · 未盤 '+d.unchecked+' · 待查 '+d.pending+'</small></span><span class="sk-site-num">'+d.total+'<small>台</small></span></button>'}).join('')
       +(state.selectedSite?'<section class="sk-card sk-dash"><h2>'+esc(displaySite(state.selectedSite))+'</h2>'+statGrid(dashboardStats(state.selectedSite))+'</section><button type="button" class="sk-primary sk-big" data-action="go-seats">開始盤點 ›</button><button type="button" class="sk-ghost" data-action="go-result">盤到哪了</button>'+(isDesktop()?'<button type="button" class="sk-ghost" data-action="go-query">查設備／管理</button>':''):'');
   }
+
+  function areaPits(){
+    const mapped=new Set(mapsForSite(state.selectedSite).map(m=>m.zone));
+    const areas=(state.sites.find(x=>x.site===state.selectedSite)?.areas||[]).filter(z=>!mapped.has(z));
+    if(!areas.length)return mapsForSite(state.selectedSite).length?'':'<p role="status">此據點尚無座位圖，請先在試算表建立。</p>';
+    return '<section class="sk-card"><h2>大坑（整區盤）</h2><div class="sk-seats">'+areas.map(z=>{const n=state.assets.filter(a=>a.site===state.selectedSite&&a.zone===z).length;return '<button type="button" class="sk-seat" data-area="'+esc(z)+'"><strong>'+esc(displayZone(z))+'</strong><span>帳上 '+n+' 台 · 點了開始掃</span></button>'}).join('')+'</div></section>';
+  }
   function renderSeats(root){
     const maps=mapsForSite(state.selectedSite),session=state.inventorySession?.site===state.selectedSite&&state.inventorySession.status==='進行中';
     root.innerHTML='<header class="sk-head"><button type="button" class="sk-back" data-action="go-sites">‹ 據點</button><h1>'+esc(displaySite(state.selectedSite))+'</h1><p>'+(session?'第二步：點一個位子':'先按下面大按鈕，再點位子')+'</p></header>'
       +(session?'':'<button type="button" class="sk-primary" data-action="start-session">開始盤點</button>')
-      +(maps.length?maps.map(m=>'<section class="sk-card"><h2>'+esc(displayZone(m.zone))+'</h2><div class="sk-seats">'+(m.seats||[]).map(s=>{const a=assetAtSeat(m,s);return '<button type="button" class="sk-seat" data-seat="'+esc(m.id)+'|'+esc(s.number)+'"><strong>'+esc(s.rawLabel||s.code||s.number)+'</strong><span>'+esc(a?a.code+' '+(a.name||a.model||''):'空位')+'</span></button>'}).join('')+'</div></section>').join(''):'<p role="status">此據點尚無座位圖，請先在試算表建立。</p>');
+      +(maps.length?maps.map(m=>'<section class="sk-card"><h2>'+esc(displayZone(m.zone))+'</h2><div class="sk-seats">'+(m.seats||[]).map(s=>{const a=assetAtSeat(m,s);return '<button type="button" class="sk-seat" data-seat="'+esc(m.id)+'|'+esc(s.number)+'"><strong>'+esc(s.rawLabel||s.code||s.number)+'</strong><span>'+esc(a?a.code+' '+(a.name||a.model||''):'空位')+'</span></button>'}).join('')+'</div></section>').join(''):'')
+      +areaPits();
   }
   function renderScan(root){
-    const sel=currentSeatSelection(),target=scanFlow?.target();
+    let sel=currentSeatSelection();const target=scanFlow?.target();
+    if(!sel&&state.scanTargetOverride?.kind==='area')sel={map:{site:state.scanTargetOverride.site,zone:state.scanTargetOverride.zone},seat:{rawLabel:displayZone(state.scanTargetOverride.zone)},asset:null};
     if(!sel||!target){setView('seats');return renderSeats(root);}
     const place=scanFlow.placeForCurrentTarget(),position=place?scanFlow.positionInput.state(place):null;
     const needsOpen=!!place&&(!position?.inventory||position.closed),positionPending=!!scanFlow.positionNotice()?.pending,cameraOn=scanFlow.cameraActive(),message=scanFlow.scanMessage(),cameraError=scanFlow.cameraError();
@@ -220,6 +229,7 @@
     if(t.dataset.observationAction){event.preventDefault();const done=scanFlow.observationAction(t.dataset.observationAction,t.dataset.observationId);if(t.dataset.observationAction==='return-seats'&&done){setView('seats');render();}return;}
     if(t.dataset.positionInput){event.preventDefault();const place=scanFlow.placeForCurrentTarget();if(place)void scanFlow.positionInput.act(t.dataset.positionInput,place,t.dataset.inventoryIssue);return;}
     if(t.dataset.site){state.selectedSite=t.dataset.site;state.selectedSeat=null;state.scanTargetOverride=null;render();return;}
+    if(t.dataset.area){scanFlow.stopCamera(false);state.selectedSeat=null;state.scanTargetOverride={kind:'area',map:'area:'+state.selectedSite+'-'+t.dataset.area,site:state.selectedSite,zone:t.dataset.area,seat:'整區'};setView('scan');render();return;}
     if(t.dataset.seat){const [mapId,num]=t.dataset.seat.split('|');scanFlow.stopCamera(false);state.selectedSeat={mapId,number:Number(num)};state.scanTargetOverride=null;setView('scan');render();return;}
     const a=t.dataset.action;if(!a)return;
     if(a==='go-sites'){scanFlow.stopCamera(false);setView('sites');render();}
