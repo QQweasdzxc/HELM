@@ -137,8 +137,10 @@
 
   // ===== 天眼鑑庫新畫面(2026-12-20 整盒重做):據點→坑位→掃描對帳 =====
   let view='sites'; const isDesktop=()=>window.matchMedia('(min-width:761px)').matches;
+  function setView(next){view=next;state.mode='mobile';state.mobilePage=next==='scan'?'scan':next==='seats'?'seats':'today';state.desktopPage=next==='query'?'inventory':'today';}
   function render(){
     const root=$('skyeyeApp'); if(!root)return;
+    if(view==='sites'&&state.mobilePage==='scan'&&state.selectedSeat)setView('scan'); /* 重整後待傳草稿接回原座位掃描頁 */
     if(!state.loaded){root.innerHTML='<header class="sk-head"><h1>天眼鑑庫</h1><p role="status">'+esc(state.loadError||'正在讀取試算表帳本…')+'</p></header>';return;}
     if(view==='seats')return renderSeats(root);
     if(view==='scan')return renderScan(root);
@@ -157,11 +159,11 @@
   }
   function renderScan(root){
     const sel=currentSeatSelection(),target=scanFlow?.target();
-    if(!sel||!target){view='seats';return renderSeats(root);}
+    if(!sel||!target){setView('seats');return renderSeats(root);}
     const place=scanFlow.placeForCurrentTarget(),position=place?scanFlow.positionInput.state(place):null;
-    const needsOpen=!!place&&(!position?.inventory||position.closed),cameraOn=scanFlow.cameraActive(),message=scanFlow.scanMessage(),cameraError=scanFlow.cameraError();
+    const needsOpen=!!place&&(!position?.inventory||position.closed),positionPending=!!scanFlow.positionNotice()?.pending,cameraOn=scanFlow.cameraActive(),message=scanFlow.scanMessage(),cameraError=scanFlow.cameraError();
     root.innerHTML='<header class="sk-head"><button type="button" class="sk-back" data-action="go-seats">‹ 座位圖</button><h1>'+esc(sel.seat.rawLabel||sel.seat.code||sel.seat.number)+'</h1><p>'+esc(displaySite(sel.map.site))+' · '+esc(displayZone(sel.map.zone))+(sel.asset?' · 帳上：'+esc(sel.asset.code)+' '+esc(sel.asset.name||sel.asset.model||''):' · 帳上空位')+'</p></header>'
-      +(needsOpen?'<section class="sk-card"><h2>開始盤這個位子</h2><button type="button" class="sk-primary" data-action="open-seat">開始</button></section>'
+      +(needsOpen?'<section class="sk-card"><h2>開始盤這個位子</h2><button type="button" class="sk-primary" data-action="open-seat"'+(positionPending?' disabled':'')+'>開始</button></section>'+seatSealPanel(place)
       :'<section class="sk-card"><h2>掃這台設備</h2><button type="button" class="sk-primary" data-action="'+(cameraOn?'scan-camera-stop':'scan-camera-start')+'">'+(cameraOn?'關閉相機':'開啟相機掃描')+'</button><div class="sk-cam"><video id="scanCameraVideo" playsinline muted aria-label="相機掃描畫面"></video></div>'+(cameraError?'<p class="sk-warn" role="status">'+esc(cameraError)+'</p>':'')+'</section>'
       +'<section class="sk-card"><h2>掃描槍嗶這裡</h2><p>嗶完自動好，下一台繼續嗶。</p><label for="manualScanCode">掃描內容</label><div class="sk-row"><input id="manualScanCode" type="text" autocomplete="off" maxlength="500" placeholder="掃描槍對準嗶，或輸入 QR 內容" value="'+esc(state.manualScanCode||'')+'"><button type="button" class="sk-primary" data-action="scan-manual-submit">送出</button></div>'+(message?'<p class="sk-msg" role="status">'+esc(message)+'</p>':'')+'</section>'
       +scanFlow.observationHtml()+seatSealPanel(place)
@@ -186,21 +188,22 @@
   window.__erpR.addEventListener('click',function(event){
     const t=event.target.closest('button,[data-observation-action]');if(!t)return;
     if(t.dataset.observationType){event.preventDefault();scanFlow.observationAction('type',t.dataset.observationType);return;}
-    if(t.dataset.observationAction){event.preventDefault();void scanFlow.observationAction(t.dataset.observationAction,t.dataset.observationId);return;}
+    if(t.dataset.observationAction){event.preventDefault();const done=scanFlow.observationAction(t.dataset.observationAction,t.dataset.observationId);if(t.dataset.observationAction==='return-seats'&&done){setView('seats');render();}return;}
+    if(t.dataset.positionInput){event.preventDefault();const place=scanFlow.placeForCurrentTarget();if(place)void scanFlow.positionInput.act(t.dataset.positionInput,place,t.dataset.inventoryIssue);return;}
     if(t.dataset.site){state.selectedSite=t.dataset.site;state.selectedSeat=null;state.scanTargetOverride=null;render();return;}
-    if(t.dataset.seat){const [mapId,num]=t.dataset.seat.split('|');scanFlow.stopCamera(false);state.selectedSeat={mapId,number:Number(num)};state.scanTargetOverride=null;view='scan';render();return;}
+    if(t.dataset.seat){const [mapId,num]=t.dataset.seat.split('|');scanFlow.stopCamera(false);state.selectedSeat={mapId,number:Number(num)};state.scanTargetOverride=null;setView('scan');render();return;}
     const a=t.dataset.action;if(!a)return;
-    if(a==='go-sites'){scanFlow.stopCamera(false);view='sites';render();}
-    else if(a==='go-seats'){scanFlow.stopCamera(false);view='seats';render();}
-    else if(a==='go-query'){view='query';render();}
-    else if(a==='go-result'){scanFlow.stopCamera(false);view='result';render();}
+    if(a==='go-sites'){scanFlow.stopCamera(false);setView('sites');render();}
+    else if(a==='go-seats'){scanFlow.stopCamera(false);setView('seats');render();}
+    else if(a==='go-query'){setView('query');render();}
+    else if(a==='go-result'){scanFlow.stopCamera(false);setView('result');render();}
     else if(a==='start-session'){void scanFlow.ensureSession(state.selectedSite).then(()=>render()).catch(e=>{scanFlow.setScanMessage(e.message);render();});}
     else if(a==='open-seat'){void scanFlow.openCurrentPosition().catch(e=>{scanFlow.setScanMessage(e.message);render();});}
     else if(a==='scan-camera-start')void scanFlow.startCamera();
     else if(a==='scan-camera-stop')scanFlow.stopCamera(true);
     else if(a==='scan-manual-submit'){const input=$('manualScanCode'),value=input?.value||'';void scanFlow.scan(value,'QRCode','manual').then(r=>{if(r.ok){state.manualScanCode='';const gun=$('manualScanCode');if(gun){gun.value='';gun.focus({preventScroll:true});}}}).catch(e=>{scanFlow.setScanMessage(e.message);render();$('manualScanCode')?.focus({preventScroll:true});});}
   });
-  window.__erpR.addEventListener('input',e=>{if(e.target.id==='manualScanCode')state.manualScanCode=e.target.value;if(e.target.id==='assetSearch'){state.assetSearch=e.target.value;render();const i=$('assetSearch');i.focus();i.setSelectionRange(i.value.length,i.value.length);}const f=e.target.dataset?.observationField;if(f)scanFlow.observationField(f,e.target.value);});
+  window.__erpR.addEventListener('input',e=>{if(e.target.id==='manualScanCode')state.manualScanCode=e.target.value;if(e.target.id==='assetSearch'){state.assetSearch=e.target.value;render();const i=$('assetSearch');i.focus();i.setSelectionRange(i.value.length,i.value.length);}const f=e.target.dataset?.observationField;if(f)scanFlow.observationField(f,e.target.value);const inf=e.target.dataset?.inventoryField;if(inf){const place=scanFlow.placeForCurrentTarget();if(place)scanFlow.positionInput.field(inf,e.target.value,e.target.dataset.inventoryIssue,place);}});
   window.__erpR.addEventListener('change',e=>{if(e.target.id==='observationPhoto'&&e.target.files?.[0])void scanFlow.observationPhoto(e.target.files[0]);});
   window.__erpR.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target?.id==='manualScanCode'){e.preventDefault();window.__erpR.querySelector('[data-action=scan-manual-submit]')?.click();}});
 
