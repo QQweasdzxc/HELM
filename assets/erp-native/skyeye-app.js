@@ -17,6 +17,8 @@
   let previousSealContext=null;
   function clearSealContext(){if(previousSealContext)scanFlow.positionInput.dismissPreview(previousSealContext);previousSealContext=null;}
   function seatSealPanel(place){if(!place||!place.sessionId)return '';previousSealContext=place;return '<div class="desktop-seat-seal" data-seal-place="'+esc(placeKey(place))+'">'+scanFlow.positionInput.html(place,{showNotes:false,showOpen:false})+'</div>';}
+  const ZONE_ALIASES={'航空城堡 / F 教室':'航空城堡 / F 菲律賓教室','航空城堡 / G 教室':'航空城堡 / G 印尼教室','航空城堡 / H 教室':'航空城堡 / H 泰國教室','航空城堡 / I 教室':'航空城堡 / I 越南教室','航空城堡 / 13F':'航空城堡 / V 13F(全)'};
+  const canonZone=z=>ZONE_ALIASES[String(z||'').trim()]||String(z||'').trim();
   const esc=value=>String(value==null?'':value).replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
   const emptyState=(title,message)=>'<div class="empty-state"><span class="eyebrow demo">示意</span><strong>'+esc(title)+'</strong>'+esc(message)+'</div>';
   const csvRows=values=>(Array.isArray(values)?values:[]).slice(1).filter(row=>Array.isArray(row)&&row.some(cell=>String(cell==null?'':cell).trim()!==''));
@@ -24,10 +26,10 @@
   function value(obj,names){for(const name of names){if(obj&&obj[name]!=null&&String(obj[name]).trim()!=='')return String(obj[name]).trim()}return''}
   function parseSnapshot(raw){try{const parsed=JSON.parse(raw||'{}');return parsed&&typeof parsed==='object'&&!Array.isArray(parsed)?parsed:{}}catch{return{}}}
   function snapshotLocation(snapshot){const sources=snapshot&&snapshot.sources;if(sources&&typeof sources==='object'){for(const key of Object.keys(sources)){const row=sources[key]||{};const found=value(row,['位置','區域','地點位置','樓層']);if(found)return found}}return value(snapshot,['位置','區域','地點位置'])}
-  function parseAssets(values){const headers=values[0]||[];return csvRows(values).map(row=>{const o=rowObject(headers,row),snapshot=parseSnapshot(value(o,['舊帳快照']));return{code:value(o,['資產編號','編號','資產代碼']),name:value(o,['名稱','設備名稱']),model:value(o,['型號','型號規格']),serial:value(o,['序號','S/N','S-N','廠商序號']),seat:value(o,['對應座位編號','座位編號']),site:value(o,['據點']),zone:value(o,['區域','位置','地點位置']),owner:value(o,['保管人','使用人']),project:value(o,['專案']),status:value(o,['狀態']),brand:value(o,['品牌']),type:value(o,['類型']),legacyKey:value(o,['舊帳記錄鍵']),legacySource:value(o,['舊帳出處']),legacySnapshot:snapshot,oldZone:snapshotLocation(snapshot),raw:o}}).filter(item=>item.code)}
-  function parseSessions(values){const headers=values[0]||[];return csvRows(values).map(row=>{const o=rowObject(headers,row);return{id:value(o,['場次鍵']),site:value(o,['據點']),zone:value(o,['區域']),startedAt:value(o,['開始時間']),status:value(o,['狀態']),operator:value(o,['經手人']),raw:o}}).filter(item=>item.id)}
-  function parseRecords(values){const headers=values[0]||[];return csvRows(values).map(row=>{const o=rowObject(headers,row);return{sessionId:value(o,['場次鍵']),code:value(o,['資產編號','編號']),status:value(o,['判定']),site:value(o,['現場據點']),zone:value(o,['現場區域']),at:value(o,['時間']),count:value(o,['次數']),decision:value(o,['處置']),operator:value(o,['經手人']),raw:o}}).filter(item=>item.sessionId||item.code)}
-  function parseObservations(values){const headers=values[0]||[];return csvRows(values).map(row=>{const o=rowObject(headers,row);return{epoch:String(row[15]||''),id:value(o,['觀察鍵']),sessionId:value(o,['場次鍵']),site:value(o,['據點']),zone:value(o,['區域']),map:value(o,['圖版本']),seat:value(o,['座位編號']),label:value(o,['標籤狀態']),scanRaw:value(o,['掃碼原文']),serial:value(o,['設備序號']),model:value(o,['型號']),note:value(o,['備註']),scannedAt:value(o,['掃描時間']),savedAt:value(o,['保存時間']),verification:value(o,['核對狀態']),raw:o}}).filter(item=>item.id||item.sessionId||item.serial||item.scanRaw)}
+  function parseAssets(values){const headers=values[0]||[];return csvRows(values).map(row=>{const o=rowObject(headers,row),snapshot=parseSnapshot(value(o,['舊帳快照']));return{code:value(o,['資產編號','編號','資產代碼']),name:value(o,['名稱','設備名稱']),model:value(o,['型號','型號規格']),serial:value(o,['序號','S/N','S-N','廠商序號']),seat:value(o,['對應座位編號','座位編號']),site:value(o,['據點']),zone:canonZone(value(o,['區域','位置','地點位置'])),owner:value(o,['保管人','使用人']),project:value(o,['專案']),status:value(o,['狀態']),brand:value(o,['品牌']),type:value(o,['類型']),legacyKey:value(o,['舊帳記錄鍵']),legacySource:value(o,['舊帳出處']),legacySnapshot:snapshot,oldZone:snapshotLocation(snapshot),raw:o}}).filter(item=>item.code)}
+  function parseSessions(values){const headers=values[0]||[];return csvRows(values).map(row=>{const o=rowObject(headers,row);return{id:value(o,['場次鍵']),site:value(o,['據點']),zone:canonZone(value(o,['區域'])),startedAt:value(o,['開始時間']),status:value(o,['狀態']),operator:value(o,['經手人']),raw:o}}).filter(item=>item.id)}
+  function parseRecords(values){const headers=values[0]||[];return csvRows(values).map(row=>{const o=rowObject(headers,row);return{sessionId:value(o,['場次鍵']),code:value(o,['資產編號','編號']),status:value(o,['判定']),site:value(o,['現場據點']),zone:canonZone(value(o,['現場區域'])),at:value(o,['時間']),count:value(o,['次數']),decision:value(o,['處置']),operator:value(o,['經手人']),raw:o}}).filter(item=>item.sessionId||item.code)}
+  function parseObservations(values){const headers=values[0]||[];return csvRows(values).map(row=>{const o=rowObject(headers,row);return{epoch:String(row[15]||''),id:value(o,['觀察鍵']),sessionId:value(o,['場次鍵']),site:value(o,['據點']),zone:canonZone(value(o,['區域'])),map:value(o,['圖版本']),seat:value(o,['座位編號']),label:value(o,['標籤狀態']),scanRaw:value(o,['掃碼原文']),serial:value(o,['設備序號']),model:value(o,['型號']),note:value(o,['備註']),scannedAt:value(o,['掃描時間']),savedAt:value(o,['保存時間']),verification:value(o,['核對狀態']),raw:o}}).filter(item=>item.id||item.sessionId||item.serial||item.scanRaw)}
   function observationRecord(o){const candidates=[o.serial,o.scanRaw].filter(Boolean),asset=state.assets.find(a=>candidates.includes(a.code)||candidates.includes(a.serial));const map=state.seatMaps.find(m=>m.id===o.map&&m.site===o.site&&m.zone===o.zone);const seat=map&&(map.seats||[]).find(item=>Number(item.number)===Number(o.seat));const inferred=candidates.length?null:assetAtSeat(map,seat);return{sessionId:o.sessionId,code:(asset&&asset.code)||(inferred&&inferred.code)||o.serial||o.scanRaw||(o.seat?'座位 '+o.seat:''),status:o.label||'現場觀察',decision:o.verification,site:o.site,zone:o.zone,at:o.scannedAt||o.savedAt,raw:o.raw,observation:o}}
   function parseMovements(values){const headers=values[0]||[];return csvRows(values).map(row=>{const o=rowObject(headers,row);return{id:value(o,['事件鍵']),at:value(o,['日期']),type:value(o,['事件類型']),code:value(o,['資產編號','編號']),from:value(o,['來自地點']),to:value(o,['至地點']),quantity:value(o,['數量']),operator:value(o,['經手人']),note:value(o,['備註']),raw:o}}).filter(item=>item.id||item.code)}
   function parseBatches(values){const headers=values[0]||[],rows=csvRows(values).map(row=>rowObject(headers,row)),map=new Map();for(const o of rows){const type=value(o,['行別']),id=value(o,['批次鍵']);if(!id)continue;let batch=map.get(id);if(!batch){batch={id,po:'',vendor:'',brand:'',model:'',status:'',serials:[],raw:o};map.set(id,batch)}if(type==='批次'||!type){Object.assign(batch,{po:value(o,['PO','PO編號']),vendor:value(o,['廠商']),brand:value(o,['品牌']),model:value(o,['型號']),status:value(o,['狀態'])||batch.status,raw:o})}if(type==='明細'||value(o,['序號'])){const serial=value(o,['序號']);if(serial)batch.serials.push({serial,state:value(o,['狀態']),receivedAt:value(o,['到貨時間']),assetCode:value(o,['登記編號'])})}}return[...map.values()]}
@@ -35,7 +37,7 @@
   function parseSeatMaps(values){
     const entries=[],seen=new Set(),parts=new Map(),maps=new Map(),bindings=[];
     for(const row of csvRows(values)){
-      const id=String(row[0]||''),kind=String(row[1]||''),version=String(row[2]||''),site=String(row[3]||''),zone=String(row[4]||'');
+      const id=String(row[0]||''),kind=String(row[1]||''),version=String(row[2]||''),site=String(row[3]||''),zone=canonZone(row[4]);
       if(!id||seen.has(id))continue;seen.add(id);
       let data;try{data=JSON.parse(String(row[7]||'{}'))}catch{continue}
       entries.push({id,kind,version,site,zone,seat:row[5],code:String(row[6]||''),data});
@@ -61,7 +63,7 @@
     return{maps:result,bindings};
   }
   function zoneCode(map){for(const raw of [map.zone,map.sourceSheet,map.title,map.name]){const text=String(raw||'').trim();const match=text.match(/(?:^|[^A-Z])([A-V])(?:\s*區|[ /・-]|$)/);if(match)return match[1]}return''}
-  function parseSites(values){const headers=values[0]||[];const map=new Map();for(const row of csvRows(values)){const o=rowObject(headers,row),site=value(o,['據點']),zone=value(o,['區域']);if(!site)continue;if(!map.has(site))map.set(site,new Set());if(zone)map.get(site).add(zone)}return[...map].map(([site,areas])=>({site,areas:[...areas]}))}
+  function parseSites(values){const headers=values[0]||[];const map=new Map();for(const row of csvRows(values)){const o=rowObject(headers,row),site=value(o,['據點']),zone=canonZone(value(o,['區域']));if(!site)continue;if(!map.has(site))map.set(site,new Set());if(zone)map.get(site).add(zone)}return[...map].map(([site,areas])=>({site,areas:[...areas]}))}
   function siteNames(){const names=new Set();state.sites.forEach(s=>names.add(s.site));state.assets.forEach(a=>a.site&&names.add(a.site));state.seatMaps.forEach(m=>m.site&&names.add(m.site));return[...names]}
   function displaySite(site){return({'台北重北':'台北・重慶北','台北永春':'台北・永春','桃園蘆竹':'桃園・蘆竹・航空城堡'})[site]||site||'未標示據點'}
   function todayKey(){const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
@@ -135,6 +137,31 @@
   function getScanTarget(){if(state.scanTargetOverride)return Object.assign({},state.scanTargetOverride);const selection=currentSeatSelection();if(!selection)return null;const area=window.ErpLocationSeed?.isSite(selection.map.site)?window.ErpLocationSeed.areaTargetForKey?.(selection.map.zone):null;if(area)return Object.assign({},area);const place=JSON.stringify([selection.map.id,selection.map.site,selection.map.zone,Number(selection.seat.number)]);const input=window.ErpPositionInputCore?.reduceInputs((state.raw.seats||[]).slice(1)).current.get(place);return{map:selection.map.id,site:selection.map.site,seat:Number(selection.seat.number),inputEpoch:input?.epoch||''}}
   const scanFlow=window.ErpNextScanFlow.create({state,bridgeUrl:BRIDGE_URL,loadDecoder:window.__helmLoadSkyeyeDecoder,readAuth:()=>{const active=canonical.snapshot();return canonical.same(state.authStamp,active)&&active.expiresAt>Date.now()?active:null},applyRead:applyAdapterRead,applyScanResult,afterSession:afterSharedSession,render,getTarget:getScanTarget,getZone:()=>state.scanTargetOverride?.zone||currentSeatSelection()?.map.zone||'',});
 
+
+  function dashboardStats(site){
+    const assets=state.assets.filter(a=>!site||a.site===site);
+    const codes=new Set(assets.map(a=>a.code));
+    const checked=new Set(),pending=new Set();
+    for(const r of latestRecords(state.records)){
+      if(!codes.has(r.code))continue;
+      if(/^(ok|現場確認)/.test(String(r.status||'')))checked.add(r.code);
+      if(/待查|待決定|待確認|差異|異常/.test(String(r.status||'')+' '+(r.decision||'')))pending.add(r.code);
+    }
+    const by={using:0,idle:0,repair:0,retire:0,other:0};
+    for(const a of assets){const t=String(a.status||'');
+      if(t==='使用中')by.using++;
+      else if(/閑置|閒置|待移回/.test(t))by.idle++;
+      else if(/送修|維修|故障/.test(t))by.repair++;
+      else if(/報廢|汰換/.test(t))by.retire++;
+      else by.other++;
+      if(/待查/.test(t))pending.add(a.code);
+    }
+    return{total:assets.length,...by,checked:checked.size,unchecked:assets.length-checked.size,pending:pending.size};
+  }
+  function statGrid(d){
+    const cell=(n,label,cls)=>'<div class="sk-stat '+(cls||'')+'"><strong>'+n+'</strong><span>'+label+'</span></div>';
+    return '<div class="sk-stats">'+cell(d.total,'設備總數','big')+cell(d.using,'使用中')+cell(d.idle,'閑置')+cell(d.repair,'送修／故障')+cell(d.retire,'報廢')+cell(d.checked,'已盤','ok')+cell(d.unchecked,'未盤','warn')+cell(d.pending,'待查','warn')+(d.other?cell(d.other,'未標狀態'):'')+'</div>';
+  }
   // ===== 天眼鑑庫新畫面(2026-12-20 整盒重做):據點→坑位→掃描對帳 =====
   let view='sites'; const isDesktop=()=>window.matchMedia('(min-width:761px)').matches;
   function setView(next){view=next;state.mode='mobile';state.mobilePage=next==='scan'?'scan':next==='seats'?'seats':'today';state.desktopPage=next==='query'?'inventory':'today';}
@@ -146,10 +173,11 @@
     if(view==='scan')return renderScan(root);
     if(view==='result')return renderResult(root);
     if(view==='query')return renderQuery(root);
-    const c=state.selectedSite?counts():null;
-    root.innerHTML= '<header class="sk-head"><h1>天眼鑑庫</h1><p>第一步：選地方</p></header>'
-      +siteNames().map(site=>{const cc=counts(site);return '<button type="button" class="sk-site'+(state.selectedSite===site?' on':'')+'" data-site="'+esc(site)+'"><strong>'+esc(displaySite(site))+'</strong><span>'+(cc?cc.scanned+'／'+cc.total+' 已掃到':'')+'</span></button>'}).join('')
-      +(state.selectedSite?'<button type="button" class="sk-primary sk-big" data-action="go-seats">開始盤點 ›</button><button type="button" class="sk-ghost" data-action="go-result">盤到哪了</button>'+(isDesktop()?'<button type="button" class="sk-ghost" data-action="go-query">查設備／管理</button>':''):'');
+    const all=dashboardStats('');
+    root.innerHTML= '<header class="sk-head"><h1>天眼鑑庫</h1><p>總覽：老闆問，直接念這頁</p></header>'
+      +'<section class="sk-card sk-dash"><h2>全部據點</h2>'+statGrid(all)+'</section>'
+      +siteNames().map(site=>{const d=dashboardStats(site);return '<button type="button" class="sk-site sk-site-dash'+(state.selectedSite===site?' on':'')+'" data-site="'+esc(site)+'"><span class="sk-site-name"><strong>'+esc(displaySite(site))+'</strong><small>已盤 '+d.checked+'／'+d.total+' · 未盤 '+d.unchecked+' · 待查 '+d.pending+'</small></span><span class="sk-site-num">'+d.total+'<small>台</small></span></button>'}).join('')
+      +(state.selectedSite?'<section class="sk-card sk-dash"><h2>'+esc(displaySite(state.selectedSite))+'</h2>'+statGrid(dashboardStats(state.selectedSite))+'</section><button type="button" class="sk-primary sk-big" data-action="go-seats">開始盤點 ›</button><button type="button" class="sk-ghost" data-action="go-result">盤到哪了</button>'+(isDesktop()?'<button type="button" class="sk-ghost" data-action="go-query">查設備／管理</button>':''):'');
   }
   function renderSeats(root){
     const maps=mapsForSite(state.selectedSite),session=state.inventorySession?.site===state.selectedSite&&state.inventorySession.status==='進行中';

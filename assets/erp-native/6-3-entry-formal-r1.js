@@ -82,7 +82,7 @@
   function loadScript(name) {
     return new Promise(function (ok, fail) {
       var s = document.createElement('script');
-      s.src = BASE + name + (name==='11-session.js' ? '?v=5' : name==='skyeye-app.js' ? '?v=2' : VER);
+      s.src = BASE + name + (name==='11-session.js' ? '?v=5' : name==='skyeye-app.js' ? '?v=3' : VER);
       s.onload = ok;
       s.onerror = function () { fail(new Error(name)); };
       document.head.appendChild(s);
@@ -110,7 +110,7 @@
     built = Promise.resolve().then(function () {
       var root=frame.host.attachShadow({mode:'open'});
       var statusSlot=document.createElement('slot');root.appendChild(statusSlot);
-      var link=document.createElement('link');link.rel='stylesheet';link.href=BASE+'skyeye-app.css?v=2';
+      var link=document.createElement('link');link.rel='stylesheet';link.href=BASE+'skyeye-app.css?v=3';
       var app=document.createElement('div');app.className='erp-app helm-erp-embedded';app.style.display='none';
       app.innerHTML='<main id="skyeyeApp" aria-label="天眼鑑庫"></main><footer class="skyeye-version"><time data-skyeye-version>版本：確認上線時間中</time></footer><div id="toast" role="status" aria-live="polite"></div>';
       frame.host.__erpApp=app;window.__erpR=root;
