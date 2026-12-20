@@ -279,7 +279,7 @@ export async function registerErpNextScanSaveTests({ test, browser, origin }) {
     try {
       await page.goto(origin + APP_ROOT);
       await openSkyeye(page);
-      await page.locator('#skyeyeApp').getByText('第一步：選地方', { exact: true }).waitFor();
+      await page.locator('#skyeyeApp').getByText('總覽：老闆問，直接念這頁', { exact: true }).waitFor();
       await page.locator(`[data-site="${SITE}"]`).click();
       await page.locator('[data-action="go-seats"]').click();
       await page.locator('[data-action="start-session"]').click();
