@@ -4355,7 +4355,7 @@ await test('應收唯讀表：重新整理後同步數字並保留查詢', async
     const row=table.locator('tr[data-id="i1"]');
     await row.getByText('5,000',{exact:true}).waitFor();
     await table.locator('[data-f=filter]').fill('測試任務');
-    assert.equal(await row.locator('input,select,button').count(),0);
+    assert.ok(await row.getByRole('button',{name:'＋再加一筆代墊'}).isVisible());
     taskAmounts[0].amount=6100;
     await page.evaluate(()=>window.__helmBoardAmounts.refresh());
     await row.getByText('6,100',{exact:true}).waitFor();
@@ -5234,7 +5234,7 @@ await test('海門望潮應收分頁：任務卡金額唯讀表與合計', async
     await row.getByText(/測試任務/).waitFor();
     await row.getByText('5,000', { exact: true }).waitFor();
     await row.getByText('應收', { exact: true }).waitFor();
-    assert.equal(await row.locator('input, select, button').count(), 0, 'receivables rows are read-only; editing lives in task detail');
+    assert.ok(await row.getByRole('button',{name:'＋再加一筆代墊'}).isVisible());
     assert.match(await tc.innerText(), /未收合計.*已收合計.*應付合計/s);
     assert.ok(await tc.getByPlaceholder('搜尋 TQ 代號、標題或專案').isVisible());
     assert.ok(await tc.getByRole('button',{name:'只看未收'}).isVisible());

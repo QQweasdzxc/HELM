@@ -127,7 +127,7 @@
     }
     root.querySelector('[data-hi-main]').innerHTML =
       '<h3 id="hi-recv" style="margin:4px 0 6px;font-size:17px;font-weight:600;letter-spacing:.01em;">應收／應付</h3>'+
-      '<div class="hi-note" style="color:var(--text-tertiary,#747477);opacity:1;">檢視頁：款項一律在任務卡片的款項區編輯。</div>'+
+      '<div class="hi-note" style="color:var(--text-tertiary,#747477);opacity:1;">員工代墊、公司還錢。代墊綁任務卡填金額才進應收；公司 email 通知發放後，對好金額在這裡勾已收。發票繳回公司系統報銷，不在 HELM。</div>'+
       '<div data-hi-tcamt><p class="hi-status">讀取中…</p></div>';
     status.textContent = '已更新 · ' + new Date().toLocaleTimeString('zh-TW', {hour:'2-digit', minute:'2-digit'});
     tcLoad(root);
@@ -197,9 +197,13 @@
     var kindCell = closed
       ? '<td style="padding:12px 6px;white-space:nowrap;"><span class="tc-badge tc-badge-done">已收' + (tcRecvDate(x) ? ' ' + esc(tcRecvDate(x)) : '') + '</span></td>'
       : '<td style="padding:12px 6px;white-space:nowrap;color:var(--text-primary,#1b1b1b);font-size:13px;">' + esc(kind || '—') + '</td>';
+    var acts = '';
+    if (x.entry_id && kind === '應收' && tcRemaining(x) > 0) acts += '<button type="button" data-f="receipt" data-entry="' + esc(x.entry_id) + '" style="min-height:48px;padding:10px 16px;border-radius:12px;font-size:15px;font-weight:600;cursor:pointer;border:0;background:var(--success,#16a34a);color:#fff;">勾已收</button> ';
+    if (x.amount != null) acts += '<button type="button" data-f="add-entry" data-issue="' + esc(x.id) + '" style="min-height:48px;padding:10px 16px;border-radius:12px;font-size:15px;cursor:pointer;background:none;border:2px solid var(--accent,#317cff);color:var(--text-primary,#1b1b1b);">＋再加一筆代墊</button>';
     return '<tr data-id="' + esc(x.id) + '" style="border-top:1px solid rgba(24,224,255,.08);">' +
       '<td style="padding:12px 10px;color:var(--text-primary,#1b1b1b);font-size:14px;line-height:1.4;max-width:280px;word-break:break-all;">' + esc(label) + tcStatusBadge(x) +
-        '<div style="color:var(--text-tertiary,#747477);font-size:12px;margin-top:2px;">' + esc(sub) + '</div></td>' +
+        '<div style="color:var(--text-tertiary,#747477);font-size:12px;margin-top:2px;">' + esc(sub) + '</div>' +
+        (acts ? '<div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap;">' + acts + '</div>' : '') + '</td>' +
       amtCell + kindCell +
     '</tr>';
   }
@@ -253,6 +257,8 @@
     box.querySelector('[data-f=filter]').addEventListener('input', function(e){ TC.filter = e.target.value; tcPaint(root); var f = box.querySelector('[data-f=filter]'); f.focus(); f.setSelectionRange(f.value.length, f.value.length); });
     Array.prototype.forEach.call(box.querySelectorAll('[data-f=mode]'), function(b){ b.addEventListener('click', function(){ TC.mode = b.getAttribute('data-mode'); tcPaint(root); }); });
     box.querySelector('[data-f=reload]').addEventListener('click', function(){ void window.HelmRefresh.run('invest','manual',()=>tcLoad(root),{current:()=>root.isConnected}); });
+    Array.prototype.forEach.call(box.querySelectorAll('[data-f=receipt]'), function(b){ b.addEventListener('click', async function(){ if (!confirm('公司 email 已通知發放、金額對好了嗎？勾已收後會記今天日期。')) return; b.disabled=true; try { await rpc('helm_issue_entry_set_receipt_v1',{p_entry_id:b.getAttribute('data-entry')}); await tcLoad(root); } catch(e){ b.disabled=false; showMessage(e.message); } }); });
+    Array.prototype.forEach.call(box.querySelectorAll('[data-f=add-entry]'), function(b){ b.addEventListener('click', async function(){ var v=prompt('再加一筆代墊金額（元）'); if (!v) return; var amt=Number(v); if (!amt||amt<=0){ showMessage('金額要大於 0'); return; } b.disabled=true; try { await rpc('helm_issue_amount_add_entry_v1',{p_issue_id:b.getAttribute('data-issue'),p_amount:amt,p_amount_kind:'代墊'}); await tcLoad(root); } catch(e){ b.disabled=false; showMessage(e.message); } }); });
     var msg = box.querySelector('[data-f=msg]');
     function showMessage(text){
       TC.msg = text;
