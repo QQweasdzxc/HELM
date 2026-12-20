@@ -1759,7 +1759,8 @@ await test('stage71 新增狀態欄位:名稱顏色位置寫入後端並出現�
     await dialog.waitFor();
     await dialog.locator('input[type="text"]').fill('等待回覆');
     await dialog.locator('[data-color="#e5484d"]').click();
-    await dialog.locator('select').selectOption('after:todo');
+    await dialog.locator('select').first().selectOption('after:todo');
+    assert.equal(await dialog.locator('select').count(), 3, '插入位置+對應進度+適用範圍三個下拉');
     await dialog.locator('button[type="submit"]').click();
     await waitL('column-appears', () => document.querySelector('#column-c_smoke1') !== null);
     const reorderCall = statusOps.calls.find((c) => c.p_op === 'reorder');
@@ -1968,7 +1969,7 @@ await test('stage137 儀表板統計狀態與執行中對話在 en 仍顯示中�
     const runningEmpty = runningPanel.locator('.dashboard-empty');
     assert.equal(await runningEmpty.count(), 1, `running panel: ${await runningPanel.innerText()}`);
     assert.equal(await runningEmpty.innerText(), '當前沒有執行中的對話', `running panel: ${await runningPanel.innerText()}`);
-    assert.match(await scope.innerText(), /原生待執行/);
+    assert.match(await scope.innerText(), /原生待辦/);
     assert.doesNotMatch(await scope.innerText(), /待認領/);
     assert.deepEqual(await runningPanel.locator('header span').allTextContents(), ['執行中對話']);
   } finally { await page.close(); }
@@ -3106,7 +3107,7 @@ for (const [width, locale] of [[390, 'en-US'], [1440, 'zh-TW']]) {
 
 await test('stage109 隱藏欄中文標籤與原狀態鍵拖移（1440px）', async () => {
   const targets = [
-    { status: 'todo', sourceId: '00000000-0000-4000-8000-000000000001', original: 'To do', label: '待執行' },
+    { status: 'todo', sourceId: '00000000-0000-4000-8000-000000000001', original: 'To do', label: '未開始' },
     { status: 'blocked', sourceId: '00000000-0000-4000-8000-000000000002', original: 'Blocked', label: '阻礙' },
     { status: 'in_review', sourceId: '00000000-0000-4000-8000-000000000003', original: 'In review', label: '驗收中' },
   ];
@@ -3410,7 +3411,7 @@ await test('stage110 甘特圖手機欄寬與中文標籤（390px／1440px）', 
 await test('stage113 主檢視中文標籤與工具列寬度（390px／1440px）', async () => {
   const statuses = [
     ['backlog', 'Backlog', '待辦'],
-    ['todo', 'To do', '待執行'],
+    ['todo', 'To do', '未開始'],
     ['in_progress', 'In progress', '進行中'],
     ['in_review', 'In review', '驗收中'],
     ['blocked', 'Blocked', '阻礙'],
@@ -3485,7 +3486,7 @@ await test('stage113 主檢視中文標籤與工具列寬度（390px／1440px）
           const grid = page.locator(selector);
           const headings = grid.locator('.gantt-grid-group strong');
           await headings.first().waitFor();
-          assert.deepEqual(await headings.allTextContents(), ['進行中', '阻礙', '待執行', '已完成', '已取消']);
+          assert.deepEqual(await headings.allTextContents(), ['進行中', '阻礙', '未開始', '已完成', '已取消']);
           await page.locator('.gantt-view-menu-trigger').click();
           const zoom = page.getByRole('menuitemradio');
           assert.deepEqual(await zoom.allTextContents(), ['日', '週', '月']);
@@ -3504,7 +3505,7 @@ await test('stage113 主檢視中文標籤與工具列寬度（390px／1440px）
             await settings.click();
             await page.getByRole('button', { name: '更多顯示設定', exact: true }).click();
             const dialog = page.locator('.display-settings-dialog');
-            await dialog.getByText('遇到阻礙（預設隱藏）', { exact: true }).waitFor();
+            await dialog.getByText('阻礙（預設隱藏）', { exact: true }).waitFor();
             await dialog.getByRole('button', { name: '關閉顯示設定', exact: true }).click();
           }
         } else {
@@ -3527,7 +3528,7 @@ await test('stage113 主檢視中文標籤與工具列寬度（390px／1440px）
       assert.equal(await search.getAttribute('placeholder'), '搜尋任務…');
       assert.equal(await search.getAttribute('aria-label'), '搜尋任務');
       await tabs.getByRole('button', { name: '甘特圖', exact: true }).click();
-      await page.locator('.gantt_grid_data').getByText('待執行', { exact: true }).waitFor();
+      await page.locator('.gantt_grid_data').getByText('未開始', { exact: true }).waitFor();
       await assertLabels();
     } finally { await page.close(); }
   }
@@ -5515,6 +5516,23 @@ await test('stage140 載入提示使用白話文案且主 bundle 與可讀副本
   }
 });
 
+await test('box9 狀態名稱統一與新增狀態入口錨點（上線 bundle）', async () => {
+  const [bundle, index] = await Promise.all([
+    readFile(resolve(repo, 'assets/4-helm-board-native-start-name-v11.js'), 'utf8'),
+    readFile(resolve(repo, 'index.html'), 'utf8'),
+  ]);
+  assert.match(index, /4-helm-board-native-start-name-v11\.js\?v=19/);
+  assert.ok(bundle.includes('Backlog: `待辦`, "To do": `未開始`'));
+  assert.ok(bundle.includes('backlog:`待辦`,todo:`未開始`'));
+  assert.ok(bundle.includes('in_review:`驗收中`,blocked:`阻礙`'));
+  assert.ok(!bundle.includes('"To do": `待執行`'));
+  assert.ok(!bundle.includes('todo:`待規劃`'));
+  assert.ok(!bundle.includes('in_review:`待驗收`'));
+  // 右鍵子選單＋兩個 Fm 下拉共三處入口，sentinel 不當狀態值
+  assert.equal(bundle.split('__helmOpenStatusDialog').length - 1, 3);
+  assert.equal(bundle.split('＋新增狀態…').length - 1, 3);
+  assert.ok(bundle.includes('value:`__helm_new_status__`'));
+});
 await test('erp-next 版本時間使用同一發布的 Pages 成功時間而非目前時間', async () => { await import('./skyeye-version.mjs'); });
 await registerErpNextScanSaveTests({ test, browser, origin });
 await registerSkyeyeRouteTests({ test, browser, origin });
@@ -5839,18 +5857,27 @@ await test('舵台輿圖:Ai Board 專案頁完成度總覽、點卡前往功能'
   try {
     await page.locator('#helm-sitemap summary', { hasText: '舵台輿圖' }).waitFor();
     const cards = page.locator('#helm-sitemap .hsm-card');
-    assert.ok(await cards.count() >= 10, '功能卡數量');
+    assert.equal(await cards.count(), 9, '功能卡數量:9 箱');
+    assert.deepEqual(await cards.evaluateAll((els) => els.map((e) => e.dataset.sitemapName)),
+      ['專案', '同舟名錄', '航行日誌', '千帆名錄', '海門望潮', '天眼鑑庫', '司庫總賬', '空橋', '靠港與船員'], '9 箱照左欄序');
     assert.match(await page.locator('#helm-sitemap').innerText(), /清單驅動/);
-    assert.match(await page.locator('#helm-sitemap').innerText(), /功能艙區完成度/, '輿圖 12 箱統稱功能艙區');
+    assert.match(await page.locator('#helm-sitemap').innerText(), /9 個功能艙區/, '輿圖 9 箱統稱功能艙區');
     assert.match(await cards.filter({ hasText: '航行日誌' }).first().innerText(), /\d+%/);
     assert.equal(await page.locator('aside.tf-nav .helm-sitemap-nav').count(), 0, '左欄不新增導航項');
-    await page.waitForFunction(() => document.querySelectorAll('aside.tf-nav [data-helm-pct]').length >= 1, null, { timeout: 8000 });
+    await page.waitForTimeout(1000);
+    assert.equal(await page.locator('aside.tf-nav [data-helm-pct]').count(), 0, '左欄不顯示百分比');
+    const panelBox = await page.locator('#helm-sitemap').boundingBox();
+    const boardBox = await page.locator('section.tf-board:has(.issue-board-layout)').first().boundingBox();
+    assert.ok(panelBox && boardBox && panelBox.width >= boardBox.width - 40, `面板全寬 panel=${JSON.stringify(panelBox)} board=${JSON.stringify(boardBox)}`);
+    assert.ok(panelBox.y + panelBox.height <= boardBox.y + 4, `面板在看板上方 panel=${JSON.stringify(panelBox)} board=${JSON.stringify(boardBox)}`);
     /* 功能欄看板:欄位=功能、空欄保留、進度標籤+篩選 */
     const fbCols = page.locator('#helm-sitemap .hfb-col');
-    assert.ok(await fbCols.count() >= 12, '功能欄數量(含空欄保留)');
+    assert.deepEqual(await fbCols.evaluateAll((els) => els.map((e) => e.dataset.feature)),
+      ['專案', '同舟名錄', '航行日誌', '千帆名錄', '海門望潮', '天眼鑑庫', '司庫總賬', '空橋', '靠港與船員', '未歸類'],
+      '功能欄 9 箱照左欄序+未歸類(測試任務對不到關鍵字)');
     assert.match(await fbCols.filter({ hasText: '航行日誌' }).first().innerText(), /清單完成 \d+\/\d+/);
     assert.ok(await page.locator('#helm-sitemap .hfb-empty').count() >= 1, '空功能欄保留顯示');
-    assert.equal(await page.locator('#helm-sitemap .hfb-chip').count(), 6, '進度篩選:全部+五種進度');
+    assert.equal(await page.locator('#helm-sitemap .hfb-chip').count(), 10, '進度篩選:全部+九種進度');
     await page.locator('#helm-sitemap .hfb-chip', { hasText: '暫停' }).click();
     assert.match(await page.locator('#helm-sitemap .hfb-board').innerText(), /此進度沒有卡片|暫停/);
     await page.locator('#helm-sitemap .hfb-chip', { hasText: '全部' }).click();
@@ -5859,9 +5886,9 @@ await test('舵台輿圖:Ai Board 專案頁完成度總覽、點卡前往功能'
       return { content: cs.content, backgroundImage: cs.backgroundImage };
     });
     assert.ok(fade.content === 'none' || fade.backgroundImage === 'none', JSON.stringify(fade));
-    await page.locator('.hsm-card[data-sitemap-name="航行設定"] .hsm-head').click();
-    await page.locator('.hsm-card[data-sitemap-name="航行設定"] .hsm-go').click();
-    await page.locator('#helm-settings h1', { hasText: '航行設定' }).waitFor();
+    await page.locator('.hsm-card[data-sitemap-name="航行日誌"] .hsm-head').click();
+    await page.locator('.hsm-card[data-sitemap-name="航行日誌"] .hsm-go').click();
+    await page.locator('.hw-heading h1', { hasText: '航行日誌' }).waitFor();
     assert.equal(await page.locator('#helm-sitemap').count(), 0, '舵台輿圖總覽不外洩到其他頁面');
     assert.deepEqual(errors, []);
   } finally { await page.close(); }
