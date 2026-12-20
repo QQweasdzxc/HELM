@@ -197,7 +197,8 @@
     var kindCell = closed
       ? '<td style="padding:12px 6px;white-space:nowrap;"><span class="tc-badge tc-badge-done">已收' + (tcRecvDate(x) ? ' ' + esc(tcRecvDate(x)) : '') + '</span></td>'
       : '<td style="padding:12px 6px;white-space:nowrap;color:var(--text-primary,#1b1b1b);font-size:13px;">' + esc(kind || '—') + '</td>';
-    var acts = '';
+    var overdue = kind==='應收' && tcRemaining(x)>0 && x.created_at && (Date.now()-new Date(x.created_at).getTime())>30*86400000;
+    var acts = overdue ? '<span style="color:#dc2626;font-weight:700;">逾30天未收</span> ' : '';
     if (x.entry_id && kind === '應收' && tcRemaining(x) > 0) acts += '<button type="button" data-f="receipt" data-entry="' + esc(x.entry_id) + '" style="min-height:48px;padding:10px 16px;border-radius:12px;font-size:15px;font-weight:600;cursor:pointer;border:0;background:var(--success,#16a34a);color:#fff;">勾已收</button> ';
     if (x.amount != null) acts += '<button type="button" data-f="add-entry" data-issue="' + esc(x.id) + '" style="min-height:48px;padding:10px 16px;border-radius:12px;font-size:15px;cursor:pointer;background:none;border:2px solid var(--accent,#317cff);color:var(--text-primary,#1b1b1b);">＋再加一筆代墊</button>';
     return '<tr data-id="' + esc(x.id) + '" style="border-top:1px solid rgba(24,224,255,.08);">' +
@@ -640,8 +641,8 @@
     var subs = [], subsError = '', tcError = '', pos = [], posError='';
     try { pos = await q('investment_current_positions_view?select=quantity,invested_cost,realized_pnl,currency,position_status'); } catch(e){ posError=e.message; }
     try { subs = await q('investment_subscriptions?select=id,active,next_renewal_on'); } catch (e) { subsError = '訂閱服務：' + e.message; }
-    var unrecvCount=0, unrecv=0, received=0, pay=0;
-    try { var tcList = await rpc('helm_issue_amounts_v1', {}); tcList.forEach(function(x){ var kind=displayKind(x.amount_kind); if (x.amount==null) return; if (kind==='應收'){ received+=tcReceived(x); if (tcRemaining(x)>0){unrecvCount++; unrecv+=tcRemaining(x);} } else if (kind==='應付') pay+=Number(x.amount||0); }); } catch (e) { tcError = '任務卡金額：' + e.message; }
+    var unrecvCount=0, unrecv=0, received=0, pay=0, overdueCount=0;
+    try { var tcList = await rpc('helm_issue_amounts_v1', {}); tcList.forEach(function(x){ var kind=displayKind(x.amount_kind); if (x.amount==null) return; if (kind==='應收'){ received+=tcReceived(x); if (tcRemaining(x)>0){unrecvCount++; unrecv+=tcRemaining(x); if(x.created_at && (Date.now()-new Date(x.created_at).getTime())>30*86400000) overdueCount++;} } else if (kind==='應付') pay+=Number(x.amount||0); }); } catch (e) { tcError = '任務卡金額：' + e.message; }
     var curPos = pos.filter(function(p){ return p.position_status==='current' && Number(p.quantity)>0; });
     var realizedMap={}; pos.forEach(function(p){ var c=p.currency||'?'; realizedMap[c]=(realizedMap[c]||0)+Number(p.realized_pnl||0); });
     var act = subs.filter(function(x){ return x.active; });
@@ -653,13 +654,13 @@
     main.innerHTML =
       '<div class="hi-note">跟錢有關都放一起：股票、應收代墊、訂閱消費、發票</div>' +
       '<div class="hi-dash">' +
-        big('還沒收到的錢', tcError?'暫時無法取得':fmt(unrecv,0), tcError?'':unrecvCount+' 筆待收','recv','hi-b-recv') +
-        big('已經收到的錢', tcError?'暫時無法取得':fmt(received,0), '任務卡應收已收合計','recv','hi-b-subs') +
+        big('還沒收到的錢', tcError?'暫時無法取得':fmt(unrecv,0), tcError?'':unrecvCount+' 筆待收'+(overdueCount?' · '+overdueCount+' 筆逾30天':''),'recv','hi-b-recv') +
+        big('已經收到的錢', tcError?'暫時無法取得':fmt(received,0), '任務卡應收已收合計','recv','hi-b-done') +
         big('要付出去的錢', tcError?'暫時無法取得':fmt(pay,0), '任務卡應付合計','recv','hi-b-invest') +
-        big('訂閱服務', subsError?'暫時無法取得':act.length+' 個', subsError?'':(expired?expired+' 個已過期 · ':'')+soon+' 個 30 天內到期','subs','hi-b-subs') +
+        big('訂閱服務', subsError?'暫時無法取得':act.length+' 個', subsError?'':(expired?'⚠ '+expired+' 個已過期 · ':'')+(soon?'⚠ '+soon+' 個 30 天內到期':'30 天內無到期'),'subs','hi-b-subs') +
       '</div>' +
       '<h3>股票</h3><div class="hi-dash">' +
-        '<div class="hi-block hi-b-invest"><small>股票監測</small><b style="font-size:34px">' + (posError?'點我看':curPos.length+' 檔在手') + '</b><span>' + (posError?'持股賺賠與一個字判讀在股票監測':'已實現損益 '+esc(moneyByCurrency(realizedMap))+' · 賺賠判讀點我看') + '</span><em><a href="https://stock-dashboard.qq1025.workers.dev/" target="_blank" rel="noopener" style="font-weight:700;">開啟股票監測 ›</a></em></div>' +
+        '<div class="hi-block hi-b-invest"><small>股票監測</small><b style="font-size:34px">' + (posError?'點我看':curPos.length+' 檔在手') + '</b><span>' + (posError?'持股賺賠與一個字判讀在股票監測':'已實現損益 '+esc(moneyByCurrency(realizedMap))+' · 股息下次入帳與賺賠判讀點我看') + '</span><em><a href="https://stock-dashboard.qq1025.workers.dev/" target="_blank" rel="noopener" style="font-weight:700;">開啟股票監測 ›</a></em></div>' +
       '</div>';
     status.textContent = [subsError, tcError].filter(Boolean).join(' · ') || ('已更新 · ' + new Date().toLocaleTimeString('zh-TW', {hour:'2-digit', minute:'2-digit'}));
     Array.prototype.forEach.call(main.querySelectorAll('[data-hi-go]'), function(tile){
