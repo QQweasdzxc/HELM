@@ -644,6 +644,7 @@
         return result;
       },
       observationField: (name, value) => fieldObservation.field(name, value),
+      observationPhoto: file => fieldObservation.photo(file),
       startCamera,
       stopCamera,
       attachCamera,

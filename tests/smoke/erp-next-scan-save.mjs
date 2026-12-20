@@ -311,9 +311,11 @@ export async function registerErpNextScanSaveTests({ test, browser, origin }) {
       await page.locator('[data-action="scan-manual-submit"]').waitFor();
 
       await page.evaluate(() => Object.defineProperty(navigator, 'onLine', { configurable: true, value: false }));
+      await page.locator('#mobileScreen').getByText('掃描槍／手動輸入', { exact: true }).waitFor();
       await page.locator('#manualScanCode').fill('QR-SMOKE-OBS-01');
-      await page.locator('[data-action="scan-manual-submit"]').click();
+      await page.locator('#manualScanCode').press('Enter');
       await page.locator('#mobileScreen').getByText('已辨識：力霸飲水機 · RB-1', { exact: false }).waitFor();
+      assert.equal(await page.locator('#manualScanCode').inputValue(), '', '掃描槍送出後清空可連續嗶');
       await page.locator('#mobileScreen').getByText('傳送中（自動重試中）', { exact: true }).waitFor();
       assert.equal(await page.locator('#mobileScreen').getByText(/未送出草稿|待核實草稿|結果待查|查保存結果|開啟原草稿/).count(), 0, '使用者看不到可管理的傳送草稿或待查按鈕');
       for (let attempt = 0; attempt < 100 && observationPosts.length < 1; attempt += 1) await page.waitForTimeout(50);
