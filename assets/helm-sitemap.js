@@ -1,11 +1,12 @@
 /* HELM 舵台輿圖:功能艙區完成度總覽(清單驅動)。
-   名詞定案(2026-12-19):輿圖 12 個功能箱子統稱「功能艙區」,每艙區一個功能、卡片是艙區任務;
-   左欄第一層每個功能都是一個大箱子,旁邊顯示完成度%(2026-12-19 使用者定案),讀本清單即時算、單一來源。
+   名詞定案(2026-12-20):左欄第一層一共 9 個箱子(照左欄序:專案、同舟名錄、航行日誌、
+   千帆名錄、海門望潮、天眼鑑庫、司庫總賬、空橋、靠港與船員),輿圖 9 箱統稱「功能艙區」,
+   每艙區一個功能、卡片是艙區任務;完善度百分比只在輿圖看,左欄只留功能名稱與卡片數。
    百分比邏輯:現階段% = 已完成 ÷ (已完成 + 待驗收/待決策),即時由下方清單計算,不是靜態評估值。
    強化建議(未來可加)不拉低現階段%,另顯示「含未來%」= 已完成 ÷ 全部項目。
    維護方式:功能上線/驗收通過就把項目從 pending 移到 done;新想法加進 future;百分比自動跟著變。
    點卡片展開三區清單;「前往功能」按鈕去點左欄對應入口(找不到就提示,可能被功能開關關閉)。
-   功能欄看板(2026-12-19 使用者定案):欄位=功能、卡片=該功能任務、進度=卡片標籤+篩選;
+   功能欄看板:欄位=功能艙區、卡片=該功能任務、進度=卡片標籤+篩選;
    空功能欄保留顯示(此看板例外於空欄不顯示);暫停卡 TQ-69/87/117 標暫停不算百分比;
    每欄上方完成 x/y 與% 與上方總覽清單同一份 DATA 連動。卡片即時讀下方原看板 DOM 歸欄,
    不刪卡、不改正式資料;改進度在原看板拖曳/編輯,標籤自動跟著變,點卡開啟原卡片。 */
@@ -14,26 +15,18 @@
   if (window.__helmSitemap) return; window.__helmSitemap = 1;
 
   var DATA = [
-    { name: '全部任務', icon: '▤', match: ['全部任務'],
-      done: ['聚合所有專案卡片', '狀態欄位管理(新增/改名/換色/刪除)', '空欄不顯示+管理狀態入口', '欄位拖曳不整頁重整', '專案/欄位順序跨裝置同步', '背景更新不打斷前台', '原生數值版面', '搜尋與排序', '三主題套齊'],
-      pending: ['待驗收:兩裝置拖曳同步實機確認'],
-      future: ['卡片批次操作(多選移動/刪除)', '到期提醒推播', '看板篩選條件儲存'] },
-    { name: '任務看板', icon: '▤', match: ['全部任務'],
-      done: ['專案看板', '新增自訂狀態', '欄位拖曳平順換位', '桌機專案拖曳把手常駐', '卡片編輯與指派', '狀態跨裝置同步', '背景存檔失敗回滾提示', '手機點擊區≥44', '原生卡片數值'],
-      pending: ['待驗收:欄位拖曳手感實機確認'],
-      future: ['卡片封面圖/標籤顏色', '子任務清單', '看板活動紀錄'] },
-    { name: '航行日誌', icon: '▦', match: ['航行日誌', '工時與日曆'],
-      done: ['工時填寫與月曆檢視', 'Google 日曆自動同步(一對二)', 'ECP 單向同步上線(15筆實證)', 'ECP 任務欄自動套用', '請假不套任務(照日曆設定)', '單向/雙向同步開關', '儲存停手1分鐘自動同步+每日08:05補漏', '同步結果常駐顯示筆數', '負責人/部門/多任務自動撈取', '起始月份可設定', '匯入檔備援保留', '工時建議卡', '背景更新不打斷輸入', '航行設定子階層展開'],
-      pending: ['待驗收:ECP 雙向拉回實測', '待決策:知識庫 Google Drive 接資料'],
-      future: ['工時週/月統計圖表', '未填工時提醒', 'ECP 同步異常主動通知'] },
-    { name: '航行設定', icon: '⚙', match: ['航行設定'],
-      done: ['ECP 帳密安全區加密儲存', '測試連線按鈕形式+本人資訊', '同步方向開關', '任務清單全撈下拉可選', '負責人/部門空白自動填入', '一對二同步狀態常駐', '手動同步保留', '背景間隔移出至全站設定(留指路卡)', '錯誤訊息繁中白話', '職務對應', '每月任務自動對應'],
-      pending: ['待驗收:自動帶入欄位實機確認'],
-      future: ['同步紀錄歷史查詢', '多 ECP 帳號切換'] },
+    { name: '專案', icon: '◇', match: ['全部任務'],
+      done: ['聚合所有專案卡片', '專案看板', '左欄專案列表', '狀態欄位管理(新增/改名/換色/刪除,含自訂狀態)', '空欄不顯示+管理狀態入口', '欄位拖曳平順換位不整頁重整', '專案拖曳排序(桌機把手常駐)', '專案/欄位/狀態順序跨裝置同步', '卡片編輯與指派', '搜尋與排序', '背景更新不打斷前台', '背景存檔失敗回滾提示', '原生數值版面與卡片', '專案第一層圖示', '數量顯示', '展開收合', '等距導航列', '文字垂直置中', '手機點擊區≥44', '三主題套齊'],
+      pending: ['待驗收:兩裝置拖曳/順序同步實機確認', '待驗收:欄位拖曳手感實機確認'],
+      future: ['卡片批次操作(多選移動/刪除)', '到期提醒推播', '看板篩選條件儲存', '卡片封面圖/標籤顏色', '子任務清單', '看板活動紀錄', '專案封存', '專案顏色/圖示自選'] },
     { name: '同舟名錄', icon: '⚓', match: ['同舟名錄'],
       done: ['姓氏頭像漸層', '姓名+職稱+英文名一行', '分機第二行', '右邊只有電話按鈕靠右', '無信箱按鈕', '隱藏沒分機沒手機列', '搜尋', 'Excel 分機表整批取代', '手機小卡精簡'],
       pending: ['待實機確認:頭像顏色/英文名間距/撥號'],
       future: ['部門篩選', '常用聯絡人置頂', '名錄異動通知'] },
+    { name: '航行日誌', icon: '▦', match: ['航行日誌', '工時與日曆', '航行設定'],
+      done: ['工時填寫與月曆檢視', '航行設定子階層展開', 'Google 日曆自動同步(一對二)', 'ECP 單向同步上線(15筆實證)', 'ECP 帳密安全區加密儲存', '測試連線按鈕形式+本人資訊', '單向/雙向同步開關', '儲存停手1分鐘自動同步+每日08:05補漏', '手動同步保留', '同步結果常駐顯示筆數', 'ECP 任務欄自動套用+任務清單全撈下拉可選', '請假不套任務(照日曆設定)', '負責人/部門自動撈取,空白自動填入', '起始月份可設定', '匯入檔備援保留', '背景間隔移出至全站設定(留指路卡)', '錯誤訊息繁中白話', '職務對應', '每月任務自動對應', '工時建議卡', '背景更新不打斷輸入'],
+      pending: ['待驗收:ECP 雙向拉回實測', '待決策:知識庫 Google Drive 接資料', '待驗收:自動帶入欄位實機確認'],
+      future: ['工時週/月統計圖表', '未填工時提醒', 'ECP 同步異常主動通知', '同步紀錄歷史查詢', '多 ECP 帳號切換'] },
     { name: '千帆名錄', icon: '⛵', match: ['千帆名錄'],
       done: ['通訊錄列表', '分帳欄位', '寫回失敗修復(格式誤判+橋接函式)', '錯誤訊息繁中白話', '搜尋', '編輯儲存', '三主題', '背景更新不打斷'],
       pending: ['待驗收:再存一次確認寫回', '待驗收:通訊錄分帳實測'],
@@ -54,14 +47,10 @@
       done: ['改名空橋(原捷徑)', '連結捷徑列表', '跟帳號跨裝置同步', '新增連結', '改名/改連結', '刪除', '排序', '本機快取離線備援', '首次遷移上傳'],
       pending: ['待驗收:跨裝置同步實機確認'],
       future: ['連結分組/資料夾', '常用置頂', '圖示自動抓取'] },
-    { name: '艦長大小事', icon: '⚙', match: ['艦長大小事'],
+    { name: '靠港與船員', icon: '⚙', match: ['艦長大小事', '靠港與船員'],
       done: ['功能開關統一入口', '關閉伺服器端擋資料', '登艦核准', '艦員權限卡圖示與導航一致', '艦員卡桌機3-4張並排', '全站設定分頁(背景間隔)', '離艦紅字按鈕', 'HIG 分組與標題統一', '靠港與船員改名', '外觀/主題設定', '同步連動說明', '帳號分組', '手機點擊區≥44'],
       pending: ['待決策:一般艦員能否調背景間隔', '待驗收:權限不同帳號實測', '待決策:各頁大標題/手機導航字級'],
-      future: ['操作紀錄查詢', '艦員邀請連結', '功能開關變更通知'] },
-    { name: '專案', icon: '◇', match: [],
-      done: ['左欄專案列表', '專案拖曳排序', '順序跨裝置同步', '專案第一層圖示', '數量顯示', '展開收合', '等距導航列', '文字垂直置中', '原生數值'],
-      pending: ['待驗收:兩裝置順序同步實機確認'],
-      future: ['專案封存', '專案顏色/圖示自選'] }
+      future: ['操作紀錄查詢', '艦員邀請連結', '功能開關變更通知'] }
   ];
 
   function pctOf(d) {
@@ -77,9 +66,12 @@
     return d.pending.some(function (p) { return p.indexOf('待決策') === 0; }) ? '待決策' : '待驗收';
   }
 
-  var css = 'aside.tf-nav [data-helm-pct]::after{content:attr(data-helm-pct);margin-left:auto;padding-left:6px;font-size:11px;font-weight:700;opacity:.75;font-variant-numeric:tabular-nums;pointer-events:none;white-space:nowrap;}'
-    + ''
-    + '#helm-sitemap{margin:10px 14px 4px;border:1px solid var(--border-strong,rgba(127,163,178,.35));border-radius:14px;padding:10px 14px 14px;background:var(--surface-raised,rgba(127,163,178,.06));}'
+  /* 面板全寬在看板上方:父層原本是左欄+看板的橫向 flex,面板插在看板前會被擠成左側窄欄;
+     面板在場時父層改 grid(左欄跨兩列、面板與看板同在右欄上下排),面板拿滿右欄寬度 */
+  var css = '*:has(> #helm-sitemap){display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);align-content:start;overflow-y:auto;}'
+    + '*:has(> #helm-sitemap) > aside.tf-nav{grid-row:1 / span 2;}'
+    + '*:has(> #helm-sitemap) > section.tf-board{grid-column:2;min-width:0;min-height:0;}'
+    + '#helm-sitemap{grid-column:2;box-sizing:border-box;width:auto;min-width:0;margin:10px 14px 4px;border:1px solid var(--border-strong,rgba(127,163,178,.35));border-radius:14px;padding:10px 14px 14px;background:var(--surface-raised,rgba(127,163,178,.06));}'
     + '#helm-sitemap summary{cursor:pointer;font-size:16px;font-weight:700;min-height:44px;display:flex;align-items:center;gap:8px;}'
     + '#helm-sitemap .hsm-sub{font-size:12.5px;opacity:.7;margin:0 0 12px;line-height:1.6;}'
     + '#helm-sitemap .hsm-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px;align-items:start;}'
@@ -114,7 +106,9 @@
     + '#helm-sitemap .hfb-task-title{font-size:13px;line-height:1.5;display:block;}'
     + '#helm-sitemap .hfb-prog{display:inline-block;margin-top:6px;padding:1px 8px;border-radius:999px;font-size:11px;border:1px solid var(--border-strong,rgba(127,163,178,.45));}'
     + '#helm-sitemap .hfb-prog[data-prog="已完成"]{background:rgba(48,164,108,.25);}'
-    + '#helm-sitemap .hfb-prog[data-prog="待驗收"]{background:rgba(245,165,36,.25);}'
+    + '#helm-sitemap .hfb-prog[data-prog="驗收中"]{background:rgba(245,165,36,.25);}'
+    + '#helm-sitemap .hfb-prog[data-prog="阻礙"]{background:rgba(224,49,49,.25);}'
+    + '#helm-sitemap .hfb-prog[data-prog="已取消"]{opacity:.55;}'
     + '#helm-sitemap .hfb-prog[data-prog="進行中"]{background:rgba(56,132,255,.25);}'
     + '#helm-sitemap .hfb-prog[data-prog="暫停"]{opacity:.6;}'
     + '@media (max-width:700px){#helm-sitemap{margin:8px;}#helm-sitemap .hsm-grid{grid-template-columns:1fr 1fr;}#helm-sitemap .hfb-col{flex-basis:78vw;}}';
@@ -165,29 +159,29 @@
   }
 
   /* ---- 功能欄看板:欄位=功能、卡片=任務、進度=標籤 ---- */
-  var PROGRESS = ['未開始', '進行中', '待驗收', '已完成', '暫停'];
+  var PROGRESS = ['待辦', '未開始', '進行中', '驗收中', '阻礙', '待繼續', '已完成', '已取消', '暫停'];
   var PAUSED_TQ = { 69: 1, 87: 1, 117: 1 };
-  var STATUS_PROG = { backlog: '未開始', todo: '未開始', in_progress: '進行中', blocked: '進行中', in_review: '待驗收', done: '已完成', cancelled: '暫停', canceled: '暫停', archived: '暫停' };
-  /* 已知卡片依功能歸欄(TQ 編號);其餘用標題關鍵字,對不到進「未歸類」不刪卡 */
+  var STATUS_PROG = { backlog: '待辦', todo: '未開始', in_progress: '進行中', blocked: '阻礙', in_review: '驗收中', done: '已完成', cancelled: '已取消', canceled: '已取消', archived: '暫停' };
+  /* 自訂狀態 key 後綴對應進度(2026-12-20 盤點);台中點鑽為完整 key */
+  var CUSTOM_PROG = { '6fjc': '驗收中', 'mrdt': '阻礙', 'm9lm': '進行中', 'c_8c8c596ce57f48d9': '未開始', 'tb1s': '未開始', 'sm3b': '待繼續', 'ah5s': '未開始' };
+  /* 已知卡片依功能歸欄(TQ 編號,2026-12-20 使用者親手歸箱);259 不歸箱進「未歸類」;
+     暫停卡 69/87/117 照歸箱但不算百分比;其餘用標題關鍵字,對不到進「未歸類」不刪卡 */
   var TQ_FEATURE = {
-    59: '天眼鑑庫', 69: '海門望潮', 87: '同舟名錄', 93: '千帆名錄', 117: '航行日誌',
-    260: '司庫總賬', 263: '航行日誌', 264: '航行日誌', 265: '航行日誌', 266: '千帆名錄',
-    267: '司庫總賬', 268: '艦長大小事', 269: '海門望潮', 270: '專案', 271: '專案',
-    272: '專案', 273: '司庫總賬', 274: '艦長大小事', 275: '空橋'
+    59: '天眼鑑庫', 69: '海門望潮', 75: '天眼鑑庫', 87: '天眼鑑庫', 93: '靠港與船員', 117: '航行日誌',
+    259: '未歸類', 260: '海門望潮', 263: '航行日誌', 264: '航行日誌', 265: '航行日誌', 266: '千帆名錄',
+    267: '司庫總賬', 268: '靠港與船員', 269: '海門望潮', 270: '專案', 271: '專案', 272: '專案',
+    273: '司庫總賬', 274: '靠港與船員', 275: '空橋'
   };
   var KEYWORDS = [
-    ['航行設定', ['航行設定', 'ECP設定']],
-    ['航行日誌', ['航行日誌', '工時', '日曆', 'ECP', '知識庫', 'Drive']],
+    ['航行日誌', ['航行日誌', '航行設定', '工時', '日曆', 'ECP', 'ECP設定', '知識庫', 'Drive']],
     ['同舟名錄', ['同舟', '分機']],
     ['千帆名錄', ['千帆', '通訊錄', '名片', '廠商']],
     ['海門望潮', ['海門', '金銀島', '投資', '應收']],
     ['天眼鑑庫', ['天眼', '鑑庫', '盤點', '資產']],
     ['司庫總賬', ['司庫', '總賬', '關係人', '對帳', '報表']],
     ['空橋', ['空橋', '捷徑']],
-    ['艦長大小事', ['艦長大小事', '權限', '功能開關', '驗收清單', 'HIG', '指揮台']],
-    ['任務看板', ['看板', '欄位', '拖曳', '狀態']],
-    ['全部任務', ['全部任務', '聚合']],
-    ['專案', ['專案', '群島', '學習', '英語']]
+    ['靠港與船員', ['靠港與船員', '艦長大小事', '權限', '功能開關', '驗收清單', 'HIG', '指揮台']],
+    ['專案', ['專案', '群島', '學習', '英語', '看板', '欄位', '拖曳', '狀態', '全部任務', '聚合']]
   ];
   var filterProg = '全部';
   var boardEl = null, boardSig = '';
@@ -212,7 +206,8 @@
         var tqm = raw.match(/TQ-(\d+)/);
         var tq = tqm ? parseInt(tqm[1], 10) : null;
         var prog = (tq && PAUSED_TQ[tq]) ? '暫停'
-          : (STATUS_PROG[key] || (PROGRESS.indexOf(headText) >= 0 ? headText : '未開始'));
+          : (STATUS_PROG[key] || CUSTOM_PROG[key] || CUSTOM_PROG[key.split('_').pop()]
+            || (PROGRESS.indexOf(headText) >= 0 ? headText : '未開始'));
         out.push({ title: raw, tq: tq, prog: prog, feature: featureOf(raw, tq), id: card.getAttribute('data-task-id') || raw });
       });
     });
@@ -302,7 +297,7 @@
     var sum = document.createElement('summary');
     sum.textContent = '✦ 舵台輿圖 · 功能艙區完成度';
     var sub = document.createElement('p'); sub.className = 'hsm-sub';
-    sub.textContent = '12 個功能艙區,一個箱子一個功能,逐箱完善。清單驅動,即時計算:現階段% = 已完成 ÷ (已完成+待驗收/待決策)。強化建議是未來可加,不拉低現階段%,另標含未來%。點卡片展開清單;下方卡片看板照常推進。';
+    sub.textContent = '9 個功能艙區,一個箱子一個功能,逐箱完善。清單驅動,即時計算:現階段% = 已完成 ÷ (已完成+待驗收/待決策)。強化建議是未來可加,不拉低現階段%,另標含未來%。點卡片展開清單;下方卡片看板照常推進。';
     var grid = document.createElement('div'); grid.className = 'hsm-grid';
     DATA.forEach(function (d) {
       var p = pctOf(d);
@@ -349,34 +344,7 @@
     return panel;
   }
 
-  /* 左欄第一層大箱子完成度%:同一份 DATA 即時算,不另存數字 */
-  var navPctBusy = false, navPctAt = 0;
-  function navPct() {
-    var now = Date.now();
-    if (navPctBusy || now - navPctAt < 200) return;
-    navPctAt = now; navPctBusy = true;
-    try { navPctInner(); } finally { navPctBusy = false; }
-  }
-  function navPctInner() {
-    var nav = document.querySelector('aside.tf-nav'); if (!nav) return;
-    var els = nav.querySelectorAll('button, a');
-    DATA.forEach(function (d) {
-      if (d.name === '任務看板') return; /* 無獨立左欄入口,與全部任務同箱 */
-      var names = d.name === '專案' ? ['專案'] : (d.match.length ? d.match : [d.name]);
-      for (var j = 0; j < els.length; j++) {
-        var el = els[j];
-        if (el.classList.contains('helm-project-link') || el.closest('[data-project-row]')) continue;
-        var t = (el.textContent || '').replace(/\s+/g, '');
-        var hit = names.some(function (n) { return t.indexOf(n) >= 0 && t.length <= n.length + 14; });
-        if (!hit) continue;
-        var pct = pctOf(d).now + '%';
-        if (el.getAttribute('data-helm-pct') !== pct) el.setAttribute('data-helm-pct', pct);
-        break;
-      }
-    });
-  }
   function ensure() {
-    navPct();
     var board = document.querySelector('section.tf-board');
     /* 只在舵台輿圖專案看板顯示:艦長大小事等覆蓋頁開啟、看板不存在/隱藏、
        或切到其他專案時一律移除,避免標題列外洩到其他頁面(2026-12-19 截圖) */
@@ -392,6 +360,5 @@
     boardSig = ''; renderFeatureBoard();
   }
   new MutationObserver(ensure).observe(document.documentElement, { childList: true, subtree: true });
-  setInterval(navPct, 2000);
   ensure();
 })();
