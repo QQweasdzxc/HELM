@@ -165,6 +165,7 @@
     root.innerHTML='<header class="sk-head"><button type="button" class="sk-back" data-action="go-seats">‹ 座位圖</button><h1>'+esc(sel.seat.rawLabel||sel.seat.code||sel.seat.number)+'</h1><p>'+esc(displaySite(sel.map.site))+' · '+esc(displayZone(sel.map.zone))+(sel.asset?' · 帳上：'+esc(sel.asset.code)+' '+esc(sel.asset.name||sel.asset.model||''):' · 帳上空位')+'</p></header>'
       +(needsOpen?'<section class="sk-card"><h2>開始盤這個位子</h2><button type="button" class="sk-primary" data-action="open-seat"'+(positionPending?' disabled':'')+'>開始</button></section>'+seatSealPanel(place)
       :'<section class="sk-card"><h2>掃這台設備</h2><button type="button" class="sk-primary" data-action="'+(cameraOn?'scan-camera-stop':'scan-camera-start')+'">'+(cameraOn?'關閉相機':'開啟相機掃描')+'</button><div class="sk-cam"><video id="scanCameraVideo" playsinline muted aria-label="相機掃描畫面"></video></div>'+(cameraError?'<p class="sk-warn" role="status">'+esc(cameraError)+'</p>':'')+'</section>'
+      +'<section class="sk-card"><button type="button" class="sk-ghost" data-action="toggle-auto-photo" aria-pressed="'+(localStorage.getItem('skyeye-auto-photo')==='1')+'">'+(localStorage.getItem('skyeye-auto-photo')==='1'?'📷 掃到自動拍照：開':'📷 掃到自動拍照：關')+'</button><p>開了之後，相機掃到就自動拍照、烙座位編號、上傳綁紀錄。掃描槍沒有相機，不受影響。</p></section>'
       +'<section class="sk-card"><h2>掃描槍嗶這裡</h2><p>嗶完自動好，下一台繼續嗶。</p><label for="manualScanCode">掃描內容</label><div class="sk-row"><input id="manualScanCode" type="text" autocomplete="off" maxlength="500" placeholder="掃描槍對準嗶，或輸入 QR 內容" value="'+esc(state.manualScanCode||'')+'"><button type="button" class="sk-primary" data-action="scan-manual-submit">送出</button></div>'+(message?'<p class="sk-msg" role="status">'+esc(message)+'</p>':'')+'</section>'
       +scanFlow.observationHtml()+seatSealPanel(place)
       +'<button type="button" class="sk-ghost" data-action="go-result">盤到哪了</button>');
@@ -199,6 +200,7 @@
     else if(a==='go-result'){scanFlow.stopCamera(false);setView('result');render();}
     else if(a==='start-session'){void scanFlow.ensureSession(state.selectedSite).then(()=>render()).catch(e=>{scanFlow.setScanMessage(e.message);render();});}
     else if(a==='open-seat'){void scanFlow.openCurrentPosition().catch(e=>{scanFlow.setScanMessage(e.message);render();});}
+    else if(a==='toggle-auto-photo'){localStorage.setItem('skyeye-auto-photo',localStorage.getItem('skyeye-auto-photo')==='1'?'0':'1');render();}
     else if(a==='scan-camera-start')void scanFlow.startCamera();
     else if(a==='scan-camera-stop')scanFlow.stopCamera(true);
     else if(a==='scan-manual-submit'){const input=$('manualScanCode'),value=input?.value||'';void scanFlow.scan(value,'QRCode','manual').then(r=>{if(r.ok){state.manualScanCode='';const gun=$('manualScanCode');if(gun){gun.value='';gun.focus({preventScroll:true});}}}).catch(e=>{scanFlow.setScanMessage(e.message);render();$('manualScanCode')?.focus({preventScroll:true});});}
