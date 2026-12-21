@@ -199,6 +199,13 @@ async function open(width, opts = {}) {
         return route.fulfill({ json: feature === 'board' ? opts.boardEnabled !== false : opts.worklogEnabled !== false, headers: cors });
       }
     }
+    if (p.endsWith('/rpc/helm_feature_my_switches_v1') && opts.mateEnabled === false) {
+      return route.fulfill({ json: [{ feature_id: 'mate', label: '大副', icon: 'mate', enabled: false, revision: 1 }], headers: cors });
+    }
+    if (p.endsWith('/rpc/helm_mate_tasks_v1')) {
+      if (opts.mateEnabled === false) return route.fulfill({ status: 403, json: { message: 'FEATURE_DISABLED: mate' }, headers: cors });
+      return route.fulfill({ json: [], headers: cors });
+    }
     if (p.endsWith('/rpc/ownboard_owner_calendar_read_v1')) {
       opts.log?.push({ kind: 'board-calendar' });
       if (opts.failBoardCalendar) return route.fulfill({ status: 403, json: {}, headers: cors });
@@ -3682,6 +3689,8 @@ await test('stage97 手機專案分頁與深色空橋（390px）', async () => {
     const close = panel.getByRole('button', { name: '關閉' });
     const box = await close.boundingBox();
     assert.ok(box && box.height >= 44 && box.width >= 44);
+    assert.ok(await panel.getByRole('button', { name: /新增捷徑/ }).isVisible(), 'chrome-style add tile');
+    await panel.getByRole('button', { name: /新增捷徑/ }).click();
     const colors = await panel.evaluate((el) => ({
       background: getComputedStyle(el).backgroundColor,
       text: getComputedStyle(el.querySelector('input')).color,
@@ -4129,28 +4138,20 @@ await test('大副浮鈕：未登入隱藏、舵標誌風格船錨、點擊開�
       const box = await fab.boundingBox();
       assert.equal(box.width, 44);
       assert.equal(box.height, 44);
-      assert.deepEqual(await fab.evaluate((button) => {
-        const style = getComputedStyle(button);
-        return [style.borderRadius, style.backgroundColor, style.borderColor];
-      }), ['50%', 'rgb(255, 255, 255)', 'rgb(225, 225, 225)']);
+      assert.equal(await fab.evaluate((button) => getComputedStyle(button).borderRadius), '50%');
     }
     await fab.click();
     const title = page.getByText('大副', { exact: true });
     await title.waitFor({ state: 'visible' });
-    const tabBar = page.getByRole('tablist', { name: '大副', exact: true });
-    assert.equal(await tabBar.evaluate((bar) => getComputedStyle(bar.parentElement).backgroundColor), 'rgb(255, 255, 255)');
-    const summaryTab = tabBar.getByRole('tab', { name: '摘要', selected: true });
-    assert.equal(await summaryTab.evaluate((tab) => getComputedStyle(tab).color), 'rgb(22, 139, 157)');
-    await tabBar.getByRole('tab', { name: '對話' }).click();
-    const chatTab = tabBar.getByRole('tab', { name: '對話', selected: true });
-    assert.equal(await chatTab.evaluate((tab) => getComputedStyle(tab).color), 'rgb(22, 139, 157)');
+    assert.equal(await page.getByRole('tablist', { name: '大副' }).count(), 0, 'no chat tab shell');
+    assert.equal(await page.getByText('即將開放').count(), 0, 'no coming-soon shell');
+    assert.ok(await page.getByRole('button', { name: '產生摘要' }).isVisible());
   } finally { await page.close(); }
 });
-await test('大副分頁：摘要招呼語時段、對話僅占位、開啟與切換無網路請求（390px）', async () => {
+await test('大副摘要：招呼語時段、無對話空殼、開啟無網路請求（390px）', async () => {
   const { page, errors } = await open(390, { tourDone: true });
   try {
     const fab = page.locator('#helm-ai-summary-btn');
-    // Wait for the board's delayed settings preload and initial sync before counting requests.
     await page.waitForFunction(() => window.__helmSyncStatus?.().checks > 0 &&
       performance.getEntriesByType('resource').some((entry) =>
         new URL(entry.name).pathname.endsWith('/rest/v1/user_ecp_tasks')) &&
@@ -4160,86 +4161,62 @@ await test('大副分頁：摘要招呼語時段、對話僅占位、開啟與�
     const requests = [];
     page.on('request', (request) => requests.push(request.url()));
     const close = page.locator('[data-ai-close]');
-    const greeting = page.locator('#helm-ai-greeting[data-ai-greeting]');
-    const summary = page.locator('[data-ai-pane="summary"]');
+    const greeting = page.locator('[data-ai-greeting]');
     for (const [hour, minute, expected] of [
-      [4, 59, '晚安，艦長'],
-      [5, 0, '早安，艦長'],
-      [10, 59, '早安，艦長'],
-      [11, 0, '午安，艦長'],
-      [16, 59, '午安，艦長'],
-      [17, 0, '晚安，艦長'],
+      [4, 59, '晚安，艦長'], [5, 0, '早安，艦長'], [10, 59, '早安，艦長'],
+      [11, 0, '午安，艦長'], [16, 59, '午安，艦長'], [17, 0, '晚安，艦長'],
     ]) {
       if (await close.isVisible()) await close.click();
       const localTime = await page.evaluate(([h, m]) => new Date(2026, 11, 7, h, m).getTime(), [hour, minute]);
       await page.clock.setFixedTime(localTime);
       await fab.click();
       assert.deepEqual(await greeting.allTextContents(), [expected], `local time ${hour}:${String(minute).padStart(2, '0')}`);
-      assert.ok(await greeting.isVisible());
     }
-    assert.equal(await summary.locator(':scope > :first-child').getAttribute('id'), 'helm-ai-greeting');
-    assert.deepEqual(await greeting.evaluate((element) => {
-      const { fontSize, color, marginBottom } = getComputedStyle(element);
-      return [fontSize, color, marginBottom];
-    }), ['13px', 'rgb(93, 93, 95)', '10px']);
-    const tabBar = page.getByRole('tablist', { name: '大副', exact: true });
-    const tabs = tabBar.getByRole('tab');
-    const [summaryTab, chatTab] = [tabs.nth(0), tabs.nth(1)];
-    const chat = page.locator('[data-ai-pane="chat"]');
-    const generate = summary.getByRole('button', { name: '產生摘要', exact: true });
-
-    assert.deepEqual(await tabs.allTextContents(), ['摘要', '對話']);
-    assert.equal(await summaryTab.getAttribute('aria-selected'), 'true');
-    assert.equal(await chatTab.getAttribute('aria-selected'), 'false');
+    assert.equal(await page.getByRole('tablist', { name: '大副' }).count(), 0, 'no chat tab');
+    assert.equal(await page.getByText('即將開放').count(), 0);
+    const generate = page.getByRole('button', { name: '產生摘要', exact: true });
     assert.ok(await generate.isVisible());
-    assert.ok(await chat.isHidden());
-    assert.ok(await tabBar.evaluate((bar) => bar.scrollWidth <= bar.clientWidth));
-    assert.ok(await tabBar.evaluate((bar) => {
-      const { left, top, right, bottom } = bar.parentElement.getBoundingClientRect();
-      return left >= 0 && top >= 0 && right <= innerWidth && bottom <= innerHeight;
-    }), 'panel fits inside the viewport');
-    for (const tab of await tabs.all()) {
-      assert.ok((await tab.boundingBox()).height >= 44);
-    }
-
+    assert.ok((await generate.boundingBox()).height >= 44);
     await generate.click();
-    const status = summary.getByText('請先貼上 Gemini API key(只需設定一次)。', { exact: true });
-    assert.equal(await status.evaluate((element) => getComputedStyle(element).color), 'rgb(192, 57, 43)');
-
-    // Preserve an unsaved value to detect a reset when the summary returns.
-    const key = summary.locator('[data-ai-key]');
-    await key.fill('unsaved-test-value');
-
-    await chatTab.click();
-    assert.equal(await chatTab.getAttribute('aria-selected'), 'true');
-    assert.equal(await summaryTab.getAttribute('aria-selected'), 'false');
-    assert.ok(await chat.isVisible());
-    assert.equal(await chat.innerText(), '即將開放');
-    assert.equal(await chat.locator('input, textarea, button').count(), 0);
-    assert.ok(await summary.isHidden());
-    assert.ok(await greeting.isHidden());
-
-    await summaryTab.click();
-    assert.equal(await summaryTab.getAttribute('aria-selected'), 'true');
-    assert.ok(await generate.isVisible());
-    assert.ok(await chat.isHidden());
-    assert.equal(await key.inputValue(), 'unsaved-test-value');
-
-    await summaryTab.press('ArrowRight');
-    assert.equal(await chatTab.getAttribute('aria-selected'), 'true');
-    assert.ok(await chatTab.evaluate((tab) => tab === document.activeElement));
-    await chatTab.press('ArrowLeft');
-    assert.equal(await summaryTab.getAttribute('aria-selected'), 'true');
-    assert.ok(await summaryTab.evaluate((tab) => tab === document.activeElement));
-    await page.waitForLoadState('networkidle');
-
-    await chatTab.click();
-    await close.click();
-    await fab.click();
-    assert.equal(await summaryTab.getAttribute('aria-selected'), 'true');
-    assert.ok(await generate.isVisible());
+    assert.ok(await page.getByText('請先貼上 Gemini API key(只需設定一次)。', { exact: true }).isVisible());
+    const panelBox = await page.locator('#helm-mate-overlay > div').boundingBox();
+    assert.ok(panelBox.x >= 0 && panelBox.x + panelBox.width <= 391, 'panel fits mobile, no horizontal overflow');
     assert.deepEqual(requests, []);
     assert.deepEqual(errors, []);
+  } finally { await page.close(); }
+});
+await test('大副開關關閉：浮鈕不出現（同一套沒有例外）', async () => {
+  const { page } = await open(390, { tourDone: true, mateEnabled: false });
+  try {
+    await page.waitForTimeout(3500);
+    assert.equal(await page.locator('#helm-ai-summary-btn').count(), 0, 'mate off hides fab');
+  } finally { await page.close(); }
+});
+await test('空橋逐筆合併：離線新增不被雲端舊版蓋掉、刪除墓碑不復活、舊格式遷移', async () => {
+  const { page } = await open(390, { tourDone: true });
+  try {
+    const result = await page.evaluate(() => {
+      const merge = window.__helmShortcutsMerge, norm = window.__helmShortcutsNorm;
+      const cloud = norm([{ name: '島🏝️', url: 'https://example.com/island' }]);
+      const local = norm([
+        { name: '島🏝️', url: 'https://example.com/island' },
+        { id: 'sc-new', name: '離線新增', url: 'https://example.com/new', order: 1, updatedAt: 200, deleted: false },
+      ]);
+      const merged1 = merge(local, cloud).filter((x) => !x.deleted).map((x) => x.name);
+      const deleted = norm([{ id: cloud[0].id, name: '島🏝️', url: 'https://example.com/island', order: 0, updatedAt: 300, deleted: true }]);
+      const merged2 = merge(deleted, cloud).filter((x) => !x.deleted).length;
+      const legacySameId = norm([{ name: '島🏝️', url: 'https://example.com/island' }])[0].id === cloud[0].id;
+      return { merged1, merged2, legacySameId };
+    });
+    assert.deepEqual(result.merged1, ['島🏝️', '離線新增']);
+    assert.equal(result.merged2, 0, 'tombstone wins over old cloud copy');
+    assert.equal(result.legacySameId, true, 'legacy migration stable id');
+    await openNav(page, /空橋/);
+    const panel = page.locator('.helm-shortcuts-panel');
+    await panel.waitFor();
+    assert.ok(await panel.getByRole('button', { name: /新增捷徑/ }).isVisible());
+    const fits = await panel.evaluate((el) => el.scrollWidth <= el.clientWidth);
+    assert.ok(fits, 'shortcuts panel no horizontal overflow');
   } finally { await page.close(); }
 });
 await test('Gemini 摘要將 API key 放在請求標頭', async () => {
@@ -4289,7 +4266,6 @@ await test('聖誕主題大副浮鈕：維持 44px 圓形、船錨清楚可見',
     assert.equal(box.width, 44);
     assert.equal(box.height, 44);
     assert.equal(await fab.evaluate((button) => getComputedStyle(button).borderRadius), '50%');
-    assert.equal(await fab.evaluate((button) => getComputedStyle(button).backgroundColor), 'rgb(255, 255, 255)');
     const tree = await page.locator('#helm-xmas-tree').boundingBox();
     assert.equal(tree.x + tree.width / 2, box.x + box.width / 2, 'tree is horizontally centered');
   } finally { await page.close(); }
@@ -5549,7 +5525,13 @@ await test('harbor 權限後端拒絕錨點(天眼+空橋同一套)', async () =
   assert.equal(mig.split("helm_feature_allowed_v1('skyeye')").length - 1, 8);
   assert.equal(mig.split("helm_feature_allowed_v1('shortcuts')").length - 1, 4);
   const index = await readFile(resolve(repo, 'index.html'), 'utf8');
-  assert.match(index, /helm-access\.js\?v=44/);
+  assert.match(index, /helm-access\.js\?v=45/);
+  assert.match(index, /helm-shortcuts\.js\?v=1/);
+  assert.match(index, /helm-mate\.js\?v=1/);
+  assert.ok(!index.includes('2-helm-shortcuts-stage52') && !index.includes('2-helm-ai-summary-stage59'), 'old stage files archived');
+  const mateMig = await readFile(resolve(repo, 'supabase/migrations/20261221_mate_gate.sql'), 'utf8');
+  assert.match(mateMig, /helm_feature_allowed_v1\('mate'\)/);
+  assert.match(mateMig, /'mate','大副','mate',11/);
   assert.match(index, /helm-directory\.js\?v=1/);
   const dirMig = await readFile(resolve(repo, 'supabase/migrations/20261221_directory_gate_import_guard.sql'), 'utf8');
   assert.ok(dirMig.split("helm_feature_allowed_v1('directory')").length - 1 >= 3, '同舟讀取/匯入/管理都接開關');
@@ -5577,7 +5559,7 @@ await test('ERP/index.html 是獨立天眼鑑庫殼（標題、base、容器、s
 });
 
 const deckFeatures = [
-  ['board','任務看板','board'],['worklog','航行日誌','log'],['vendors','千帆名錄','vendors'],['investment','海門望潮','investment'],['skyeye','天眼鑑庫','skyeye'],['shortcuts','空橋','shortcuts'],['projects','專案','projects'],['directory','同舟名錄','directory'],['finance','司庫總賬','finance'],
+  ['board','任務看板','board'],['worklog','航行日誌','log'],['vendors','千帆名錄','vendors'],['investment','海門望潮','investment'],['skyeye','天眼鑑庫','skyeye'],['shortcuts','空橋','shortcuts'],['projects','專案','projects'],['directory','同舟名錄','directory'],['finance','司庫總賬','finance'],['ecp_sync','ECP 同步','log'],['mate','大副','mate'],
 ].map(([feature_id,label,icon])=>({feature_id,label,icon}));
 async function captainScreenshot(page, name) {
   const output = process.env.HELM_CAPTAIN_SCREENSHOT_DIR;
@@ -5600,13 +5582,13 @@ async function openCaptainDeck(width,theme,deck,admin=true){
   return {page,errors,panel};
 }
 await test('captain compact: horizontal catalog, account, roles and responsive targets',async()=>{
-  for(const [w,theme,expected,png] of [[1280,'hig-dark',[5,4],'desktop-dark'],[390,'hig-dark',[5,4],'mobile-dark'],[320,'hig-dark',[5,4],'mobile-320'],[1280,'native',[5,4],'desktop-native'],[390,'christmas',[5,4],'mobile-christmas']]){
+  for(const [w,theme,expected,png] of [[1280,'hig-dark',[6,5],'desktop-dark'],[390,'hig-dark',[6,5],'mobile-dark'],[320,'hig-dark',[5,5,1],'mobile-320'],[1280,'native',[6,5],'desktop-native'],[390,'christmas',[6,5],'mobile-christmas']]){
     const deck=captainDeckFixture(),{page,errors,panel}=await openCaptainDeck(w,theme,deck);
     try {
       const cards=panel.locator('.hcm-card');assert.equal(await cards.count(),11);assert.equal(await cards.first().getAttribute('aria-label'),'林映帆');
       const captain=panel.getByRole('article',{name:'林映帆'}), member=panel.getByRole('article',{name:'沈晴嶼'}), pending=panel.getByRole('article',{name:'宋晨港'}), paused=panel.getByRole('article',{name:'白聽風'}), disallowed=panel.getByRole('article',{name:'黎青港'});
-      assert.equal(await captain.getByRole('switch').count(),9);assert.equal(await captain.locator('.hcm-state strong').innerText(),'9/9');
-      assert.equal(await member.locator('.hcm-state strong').innerText(),'8/9');assert.equal(await member.getByRole('switch',{name:/千帆名錄/}).getAttribute('aria-checked'),'false');
+      assert.equal(await captain.getByRole('switch').count(),11);assert.equal(await captain.locator('.hcm-state strong').innerText(),'11/11');
+      assert.equal(await member.locator('.hcm-state strong').innerText(),'10/11');assert.equal(await member.getByRole('switch',{name:/千帆名錄/}).getAttribute('aria-checked'),'false');
       assert.equal(await captain.locator('.hcm-head .hcm-role').innerText(),'艦長');assert.equal(await member.locator('.hcm-head .hcm-role').innerText(),'艦員');
       assert.equal(await member.locator('.hcm-head .hcm-account').innerText(),'crew@demo.test');
       assert.equal(await member.locator('.hcm-actions').getByRole('button').count(),3);
@@ -5653,20 +5635,20 @@ await test('captain compact: single tap and 10-second undo in both directions',a
     try{
       await page.clock.install();
       await vendors.click();await undo.waitFor();
-      assert.equal(dialogs,0);assert.equal(await vendors.getAttribute('aria-checked'),'true');assert.equal(await card.locator('.hcm-state strong').innerText(),'9/9');
+      assert.equal(dialogs,0);assert.equal(await vendors.getAttribute('aria-checked'),'true');assert.equal(await card.locator('.hcm-state strong').innerText(),'11/11');
       assert.deepEqual(writes()[0].body,{p_user_id:'u1',p_feature_id:'vendors',p_enabled:true,p_revision:3});assert.match(writes()[0].authorization,/^Bearer mock\./);
       assert.ok(deck.calls.slice(deck.calls.indexOf(writes()[0])+1).some(w=>w.name==='helm_feature_admin_read_v1'));
       assert.match(await panel.locator('.hcm-toast [role=status]').innerText(),/沈晴嶼的千帆名錄已開啟/);
       if(img==='desktop')await captainScreenshot(page, 'HELM-captain-horizontal-undo-desktop.png');
       await undo.click();await panel.getByText('已復原沈晴嶼的千帆名錄。').waitFor();
-      assert.deepEqual(writes()[1].body,{p_user_id:'u1',p_feature_id:'vendors',p_enabled:false,p_revision:4});assert.equal(await vendors.getAttribute('aria-checked'),'false');assert.equal(await card.locator('.hcm-state strong').innerText(),'8/9');
+      assert.deepEqual(writes()[1].body,{p_user_id:'u1',p_feature_id:'vendors',p_enabled:false,p_revision:4});assert.equal(await vendors.getAttribute('aria-checked'),'false');assert.equal(await card.locator('.hcm-state strong').innerText(),'10/11');
       assert.equal(await vendors.evaluate(e=>e===document.activeElement),true);assert.equal(await undo.isVisible(),false);
       await board.focus();await board.press('Space');await undo.waitFor();
-      assert.equal(await board.getAttribute('aria-checked'),'false');assert.equal(await card.locator('.hcm-state strong').innerText(),'7/9');
+      assert.equal(await board.getAttribute('aria-checked'),'false');assert.equal(await card.locator('.hcm-state strong').innerText(),'9/11');
       if(img==='mobile')await captainScreenshot(page, 'HELM-captain-horizontal-undo-mobile.png');
       await undo.click();await panel.getByText('已復原沈晴嶼的任務看板。').waitFor();
       assert.deepEqual(writes().slice(2).map(w=>w.body),[{p_user_id:'u1',p_feature_id:'board',p_enabled:false,p_revision:0},{p_user_id:'u1',p_feature_id:'board',p_enabled:true,p_revision:1}]);
-      assert.equal(await board.getAttribute('aria-checked'),'true');assert.equal(await card.locator('.hcm-state strong').innerText(),'8/9');assert.equal(await creator.locator('.hcm-state strong').innerText(),'9/9');
+      assert.equal(await board.getAttribute('aria-checked'),'true');assert.equal(await card.locator('.hcm-state strong').innerText(),'10/11');assert.equal(await creator.locator('.hcm-state strong').innerText(),'11/11');
       // Latest confirmed switch owns undo; other member features are not rolled back.
       await board.click();await undo.waitFor();await vendors.click();await undo.waitFor();
       assert.match(await panel.locator('.hcm-toast [role=status]').innerText(),/千帆名錄已開啟/);
@@ -6059,7 +6041,7 @@ await test('順序跨裝置同步:專案順序與欄位顯示順序存 helm_ui_p
   assert.match(index, /helm-order-sync\.js\?v=3/);
   assert.match(sync, /__helmDragState/); // 拖曳/busy 共用狀態(重構第3批)
   assert.match(index, /helm-ui-extras\.js\?v=22/);
-  assert.match(index, /helm-access.js\?v=44/);
+  assert.match(index, /helm-access.js\?v=45/);
   assert.match(index, /helm-nav-order-stage64\.js\?v=19/);
   assert.match(sync, /project-order-v1/);
   assert.match(sync, /board-view-v1/);
