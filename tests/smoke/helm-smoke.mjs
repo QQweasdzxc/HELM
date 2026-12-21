@@ -6023,7 +6023,8 @@ await test('千帆名錄:儲存讀回不一致顯示繁中白話錯誤', async (
   const { page, errors } = await open(1440, { vendorBridge: { rows }, captain: true, locale: 'zh-TW', tourDone: true });
   try {
     await page.evaluate(() => window.__helmVendorOpen && window.__helmVendorOpen());
-    await page.locator('button', { hasText: '編輯' }).first().click();
+    await page.locator('#helm-vendor-overlay [data-hv-toggle]').first().click();
+    await page.locator('#helm-vendor-overlay [data-hv-edit]').first().click();
     await page.locator('[data-hvf="mobile"]').fill('0987654321');
     await page.locator('[data-hvf-save]').click();
     await page.waitForFunction(() => document.querySelector('[data-hvf-status]')?.textContent.includes('讀回核對不一致'));
