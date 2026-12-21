@@ -56,7 +56,7 @@
       + '</svg>';
   }
   function kidCard(kid){
-    var w = latest(kid.id,'weight_kg'), h = latest(kid.id,'height_cm'), t = latest(kid.id,'temp_c');
+    var w = latest(kid.id,'weight_kg'), h = latest(kid.id,'height_cm'), t = latest(kid.id,'temp_c'), m = latest(kid.id,'muscle_kg'), f = latest(kid.id,'body_fat_pct');
     var fever = t && Number(t.temp_c) >= 38;
     return '<section class="hs-card" data-hs-kid="'+kid.id+'">'
       + '<div class="hs-kid-head"><span class="hs-avatar" style="background:'+kid.color+'">'+esc(kid.name.charAt(0))+'</span>'
@@ -65,6 +65,8 @@
       + '<div><span>體重</span><b>'+(w?esc(w.weight_kg)+' kg':'—')+'</b><small>'+(w?esc(fmtTime(w.recorded_at)):'')+'</small></div>'
       + '<div><span>身高</span><b>'+(h?esc(h.height_cm)+' cm':'—')+'</b><small>'+(h?esc(fmtTime(h.recorded_at)):'')+'</small></div>'
       + '<div class="'+(fever?'hs-fever':'')+'"><span>體溫</span><b>'+(t?esc(t.temp_c)+'°C':'—')+'</b><small>'+(t?esc(fmtTime(t.recorded_at))+(t.antipyretic?' · 已吃退燒藥':''):'')+'</small></div>'
+      + '<div><span>骨骼肌重</span><b>'+(m?esc(m.muscle_kg)+' kg':'—')+'</b><small>'+(m?esc(fmtTime(m.recorded_at)):'')+'</small></div>'
+      + '<div><span>體脂肪率</span><b>'+(f?esc(f.body_fat_pct)+'%':'—')+'</b><small>'+(f?esc(fmtTime(f.recorded_at)):'')+'</small></div>'
       + '</div>'
       + '<div class="hs-actions">'
       + '<button type="button" data-hs-add="'+kid.id+'" data-hs-kind="growth">＋ 記體重身高</button>'
@@ -72,6 +74,8 @@
       + '<button type="button" data-hs-add="'+kid.id+'" data-hs-kind="med">記退燒藥</button>'
       + '</div>'
       + '<h4>體重成長</h4>' + chart(kid.id,'weight_kg','kg',kid.color,false)
+      + '<h4>骨骼肌重</h4>' + chart(kid.id,'muscle_kg','kg','#30d158',false)
+      + '<h4>體脂肪率</h4>' + chart(kid.id,'body_fat_pct','%','#bf5af2',false)
       + '<h4>體溫（橘點「藥」＝吃退燒藥）</h4>' + chart(kid.id,'temp_c','°C','#ff9f0a',true)
       + '</section>';
   }
@@ -80,6 +84,8 @@
     var bits = [];
     if (r.weight_kg != null) bits.push('體重 '+esc(r.weight_kg)+' kg');
     if (r.height_cm != null) bits.push('身高 '+esc(r.height_cm)+' cm');
+    if (r.muscle_kg != null) bits.push('骨骼肌 '+esc(r.muscle_kg)+' kg');
+    if (r.body_fat_pct != null) bits.push('體脂 '+esc(r.body_fat_pct)+'%');
     if (r.temp_c != null) bits.push('體溫 '+esc(r.temp_c)+'°C');
     if (r.antipyretic) bits.push('退燒藥'+(r.med_name?' '+esc(r.med_name):'')+(r.med_dose?' '+esc(r.med_dose):''));
     if (r.note) bits.push(esc(r.note));
@@ -130,7 +136,9 @@
       + '<div class="hs-form-grid">'
       + '<label>體重 kg<input type="number" step="0.1" min="0" inputmode="decimal" data-hsf="weight_kg" value="'+esc(rec&&rec.weight_kg!=null?rec.weight_kg:'')+'" placeholder="例如 42.5"></label>'
       + '<label>身高 cm<input type="number" step="0.1" min="0" inputmode="decimal" data-hsf="height_cm" value="'+esc(rec&&rec.height_cm!=null?rec.height_cm:'')+'" placeholder="選填"></label>'
-      + '<label>體溫 °C<input type="number" step="0.1" min="30" max="45" inputmode="decimal" data-hsf="temp_c" value="'+esc(rec&&rec.temp_c!=null?rec.temp_c:'')+'" placeholder="例如 38.2"></label>'
+      + '<label>骨骼肌重 kg<input type="number" step="0.1" min="0" inputmode="decimal" data-hsf="muscle_kg" value="'+esc(rec&&rec.muscle_kg!=null?rec.muscle_kg:'')+'" placeholder="選填"></label>'
+      + '<label>體脂肪率 %<input type="number" step="0.1" min="0" max="100" inputmode="decimal" data-hsf="body_fat_pct" value="'+esc(rec&&rec.body_fat_pct!=null?rec.body_fat_pct:'')+'" placeholder="選填"></label>'
+      + '<label class="hs-wide">體溫 °C<input type="number" step="0.1" min="30" max="45" inputmode="decimal" data-hsf="temp_c" value="'+esc(rec&&rec.temp_c!=null?rec.temp_c:'')+'" placeholder="例如 38.2"></label>'
       + '</div>'
       + '<label class="hs-check"><input type="checkbox" data-hsf="antipyretic" '+((rec&&rec.antipyretic)||kind==='med'?'checked':'')+'> 已吃退燒藥</label>'
       + '<div class="hs-form-grid" data-hsf-med>'
@@ -156,12 +164,12 @@
       var payload = {
         child: kid.id,
         recorded_at: new Date(val('recorded_at')).toISOString(),
-        weight_kg: val('weight_kg'), height_cm: val('height_cm'), temp_c: val('temp_c'),
+        weight_kg: val('weight_kg'), height_cm: val('height_cm'), muscle_kg: val('muscle_kg'), body_fat_pct: val('body_fat_pct'), temp_c: val('temp_c'),
         antipyretic: check.checked,
         med_name: check.checked ? val('med_name') : '', med_dose: check.checked ? val('med_dose') : '', note: val('note')
       };
-      if (!payload.weight_kg && !payload.height_cm && !payload.temp_c && !payload.antipyretic) {
-        st.textContent = '至少填一項：體重、身高、體溫，或勾退燒藥。'; return;
+      if (!payload.weight_kg && !payload.height_cm && !payload.muscle_kg && !payload.body_fat_pct && !payload.temp_c && !payload.antipyretic) {
+        st.textContent = '至少填一項：體重、身高、骨骼肌、體脂、體溫，或勾退燒藥。'; return;
       }
       this.disabled = true; st.textContent = '儲存中…';
       try {
@@ -217,7 +225,7 @@
       + '.hs-form input{min-height:48px;border:1px solid var(--border,rgba(0,0,0,.18));border-radius:12px;padding:10px 12px;font:inherit;font-size:16px;background:var(--surface-muted,#f7f7f8);color:inherit;width:100%;max-width:100%;min-width:0;box-sizing:border-box;text-align:left}'
       + '.hs-form input[type=datetime-local]{-webkit-appearance:none;appearance:none}'
       + '.hs-form-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}'
-      + '.hs-form-grid label:last-child:nth-child(3){grid-column:1/-1}'
+      + '.hs-form-grid .hs-wide{grid-column:1/-1}'
       + '.hs-check{flex-direction:row!important;align-items:center;font-size:16px!important}'
       + '.hs-check input{width:26px;height:26px;min-height:26px;flex:0 0 26px;accent-color:#0a84ff;background:var(--surface,#fff);color-scheme:light dark}'
       + '.hs-fstatus{min-height:20px;color:#ff453a;font-size:14px}'
