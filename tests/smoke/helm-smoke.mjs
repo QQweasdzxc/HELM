@@ -3038,20 +3038,19 @@ await test('stage120 手機廠商清單標題與卡片（390px）', async () => 
     assert.ok(layout.title.right <= layout.status.left || layout.title.bottom <= layout.status.top);
     assert.equal(layout.head.bottom, await page.locator('[data-hv-main]').evaluate((el) => el.getBoundingClientRect().top));
 
-    const card = page.locator('.hv-table tbody tr').first();
+    const card = page.locator('#helm-vendor-overlay .hv-card').first();
     await card.waitFor();
-    const labels = () => card.locator('td').evaluateAll((cells) => cells.map((cell) => {
-      return [getComputedStyle(cell).display, JSON.parse(getComputedStyle(cell, '::before').content)];
-    }));
-    const defaults = ['廠商名稱', '公司', '業務分類', '產品／服務', '聯絡人', '手機', 'Email', '操作'];
-    assert.deepEqual(await labels(), defaults.map((label) => ['block', label]));
-    await page.getByText('顯示欄位', { exact: true }).click();
-    await page.getByRole('checkbox', { name: '電話', exact: true }).click();
-    const withPhone = [...defaults.slice(0, -1), '電話', '操作'];
-    assert.deepEqual(await labels(), withPhone.map((label) => ['block', label]));
-    await page.locator('[data-hv-q]').fill('測試公司');
-    assert.deepEqual(await labels(), withPhone.map((label) => ['block', label]), 'labels survive filtering');
-    assert.ok(await page.locator('.hv-table-wrap').evaluate((el) => el.scrollWidth <= el.clientWidth));
+    assert.match(await card.innerText(), /測試廠商/);
+    const box = await card.boundingBox();
+    assert.ok(box.height >= 68 && box.height <= 110, 'small card height ' + box.height);
+    assert.ok(box.width <= 390, 'card fits mobile width');
+    assert.equal(await page.locator('#helm-vendor-overlay .hv-table').count(), 0, 'no big table');
+    await card.locator('[data-hv-toggle]').click();
+    await card.locator('.hv-detail').waitFor();
+    assert.match(await card.locator('.hv-detail').innerText(), /業務分類/);
+    await card.locator('[data-hv-edit]').waitFor();
+    await card.locator('[data-hv-del]').waitFor();
+    assert.ok(await page.locator('.hv-list-wrap').evaluate((el) => el.scrollWidth <= el.clientWidth + 1));
   } finally { await page.close(); }
 });
 
@@ -3987,7 +3986,7 @@ await test('千帆名錄：艦長與成員都用主登入刷新，成員只走�
     const { page } = await open(1440, { expiredMainWithLegacy: true, log, captain });
     try {
       await openNav(page, /千帆名錄/);
-      await page.locator('tbody tr').filter({ hasText: '測試廠商' }).first().waitFor();
+      await page.locator('#helm-vendor-overlay .hv-card').filter({ hasText: '測試廠商' }).first().waitFor();
       const vendor = log.find((entry) => entry.kind === 'vendor');
       assert.ok(vendor, 'vendor request made');
       assert.match(vendor.auth, /\.fresh$/);
@@ -4015,18 +4014,18 @@ await test('廠商清單 Apple HIG：說明文字 ≥12px、手機版點擊區 �
    try {
      await openNav(page, /千帆名錄/);
      await page.locator('#helm-vendor-overlay .hv-note').waitFor();
-     await page.locator('#helm-vendor-overlay .hv-edit').first().waitFor();
+     await page.locator('#helm-vendor-overlay .hv-card').first().waitFor();
      const targets = [
        ['#helm-vendor-overlay .hv-filters input[type=search]', 0],
        ['#helm-vendor-overlay .hv-filters select', 0],
        ['#helm-vendor-overlay .hv-filters button', 0],
-       ['#helm-vendor-overlay .hv-cols summary', 0],
-       ['#helm-vendor-overlay .hv-edit', 0],
+       ['#helm-vendor-overlay .hv-card-main', 0],
      ];
      for (const [sel, idx] of targets) {
        const h = await page.locator(sel).nth(idx).evaluate((el) => el.getBoundingClientRect().height);
        assert.ok(h >= 44, sel + ' height ' + h);
      }
+     await page.locator('#helm-vendor-overlay [data-hv-toggle]').first().click();
      await page.locator('#helm-vendor-overlay .hv-edit').first().click();
      const fnote = page.locator('#hv-form-wrap .hv-fnote');
      await fnote.waitFor();
@@ -4619,7 +4618,7 @@ await test('stage120 廠商清單重掛保留搜尋、捲動與同一頁面', as
     const search = root.locator('[data-hv-q]');
     await search.fill('測試廠商');
     const original = await root.elementHandle();
-    const table = root.locator('.hv-table-wrap');
+    const table = root.locator('.hv-list-wrap');
     const scrollTop = await table.evaluate(async (el) => {
       await new Promise((resolve) => {
         el.addEventListener('scroll', resolve, { once: true });
@@ -4628,8 +4627,6 @@ await test('stage120 廠商清單重掛保留搜尋、捲動與同一頁面', as
       return el.scrollTop;
     });
     assert.equal(scrollTop, 200);
-    assert.equal(await table.evaluate((el) => Math.round(
-      el.querySelector('th').getBoundingClientRect().top - el.getBoundingClientRect().top)), 1);
     await remountWorkspace(page, 'vendor');
     await page.locator('.app-shell[data-smoke-remounted][data-helm-vendor-open] > main.workspace + #helm-vendor-overlay').waitFor();
     await page.locator('main.workspace').waitFor({ state: 'hidden' });
@@ -4655,7 +4652,7 @@ await test('stage120 廠商清單搜尋、篩選、欄位與新增編輯寫回',
   try {
     await openNav(page, /千帆名錄/);
     const root = page.locator('#helm-vendor-overlay');
-    const rows = root.locator('tbody tr');
+    const rows = root.locator('.hv-card');
     const search = root.locator('[data-hv-q]');
     await search.fill('清潔');
     assert.equal(await rows.count(), 1);
@@ -4672,13 +4669,6 @@ await test('stage120 廠商清單搜尋、篩選、欄位與新增編輯寫回',
     await product.fill('筆電');
     assert.equal(await rows.count(), 1);
     await product.clear();
-    await root.locator('.hv-cols summary').click();
-    const phone = root.locator('[data-hv-col="phone"]');
-    await phone.check();
-    assert.ok((await root.locator('thead th').allTextContents()).includes('電話'));
-    await root.locator('.hv-cols summary').click();
-    await phone.uncheck();
-
     const form = page.locator('#hv-form-wrap');
     await root.locator('[data-hv-add]').click();
     assert.equal(await form.evaluate((el) => getComputedStyle(el).position), 'fixed');
@@ -4690,6 +4680,7 @@ await test('stage120 廠商清單搜尋、篩選、欄位與新增編輯寫回',
       form.locator('[data-hvf-save]').click(),
     ]);
     await form.waitFor({ state: 'detached' });
+    await root.locator('[data-hv-toggle="2"]').click();
     await root.locator('[data-hv-edit="2"]').click();
     const name = form.locator('[data-hvf="vendorName"]');
     assert.equal(await name.inputValue(), '電腦行');
@@ -4700,12 +4691,20 @@ await test('stage120 廠商清單搜尋、篩選、欄位與新增編輯寫回',
       form.locator('[data-hvf-save]').click(),
     ]);
     await form.waitFor({ state: 'detached' });
+    page.on('dialog', (d) => d.accept());
+    await root.locator('[data-hv-toggle="3"]').click();
+    await Promise.all([
+      page.waitForResponse((response) => response.url().endsWith('/functions/v1/helm-vendor-bridge')
+        && response.request().postDataJSON().action === 'read'),
+      root.locator('[data-hv-del="3"]').click(),
+    ]);
     const requests = log.filter((entry) => entry.kind === 'vendor');
     assert.deepEqual(requests.filter(({ body }) => body.action !== 'read').map(({ body }) => body), [
       { action: 'create', vendor: { vendorName: '新廠商', businessCategory: '採購' } },
       { action: 'update', vendorId: 'V-2', patch: { vendorName: '電腦商' } },
+      { action: 'delete', vendorId: 'V-3' },
     ]);
-    assert.deepEqual(requests.map(({ body }) => body.action), ['read', 'create', 'read', 'update', 'read']);
+    assert.deepEqual(requests.map(({ body }) => body.action), ['read', 'create', 'read', 'update', 'read', 'delete', 'read']);
     assert.ok(requests.every(({ auth, member }) => auth.startsWith('Bearer ') && !member));
     assert.deepEqual(errors, []);
   } finally { await page.close(); }
@@ -6024,7 +6023,8 @@ await test('千帆名錄:儲存讀回不一致顯示繁中白話錯誤', async (
   const { page, errors } = await open(1440, { vendorBridge: { rows }, captain: true, locale: 'zh-TW', tourDone: true });
   try {
     await page.evaluate(() => window.__helmVendorOpen && window.__helmVendorOpen());
-    await page.locator('button', { hasText: '編輯' }).first().click();
+    await page.locator('#helm-vendor-overlay [data-hv-toggle]').first().click();
+    await page.locator('#helm-vendor-overlay [data-hv-edit]').first().click();
     await page.locator('[data-hvf="mobile"]').fill('0987654321');
     await page.locator('[data-hvf-save]').click();
     await page.waitForFunction(() => document.querySelector('[data-hvf-status]')?.textContent.includes('讀回核對不一致'));
