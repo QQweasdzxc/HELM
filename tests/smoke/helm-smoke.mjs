@@ -4207,7 +4207,7 @@ await test('小水手：安安卡卡卡片、曲線圖、記體溫表單、無�
   const recs = [
     { id:'r3', child:'kaka', recorded_at:'2026-12-21T09:00:00+08:00', weight_kg:28.5, height_cm:128, temp_c:38.4, antipyretic:true, med_name:'安佳熱', med_dose:'10ml', note:'', recorder:'爸爸', can_edit:true },
     { id:'r2', child:'kaka', recorded_at:'2026-12-21T07:00:00+08:00', weight_kg:28.4, height_cm:null, temp_c:38.9, antipyretic:false, recorder:'媽媽', can_edit:false },
-    { id:'r1', child:'anan', recorded_at:'2026-12-20T09:00:00+08:00', weight_kg:48.2, height_cm:158, temp_c:36.6, antipyretic:false, recorder:'爸爸', can_edit:true },
+    { id:'r1', child:'anan', recorded_at:'2026-12-20T09:00:00+08:00', weight_kg:65.8, height_cm:152.6, muscle_kg:20.1, body_fat_pct:42.7, temp_c:36.6, antipyretic:false, recorder:'爸爸', can_edit:true },
   ];
   const { page, errors } = await open(390, { tourDone: true, sailorRecords: recs, sailorWrites: writes });
   try {
@@ -4223,13 +4223,17 @@ await test('小水手：安安卡卡卡片、曲線圖、記體溫表單、無�
     assert.ok(await root.getByText('安安', { exact: true }).first().isVisible());
     assert.ok(await root.getByText('卡卡', { exact: true }).first().isVisible());
     assert.ok(await root.getByText('38.4°C').first().isVisible());
-    assert.ok(await root.locator('svg.hs-chart').count() >= 3, 'weight+temp charts');
+    assert.ok(await root.locator('svg.hs-chart').count() >= 5, 'weight+muscle+fat+temp charts');
+    assert.ok(await root.getByText('20.1 kg').first().isVisible(), 'muscle card');
+    assert.ok(await root.getByText('42.7%').first().isVisible(), 'body fat card');
     assert.ok(await root.evaluate((el) => el.scrollWidth <= el.clientWidth + 1), 'no horizontal overflow');
     await root.locator('[data-hs-kid="kaka"] [data-hs-kind="temp"]').click();
     const form = page.locator('#hs-form-wrap');
     await form.waitFor();
     assert.ok(await form.locator('[data-hsf="med_name"]').isVisible(), 'med name visible');
     assert.ok(await form.locator('[data-hsf="med_dose"]').isVisible(), 'med dose visible');
+    assert.ok(await form.locator('[data-hsf="muscle_kg"]').isVisible(), 'muscle field');
+    assert.ok(await form.locator('[data-hsf="body_fat_pct"]').isVisible(), 'body fat field');
     const formBox = await form.locator('.hs-form').boundingBox();
     const timeBox = await form.locator('[data-hsf="recorded_at"]').boundingBox();
     assert.ok(timeBox.x + timeBox.width <= formBox.x + formBox.width + 1, 'datetime not cut');
@@ -5587,7 +5591,7 @@ await test('harbor 權限後端拒絕錨點(天眼+空橋同一套)', async () =
   assert.equal(mig.split("helm_feature_allowed_v1('shortcuts')").length - 1, 4);
   const index = await readFile(resolve(repo, 'index.html'), 'utf8');
   assert.match(index, /helm-access\.js\?v=46/);
-  assert.match(index, /helm-sailor\.js\?v=2/);
+  assert.match(index, /helm-sailor\.js\?v=5/);
   const sailorMig = await readFile(resolve(repo, 'supabase/migrations/20261221_sailor.sql'), 'utf8');
   assert.match(sailorMig, /helm_feature_allowed_v1\('sailor'\)/);
   assert.match(sailorMig, /'sailor','小水手','sailor',12/);
