@@ -29,31 +29,38 @@
   }
   function chart(child, key, unit, color, feverLine){
     var pts = records.filter(function(r){ return r.child === child && r[key] != null; })
-      .slice(0, 30).reverse();
+      .slice(0, 40).reverse();
     if (!pts.length) return '<div class="hs-empty hs-chart-empty">尚無資料，記一筆後曲線會出現在這裡</div>';
-    var W = 320, H = 110, pad = 26;
+    var W = 340, H = 168, padL = 36, padR = 14, top = 18, bottom = 42;
     var vals = pts.map(function(r){ return Number(r[key]); });
     var min = Math.min.apply(null, vals), max = Math.max.apply(null, vals);
     if (feverLine) { min = Math.min(min, 36); max = Math.max(max, 39); }
     if (max - min < 1) { max += 0.5; min -= 0.5; }
-    var span = max - min; max += span * 0.12; min -= span * 0.12;
-    function X(i){ return pts.length === 1 ? W/2 : pad + (W - pad*2) * i / (pts.length - 1); }
-    function Y(v){ return 10 + (H - 34) * (1 - (v - min) / (max - min)); }
+    var span = max - min; max += span * 0.15; min -= span * 0.15;
+    function X(i){ return pts.length === 1 ? (padL+W-padR)/2 : padL + (W - padL - padR) * i / (pts.length - 1); }
+    function Y(v){ return top + (H - top - bottom) * (1 - (v - min) / (max - min)); }
+    function dlabel(iso){ var d=new Date(iso); return (d.getFullYear()%100)+'/'+(d.getMonth()+1)+'/'+d.getDate(); }
+    var grid = '';
+    for (var g = 0; g <= 4; g++) {
+      var gv = min + (max - min) * g / 4, gy = Y(gv);
+      grid += '<line x1="'+padL+'" x2="'+(W-padR)+'" y1="'+gy.toFixed(1)+'" y2="'+gy.toFixed(1)+'" stroke="currentColor" opacity=".14"/>'
+        + '<text x="'+(padL-4)+'" y="'+(gy+3).toFixed(1)+'" text-anchor="end" font-size="9" fill="currentColor" opacity=".55">'+gv.toFixed(1)+'</text>';
+    }
     var line = pts.map(function(r,i){ return X(i).toFixed(1)+','+Y(Number(r[key])).toFixed(1); }).join(' ');
     var dots = pts.map(function(r,i){
       var med = feverLine && r.antipyretic;
+      var above = i % 2 === 0;
+      var vy = Y(Number(r[key])) + (above ? -8 : 15);
       return '<circle cx="'+X(i).toFixed(1)+'" cy="'+Y(Number(r[key])).toFixed(1)+'" r="'+(med?5:3.5)+'" fill="'+(med?'#ff9f0a':color)+'"><title>'+esc(fmtTime(r.recorded_at))+' '+esc(r[key])+unit+(med?' · 已吃退燒藥':'')+'</title></circle>'
-        + (med ? '<text x="'+X(i).toFixed(1)+'" y="'+(Y(Number(r[key]))-9).toFixed(1)+'" text-anchor="middle" font-size="10" fill="#ff9f0a" font-weight="700">藥</text>' : '');
+        + '<text x="'+X(i).toFixed(1)+'" y="'+vy.toFixed(1)+'" text-anchor="middle" font-size="9" font-weight="700" fill="'+color+'">'+esc(r[key])+'</text>'
+        + (med ? '<text x="'+X(i).toFixed(1)+'" y="'+(Y(Number(r[key]))-18).toFixed(1)+'" text-anchor="middle" font-size="10" fill="#ff9f0a" font-weight="700">藥</text>' : '')
+        + '<text x="'+X(i).toFixed(1)+'" y="'+(H-22)+'" text-anchor="end" font-size="8.5" fill="currentColor" opacity=".6" transform="rotate(-38 '+X(i).toFixed(1)+' '+(H-22)+')">'+dlabel(r.recorded_at)+'</text>';
     }).join('');
-    var fever = feverLine ? '<line x1="'+pad+'" x2="'+(W-pad)+'" y1="'+Y(38).toFixed(1)+'" y2="'+Y(38).toFixed(1)+'" stroke="#ff453a" stroke-dasharray="4 4" opacity=".7"/><text x="'+(W-pad)+'" y="'+(Y(38)-4).toFixed(1)+'" text-anchor="end" font-size="10" fill="#ff453a">38°</text>' : '';
-    var last = pts[pts.length-1];
+    var fever = feverLine ? '<line x1="'+padL+'" x2="'+(W-padR)+'" y1="'+Y(38).toFixed(1)+'" y2="'+Y(38).toFixed(1)+'" stroke="#ff453a" stroke-dasharray="4 4" opacity=".7"/><text x="'+(W-padR)+'" y="'+(Y(38)-4).toFixed(1)+'" text-anchor="end" font-size="10" fill="#ff453a">38°</text>' : '';
     return '<svg class="hs-chart" viewBox="0 0 '+W+' '+H+'" role="img" aria-label="'+esc(unit)+'曲線圖">'
-      + fever
+      + grid + fever
       + (pts.length > 1 ? '<polyline points="'+line+'" fill="none" stroke="'+color+'" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>' : '')
-      + dots
-      + '<text x="'+pad+'" y="'+(H-4)+'" font-size="10" fill="currentColor" opacity=".55">'+esc(fmtTime(pts[0].recorded_at))+'</text>'
-      + '<text x="'+(W-pad)+'" y="'+(H-4)+'" text-anchor="end" font-size="10" fill="currentColor" opacity=".55">'+esc(fmtTime(last.recorded_at))+' · '+esc(last[key])+unit+'</text>'
-      + '</svg>';
+      + dots + '</svg>';
   }
   function kidCard(kid){
     var w = latest(kid.id,'weight_kg'), h = latest(kid.id,'height_cm'), t = latest(kid.id,'temp_c'), m = latest(kid.id,'muscle_kg'), f = latest(kid.id,'body_fat_pct');
@@ -74,6 +81,7 @@
       + '<button type="button" data-hs-add="'+kid.id+'" data-hs-kind="med">記退燒藥</button>'
       + '</div>'
       + '<h4>體重成長</h4>' + chart(kid.id,'weight_kg','kg',kid.color,false)
+      + '<h4>身高成長</h4>' + chart(kid.id,'height_cm','cm','#0a84ff',false)
       + '<h4>骨骼肌重</h4>' + chart(kid.id,'muscle_kg','kg','#30d158',false)
       + '<h4>體脂肪率</h4>' + chart(kid.id,'body_fat_pct','%','#bf5af2',false)
       + '<h4>體溫（橘點「藥」＝吃退燒藥）</h4>' + chart(kid.id,'temp_c','°C','#ff9f0a',true)
