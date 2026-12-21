@@ -1269,7 +1269,7 @@ await test('sidebar autohide gives both inline pages the full workspace width', 
 });
 
 const defaultNavOrder = [
-  'fn:全部任務', 'fn:工時與日曆', 'fn:千帆名錄', 'fn:海門望潮', 'fn:空橋', 'fn:天眼鑑庫', 'fn:同舟名錄', 'projects',
+  'fn:全部任務', 'fn:工時與日曆', 'fn:千帆名錄', 'fn:海門望潮', 'fn:空橋', 'fn:小水手', 'fn:天眼鑑庫', 'fn:同舟名錄', 'projects',
 ];
 
 function navHandle(page, key) {
@@ -2012,25 +2012,25 @@ await test('stage116 舊側欄順序相容且載入時不寫入', async () => {
     { expected: defaultNavOrder },
     {
       old: { blocks: ['P', 'F'], fn: ['空橋', '工時與日曆', '全部任務', 'ERP 庫存設備', '廠商清單', '金銀島'] },
-      expected: ['projects', 'fn:空橋', 'fn:工時與日曆', 'fn:全部任務', 'fn:千帆名錄', 'fn:海門望潮', 'fn:天眼鑑庫', 'fn:同舟名錄'],
+      expected: ['projects', 'fn:空橋', 'fn:小水手', 'fn:工時與日曆', 'fn:全部任務', 'fn:千帆名錄', 'fn:海門望潮', 'fn:天眼鑑庫', 'fn:同舟名錄'],
     },
     {
       old: { blocks: ['F', 'P'], fn: ['金銀島', '空橋', '廠商清單', '工時與日曆', '全部任務'] },
-      expected: ['fn:海門望潮', 'fn:空橋', 'fn:千帆名錄', 'fn:工時與日曆', 'fn:全部任務', 'fn:天眼鑑庫', 'fn:同舟名錄', 'projects'],
+      expected: ['fn:海門望潮', 'fn:空橋', 'fn:小水手', 'fn:千帆名錄', 'fn:工時與日曆', 'fn:全部任務', 'fn:天眼鑑庫', 'fn:同舟名錄', 'projects'],
     },
     {
       old: { blocks: ['P', 'F'], fn: ['已移除', 'eyebrow', '廠商清單'] }, cloud: true,
-      expected: ['projects', 'fn:千帆名錄', 'fn:全部任務', 'fn:工時與日曆', 'fn:海門望潮', 'fn:空橋', 'fn:天眼鑑庫', 'fn:同舟名錄'],
+      expected: ['projects', 'fn:千帆名錄', 'fn:全部任務', 'fn:工時與日曆', 'fn:海門望潮', 'fn:空橋', 'fn:小水手', 'fn:天眼鑑庫', 'fn:同舟名錄'],
     },
     { legacy: '{', localV2: '{"v":2,"units":[42]}', expected: defaultNavOrder },
     {
       localV2: JSON.stringify({ v: 2, units: ['projects', 'fn:空橋', 'eyebrow', 'fn:廠商清單', 'fn:金銀島', 'fn:千帆名錄', 'fn:海門望潮'] }),
-      expected: ['projects', 'fn:空橋', 'fn:千帆名錄', 'fn:海門望潮', 'fn:全部任務', 'fn:工時與日曆', 'fn:天眼鑑庫', 'fn:同舟名錄'],
+      expected: ['projects', 'fn:空橋', 'fn:小水手', 'fn:千帆名錄', 'fn:海門望潮', 'fn:全部任務', 'fn:工時與日曆', 'fn:天眼鑑庫', 'fn:同舟名錄'],
     },
     {
       localV2: JSON.stringify({ v: 2, units: defaultNavOrder }),
       cloudV2: { v: 2, units: ['fn:空橋', 'eyebrow', 'fn:金銀島', 'projects', 'fn:已移除'] },
-      expected: ['fn:空橋', 'fn:海門望潮', 'fn:全部任務', 'fn:工時與日曆', 'fn:千帆名錄', 'fn:天眼鑑庫', 'fn:同舟名錄', 'projects'],
+      expected: ['fn:空橋', 'fn:小水手', 'fn:海門望潮', 'fn:全部任務', 'fn:工時與日曆', 'fn:千帆名錄', 'fn:天眼鑑庫', 'fn:同舟名錄', 'projects'],
     },
   ];
   for (const fixture of cases) {
@@ -2070,7 +2070,7 @@ await test('stage116 跨組拖曳、專案整組移動與重新載入', async ()
       page.waitForResponse((response) => response.request().method() === 'POST' && response.url().endsWith('/helm_ui_prefs')),
       dragNav(page, 'fn:全部任務', destination),
     ]);
-    const expected = ['fn:全部任務', 'projects', 'fn:工時與日曆', 'fn:千帆名錄', 'fn:海門望潮', 'fn:空橋', 'fn:天眼鑑庫', 'fn:同舟名錄'];
+    const expected = ['fn:全部任務', 'projects', 'fn:工時與日曆', 'fn:千帆名錄', 'fn:海門望潮', 'fn:空橋', 'fn:小水手', 'fn:天眼鑑庫', 'fn:同舟名錄'];
     assert.deepEqual(await visibleNavOrder(page), expected);
     assert.deepEqual(await storedNav(page), { v: 2, units: expected });
     assert.deepEqual(await page.evaluate(() => window.navStorageWrites), [navUserKey]);
@@ -2087,7 +2087,7 @@ await test('stage116 跨組拖曳、專案整組移動與重新載入', async ()
     assert.equal((await visibleNavOrder(page)).at(-1), 'projects');
     const vendor = await navHandle(page, 'fn:千帆名錄').boundingBox();
     await dragNav(page, 'fn:空橋', vendor.y + 2);
-    const final = ['fn:全部任務', 'fn:工時與日曆', 'fn:空橋', 'fn:千帆名錄', 'fn:海門望潮', 'fn:天眼鑑庫', 'fn:同舟名錄', 'projects'];
+    const final = ['fn:全部任務', 'fn:工時與日曆', 'fn:空橋', 'fn:千帆名錄', 'fn:海門望潮', 'fn:小水手', 'fn:天眼鑑庫', 'fn:同舟名錄', 'projects'];
     assert.deepEqual(await visibleNavOrder(page), final);
     await page.reload();
     assert.deepEqual(await visibleNavOrder(page), final);
@@ -4211,6 +4211,12 @@ await test('小水手：安安卡卡卡片、曲線圖、記體溫表單、無�
   ];
   const { page, errors } = await open(390, { tourDone: true, sailorRecords: recs, sailorWrites: writes });
   try {
+    await page.locator('#helm-sailor-nav').waitFor({ state: 'attached', timeout: 20000 });
+    await page.locator('button', { hasText: '☰' }).first().click().catch(() => {});
+    await page.waitForTimeout(800);
+    const navOrder = await page.evaluate(() => [...document.querySelectorAll('aside.tf-nav button')].filter(b=>b.getBoundingClientRect().height>0 && getComputedStyle(b).display!=='none').sort((a,b)=>a.getBoundingClientRect().top-b.getBoundingClientRect().top).map(b=>b.textContent.trim()));
+    assert.ok(navOrder.findIndex(t=>t.includes('小水手')) > navOrder.findIndex(t=>t.includes('空橋')), 'sailor after shortcuts: '+navOrder.join(','));
+    assert.ok(await page.locator('#helm-sailor-nav .helm-ic svg').count() >= 1, 'sailor line icon');
     await openNav(page, /小水手/);
     const root = page.locator('#helm-sailor-overlay');
     await root.waitFor();
@@ -4222,6 +4228,13 @@ await test('小水手：安安卡卡卡片、曲線圖、記體溫表單、無�
     await root.locator('[data-hs-kid="kaka"] [data-hs-kind="temp"]').click();
     const form = page.locator('#hs-form-wrap');
     await form.waitFor();
+    assert.ok(await form.locator('[data-hsf="med_name"]').isVisible(), 'med name visible');
+    assert.ok(await form.locator('[data-hsf="med_dose"]').isVisible(), 'med dose visible');
+    const formBox = await form.locator('.hs-form').boundingBox();
+    const timeBox = await form.locator('[data-hsf="recorded_at"]').boundingBox();
+    assert.ok(timeBox.x + timeBox.width <= formBox.x + formBox.width + 1, 'datetime not cut');
+    const tempBox = await form.locator('[data-hsf="temp_c"]').boundingBox();
+    assert.ok(tempBox.width > formBox.width * 0.8, 'temp full width');
     await form.locator('[data-hsf="temp_c"]').fill('37.8');
     await form.locator('[data-hsf-save]').click();
     await page.waitForFunction(() => !document.getElementById('hs-form-wrap'));
@@ -5574,7 +5587,7 @@ await test('harbor 權限後端拒絕錨點(天眼+空橋同一套)', async () =
   assert.equal(mig.split("helm_feature_allowed_v1('shortcuts')").length - 1, 4);
   const index = await readFile(resolve(repo, 'index.html'), 'utf8');
   assert.match(index, /helm-access\.js\?v=46/);
-  assert.match(index, /helm-sailor\.js\?v=1/);
+  assert.match(index, /helm-sailor\.js\?v=2/);
   const sailorMig = await readFile(resolve(repo, 'supabase/migrations/20261221_sailor.sql'), 'utf8');
   assert.match(sailorMig, /helm_feature_allowed_v1\('sailor'\)/);
   assert.match(sailorMig, /'sailor','小水手','sailor',12/);
@@ -6095,7 +6108,7 @@ await test('順序跨裝置同步:專案順序與欄位顯示順序存 helm_ui_p
   assert.match(sync, /__helmDragState/); // 拖曳/busy 共用狀態(重構第3批)
   assert.match(index, /helm-ui-extras\.js\?v=22/);
   assert.match(index, /helm-access.js\?v=46/);
-  assert.match(index, /helm-nav-order-stage64\.js\?v=19/);
+  assert.match(index, /helm-nav-order-stage64\.js\?v=20/);
   assert.match(sync, /project-order-v1/);
   assert.match(sync, /board-view-v1/);
   assert.match(sync, /HelmPrefs/); // 偏好寫入單一入口(重構第2批)

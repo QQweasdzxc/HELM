@@ -34,7 +34,7 @@
     var kids = [].slice.call(a.children), si = -1, i;
     for (i = 0; i < kids.length; i++) if (kids[i].classList.contains('helm-project-search')) { si = i; break; }
     if (si < 0) return null;
-    var btns = kids.filter(function (k, idx) { return k.id === 'helm-directory-nav' || (idx < si && (k.tagName === 'BUTTON' || k.classList.contains('helm-erpnext-entry'))); });
+    var btns = kids.filter(function (k, idx) { return k.id === 'helm-directory-nav' || k.id === 'helm-sailor-nav' || (idx < si && (k.tagName === 'BUTTON' || k.classList.contains('helm-erpnext-entry'))); });
     var proj = kids.filter(function (k, idx) { return idx === si || (idx > si && k.matches('.helm-project-navigation, details.helm-projects')); });
     var brand = kids.filter(function (k) { return k.classList.contains('helm-brand'); });
     var foot = kids.filter(function (k) { return k.classList.contains('helm-nav-footer'); });
@@ -118,12 +118,19 @@
       var legacy = active.v1;
       var saved = legacy && legacy.fn ? legacy.fn.map(function (name) { return currentNavKey('fn:' + name); }) : [];
       var functions = saved.concat(fns);
+      var si2 = functions.indexOf('fn:小水手'), ai2 = functions.indexOf('fn:空橋');
+      if (si2 >= 0 && ai2 >= 0 && si2 !== ai2 + 1) { functions.splice(si2, 1); functions.splice(functions.indexOf('fn:空橋') + 1, 0, 'fn:小水手'); }
       return Array.from(new Set(legacy && legacy.blocks && legacy.blocks[0] === 'P'
         ? ['projects'].concat(functions) : functions.concat('projects'))).filter(function (key) { return units.has(key); });
     }
     var keys = Array.from(new Set(active.v2.units.map(currentNavKey))).filter(function (key) { return units.has(key); });
-    var lastFn = keys.reduce(function (last, key, i) { return key.startsWith('fn:') ? i : last; }, -1);
-    keys.splice(lastFn + 1, 0, ...fns.filter(function (key) { return !keys.includes(key); }));
+    var fresh = fns.filter(function (key) { return !keys.includes(key); });
+    // 新功能預設照左欄順序:小水手排在空橋之後、靠港與船員(footer)之前,不插隊到專案前
+    fresh.forEach(function (key) {
+      var anchor = key === 'fn:小水手' ? keys.indexOf('fn:空橋') : -1;
+      var lastFn = keys.reduce(function (last, k, i) { return k.startsWith('fn:') ? i : last; }, -1);
+      keys.splice((anchor >= 0 ? anchor : lastFn) + 1, 0, key);
+    });
     if (!keys.includes('projects')) keys.push('projects');
     return keys;
   }
@@ -133,13 +140,13 @@
     });
   }
   // Prefixes remain in textContent for legacy feature gating and navigation hooks.
-  var navIcons = { '▤':'board', '▦':'log', '▩':'vendors', '⛵':'vendors', '◈':'investment', '⧉':'shortcuts', '↗':'shortcuts', '▣':'skyeye', '▥':'skyeye', '⚓':'directory', '⚙':'captain', '◇':'projects', '↻':'refresh', '＄':'finance' };
+  var navIcons = { '▤':'board', '▦':'log', '▩':'vendors', '⛵':'vendors', '◈':'investment', '⧉':'shortcuts', '↗':'shortcuts', '▣':'skyeye', '▥':'skyeye', '⚓':'directory', '⚙':'captain', '◇':'projects', '↻':'refresh', '＄':'finance', '🧒':'sailor' };
   function wrapIcons(a) {
     if (!window.__helmRenderLineIcon) return;
     [].slice.call(a.querySelectorAll('button.helm-fn, a.helm-erpnext-entry, .helm-nav-footer button, .helm-nav-footer a')).forEach(function (row) {
       var first = row.firstChild, raw = first && first.nodeType === 3 ? first.textContent : '', glyph = raw.charAt(0);
       var label = row.textContent.trim();
-      var key = navIcons[glyph] || (/登出/.test(label) ? 'logout' : /帳號/.test(label) && row.closest('.helm-nav-footer') ? 'account' : null);
+      var key = navIcons[glyph] || row.dataset.helmNavKey || (/登出/.test(label) ? 'logout' : /帳號/.test(label) && row.closest('.helm-nav-footer') ? 'account' : null);
       if (key && row.dataset.helmNavKey !== key) row.dataset.helmNavKey = key;
       if (row.querySelector(':scope > .helm-ic')) return;
       var svg = key && window.__helmRenderLineIcon(key);
@@ -155,6 +162,17 @@
       }
       ic.appendChild(svg);
       row.insertBefore(ic, first);
+    });
+    // 靠港與船員第一層標題:補同套線條圖示,不留無圖示第一層
+    [].slice.call(a.querySelectorAll('.helm-nav-footer > .helm-eyebrow')).forEach(function (row) {
+      if (!/靠港與船員/.test(row.textContent) || row.querySelector(':scope > .helm-ic')) return;
+      var svg = window.__helmRenderLineIcon('account');
+      if (!svg) return;
+      var ic = document.createElement('span');
+      ic.className = 'helm-ic'; ic.setAttribute('aria-hidden','true');
+      ic.appendChild(svg);
+      row.insertBefore(ic, row.firstChild);
+      row.style.display = 'flex'; row.style.alignItems = 'center'; row.style.gap = '8px';
     });
     // 「專案」第一層:補圖示與其他第一層對齊;子階層(航行設定等)不放圖示
     [].slice.call(a.querySelectorAll('.helm-nav-settings > .helm-ic')).forEach(function (ic) { ic.remove(); });
