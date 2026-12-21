@@ -5531,7 +5531,12 @@ await test('harbor 權限後端拒絕錨點(天眼+空橋同一套)', async () =
   assert.equal(mig.split("helm_feature_allowed_v1('skyeye')").length - 1, 8);
   assert.equal(mig.split("helm_feature_allowed_v1('shortcuts')").length - 1, 4);
   const index = await readFile(resolve(repo, 'index.html'), 'utf8');
-  assert.match(index, /helm-access\.js\?v=43/);
+  assert.match(index, /helm-access\.js\?v=44/);
+  assert.match(index, /helm-directory\.js\?v=1/);
+  const dirMig = await readFile(resolve(repo, 'supabase/migrations/20261221_directory_gate_import_guard.sql'), 'utf8');
+  assert.ok(dirMig.split("helm_feature_allowed_v1('directory')").length - 1 >= 3, '同舟讀取/匯入/管理都接開關');
+  assert.match(dirMig, /DIRECTORY_IMPORT_EMPTY/);
+  assert.match(dirMig, /DIRECTORY_IMPORT_TOO_FEW/);
   assert.ok(!index.includes('helm-access-stage'));
 });
 await test('erp-next 版本時間使用同一發布的 Pages 成功時間而非目前時間', async () => { await import('./skyeye-version.mjs'); });
@@ -5900,6 +5905,7 @@ await test('同舟名錄:沒分機且沒手機的列完全隱藏(列表與搜尋
     { name: '有分機甲', title: '專員', note: 'A.One', phone: '1101', email: '', department: '' },
     { name: '只有手機乙', title: '專員', note: 'B.Two', phone: ' · 0912345678', email: '', department: '' },
     { name: '無聯絡丙', title: '專員', note: 'C.Three', phone: '', email: '', department: '' },
+    { name: '陳仕豪', title: '管理處處長暨財務處處長', note: 'Joey.Chen', phone: '1103 · 0933333333', email: '', department: '' },
   ];
   const { page, errors } = await open(1440, { directoryEntries, locale: 'zh-TW', tourDone: true });
   try {
@@ -5924,10 +5930,52 @@ await test('同舟名錄:沒分機且沒手機的列完全隱藏(列表與搜尋
     }
     await page2.locator('#helm-directory-nav').click();
     await page2.waitForFunction(() => document.querySelectorAll('#helm-directory .dir-person').length >= 2);
-    assert.equal(await page2.locator('#helm-directory .dir-person').count(), 2);
+    assert.equal(await page2.locator('#helm-directory .dir-person').count(), 3);
+    const longCard = page2.locator('#helm-directory .dir-person', { hasText: '陳仕豪' });
+    assert.equal(await longCard.locator('h2').innerText(), '陳仕豪', '名字完整不截斷');
+    assert.equal(await longCard.locator('.dir-title').innerText(), '管理處處長', '長職稱簡短顯示');
+    assert.equal(await longCard.locator('.dir-en').innerText(), 'Joey.Chen', '英文名不被擋');
+    const nameBox = await longCard.locator('h2').boundingBox();
+    const cardBox = await longCard.boundingBox();
+    assert.ok(nameBox.x + nameBox.width <= cardBox.x + cardBox.width, '名字不溢出卡片');
     assert.doesNotMatch(await page2.locator('#helm-directory .dir-list').innerText(), /無聯絡丙/);
     assert.deepEqual(mobile.errors, []);
   } finally { await mobile.page.close(); }
+});
+
+await test('同舟名錄:獨立模組+匯入防呆(空檔/選錯檔不覆蓋)', async () => {
+  const { page, errors } = await open(1440, { locale: 'zh-TW', tourDone: true });
+  try {
+    const r = await page.evaluate(() => {
+      const d = window.__helmDirectory;
+      if (!d) return { missing: true };
+      const parsed = d.parseRows([
+        ['職稱', '姓名', '英文名', '分機', '手機'],
+        ['行政部', '', '', '', ''],
+        ['專員', '甲', 'A.One', '1101', '0911111111'],
+        ['專員', '甲', 'A.One', '1101', '0911111111'],
+        ['專員', '乙', 'B.Two', '1102', ''],
+      ]);
+      return {
+        rows: parsed.rows,
+        empty: d.validateImport({ recognized: true, rows: [] }, 337),
+        wrongFile: d.validateImport({ recognized: false, rows: [] }, 337),
+        tooFew: d.validateImport({ recognized: true, rows: [{ name: '甲', phone: '1101' }] }, 337),
+        noPhone: d.validateImport({ recognized: true, rows: [{ name: '甲', phone: '' }, { name: '乙', phone: '' }] }, 0),
+        ok: d.validateImport(parsed, 3),
+      };
+    });
+    assert.equal(r.missing, undefined, 'helm-directory.js 模組有載入');
+    assert.equal(r.rows.length, 2, '重複列去重');
+    assert.equal(r.rows[0].department, '行政部');
+    assert.equal(r.rows[0].phone, '1101 · 0911111111');
+    assert.match(r.empty, /保留現有名錄/);
+    assert.match(r.wrongFile, /不是分機表/);
+    assert.match(r.tooFew, /怕選錯檔/);
+    assert.match(r.noPhone, /欄位對不上/);
+    assert.equal(r.ok, '');
+    assert.deepEqual(errors, []);
+  } finally { await page.close(); }
 });
 
 await test('看板欄位拖曳排序:拖完順序保留', async () => {
@@ -5992,7 +6040,7 @@ await test('順序跨裝置同步:專案順序與欄位顯示順序存 helm_ui_p
   assert.match(index, /helm-order-sync\.js\?v=3/);
   assert.match(sync, /__helmDragState/); // 拖曳/busy 共用狀態(重構第3批)
   assert.match(index, /helm-ui-extras\.js\?v=22/);
-  assert.match(index, /helm-access.js\?v=43/);
+  assert.match(index, /helm-access.js\?v=44/);
   assert.match(index, /helm-nav-order-stage64\.js\?v=19/);
   assert.match(sync, /project-order-v1/);
   assert.match(sync, /board-view-v1/);
