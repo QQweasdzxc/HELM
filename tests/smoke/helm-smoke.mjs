@@ -4211,6 +4211,12 @@ await test('小水手：安安卡卡卡片、曲線圖、記體溫表單、無�
   ];
   const { page, errors } = await open(390, { tourDone: true, sailorRecords: recs, sailorWrites: writes });
   try {
+    await page.locator('#helm-sailor-nav').waitFor({ state: 'attached', timeout: 20000 });
+    await page.locator('button', { hasText: '☰' }).first().click().catch(() => {});
+    await page.waitForTimeout(800);
+    const navOrder = await page.evaluate(() => [...document.querySelectorAll('aside.tf-nav button')].filter(b=>b.getBoundingClientRect().height>0 && getComputedStyle(b).display!=='none').sort((a,b)=>a.getBoundingClientRect().top-b.getBoundingClientRect().top).map(b=>b.textContent.trim()));
+    assert.ok(navOrder.findIndex(t=>t.includes('小水手')) > navOrder.findIndex(t=>t.includes('空橋')), 'sailor after shortcuts: '+navOrder.join(','));
+    assert.ok(await page.locator('#helm-sailor-nav .helm-ic svg').count() >= 1, 'sailor line icon');
     await openNav(page, /小水手/);
     const root = page.locator('#helm-sailor-overlay');
     await root.waitFor();
@@ -4222,6 +4228,13 @@ await test('小水手：安安卡卡卡片、曲線圖、記體溫表單、無�
     await root.locator('[data-hs-kid="kaka"] [data-hs-kind="temp"]').click();
     const form = page.locator('#hs-form-wrap');
     await form.waitFor();
+    assert.ok(await form.locator('[data-hsf="med_name"]').isVisible(), 'med name visible');
+    assert.ok(await form.locator('[data-hsf="med_dose"]').isVisible(), 'med dose visible');
+    const formBox = await form.locator('.hs-form').boundingBox();
+    const timeBox = await form.locator('[data-hsf="recorded_at"]').boundingBox();
+    assert.ok(timeBox.x + timeBox.width <= formBox.x + formBox.width + 1, 'datetime not cut');
+    const tempBox = await form.locator('[data-hsf="temp_c"]').boundingBox();
+    assert.ok(tempBox.width > formBox.width * 0.8, 'temp full width');
     await form.locator('[data-hsf="temp_c"]').fill('37.8');
     await form.locator('[data-hsf-save]').click();
     await page.waitForFunction(() => !document.getElementById('hs-form-wrap'));
@@ -5574,7 +5587,7 @@ await test('harbor 權限後端拒絕錨點(天眼+空橋同一套)', async () =
   assert.equal(mig.split("helm_feature_allowed_v1('shortcuts')").length - 1, 4);
   const index = await readFile(resolve(repo, 'index.html'), 'utf8');
   assert.match(index, /helm-access\.js\?v=46/);
-  assert.match(index, /helm-sailor\.js\?v=1/);
+  assert.match(index, /helm-sailor\.js\?v=2/);
   const sailorMig = await readFile(resolve(repo, 'supabase/migrations/20261221_sailor.sql'), 'utf8');
   assert.match(sailorMig, /helm_feature_allowed_v1\('sailor'\)/);
   assert.match(sailorMig, /'sailor','小水手','sailor',12/);
@@ -6095,7 +6108,7 @@ await test('順序跨裝置同步:專案順序與欄位顯示順序存 helm_ui_p
   assert.match(sync, /__helmDragState/); // 拖曳/busy 共用狀態(重構第3批)
   assert.match(index, /helm-ui-extras\.js\?v=22/);
   assert.match(index, /helm-access.js\?v=46/);
-  assert.match(index, /helm-nav-order-stage64\.js\?v=19/);
+  assert.match(index, /helm-nav-order-stage64\.js\?v=20/);
   assert.match(sync, /project-order-v1/);
   assert.match(sync, /board-view-v1/);
   assert.match(sync, /HelmPrefs/); // 偏好寫入單一入口(重構第2批)
