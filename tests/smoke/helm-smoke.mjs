@@ -5591,7 +5591,7 @@ await test('harbor 權限後端拒絕錨點(天眼+空橋同一套)', async () =
   assert.equal(mig.split("helm_feature_allowed_v1('shortcuts')").length - 1, 4);
   const index = await readFile(resolve(repo, 'index.html'), 'utf8');
   assert.match(index, /helm-access\.js\?v=46/);
-  assert.match(index, /helm-sailor\.js\?v=4/);
+  assert.match(index, /helm-sailor\.js\?v=5/);
   const sailorMig = await readFile(resolve(repo, 'supabase/migrations/20261221_sailor.sql'), 'utf8');
   assert.match(sailorMig, /helm_feature_allowed_v1\('sailor'\)/);
   assert.match(sailorMig, /'sailor','小水手','sailor',12/);
