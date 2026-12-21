@@ -12,7 +12,13 @@
 #helm-shortcuts-overlay :is(.helm-shortcuts-note, .helm-shortcut-grid > div:not(.helm-shortcut-tile)) {
   color: var(--text-secondary, #5d5d5f) !important;
 }
-#helm-shortcuts-overlay :is(.helm-shortcut-tile, input, .helm-shortcut-tile button, .helm-shortcut-tile a > span:first-child) {
+/* 空橋 Chrome 式:磚本身透明無框,只有圓圖示有底 */
+#helm-shortcuts-overlay .helm-shortcut-tile {
+  background: transparent !important;
+  border: none !important;
+  color: var(--text-primary, #1b1b1b) !important;
+}
+#helm-shortcuts-overlay :is(input, .helm-shortcut-tile button, .helm-shortcut-icon) {
   background: var(--surface-muted, #f3f3f4) !important;
   border: 1px solid var(--border-strong, #d5d5d5) !important;
   color: var(--text-primary, #1b1b1b) !important;
@@ -28,13 +34,10 @@
 #helm-shortcuts-overlay .helm-shortcuts-note {
   border-color: var(--border, #e1e1e1) !important;
 }
-#helm-shortcuts-overlay .helm-shortcut-form button {
-  background: #ff8a3d !important;
-  color: #211307 !important;
+#helm-shortcuts-overlay .helm-shortcut-form button.primary {
+  background: var(--accent, #317cff) !important;
+  color: #fff !important;
   border-radius: 8px;
-}
-#helm-shortcuts-overlay .helm-shortcut-form button:hover {
-  background: #ff9e60 !important;
 }
 
 /* Size the board to the space below the top bar so its bottom edge stays in view. */
