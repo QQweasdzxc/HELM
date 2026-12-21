@@ -4782,7 +4782,7 @@ await test('stage118 海門望潮與側欄並存（三種主題，1375px／390px
         for (const box of [layout.title, layout.status]) {
           assert.ok(box.top >= layout.head.top && box.bottom <= layout.head.bottom && box.right <= width, label);
         }
-        assert.equal(layout.tabs.length, 5, label);
+        assert.equal(layout.tabs.length, 3, label);
         assert.ok(layout.fits, label);
         for (const box of layout.tabs) {
           if (mobile) assert.ok(box.height >= 44 && box.width >= 44, label);
@@ -4857,7 +4857,7 @@ await test('stage119 海門望潮內建頁復原、捲動與切換', async () =>
 
       for (const destination of ['全部任務', '航行日誌', '全部任務']) {
         await choose('海門望潮');
-        await root.locator('.hi-dash').waitFor();
+        await root.locator('.hi-dash').first().waitFor();
         await main.waitFor({ state: 'hidden' });
         const original = await root.elementHandle();
         await original.evaluate((el) => {
@@ -4904,7 +4904,7 @@ await test('stage119 海門望潮在主工作區重掛後保留應收搜尋與�
   const root = page.locator('#helm-invest-overlay');
   try {
     await openNav(page, /海門望潮/);
-    await root.getByRole('button', { name: '應收', exact: true }).click();
+    await root.getByRole('button', { name: '應收／應付', exact: true }).click();
     const amount = root.locator('[data-hi-tcamt] input[data-f=filter]').first();
     await amount.fill('測試任務');
     const original = await root.elementHandle();
@@ -4940,7 +4940,7 @@ await test('stage119 海門望潮在主工作區重掛後保留應收搜尋與�
     assert.ok(await main.isVisible());
 
     await openNav(page, /海門望潮/);
-    await root.locator('.hi-dash').waitFor();
+    await root.locator('.hi-dash').first().waitFor();
     await main.waitFor({ state: 'hidden' });
 
     // If both nodes disappear with no replacement, clear the open state.
@@ -4956,7 +4956,7 @@ await test('stage119 海門望潮在主工作區重掛後保留應收搜尋與�
     assert.equal(await page.locator('.app-shell[data-helm-invest-open]').count(), 0);
 
     await openNav(page, /海門望潮/);
-    await root.locator('.hi-dash').waitFor();
+    await root.locator('.hi-dash').first().waitFor();
     await main.waitFor({ state: 'hidden' });
     assert.deepEqual(errors, []);
   } finally { await page.close(); }
