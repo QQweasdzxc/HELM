@@ -32,6 +32,7 @@
     crown: 'M3 6l3.5 3.5L10 4l3.5 5.5L17 6l-1.5 7.5h-11ZM4.5 16h11',
     finance: 'M10 3.25v13.5m3.5-10.75H8.25a2 2 0 1 0 0 4h3.5a2 2 0 1 1 0 4H6.5',
     account: 'M10 3.25a3 3 0 1 0 0 6 3 3 0 0 0 0-6Zm-5.75 13.5a5.75 4.75 0 0 1 11.5 0',
+    mate: 'M10 2.75a1.75 1.75 0 1 0 0 3.5 1.75 1.75 0 0 0 0-3.5Zm0 3.5v11M6.5 8.5h7M3.5 12.5c.75 3 3.25 4.75 6.5 4.75s5.75-1.75 6.5-4.75M2.75 14.5l.75-2 1.75 1.5m9.5-1.5 1.75-1.5.75 2',
     logout: 'M9 3.75H5a1 1 0 0 0-1 1v10.5a1 1 0 0 0 1 1h4m1.5-6.25h6.25m-2.5-2.5 2.5 2.5-2.5 2.5'
   };
   window.__helmRenderLineIcon = function (key) {
@@ -51,7 +52,8 @@
     { feature_id: 'skyeye', label: '\u5929\u773c\u9451\u5eab', icon: 'skyeye' },
     { feature_id: 'shortcuts', label: '空橋', icon: 'shortcuts' },
     { feature_id: 'projects', label: '專案', icon: 'projects' },
-    { feature_id: 'directory', label: '同舟名錄', icon: 'directory' }
+    { feature_id: 'directory', label: '同舟名錄', icon: 'directory' },
+    { feature_id: 'mate', label: '大副', icon: 'mate' }
   ];
   var mockSwitches = {};
   function mockSeedSwitches() {
@@ -349,8 +351,9 @@
       "#helm-captain-page .hcm-membership>button.hc-btn{color:var(--label)}",
       "@media(max-width:760px){#helm-captain-page .hc-body{padding:9px 12px}#helm-captain-page .hc-top{padding:8px 12px;gap:8px}#helm-captain-page .hc-top .hc-btn2,#helm-captain-page .hc-top .hc-tab{padding-inline:9px;white-space:nowrap}#helm-captain-page .hcm-list{grid-template-columns:minmax(0,1fr)}}",
       "@media(max-width:360px){#helm-captain-page .hc-top{padding-inline:8px;gap:6px}#helm-captain-page .hc-top .hc-title{font-size:16px}#helm-captain-page .hcm-name{font-size:13px}#helm-captain-page .hcm-head{gap:4px}}",
-      "@container (min-width:444px){#helm-captain-page .hcm-head{gap:12px;grid-template-columns:44px minmax(0,1fr) 154px}#helm-captain-page .hcm-avatar{width:44px;height:44px;font-size:19px}#helm-captain-page .hcm-identity{grid-template-areas:\"name role\" \"account role\";grid-template-columns:minmax(0,1fr) minmax(60px,38%)}#helm-captain-page .hcm-name{font-size:19px}#helm-captain-page .hcm-role{font-size:12px;padding:3px 9px}#helm-captain-page .hcm-account{font-size:14px}#helm-captain-page .hcm-actions{gap:5px}#helm-captain-page .hcm-icon svg{width:26px;height:26px}#helm-captain-page .hcm-switches{grid-template-columns:repeat(9,minmax(44px,1fr));margin-top:10px}#helm-captain-page .hcm-cell{height:52px}#helm-captain-page .hcm-cell>svg{width:32px;height:32px}}",
-      "@container (min-width:600px){#helm-captain-page .hcm-switches{gap:8px}#helm-captain-page .hcm-cell{height:56px}}",
+      "@container (min-width:300px){#helm-captain-page .hcm-switches{grid-template-columns:repeat(6,minmax(44px,1fr))}}",
+      "@container (min-width:444px){#helm-captain-page .hcm-head{gap:12px;grid-template-columns:44px minmax(0,1fr) 154px}#helm-captain-page .hcm-avatar{width:44px;height:44px;font-size:19px}#helm-captain-page .hcm-identity{grid-template-areas:\"name role\" \"account role\";grid-template-columns:minmax(0,1fr) minmax(60px,38%)}#helm-captain-page .hcm-name{font-size:19px}#helm-captain-page .hcm-role{font-size:12px;padding:3px 9px}#helm-captain-page .hcm-account{font-size:14px}#helm-captain-page .hcm-actions{gap:5px}#helm-captain-page .hcm-icon svg{width:26px;height:26px}#helm-captain-page .hcm-switches{grid-template-columns:repeat(6,minmax(44px,1fr));margin-top:10px}#helm-captain-page .hcm-cell{height:52px}#helm-captain-page .hcm-cell>svg{width:32px;height:32px}}",
+      "@container (min-width:600px){#helm-captain-page .hcm-switches{grid-template-columns:repeat(11,minmax(44px,1fr));gap:8px}#helm-captain-page .hcm-cell{height:56px}}",
       "@media(max-width:1500px){#helm-captain-page .hcm-list{grid-template-columns:repeat(3,minmax(0,1fr))}}",
       "@media(max-width:1080px){#helm-captain-page .hcm-list{grid-template-columns:repeat(2,minmax(0,1fr))}}",
       "@media(max-width:700px){#helm-captain-page .hcm-list{grid-template-columns:minmax(0,1fr)}}",
@@ -433,6 +436,7 @@
  finance:'<path d="M8 4h12l-3 6q8 4 8 11 0 5-11 5T3 21q0-7 8-11z" fill="#e3b75a"/><path d="M11 10h6M14 13v10m3-8h-4a1.7 1.7 0 0 0 0 3.5h2a1.7 1.7 0 0 1 0 3.5h-4" fill="none" stroke="#725325" stroke-width="1.5" stroke-linecap="round"/>',
  tag:'<path d="M2 10l7-5h17v18H9l-7-5z" fill="#eac18e"/><circle cx="7" cy="14" r="1.6" fill="#755d4b"/>',
  edit:'<path d="M5 3h15v22H5z" fill="#e0e7f3"/><path d="M8 7h9M8 11h9m-9 4h6m-6 4h4" stroke="#7b91a7" stroke-width="1.4"/><path d="m13 20 1-4 9-8 3 3-9 9-4 1Z" fill="#edb868"/><path d="m22 8 2-2 3 3-2 2z" fill="#e78e8f"/>',
+ mate:'<circle cx="14" cy="5" r="3" fill="none" stroke="#e8b34b" stroke-width="2.2"/><path d="M14 8v16M8.5 11.5h11M4.5 17c1 4.5 4.75 7 9.5 7s8.5-2.5 9.5-7M2.75 19.5 4.5 16l2.75 2.25m13.5 0L23.5 16l1.75 3.5" fill="none" stroke="#e8b34b" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>',
  clock:'<circle cx="14" cy="14" r="11" fill="#d6e1ee"/><circle cx="14" cy="14" r="8.5" fill="#f2f5f8"/><path d="M14 8v6H9" fill="none" stroke="#687889" stroke-width="2" stroke-linecap="round"/>'
   };
   function crewGlyph(key) {
