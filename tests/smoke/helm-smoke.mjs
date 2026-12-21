@@ -4214,8 +4214,8 @@ await test('小水手：安安卡卡卡片、曲線圖、記體溫表單、無�
     await openNav(page, /小水手/);
     const root = page.locator('#helm-sailor-overlay');
     await root.waitFor();
-    assert.ok(await root.getByText('安安', { exact: true }).isVisible());
-    assert.ok(await root.getByText('卡卡', { exact: true }).isVisible());
+    assert.ok(await root.getByText('安安', { exact: true }).first().isVisible());
+    assert.ok(await root.getByText('卡卡', { exact: true }).first().isVisible());
     assert.ok(await root.getByText('38.4°C').first().isVisible());
     assert.ok(await root.locator('svg.hs-chart').count() >= 3, 'weight+temp charts');
     assert.ok(await root.evaluate((el) => el.scrollWidth <= el.clientWidth + 1), 'no horizontal overflow');
