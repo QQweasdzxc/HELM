@@ -1,0 +1,295 @@
+/* HELM 小水手(2026-12-21):安安/卡卡成長體重身高、體溫、退燒藥,家人一起記。
+   登入人員簡單:Google 登入 + 登艦核准 + 功能開關 sailor(預設關,艦長開啟家人)。
+   後端 helm_sailor_v1 查 helm_feature_allowed_v1('sailor'),同一套沒有例外。 */
+(function () {
+  if (window.__helmSailor) return; window.__helmSailor = 1;
+  var KIDS = [
+    { id: 'anan', name: '安安', sub: '國二 · 8 年級', color: '#5e5ce6' },
+    { id: 'kaka', name: '卡卡', sub: '國小 · 三年級', color: '#ff6482' }
+  ];
+  var records = [], root = null, styleEl = null;
+
+  function esc(v){ return String(v==null?'':v).replace(/[&<>"]/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
+  function bridge(){ return window.__helmAccessBridge || null; }
+  function enabled(){ var b = bridge(); return !b || b.featureEnabled('sailor') !== false; }
+  function rpc(action, record){
+    var b = bridge();
+    if (!b) return Promise.reject(new Error('尚未登入，請重新整理頁面。'));
+    return b.rpc('helm_sailor_v1', { p_action: action, p_record: record || {} });
+  }
+  function fmtTime(iso){
+    var d = new Date(iso);
+    return d.toLocaleString('zh-TW', { month:'numeric', day:'numeric', hour:'2-digit', minute:'2-digit', hour12:false });
+  }
+  function latest(child, key){
+    for (var i = 0; i < records.length; i++) {
+      if (records[i].child === child && records[i][key] != null) return records[i];
+    }
+    return null;
+  }
+  function chart(child, key, unit, color, feverLine){
+    var pts = records.filter(function(r){ return r.child === child && r[key] != null; })
+      .slice(0, 30).reverse();
+    if (!pts.length) return '<div class="hs-empty">還沒有紀錄，記第一筆吧</div>';
+    var W = 320, H = 110, pad = 26;
+    var vals = pts.map(function(r){ return Number(r[key]); });
+    var min = Math.min.apply(null, vals), max = Math.max.apply(null, vals);
+    if (feverLine) { min = Math.min(min, 36); max = Math.max(max, 39); }
+    if (max - min < 1) { max += 0.5; min -= 0.5; }
+    var span = max - min; max += span * 0.12; min -= span * 0.12;
+    function X(i){ return pts.length === 1 ? W/2 : pad + (W - pad*2) * i / (pts.length - 1); }
+    function Y(v){ return 10 + (H - 34) * (1 - (v - min) / (max - min)); }
+    var line = pts.map(function(r,i){ return X(i).toFixed(1)+','+Y(Number(r[key])).toFixed(1); }).join(' ');
+    var dots = pts.map(function(r,i){
+      var med = feverLine && r.antipyretic;
+      return '<circle cx="'+X(i).toFixed(1)+'" cy="'+Y(Number(r[key])).toFixed(1)+'" r="'+(med?5:3.5)+'" fill="'+(med?'#ff9f0a':color)+'"><title>'+esc(fmtTime(r.recorded_at))+' '+esc(r[key])+unit+(med?' · 已吃退燒藥':'')+'</title></circle>'
+        + (med ? '<text x="'+X(i).toFixed(1)+'" y="'+(Y(Number(r[key]))-9).toFixed(1)+'" text-anchor="middle" font-size="11">💊</text>' : '');
+    }).join('');
+    var fever = feverLine ? '<line x1="'+pad+'" x2="'+(W-pad)+'" y1="'+Y(38).toFixed(1)+'" y2="'+Y(38).toFixed(1)+'" stroke="#ff453a" stroke-dasharray="4 4" opacity=".7"/><text x="'+(W-pad)+'" y="'+(Y(38)-4).toFixed(1)+'" text-anchor="end" font-size="10" fill="#ff453a">38°</text>' : '';
+    var last = pts[pts.length-1];
+    return '<svg class="hs-chart" viewBox="0 0 '+W+' '+H+'" role="img" aria-label="'+esc(unit)+'曲線圖">'
+      + fever
+      + (pts.length > 1 ? '<polyline points="'+line+'" fill="none" stroke="'+color+'" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>' : '')
+      + dots
+      + '<text x="'+pad+'" y="'+(H-4)+'" font-size="10" fill="currentColor" opacity=".55">'+esc(fmtTime(pts[0].recorded_at))+'</text>'
+      + '<text x="'+(W-pad)+'" y="'+(H-4)+'" text-anchor="end" font-size="10" fill="currentColor" opacity=".55">'+esc(fmtTime(last.recorded_at))+' · '+esc(last[key])+unit+'</text>'
+      + '</svg>';
+  }
+  function kidCard(kid){
+    var w = latest(kid.id,'weight_kg'), h = latest(kid.id,'height_cm'), t = latest(kid.id,'temp_c');
+    var fever = t && Number(t.temp_c) >= 38;
+    return '<section class="hs-card" data-hs-kid="'+kid.id+'">'
+      + '<div class="hs-kid-head"><span class="hs-avatar" style="background:'+kid.color+'">'+esc(kid.name.charAt(0))+'</span>'
+      + '<div><h3>'+esc(kid.name)+'</h3><div class="hs-sub">'+esc(kid.sub)+'</div></div></div>'
+      + '<div class="hs-big">'
+      + '<div><span>體重</span><b>'+(w?esc(w.weight_kg)+' kg':'—')+'</b><small>'+(w?esc(fmtTime(w.recorded_at)):'')+'</small></div>'
+      + '<div><span>身高</span><b>'+(h?esc(h.height_cm)+' cm':'—')+'</b><small>'+(h?esc(fmtTime(h.recorded_at)):'')+'</small></div>'
+      + '<div class="'+(fever?'hs-fever':'')+'"><span>體溫</span><b>'+(t?esc(t.temp_c)+'°C':'—')+'</b><small>'+(t?esc(fmtTime(t.recorded_at))+(t.antipyretic?' · 💊':''):'')+'</small></div>'
+      + '</div>'
+      + '<div class="hs-actions">'
+      + '<button type="button" data-hs-add="'+kid.id+'" data-hs-kind="growth">＋ 記體重身高</button>'
+      + '<button type="button" data-hs-add="'+kid.id+'" data-hs-kind="temp">🌡️ 記體溫</button>'
+      + '<button type="button" data-hs-add="'+kid.id+'" data-hs-kind="med">💊 記退燒藥</button>'
+      + '</div>'
+      + '<h4>📈 體重成長</h4>' + chart(kid.id,'weight_kg','kg',kid.color,false)
+      + '<h4>🌡️ 體溫（💊＝吃退燒藥）</h4>' + chart(kid.id,'temp_c','°C','#ff9f0a',true)
+      + '</section>';
+  }
+  function recordRow(r){
+    var kid = KIDS.filter(function(k){ return k.id === r.child; })[0];
+    var bits = [];
+    if (r.weight_kg != null) bits.push('體重 '+esc(r.weight_kg)+' kg');
+    if (r.height_cm != null) bits.push('身高 '+esc(r.height_cm)+' cm');
+    if (r.temp_c != null) bits.push('體溫 '+esc(r.temp_c)+'°C');
+    if (r.antipyretic) bits.push('💊 退燒藥'+(r.med_name?' '+esc(r.med_name):'')+(r.med_dose?' '+esc(r.med_dose):''));
+    if (r.note) bits.push(esc(r.note));
+    return '<div class="hs-row"><span class="hs-dot" style="background:'+(kid?kid.color:'#888')+'"></span>'
+      + '<div class="hs-row-main"><b>'+esc(kid?kid.name:r.child)+'</b> '+bits.join(' · ')
+      + '<div class="hs-sub">'+esc(fmtTime(r.recorded_at))+' · '+esc(r.recorder||'家人')+' 記的</div></div>'
+      + (r.can_edit ? '<button type="button" data-hs-edit="'+esc(r.id)+'">編輯</button><button type="button" class="hs-del" data-hs-del="'+esc(r.id)+'">刪除</button>' : '')
+      + '</div>';
+  }
+  function render(){
+    if (!root) return;
+    root.querySelector('[data-hs-main]').innerHTML =
+      '<div class="hs-cards">' + KIDS.map(kidCard).join('') + '</div>'
+      + '<h3 class="hs-list-title">最近紀錄</h3>'
+      + (records.length ? records.slice(0, 50).map(recordRow).join('') : '<div class="hs-empty">還沒有紀錄</div>');
+  }
+  function setStatus(msg, err){
+    if (!root) return;
+    var el = root.querySelector('[data-hs-status]');
+    el.textContent = msg || '';
+    el.style.color = err ? '#ff453a' : '';
+  }
+  async function load(){
+    setStatus('讀取中…');
+    try {
+      var j = await rpc('read');
+      records = (j && j.records) || [];
+      render();
+      setStatus('已更新 · ' + new Date().toLocaleTimeString('zh-TW',{hour:'2-digit',minute:'2-digit'}) + ' · 共 ' + records.length + ' 筆');
+    } catch (e) {
+      render();
+      setStatus('讀不到小水手紀錄。功能可能還沒開啟，請找艦長在「艦長大小事」開啟小水手。', true);
+    }
+  }
+  function localInputValue(iso){
+    var d = iso ? new Date(iso) : new Date();
+    d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
+    return d.toISOString().slice(0,16);
+  }
+  function openForm(child, kind, rec){
+    closeForm();
+    var wrap = document.createElement('div');
+    wrap.id = 'hs-form-wrap';
+    var kid = KIDS.filter(function(k){ return k.id === (rec ? rec.child : child); })[0];
+    wrap.innerHTML = '<div class="hs-form" role="dialog" aria-label="記一筆">'
+      + '<h3>'+(rec?'編輯紀錄':'記一筆')+' · '+esc(kid.name)+'</h3>'
+      + '<label>時間<input type="datetime-local" data-hsf="recorded_at" value="'+localInputValue(rec&&rec.recorded_at)+'"></label>'
+      + '<div class="hs-form-grid">'
+      + '<label>體重 kg<input type="number" step="0.1" min="0" inputmode="decimal" data-hsf="weight_kg" value="'+esc(rec&&rec.weight_kg!=null?rec.weight_kg:'')+'" placeholder="例如 42.5"></label>'
+      + '<label>身高 cm<input type="number" step="0.1" min="0" inputmode="decimal" data-hsf="height_cm" value="'+esc(rec&&rec.height_cm!=null?rec.height_cm:'')+'" placeholder="選填"></label>'
+      + '<label>體溫 °C<input type="number" step="0.1" min="30" max="45" inputmode="decimal" data-hsf="temp_c" value="'+esc(rec&&rec.temp_c!=null?rec.temp_c:'')+'" placeholder="例如 38.2"></label>'
+      + '</div>'
+      + '<label class="hs-check"><input type="checkbox" data-hsf="antipyretic" '+((rec&&rec.antipyretic)||kind==='med'?'checked':'')+'> 💊 已吃退燒藥</label>'
+      + '<div class="hs-form-grid" data-hsf-med>'
+      + '<label>藥名（選填）<input type="text" data-hsf="med_name" value="'+esc(rec&&rec.med_name||'')+'" placeholder="例如 安佳熱"></label>'
+      + '<label>劑量（選填）<input type="text" data-hsf="med_dose" value="'+esc(rec&&rec.med_dose||'')+'" placeholder="例如 10ml"></label>'
+      + '</div>'
+      + '<label>備註（選填）<input type="text" data-hsf="note" value="'+esc(rec&&rec.note||'')+'" placeholder="例如 咳嗽、食慾不好"></label>'
+      + '<div class="hs-fstatus" data-hsf-status></div>'
+      + '<div class="hs-fbar"><button type="button" data-hsf-cancel>取消</button><button type="button" class="hs-save" data-hsf-save>儲存</button></div>'
+      + '</div>';
+    document.body.appendChild(wrap);
+    var medBox = wrap.querySelector('[data-hsf-med]');
+    var check = wrap.querySelector('[data-hsf="antipyretic"]');
+    function syncMed(){ medBox.style.display = check.checked ? '' : 'none'; }
+    check.addEventListener('change', syncMed); syncMed();
+    wrap.querySelector('[data-hsf-cancel]').addEventListener('click', closeForm);
+    wrap.addEventListener('click', function(e){ if (e.target === wrap) closeForm(); });
+    var focusKey = kind === 'temp' ? 'temp_c' : kind === 'growth' ? 'weight_kg' : null;
+    if (focusKey) wrap.querySelector('[data-hsf="'+focusKey+'"]').focus();
+    wrap.querySelector('[data-hsf-save]').addEventListener('click', async function(){
+      var st = wrap.querySelector('[data-hsf-status]');
+      function val(k){ return wrap.querySelector('[data-hsf="'+k+'"]').value.trim(); }
+      var payload = {
+        child: kid.id,
+        recorded_at: new Date(val('recorded_at')).toISOString(),
+        weight_kg: val('weight_kg'), height_cm: val('height_cm'), temp_c: val('temp_c'),
+        antipyretic: check.checked,
+        med_name: val('med_name'), med_dose: val('med_dose'), note: val('note')
+      };
+      if (!payload.weight_kg && !payload.height_cm && !payload.temp_c && !payload.antipyretic) {
+        st.textContent = '至少填一項：體重、身高、體溫，或勾退燒藥。'; return;
+      }
+      this.disabled = true; st.textContent = '儲存中…';
+      try {
+        if (rec) { payload.id = rec.id; await rpc('update', payload); }
+        else await rpc('create', payload);
+        closeForm();
+        await load();
+        setStatus('已儲存 ✓');
+      } catch (e) {
+        this.disabled = false;
+        st.textContent = '儲存失敗，請再試一次，不要重複按。';
+      }
+    });
+  }
+  function closeForm(){ var w = document.getElementById('hs-form-wrap'); if (w) w.remove(); }
+  function ensureStyle(){
+    if (styleEl && styleEl.isConnected) return;
+    styleEl = document.createElement('style');
+    styleEl.id = 'helm-sailor-css';
+    styleEl.textContent =
+      '#helm-sailor-overlay{position:fixed;inset:0;z-index:90000;background:var(--bg,#f5f5f7);color:var(--text-primary,#1b1b1b);overflow-y:auto;overflow-x:hidden;font-family:inherit;box-sizing:border-box}'
+      + '#helm-sailor-overlay *{box-sizing:border-box;max-width:100%}'
+      + '.hs-head{display:flex;align-items:center;gap:12px;padding:14px 18px;border-bottom:1px solid var(--border,rgba(0,0,0,.1));position:sticky;top:0;background:var(--bg,#f5f5f7);z-index:2}'
+      + '.hs-head h2{margin:0;font-size:22px;flex:1;white-space:nowrap}'
+      + '.hs-head button,.hs-actions button,.hs-row button{min-height:44px;border:1px solid var(--border,rgba(0,0,0,.15));background:var(--surface,#fff);color:inherit;border-radius:12px;padding:8px 14px;cursor:pointer;font:inherit}'
+      + '[data-hs-status]{font-size:12px;opacity:.75;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'
+      + '@media(max-width:520px){[data-hs-status]{display:none}}'
+      + '[data-hs-main]{padding:16px 18px 40px;max-width:1100px;margin:0 auto}'
+      + '.hs-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(340px,100%),1fr));gap:16px}'
+      + '.hs-card{background:var(--surface,#fff);border:1px solid var(--border,rgba(0,0,0,.1));border-radius:18px;padding:16px;min-width:0;overflow:hidden}'
+      + '.hs-kid-head{display:flex;align-items:center;gap:12px}.hs-kid-head h3{margin:0;font-size:20px}'
+      + '.hs-avatar{width:48px;height:48px;border-radius:50%;display:grid;place-items:center;color:#fff;font-size:20px;font-weight:700;flex:0 0 48px}'
+      + '.hs-sub{font-size:12px;opacity:.6}'
+      + '.hs-big{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:14px 0}'
+      + '.hs-big>div{background:var(--surface-muted,#f3f3f4);border-radius:14px;padding:10px;display:flex;flex-direction:column;gap:2px;min-width:0}'
+      + '.hs-big span{font-size:12px;opacity:.65}.hs-big b{font-size:19px;white-space:nowrap}.hs-big small{font-size:11px;opacity:.55}'
+      + '.hs-big .hs-fever b{color:#ff453a}'
+      + '.hs-actions{display:flex;flex-wrap:wrap;gap:8px}.hs-actions button{flex:1 1 auto}'
+      + '.hs-card h4{margin:16px 0 4px;font-size:14px}'
+      + '.hs-chart{width:100%;height:auto;display:block}'
+      + '.hs-empty{padding:18px;text-align:center;opacity:.6;font-size:14px}'
+      + '.hs-list-title{margin:22px 0 8px}'
+      + '.hs-row{display:flex;align-items:center;gap:10px;background:var(--surface,#fff);border:1px solid var(--border,rgba(0,0,0,.08));border-radius:14px;padding:10px 14px;margin-bottom:8px;min-width:0}'
+      + '.hs-dot{width:12px;height:12px;border-radius:50%;flex:0 0 12px}'
+      + '.hs-row-main{flex:1;min-width:0;overflow-wrap:anywhere}'
+      + '.hs-row .hs-del{color:#ff453a}'
+      + '#hs-form-wrap{position:fixed;inset:0;z-index:90001;background:rgba(0,0,0,.45);display:flex;align-items:flex-end;justify-content:center;padding:0}'
+      + '.hs-form{background:var(--surface,#fff);color:var(--text-primary,#1b1b1b);width:min(520px,100%);max-height:92vh;overflow-y:auto;border-radius:20px 20px 0 0;padding:20px;font-family:inherit;box-sizing:border-box}'
+      + '@media(min-width:640px){#hs-form-wrap{align-items:center;padding:16px}.hs-form{border-radius:20px}}'
+      + '.hs-form h3{margin:0 0 14px;font-size:19px}'
+      + '.hs-form label{display:flex;flex-direction:column;gap:6px;font-size:14px;margin-bottom:12px}'
+      + '.hs-form input{min-height:48px;border:1px solid var(--border,rgba(0,0,0,.18));border-radius:12px;padding:10px 12px;font:inherit;font-size:16px;background:var(--surface-muted,#f7f7f8);color:inherit;width:100%;box-sizing:border-box}'
+      + '.hs-form-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(140px,100%),1fr));gap:10px}'
+      + '.hs-check{flex-direction:row!important;align-items:center;font-size:16px!important}'
+      + '.hs-check input{width:26px;height:26px;min-height:26px;flex:0 0 26px}'
+      + '.hs-fstatus{min-height:20px;color:#ff453a;font-size:14px}'
+      + '.hs-fbar{display:flex;gap:10px}.hs-fbar button{flex:1;min-height:50px;border-radius:14px;border:1px solid var(--border,rgba(0,0,0,.15));background:var(--surface-muted,#f3f3f4);color:inherit;font:inherit;cursor:pointer}'
+      + '.hs-fbar .hs-save{background:#0a84ff;color:#fff;border-color:#0a84ff;font-weight:700}';
+    document.head.appendChild(styleEl);
+  }
+  function close(){
+    closeForm();
+    if (root) { root.remove(); root = null; }
+    document.removeEventListener('click', closeOnNav, true);
+  }
+  function closeOnNav(e){
+    var item = e.target.closest && e.target.closest('aside.tf-nav :is(button, a)');
+    if (item && item.id !== 'helm-sailor-nav') close();
+  }
+  function open(){
+    if (!enabled()) return;
+    ensureStyle();
+    var backdrop = document.querySelector('button.helm-backdrop');
+    if (backdrop && backdrop.getBoundingClientRect().width > 0) backdrop.click();
+    if (root && root.isConnected) return;
+    root = document.createElement('div');
+    root.id = 'helm-sailor-overlay';
+    root.innerHTML = '<div class="hs-head"><h2>🧒 小水手</h2><span data-hs-status></span>'
+      + '<button type="button" data-hs-refresh>↻</button><button type="button" data-hs-close>關閉</button></div>'
+      + '<div data-hs-main></div>';
+    document.body.appendChild(root);
+    document.addEventListener('click', closeOnNav, true);
+    root.addEventListener('click', async function(e){
+      var add = e.target.closest && e.target.closest('[data-hs-add]');
+      if (add) { openForm(add.getAttribute('data-hs-add'), add.getAttribute('data-hs-kind'), null); return; }
+      if (e.target.closest && e.target.closest('[data-hs-close]')) { close(); return; }
+      if (e.target.closest && e.target.closest('[data-hs-refresh]')) { load(); return; }
+      var edit = e.target.closest && e.target.closest('[data-hs-edit]');
+      if (edit) {
+        var rec = records.filter(function(r){ return r.id === edit.getAttribute('data-hs-edit'); })[0];
+        if (rec) openForm(rec.child, null, rec);
+        return;
+      }
+      var del = e.target.closest && e.target.closest('[data-hs-del]');
+      if (del) {
+        if (!window.confirm('刪除這筆紀錄？')) return;
+        del.disabled = true;
+        try { await rpc('delete', { id: del.getAttribute('data-hs-del') }); await load(); setStatus('已刪除 ✓'); }
+        catch (err) { del.disabled = false; setStatus('刪除失敗，請再試一次。', true); }
+      }
+    });
+    render();
+    load();
+  }
+  function ensureNav(){
+    var aside = document.querySelector('aside.tf-nav');
+    if (!aside) return;
+    var btn = document.getElementById('helm-sailor-nav');
+    if (!btn) {
+      btn = document.createElement('button');
+      btn.id = 'helm-sailor-nav';
+      btn.className = 'helm-fn';
+      btn.type = 'button';
+      btn.setAttribute('data-helm-feature', 'sailor');
+      btn.textContent = '🧒　小水手';
+      btn.addEventListener('click', function(e){
+        if (!enabled()) return;
+        e.preventDefault(); e.stopPropagation();
+        open();
+      });
+      var foot = aside.querySelector('.helm-nav-footer');
+      aside.insertBefore(btn, foot || null);
+    }
+    btn.style.display = enabled() ? '' : 'none';
+    if (!enabled() && root) close();
+  }
+  new MutationObserver(ensureNav).observe(document.documentElement, { childList: true, subtree: true });
+  window.addEventListener('helm-explicit-feature-gate', ensureNav);
+  window.__helmSailorOpen = open;
+  window.__helmSailor = { ensureNav: ensureNav, close: close, open: open };
+})();

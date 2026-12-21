@@ -202,6 +202,16 @@ async function open(width, opts = {}) {
     if (p.endsWith('/rpc/helm_feature_my_switches_v1') && opts.mateEnabled === false) {
       return route.fulfill({ json: [{ feature_id: 'mate', label: '大副', icon: 'mate', enabled: false, revision: 1 }], headers: cors });
     }
+    if (p.endsWith('/rpc/helm_sailor_v1')) {
+      const body = route.request().postDataJSON();
+      if (opts.sailorEnabled === false) return route.fulfill({ status: 403, json: { message: 'FEATURE_DISABLED: sailor' }, headers: cors });
+      if (body.p_action === 'read') return route.fulfill({ json: { ok: true, records: opts.sailorRecords || [] }, headers: cors });
+      opts.sailorWrites?.push(body);
+      return route.fulfill({ json: { ok: true, id: 'sailor-test-1' }, headers: cors });
+    }
+    if (p.endsWith('/rpc/helm_feature_my_switches_v1') && opts.sailorEnabled === false) {
+      return route.fulfill({ json: [{ feature_id: 'sailor', label: '小水手', icon: 'sailor', enabled: false, revision: 1 }], headers: cors });
+    }
     if (p.endsWith('/rpc/helm_mate_tasks_v1')) {
       if (opts.mateEnabled === false) return route.fulfill({ status: 403, json: { message: 'FEATURE_DISABLED: mate' }, headers: cors });
       return route.fulfill({ json: [], headers: cors });
@@ -4192,6 +4202,44 @@ await test('大副開關關閉：浮鈕不出現（同一套沒有例外）', as
     assert.equal(await page.locator('#helm-ai-summary-btn').count(), 0, 'mate off hides fab');
   } finally { await page.close(); }
 });
+await test('小水手：安安卡卡卡片、曲線圖、記體溫表單、無橫向溢出（390px）', async () => {
+  const writes = [];
+  const recs = [
+    { id:'r3', child:'kaka', recorded_at:'2026-12-21T09:00:00+08:00', weight_kg:28.5, height_cm:128, temp_c:38.4, antipyretic:true, med_name:'安佳熱', med_dose:'10ml', note:'', recorder:'爸爸', can_edit:true },
+    { id:'r2', child:'kaka', recorded_at:'2026-12-21T07:00:00+08:00', weight_kg:28.4, height_cm:null, temp_c:38.9, antipyretic:false, recorder:'媽媽', can_edit:false },
+    { id:'r1', child:'anan', recorded_at:'2026-12-20T09:00:00+08:00', weight_kg:48.2, height_cm:158, temp_c:36.6, antipyretic:false, recorder:'爸爸', can_edit:true },
+  ];
+  const { page, errors } = await open(390, { tourDone: true, sailorRecords: recs, sailorWrites: writes });
+  try {
+    await openNav(page, /小水手/);
+    const root = page.locator('#helm-sailor-overlay');
+    await root.waitFor();
+    assert.ok(await root.getByText('安安', { exact: true }).isVisible());
+    assert.ok(await root.getByText('卡卡', { exact: true }).isVisible());
+    assert.ok(await root.getByText('38.4°C').first().isVisible());
+    assert.ok(await root.locator('svg.hs-chart').count() >= 3, 'weight+temp charts');
+    assert.ok(await root.evaluate((el) => el.scrollWidth <= el.clientWidth + 1), 'no horizontal overflow');
+    await root.locator('[data-hs-kid="kaka"] [data-hs-kind="temp"]').click();
+    const form = page.locator('#hs-form-wrap');
+    await form.waitFor();
+    await form.locator('[data-hsf="temp_c"]').fill('37.8');
+    await form.locator('[data-hsf-save]').click();
+    await page.waitForFunction(() => !document.getElementById('hs-form-wrap'));
+    assert.equal(writes.length, 1);
+    assert.equal(writes[0].p_action, 'create');
+    assert.equal(writes[0].p_record.child, 'kaka');
+    assert.equal(writes[0].p_record.temp_c, '37.8');
+    assert.deepEqual(errors, []);
+  } finally { await page.close(); }
+});
+await test('小水手開關關閉：左欄入口不出現（同一套沒有例外）', async () => {
+  const { page } = await open(390, { tourDone: true, sailorEnabled: false });
+  try {
+    await page.waitForTimeout(2500);
+    const nav = page.locator('#helm-sailor-nav');
+    assert.ok(await nav.count() === 0 || !(await nav.first().isVisible()), 'sailor off hides nav');
+  } finally { await page.close(); }
+});
 await test('空橋逐筆合併：離線新增不被雲端舊版蓋掉、刪除墓碑不復活、舊格式遷移', async () => {
   const { page } = await open(390, { tourDone: true });
   try {
@@ -5525,7 +5573,12 @@ await test('harbor 權限後端拒絕錨點(天眼+空橋同一套)', async () =
   assert.equal(mig.split("helm_feature_allowed_v1('skyeye')").length - 1, 8);
   assert.equal(mig.split("helm_feature_allowed_v1('shortcuts')").length - 1, 4);
   const index = await readFile(resolve(repo, 'index.html'), 'utf8');
-  assert.match(index, /helm-access\.js\?v=45/);
+  assert.match(index, /helm-access\.js\?v=46/);
+  assert.match(index, /helm-sailor\.js\?v=1/);
+  const sailorMig = await readFile(resolve(repo, 'supabase/migrations/20261221_sailor.sql'), 'utf8');
+  assert.match(sailorMig, /helm_feature_allowed_v1\('sailor'\)/);
+  assert.match(sailorMig, /'sailor','小水手','sailor',12/);
+  assert.match(sailorMig, /NOT IN \('month_close','sailor'\)/);
   assert.match(index, /helm-shortcuts\.js\?v=1/);
   assert.match(index, /helm-mate\.js\?v=1/);
   assert.ok(!index.includes('2-helm-shortcuts-stage52') && !index.includes('2-helm-ai-summary-stage59'), 'old stage files archived');

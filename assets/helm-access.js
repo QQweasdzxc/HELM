@@ -32,6 +32,7 @@
     crown: 'M3 6l3.5 3.5L10 4l3.5 5.5L17 6l-1.5 7.5h-11ZM4.5 16h11',
     finance: 'M10 3.25v13.5m3.5-10.75H8.25a2 2 0 1 0 0 4h3.5a2 2 0 1 1 0 4H6.5',
     account: 'M10 3.25a3 3 0 1 0 0 6 3 3 0 0 0 0-6Zm-5.75 13.5a5.75 4.75 0 0 1 11.5 0',
+    sailor: 'M10 3a2.25 2.25 0 1 0 0 4.5A2.25 2.25 0 0 0 10 3Zm-4.5 14.5c.5-3 2.25-4.5 4.5-4.5s4 1.5 4.5 4.5M3 17.5h14',
     mate: 'M10 2.75a1.75 1.75 0 1 0 0 3.5 1.75 1.75 0 0 0 0-3.5Zm0 3.5v11M6.5 8.5h7M3.5 12.5c.75 3 3.25 4.75 6.5 4.75s5.75-1.75 6.5-4.75M2.75 14.5l.75-2 1.75 1.5m9.5-1.5 1.75-1.5.75 2',
     logout: 'M9 3.75H5a1 1 0 0 0-1 1v10.5a1 1 0 0 0 1 1h4m1.5-6.25h6.25m-2.5-2.5 2.5 2.5-2.5 2.5'
   };
@@ -53,7 +54,8 @@
     { feature_id: 'shortcuts', label: '空橋', icon: 'shortcuts' },
     { feature_id: 'projects', label: '專案', icon: 'projects' },
     { feature_id: 'directory', label: '同舟名錄', icon: 'directory' },
-    { feature_id: 'mate', label: '大副', icon: 'mate' }
+    { feature_id: 'mate', label: '大副', icon: 'mate' },
+    { feature_id: 'sailor', label: '小水手', icon: 'sailor' }
   ];
   var mockSwitches = {};
   function mockSeedSwitches() {
@@ -436,6 +438,7 @@
  finance:'<path d="M8 4h12l-3 6q8 4 8 11 0 5-11 5T3 21q0-7 8-11z" fill="#e3b75a"/><path d="M11 10h6M14 13v10m3-8h-4a1.7 1.7 0 0 0 0 3.5h2a1.7 1.7 0 0 1 0 3.5h-4" fill="none" stroke="#725325" stroke-width="1.5" stroke-linecap="round"/>',
  tag:'<path d="M2 10l7-5h17v18H9l-7-5z" fill="#eac18e"/><circle cx="7" cy="14" r="1.6" fill="#755d4b"/>',
  edit:'<path d="M5 3h15v22H5z" fill="#e0e7f3"/><path d="M8 7h9M8 11h9m-9 4h6m-6 4h4" stroke="#7b91a7" stroke-width="1.4"/><path d="m13 20 1-4 9-8 3 3-9 9-4 1Z" fill="#edb868"/><path d="m22 8 2-2 3 3-2 2z" fill="#e78e8f"/>',
+ sailor:'<circle cx="14" cy="8" r="5" fill="#ffd60a"/><path d="M6 25c1-5 4-7 8-7s7 2 8 7z" fill="#64d2ff"/>',
  mate:'<circle cx="14" cy="5" r="3" fill="none" stroke="#e8b34b" stroke-width="2.2"/><path d="M14 8v16M8.5 11.5h11M4.5 17c1 4.5 4.75 7 9.5 7s8.5-2.5 9.5-7M2.75 19.5 4.5 16l2.75 2.25m13.5 0L23.5 16l1.75 3.5" fill="none" stroke="#e8b34b" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>',
  clock:'<circle cx="14" cy="14" r="11" fill="#d6e1ee"/><circle cx="14" cy="14" r="8.5" fill="#f2f5f8"/><path d="M14 8v6H9" fill="none" stroke="#687889" stroke-width="2" stroke-linecap="round"/>'
   };
@@ -760,9 +763,9 @@
      也認得;標籤若解析出不同功能以目前標籤為準(節點被重用不被舊戳綁住)。
      功能集合與舊版相同:skyeye/projects 不在此 gate(projects 另以 .helm-projects 處理)。 */
   var FEATURE_NAV = { '\u25a4': 'board', '\u25a6': 'worklog', '\u25a9': 'vendors', '⛵': 'vendors', '\u25c8': 'investment', '\u29c9': 'shortcuts', '\u2693': 'directory' };
-  var FEATURE_LABEL = { '任務看板': 'board', '航行日誌': 'worklog', '千帆名錄': 'vendors', '海門望潮': 'investment', '空橋': 'shortcuts', '同舟名錄': 'directory' };
-  var FEATURE_SET = { board: 1, worklog: 1, vendors: 1, investment: 1, shortcuts: 1, directory: 1 };
-  var FEATURE_NAV_KEY = { board: 'board', log: 'worklog', vendors: 'vendors', investment: 'investment', shortcuts: 'shortcuts', directory: 'directory' };
+  var FEATURE_LABEL = { '任務看板': 'board', '航行日誌': 'worklog', '千帆名錄': 'vendors', '海門望潮': 'investment', '空橋': 'shortcuts', '同舟名錄': 'directory', '小水手': 'sailor' };
+  var FEATURE_SET = { board: 1, worklog: 1, vendors: 1, investment: 1, shortcuts: 1, directory: 1, sailor: 1 };
+  var FEATURE_NAV_KEY = { board: 'board', log: 'worklog', vendors: 'vendors', investment: 'investment', shortcuts: 'shortcuts', directory: 'directory', sailor: 'sailor' };
   function navFeatureOf(btn) {
     if (btn.id === 'helm-directory-nav') return 'directory';
     var t = (btn.textContent || '').trim();
@@ -784,6 +787,7 @@
     var aside = document.querySelector('aside.tf-nav');
     if (!aside) return;
     if (window.__helmDirectory) window.__helmDirectory.ensureNav();
+    if (window.__helmSailor && window.__helmSailor.ensureNav) window.__helmSailor.ensureNav();
     if (featureGateRows && featureGateRows.directory === false && window.__helmDirectory) window.__helmDirectory.close();
     var bs = aside.querySelectorAll('button');
     for (var i = 0; i < bs.length; i++) {
