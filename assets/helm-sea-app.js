@@ -656,7 +656,7 @@
       '<div class="hi-dash">' +
         big('還沒收到的錢', tcError?'暫時無法取得':fmt(unrecv,0), tcError?'':unrecvCount+' 筆待收'+(overdueCount?' · '+overdueCount+' 筆逾30天':''),'recv','hi-b-recv') +
         big('已經收到的錢', tcError?'暫時無法取得':fmt(received,0), '任務卡應收已收合計','recv','hi-b-done') +
-        big('要付出去的錢', tcError?'暫時無法取得':fmt(pay,0), '任務卡應付合計','recv','hi-b-invest') +
+        big('要付出去的錢', tcError?'暫時無法取得':fmt(pay,0), '任務卡應付合計','recv','hi-b-pay') +
         big('訂閱服務', subsError?'暫時無法取得':act.length+' 個', subsError?'':(expired?'⚠ '+expired+' 個已過期 · ':'')+(soon?'⚠ '+soon+' 個 30 天內到期':'30 天內無到期'),'subs','hi-b-subs') +
       '</div>' +
       '<h3>股票</h3><div class="hi-dash">' +
