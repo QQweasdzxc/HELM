@@ -30,7 +30,7 @@
   function chart(child, key, unit, color, feverLine){
     var pts = records.filter(function(r){ return r.child === child && r[key] != null; })
       .slice(0, 30).reverse();
-    if (!pts.length) return '<div class="hs-empty">還沒有紀錄，記第一筆吧</div>';
+    if (!pts.length) return '<div class="hs-empty hs-chart-empty">尚無資料，記一筆後曲線會出現在這裡</div>';
     var W = 320, H = 110, pad = 26;
     var vals = pts.map(function(r){ return Number(r[key]); });
     var min = Math.min.apply(null, vals), max = Math.max.apply(null, vals);
@@ -43,7 +43,7 @@
     var dots = pts.map(function(r,i){
       var med = feverLine && r.antipyretic;
       return '<circle cx="'+X(i).toFixed(1)+'" cy="'+Y(Number(r[key])).toFixed(1)+'" r="'+(med?5:3.5)+'" fill="'+(med?'#ff9f0a':color)+'"><title>'+esc(fmtTime(r.recorded_at))+' '+esc(r[key])+unit+(med?' · 已吃退燒藥':'')+'</title></circle>'
-        + (med ? '<text x="'+X(i).toFixed(1)+'" y="'+(Y(Number(r[key]))-9).toFixed(1)+'" text-anchor="middle" font-size="11">💊</text>' : '');
+        + (med ? '<text x="'+X(i).toFixed(1)+'" y="'+(Y(Number(r[key]))-9).toFixed(1)+'" text-anchor="middle" font-size="10" fill="#ff9f0a" font-weight="700">藥</text>' : '');
     }).join('');
     var fever = feverLine ? '<line x1="'+pad+'" x2="'+(W-pad)+'" y1="'+Y(38).toFixed(1)+'" y2="'+Y(38).toFixed(1)+'" stroke="#ff453a" stroke-dasharray="4 4" opacity=".7"/><text x="'+(W-pad)+'" y="'+(Y(38)-4).toFixed(1)+'" text-anchor="end" font-size="10" fill="#ff453a">38°</text>' : '';
     var last = pts[pts.length-1];
@@ -64,15 +64,15 @@
       + '<div class="hs-big">'
       + '<div><span>體重</span><b>'+(w?esc(w.weight_kg)+' kg':'—')+'</b><small>'+(w?esc(fmtTime(w.recorded_at)):'')+'</small></div>'
       + '<div><span>身高</span><b>'+(h?esc(h.height_cm)+' cm':'—')+'</b><small>'+(h?esc(fmtTime(h.recorded_at)):'')+'</small></div>'
-      + '<div class="'+(fever?'hs-fever':'')+'"><span>體溫</span><b>'+(t?esc(t.temp_c)+'°C':'—')+'</b><small>'+(t?esc(fmtTime(t.recorded_at))+(t.antipyretic?' · 💊':''):'')+'</small></div>'
+      + '<div class="'+(fever?'hs-fever':'')+'"><span>體溫</span><b>'+(t?esc(t.temp_c)+'°C':'—')+'</b><small>'+(t?esc(fmtTime(t.recorded_at))+(t.antipyretic?' · 已吃退燒藥':''):'')+'</small></div>'
       + '</div>'
       + '<div class="hs-actions">'
       + '<button type="button" data-hs-add="'+kid.id+'" data-hs-kind="growth">＋ 記體重身高</button>'
-      + '<button type="button" data-hs-add="'+kid.id+'" data-hs-kind="temp">🌡️ 記體溫</button>'
-      + '<button type="button" data-hs-add="'+kid.id+'" data-hs-kind="med">💊 記退燒藥</button>'
+      + '<button type="button" data-hs-add="'+kid.id+'" data-hs-kind="temp">記體溫</button>'
+      + '<button type="button" data-hs-add="'+kid.id+'" data-hs-kind="med">記退燒藥</button>'
       + '</div>'
-      + '<h4>📈 體重成長</h4>' + chart(kid.id,'weight_kg','kg',kid.color,false)
-      + '<h4>🌡️ 體溫（💊＝吃退燒藥）</h4>' + chart(kid.id,'temp_c','°C','#ff9f0a',true)
+      + '<h4>體重成長</h4>' + chart(kid.id,'weight_kg','kg',kid.color,false)
+      + '<h4>體溫（橘點「藥」＝吃退燒藥）</h4>' + chart(kid.id,'temp_c','°C','#ff9f0a',true)
       + '</section>';
   }
   function recordRow(r){
@@ -81,7 +81,7 @@
     if (r.weight_kg != null) bits.push('體重 '+esc(r.weight_kg)+' kg');
     if (r.height_cm != null) bits.push('身高 '+esc(r.height_cm)+' cm');
     if (r.temp_c != null) bits.push('體溫 '+esc(r.temp_c)+'°C');
-    if (r.antipyretic) bits.push('💊 退燒藥'+(r.med_name?' '+esc(r.med_name):'')+(r.med_dose?' '+esc(r.med_dose):''));
+    if (r.antipyretic) bits.push('退燒藥'+(r.med_name?' '+esc(r.med_name):'')+(r.med_dose?' '+esc(r.med_dose):''));
     if (r.note) bits.push(esc(r.note));
     return '<div class="hs-row"><span class="hs-dot" style="background:'+(kid?kid.color:'#888')+'"></span>'
       + '<div class="hs-row-main"><b>'+esc(kid?kid.name:r.child)+'</b> '+bits.join(' · ')
@@ -94,7 +94,7 @@
     root.querySelector('[data-hs-main]').innerHTML =
       '<div class="hs-cards">' + KIDS.map(kidCard).join('') + '</div>'
       + '<h3 class="hs-list-title">最近紀錄</h3>'
-      + (records.length ? records.slice(0, 50).map(recordRow).join('') : '<div class="hs-empty">還沒有紀錄</div>');
+      + (records.length ? records.slice(0, 50).map(recordRow).join('') : '<div class="hs-empty">還沒有紀錄。點上方「記體重身高」或「記體溫」，記下安安、卡卡的第一筆。</div>');
   }
   function setStatus(msg, err){
     if (!root) return;
@@ -132,7 +132,7 @@
       + '<label>身高 cm<input type="number" step="0.1" min="0" inputmode="decimal" data-hsf="height_cm" value="'+esc(rec&&rec.height_cm!=null?rec.height_cm:'')+'" placeholder="選填"></label>'
       + '<label>體溫 °C<input type="number" step="0.1" min="30" max="45" inputmode="decimal" data-hsf="temp_c" value="'+esc(rec&&rec.temp_c!=null?rec.temp_c:'')+'" placeholder="例如 38.2"></label>'
       + '</div>'
-      + '<label class="hs-check"><input type="checkbox" data-hsf="antipyretic" '+((rec&&rec.antipyretic)||kind==='med'?'checked':'')+'> 💊 已吃退燒藥</label>'
+      + '<label class="hs-check"><input type="checkbox" data-hsf="antipyretic" '+((rec&&rec.antipyretic)||kind==='med'?'checked':'')+'> 已吃退燒藥</label>'
       + '<div class="hs-form-grid" data-hsf-med>'
       + '<label>藥名（選填）<input type="text" data-hsf="med_name" value="'+esc(rec&&rec.med_name||'')+'" placeholder="例如 安佳熱"></label>'
       + '<label>劑量（選填）<input type="text" data-hsf="med_dose" value="'+esc(rec&&rec.med_dose||'')+'" placeholder="例如 10ml"></label>'
@@ -144,7 +144,7 @@
     document.body.appendChild(wrap);
     var medBox = wrap.querySelector('[data-hsf-med]');
     var check = wrap.querySelector('[data-hsf="antipyretic"]');
-    function syncMed(){ medBox.style.display = check.checked ? '' : 'none'; }
+    function syncMed(){ medBox.style.opacity = check.checked ? '1' : '.55'; }
     check.addEventListener('change', syncMed); syncMed();
     wrap.querySelector('[data-hsf-cancel]').addEventListener('click', closeForm);
     wrap.addEventListener('click', function(e){ if (e.target === wrap) closeForm(); });
@@ -158,7 +158,7 @@
         recorded_at: new Date(val('recorded_at')).toISOString(),
         weight_kg: val('weight_kg'), height_cm: val('height_cm'), temp_c: val('temp_c'),
         antipyretic: check.checked,
-        med_name: val('med_name'), med_dose: val('med_dose'), note: val('note')
+        med_name: check.checked ? val('med_name') : '', med_dose: check.checked ? val('med_dose') : '', note: val('note')
       };
       if (!payload.weight_kg && !payload.height_cm && !payload.temp_c && !payload.antipyretic) {
         st.textContent = '至少填一項：體重、身高、體溫，或勾退燒藥。'; return;
@@ -202,7 +202,8 @@
       + '.hs-actions{display:flex;flex-wrap:wrap;gap:8px}.hs-actions button{flex:1 1 auto}'
       + '.hs-card h4{margin:16px 0 4px;font-size:14px}'
       + '.hs-chart{width:100%;height:auto;display:block}'
-      + '.hs-empty{padding:18px;text-align:center;opacity:.6;font-size:14px}'
+      + '.hs-empty{padding:18px;text-align:center;opacity:.65;font-size:14px;line-height:1.6}'
+      + '.hs-chart-empty{padding:10px;font-size:13px;border:1px dashed var(--border,rgba(0,0,0,.15));border-radius:12px;margin:4px 0 8px}'
       + '.hs-list-title{margin:22px 0 8px}'
       + '.hs-row{display:flex;align-items:center;gap:10px;background:var(--surface,#fff);border:1px solid var(--border,rgba(0,0,0,.08));border-radius:14px;padding:10px 14px;margin-bottom:8px;min-width:0}'
       + '.hs-dot{width:12px;height:12px;border-radius:50%;flex:0 0 12px}'
@@ -212,11 +213,13 @@
       + '.hs-form{background:var(--surface,#fff);color:var(--text-primary,#1b1b1b);width:min(520px,100%);max-height:92vh;overflow-y:auto;border-radius:20px 20px 0 0;padding:20px;font-family:inherit;box-sizing:border-box}'
       + '@media(min-width:640px){#hs-form-wrap{align-items:center;padding:16px}.hs-form{border-radius:20px}}'
       + '.hs-form h3{margin:0 0 14px;font-size:19px}'
-      + '.hs-form label{display:flex;flex-direction:column;gap:6px;font-size:14px;margin-bottom:12px}'
-      + '.hs-form input{min-height:48px;border:1px solid var(--border,rgba(0,0,0,.18));border-radius:12px;padding:10px 12px;font:inherit;font-size:16px;background:var(--surface-muted,#f7f7f8);color:inherit;width:100%;box-sizing:border-box}'
-      + '.hs-form-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(140px,100%),1fr));gap:10px}'
+      + '.hs-form label{display:flex;flex-direction:column;gap:6px;font-size:14px;margin-bottom:12px;min-width:0}'
+      + '.hs-form input{min-height:48px;border:1px solid var(--border,rgba(0,0,0,.18));border-radius:12px;padding:10px 12px;font:inherit;font-size:16px;background:var(--surface-muted,#f7f7f8);color:inherit;width:100%;max-width:100%;min-width:0;box-sizing:border-box;text-align:left}'
+      + '.hs-form input[type=datetime-local]{-webkit-appearance:none;appearance:none}'
+      + '.hs-form-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}'
+      + '.hs-form-grid label:last-child:nth-child(3){grid-column:1/-1}'
       + '.hs-check{flex-direction:row!important;align-items:center;font-size:16px!important}'
-      + '.hs-check input{width:26px;height:26px;min-height:26px;flex:0 0 26px}'
+      + '.hs-check input{width:26px;height:26px;min-height:26px;flex:0 0 26px;accent-color:#0a84ff;background:var(--surface,#fff);color-scheme:light dark}'
       + '.hs-fstatus{min-height:20px;color:#ff453a;font-size:14px}'
       + '.hs-fbar{display:flex;gap:10px}.hs-fbar button{flex:1;min-height:50px;border-radius:14px;border:1px solid var(--border,rgba(0,0,0,.15));background:var(--surface-muted,#f3f3f4);color:inherit;font:inherit;cursor:pointer}'
       + '.hs-fbar .hs-save{background:#0a84ff;color:#fff;border-color:#0a84ff;font-weight:700}';
@@ -239,7 +242,7 @@
     if (root && root.isConnected) return;
     root = document.createElement('div');
     root.id = 'helm-sailor-overlay';
-    root.innerHTML = '<div class="hs-head"><h2>🧒 小水手</h2><span data-hs-status></span>'
+    root.innerHTML = '<div class="hs-head"><h2>小水手</h2><span data-hs-status></span>'
       + '<button type="button" data-hs-refresh>↻</button><button type="button" data-hs-close>關閉</button></div>'
       + '<div data-hs-main></div>';
     document.body.appendChild(root);
@@ -276,7 +279,7 @@
       btn.className = 'helm-fn';
       btn.type = 'button';
       btn.setAttribute('data-helm-feature', 'sailor');
-      btn.textContent = '🧒　小水手';
+      btn.textContent = '小水手'; btn.dataset.helmNavKey = 'sailor';
       btn.addEventListener('click', function(e){
         if (!enabled()) return;
         e.preventDefault(); e.stopPropagation();
