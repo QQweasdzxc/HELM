@@ -3017,7 +3017,11 @@ await test('stage97 手機看板的觸控區與底部留白（390px）', async (
 });
 
 await test('stage120 手機廠商清單標題與卡片（390px）', async () => {
-  const { page } = await open(390);
+  const longProducts = '產品清單'.repeat(40);
+  const { page } = await open(390, { vendorRows: [
+    { rowNumber: 2, vendorId: 'V-2', vendorName: '測試廠商', company: '測試公司', businessCategory: '採購', products: longProducts },
+    { rowNumber: 3, vendorId: 'V-3', vendorName: '有聯絡人廠商', company: '測試公司', businessCategory: '總務', products: longProducts, contactName: '王小明', mobile: '0912345678' },
+  ] });
   try {
     const header = '#helm-vendor-overlay .hv-head';
     await openNav(page, /千帆名錄/);
@@ -3045,9 +3049,24 @@ await test('stage120 手機廠商清單標題與卡片（390px）', async () => 
     assert.ok(box.height >= 68 && box.height <= 110, 'small card height ' + box.height);
     assert.ok(box.width <= 390, 'card fits mobile width');
     assert.equal(await page.locator('#helm-vendor-overlay .hv-table').count(), 0, 'no big table');
+    assert.doesNotMatch(await card.innerText(), /產品清單/, 'collapsed card hides products');
+    assert.match(await card.locator('.hv-line2').innerText(), /點開看詳細/);
+    const contactCard = page.locator('#helm-vendor-overlay .hv-card').nth(1);
+    assert.match(await contactCard.locator('.hv-line2').innerText(), /王小明.*0912345678/);
+    assert.doesNotMatch(await contactCard.innerText(), /產品清單/, 'contact card line2 is contact only');
+    const overflow = await page.evaluate(() => {
+      const root = document.querySelector('#helm-vendor-overlay');
+      const wrap = root.querySelector('.hv-list-wrap');
+      return { root: root.scrollWidth - root.clientWidth, wrap: wrap.scrollWidth - wrap.clientWidth,
+        doc: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+        overflowX: getComputedStyle(wrap).overflowX };
+    });
+    assert.ok(overflow.root <= 1 && overflow.wrap <= 1 && overflow.doc <= 1, 'no horizontal overflow ' + JSON.stringify(overflow));
+    assert.equal(overflow.overflowX, 'hidden');
     await card.locator('[data-hv-toggle]').click();
     await card.locator('.hv-detail').waitFor();
     assert.match(await card.locator('.hv-detail').innerText(), /業務分類/);
+    assert.match(await card.locator('.hv-detail').innerText(), /產品清單/, 'products visible when expanded');
     await card.locator('[data-hv-edit]').waitFor();
     await card.locator('[data-hv-del]').waitFor();
     assert.ok(await page.locator('.hv-list-wrap').evaluate((el) => el.scrollWidth <= el.clientWidth + 1));
