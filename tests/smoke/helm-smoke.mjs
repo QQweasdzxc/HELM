@@ -5091,7 +5091,8 @@ await test('stage125 詳情金額驗證、明確儲存及共用資料同步', as
     const tableRow = page.locator('#helm-invest-overlay [data-hi-tcamt] tr[data-id="i1"]');
     await tableRow.getByText('1,234.56', { exact: true }).waitFor();
     await tableRow.getByText('應付', { exact: true }).waitFor();
-    assert.equal(await tableRow.locator('input, select, button').count(), 0, 'receivables table is read-only');
+    assert.equal(await tableRow.locator('input, select').count(), 0, 'receivables table has no inline editing');
+    assert.ok(await tableRow.getByRole('button', { name: '＋再加一筆代墊' }).isVisible());
 
     Object.assign(taskAmounts[0], { amount: 88, amount_kind: '代墊' });
     await page.evaluate(() => window.__helmBoardAmounts.refresh());
