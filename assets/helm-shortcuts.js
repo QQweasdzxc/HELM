@@ -142,10 +142,11 @@
   var overlay = null, editing = false, formState = null; /* formState: {id|null} 編輯/新增表單開啟中 */
 
   var CSS = ''
-    + '.helm-shortcuts-panel{color:var(--text-primary,#1b1b1b);max-width:960px;width:100%;margin:0 auto;overflow-x:hidden;padding:28px 22px;font-family:inherit;box-sizing:border-box;background:none;border:none;border-radius:0;box-shadow:none;max-height:none}'
+    + '.helm-shortcuts-panel{color:var(--text-primary,#1b1b1b);max-width:960px;width:100%;min-width:0;margin:0 auto;overflow-x:hidden;padding:28px 22px;font-family:inherit;box-sizing:border-box;background:none;border:none;border-radius:0;box-shadow:none;max-height:none}'
     + '.app-shell[data-helm-shortcuts-open] > main.workspace{display:none}'
     + '.app-shell > #helm-shortcuts-overlay{position:relative;flex:1;min-width:0;min-height:0;overflow-y:auto;overflow-x:hidden;background:var(--bg,#f5f5f7)}'
-    + 'body > #helm-shortcuts-overlay{position:fixed;inset:0;z-index:9999;background:var(--bg,#f5f5f7);overflow-y:auto}'
+    + 'body > #helm-shortcuts-overlay{display:none}'
+    + '.helm-shortcuts-empty{color:var(--text-secondary,#5d5d5f);font-size:14px;margin:0 0 14px;overflow-wrap:anywhere}'
     + '.helm-shortcut-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:12px;margin-bottom:14px}'
     + '.helm-shortcut-tile{position:relative;display:flex;flex-direction:column;align-items:center;gap:8px;padding:14px 6px 10px;border-radius:12px;min-width:0}'
     + '.helm-shortcut-tile:hover{background:var(--surface-hover,rgba(127,127,127,.12))}'
@@ -219,6 +220,12 @@
     add.addEventListener('click', function () { formState = { id: null }; render(body); });
     grid.appendChild(add);
     body.appendChild(grid);
+    if (!vis.length && !formState) {
+      var empty = document.createElement('p');
+      empty.className = 'helm-shortcuts-empty';
+      empty.textContent = '還沒有捷徑，點「新增捷徑」加入常用網站。';
+      body.appendChild(empty);
+    }
 
     if (formState && formState.delId) {
       var target = vis.find(function (x) { return x.id === formState.delId; });
@@ -273,6 +280,30 @@
     body.appendChild(note);
   }
 
+  /* 內建頁面掛載:一律進 .app-shell 內容區、左欄保留。
+     主內容區還沒掛載(新帳號/載入中)時先掛 shell 並等它出現再搬正,
+     絕不退回 body 全屏覆蓋(2026-12-22 空資料左欄消失根因)。 */
+  var mountObserver = null;
+  function mountOverlay(){
+    if (!overlay) return false;
+    var main = document.querySelector('.app-shell > main.workspace');
+    var shell = main ? main.parentElement : document.querySelector('.app-shell');
+    if (!shell) return false;
+    if (main) { if (overlay.parentElement !== shell || overlay.previousElementSibling !== main) main.after(overlay); }
+    else if (overlay.parentElement !== shell) shell.appendChild(overlay);
+    shell.setAttribute('data-helm-shortcuts-open','');
+    return true;
+  }
+  function watchMount(){
+    if (mountObserver || typeof MutationObserver === 'undefined') return;
+    mountObserver = new MutationObserver(function(){
+      if (!overlay || overlay.style.display === 'none') return;
+      var main = document.querySelector('.app-shell > main.workspace');
+      if (main && (overlay.parentElement !== main.parentElement || !overlay.isConnected)) mountOverlay();
+      else if (!overlay.isConnected) mountOverlay();
+    });
+    mountObserver.observe(document.body, { childList: true, subtree: true });
+  }
   function closePage(){
     document.querySelectorAll('.app-shell[data-helm-shortcuts-open]').forEach(function(s){ s.removeAttribute('data-helm-shortcuts-open'); });
     if (overlay) overlay.style.display = 'none';
@@ -287,9 +318,7 @@
     if (backdrop && backdrop.getBoundingClientRect().width > 0) backdrop.click();
     if (overlay) {
       overlay.style.display = '';
-      var m0 = document.querySelector('.app-shell > main.workspace');
-      if (m0 && overlay.parentElement !== m0.parentElement) m0.after(overlay);
-      if (m0) m0.parentElement.setAttribute('data-helm-shortcuts-open','');
+      mountOverlay(); watchMount();
       pullSync(function () {
         var body = overlay.querySelector('[data-helm-shortcut-body]');
         if (body && !formState) render(body);
@@ -318,9 +347,8 @@
     });
     panel.appendChild(head); panel.appendChild(body);
     overlay.appendChild(panel);
-    var main = document.querySelector('.app-shell > main.workspace');
-    if (main) { main.after(overlay); main.parentElement.setAttribute('data-helm-shortcuts-open',''); }
-    else document.body.appendChild(overlay);
+    if (!mountOverlay()) document.body.appendChild(overlay);
+    watchMount();
     render(body);
     pullSync(function () { if (body.isConnected && !formState) render(body); });
     var lastSig = null;
