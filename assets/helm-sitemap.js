@@ -112,7 +112,13 @@
     + '#helm-sitemap .hfb-prog[data-prog="進行中"]{background:rgba(56,132,255,.25);}'
     + '#helm-sitemap .hfb-prog[data-prog="暫停"]{opacity:.6;}'
     + '@media (max-width:900px){*:has(> #helm-sitemap){grid-template-columns:auto 148px minmax(0,1fr);}#helm-sitemap{width:148px;min-width:148px;max-width:148px;padding:6px 8px;}}'+ '@media (max-width:700px){#helm-sitemap{margin:0;}#helm-sitemap .hfb-col{flex-basis:78vw;}}'
-    + '#helm-sitemap .hsm-meta,#helm-sitemap .hsm-note,#helm-sitemap .hsm-icon{display:none !important;}';
+    + '#helm-sitemap .hsm-meta,#helm-sitemap .hsm-note,#helm-sitemap .hsm-icon{display:none !important;}'
+    /* 星星圖騰收合:點左上 ✦ 收起後只剩一條星欄,看板拿回寬度 */
+    + '*:has(> #helm-sitemap:not([open])){grid-template-columns:auto 44px minmax(0,1fr);}'
+    + '#helm-sitemap:not([open]){width:44px;min-width:44px;max-width:44px;padding:6px 4px;}'
+    + '#helm-sitemap:not([open]) summary{justify-content:center;white-space:nowrap;overflow:hidden;font-size:0;}'
+    + '#helm-sitemap:not([open]) summary::before{content:"✦";font-size:20px;line-height:1;}'
+    + '#helm-sitemap summary{white-space:nowrap;overflow:hidden;}';
   var st = document.createElement('style'); st.textContent = css;
   (document.head || document.documentElement).appendChild(st);
 
@@ -369,7 +375,12 @@
     /* 只在舵台輿圖專案看板顯示:艦長大小事等覆蓋頁開啟、看板不存在/隱藏、
        或切到其他專案時一律移除,避免標題列外洩到其他頁面(2026-12-19 截圖) */
     var overlay = document.getElementById('helm-captain-page');
-    if (!board || overlay || board.getClientRects().length === 0 || !isSitemapProject()) {
+    /* 百分比只在舵台輿圖看板頁:點了左欄其他功能(同舟/千帆/海門…)就移除,
+       不跟著每一頁擠版面(2026-12-22 實機影片)。功能鈕 aria-current 或
+       目前畫面標記為功能頁時都算離開看板。 */
+    var featureCurrent = document.querySelector('aside.tf-nav .helm-fn[aria-current="page"], aside.tf-nav a.helm-erpnext-entry[aria-current="page"]');
+    var onFeature = document.documentElement.dataset.helmCurrentView === 'feature';
+    if (!board || overlay || featureCurrent || onFeature || board.getClientRects().length === 0 || !isSitemapProject()) {
       if (panel && panel.isConnected) panel.remove();
       return;
     }
