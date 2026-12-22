@@ -158,7 +158,8 @@
         var text = document.createElement('span');
         text.textContent = glyph;
         ic.appendChild(text);
-        first.textContent = raw.slice(1);
+        /* 圖文間距靠 flex gap 統一(8px),文字前不留全形/半形空白,否則無前綴字元的列(小水手/專案)會比其他列貼圖示 */
+        first.textContent = raw.slice(1).replace(/^[\s\u3000]+/, '');
       }
       ic.appendChild(svg);
       row.insertBefore(ic, first);
