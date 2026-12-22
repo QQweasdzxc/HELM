@@ -702,7 +702,8 @@ html body aside.tf-nav .helm-voyage-chevron{right:34px !important;width:28px !im
 html body aside.tf-nav button.helm-fn[aria-expanded]{padding-right:66px !important}
 html body aside.tf-nav .helm-projects summary::after{right:40px !important}
 @media (max-width:768px),(pointer:coarse){
-  html body aside.tf-nav .helm-voyage-chevron{right:40px !important;width:44px !important;height:44px !important}
+  html body aside.tf-nav .helm-voyage-chevron{right:40px !important;width:44px !important;height:44px !important;pointer-events:none !important}
+  html body aside.tf-nav .helm-voyage-chevron::after{pointer-events:auto !important;padding:14px 10px !important;margin:-14px -10px !important}
   html body aside.tf-nav .helm-projects summary::after{right:46px !important}
 }
 html body aside.tf-nav{box-sizing:border-box !important}
