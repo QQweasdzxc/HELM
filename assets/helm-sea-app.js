@@ -639,6 +639,21 @@
       + '#helm-invest-overlay .inv-winnums{margin-bottom:10px;font-size:13px}#helm-invest-overlay .inv-winnums summary{min-height:44px;display:flex;align-items:center;cursor:pointer;font-weight:600}'
       + '#helm-invest-overlay .inv-winnums div{padding:2px 0;color:var(--text-secondary,#5d5d5f);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}'
       + '#helm-invest-overlay .hi-retry{min-height:44px;padding:8px 16px;border-radius:10px;border:1px solid var(--border,rgba(63,217,255,.5));background:var(--surface,#1c1c1e);color:var(--text-primary,#1b1b1b);font-size:14px;cursor:pointer;margin-top:8px}'
+      /* 總覽四卡:Apple 小精簡——白卡+彩色 icon 磚+大數字,無彩色底無廢話 */
+      + '#helm-invest-overlay .hi-dash-compact{grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-top:2px}'
+      + '#helm-invest-overlay .hi-dash-compact .hi-block{position:relative;background:var(--surface,#fff);border:0;border-radius:18px;padding:14px;box-shadow:0 1px 3px rgba(0,0,0,.07),0 0 0 .5px rgba(120,120,128,.16);transition:transform .18s cubic-bezier(.3,1.4,.36,1)}'
+      + '#helm-invest-overlay .hi-dash-compact .hi-block:active{transform:scale(.97)}'
+      + '#helm-invest-overlay .hi-block .hi-ico{display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;border-radius:10px;color:#fff;font-size:17px;font-weight:700;margin-bottom:10px}'
+      + '#helm-invest-overlay .hi-b-recv .hi-ico{background:linear-gradient(145deg,#ffb340,#f59e0b)}'
+      + '#helm-invest-overlay .hi-b-invest .hi-ico{background:linear-gradient(145deg,#a78bfa,#7c3aed)}'
+      + '#helm-invest-overlay .hi-b-invoice .hi-ico{background:linear-gradient(145deg,#fbbf24,#d97706)}'
+      + '#helm-invest-overlay .hi-b-subs .hi-ico{background:linear-gradient(145deg,#4ade80,#16a34a)}'
+      + '#helm-invest-overlay .hi-block .hi-chev{position:absolute;top:14px;right:12px;color:var(--text-tertiary,#c7c7cc);font-size:15px;font-weight:600}'
+      + '#helm-invest-overlay .hi-dash-compact .hi-block small{font-size:12px;color:var(--text-secondary,#5d5d5f);letter-spacing:0;margin:0 0 2px;opacity:1}'
+      + '#helm-invest-overlay .hi-dash-compact .hi-block b{font-size:23px;font-weight:700;letter-spacing:-.01em;line-height:1.2;margin:0 0 3px;color:var(--text-primary,#1b1b1b);font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}'
+      + '#helm-invest-overlay .hi-dash-compact .hi-block span{font-size:12px;color:var(--text-secondary,#5d5d5f);line-height:1.45;opacity:1}'
+      + '#helm-invest-overlay .hi-dash-compact .hi-block span.hi-pl-up{color:#d92d20;font-weight:700}#helm-invest-overlay .hi-dash-compact .hi-block span.hi-pl-dn{color:#12805c;font-weight:700}'
+      + '#helm-invest-overlay .hi-dash-compact .hi-block span.hi-warn{color:#d97706;font-weight:700}'
       + '@media (max-width:760px){#helm-invest-overlay > .hi-tabs{margin:0 12px 10px}#helm-invest-overlay [data-hi-tab]{min-height:44px;white-space:nowrap;padding:6px 2px;font-size:12.5px}#helm-invest-overlay .hi-tabs button .hi-seg-ico{margin-right:2px;font-size:11px}#helm-invest-overlay [data-hi-main]{padding:10px 12px 32px}#helm-invest-overlay .hi-head{padding:10px 12px}#helm-invest-overlay .hi-dash-compact{grid-template-columns:1fr 1fr}#helm-invest-overlay .hi-cards{grid-template-columns:repeat(3,1fr);gap:8px}#helm-invest-overlay .hi-card{padding:8px 10px}#helm-invest-overlay .hi-card b{font-size:16px}#helm-invest-overlay .sz-cards{grid-template-columns:1fr}#helm-invest-overlay .sz-card-acts{flex-wrap:wrap}#helm-invest-overlay .sz-card-acts input{flex:1 1 100px;width:auto;min-width:0;min-height:44px;font-size:16px}#helm-invest-overlay .sz-card-acts button{min-height:44px}#helm-invest-overlay .sz-grid{grid-template-columns:1fr 1fr}#helm-invest-overlay .sz-grid input,#helm-invest-overlay .sz-grid select{min-height:44px;font-size:16px}#helm-invest-overlay [data-hi-tcamt]{padding:10px}#helm-invest-overlay [data-hi-tcamt] input,#helm-invest-overlay [data-hi-tcamt] select,#helm-invest-overlay [data-hi-tcamt] button{min-height:44px}}';
     (document.head||document.documentElement).appendChild(st);
   }
@@ -1032,32 +1047,66 @@
     var main = root.querySelector('[data-hi-main]');
     if (!hiQuiet) { status.textContent = '讀取中…'; main.innerHTML = '<p class="hi-status">讀取中…</p>'; }
     var subs = [], subsError = '', tcError = '', pos = [], posError='';
-    try { pos = await q('investment_current_positions_view?select=quantity,invested_cost,realized_pnl,currency,position_status'); } catch(e){ posError=e.message; }
+    try { pos = await q('investment_current_positions_view?select=symbol,market,quantity,invested_cost,realized_pnl,currency,position_status'); } catch(e){ posError=e.message; }
     try { subs = await q('investment_subscriptions?select=id,active,next_renewal_on'); } catch (e) { subsError = '訂閱服務：' + e.message; }
     var unrecvCount=0, unrecv=0, received=0, overdueCount=0;
     try { var tcList = await rpc('helm_issue_amounts_v1', {}); tcList.forEach(function(x){ var kind=displayKind(x.amount_kind); if (x.amount==null) return; if (kind==='應收'){ received+=tcReceived(x); if (tcRemaining(x)>0){unrecvCount++; unrecv+=tcRemaining(x); if(x.created_at && (Date.now()-new Date(x.created_at).getTime())>30*86400000) overdueCount++;} } }); } catch (e) { tcError = '任務卡金額：' + e.message; }
     var curPos = pos.filter(function(p){ return p.position_status==='current' && Number(p.quantity)>0; });
-    var realizedMap={}; pos.forEach(function(p){ var c=p.currency||'?'; realizedMap[c]=(realizedMap[c]||0)+Number(p.realized_pnl||0); });
+    /* 投資卡即時市值損益:SB 持股 x 延遲行情(stock-quotes),台股紅漲綠跌 */
+    var mvTwd = null, plTwd = null, plPct = null, quotedN = 0;
+    if (!posError && curPos.length) {
+      var qparams = [], qseen = {};
+      curPos.forEach(function(x){ var prm = quoteParam(x.symbol, x.market); if (prm && !qseen[prm]) { qseen[prm]=1; qparams.push(prm); } });
+      var quotes = {};
+      try { quotes = await fetchQuotes(qparams); } catch (e) { quotes = {}; }
+      var mvSum = 0, costSum = 0;
+      curPos.forEach(function(x){
+        if ((x.currency || 'TWD') !== 'TWD') return;
+        var qt = quoteFor(quotes, x);
+        if (qt && qt.price != null) { quotedN++; mvSum += Number(qt.price) * Number(x.quantity || 0); costSum += Number(x.invested_cost || 0); }
+      });
+      if (quotedN) { mvTwd = mvSum; plTwd = mvSum - costSum; plPct = costSum ? (plTwd / costSum * 100) : null; }
+    }
+    /* 發票卡:本期張數+中獎數(讀不到就退回對獎彙總) */
+    var invValue = '對獎彙總', invSub = '點進看本期發票與中獎';
+    try {
+      var invData = await fetchInvoices();
+      var tNow = todayTW().split('-');
+      var curP = periodOf(Number(tNow[0]), Number(tNow[1]));
+      var curKey = periodKey(curP);
+      var winCur = null;
+      (invData.winning || []).forEach(function(w){ var wp = parsePeriod(w.period, ''); if (wp && periodKey(wp) === curKey) winCur = w; });
+      var curInvs = invData.invoices.filter(function(inv){ var ip = parsePeriod(inv.period, inv.date); return ip && periodKey(ip) === curKey; });
+      var winN = curInvs.filter(function(inv){ return !!(matchPrize(inv.number, winCur) || inv.win); }).length;
+      invValue = curInvs.length + ' 張';
+      invSub = periodLabel(curP) + (winCur ? (winN ? ' · <span class="hi-warn">中獎 ' + winN + ' 張</span>' : ' · 未中獎') : ' · 尚未開獎');
+    } catch (e) { /* 保持彙總文案 */ }
     var act = subs.filter(function(x){ return x.active; });
     var expired = act.filter(function(x){ return daysUntil(x.next_renewal_on) < 0; }).length;
     var soon = act.filter(function(x){ var d = daysUntil(x.next_renewal_on); return d >= 0 && d <= 30; }).length;
     if (!isActiveTab(root, 'dash')) return;
     if (hiDefer('invest', function(){ loadDash(root); })) return;
-    function big(label,value,sub,go,cls){ return '<div class="hi-block '+cls+'" data-hi-go="'+go+'"><small>'+label+'</small><b>'+value+'</b><span>'+sub+'</span><em><button class="hi-block-action" type="button">點我看 ›</button></em></div>'; }
+    function big(icon,label,value,sub,go,cls){ return '<div class="hi-block '+cls+'" data-hi-go="'+go+'" role="button" tabindex="0" aria-label="'+label+'"><span class="hi-ico" aria-hidden="true">'+icon+'</span><span class="hi-chev" aria-hidden="true">›</span><small>'+label+'</small><b>'+value+'</b><span>'+sub+'</span></div>'; }
+    var investValue = posError ? '暫時無法取得' : (mvTwd != null ? fmt(mvTwd,0) : curPos.length + ' 檔在手');
+    var investSub = posError ? '' : (plTwd != null
+      ? '未實現 <span class="' + (plTwd > 0 ? 'hi-pl-up' : plTwd < 0 ? 'hi-pl-dn' : '') + '">' + signedFmt(plTwd) + (plPct != null ? ' (' + (plPct > 0 ? '+' : '') + plPct.toFixed(1) + '%)' : '') + '</span><br>' + curPos.length + ' 檔 · 延遲行情'
+      : curPos.length + ' 檔 · 行情暫缺');
     main.innerHTML =
-      '<div class="hi-note">跟錢有關都放一起：應收代墊、訂閱消費、發票、股票</div>' +
       '<div class="hi-dash hi-dash-compact">' +
-        big('還沒收到的錢', tcError?'暫時無法取得':fmt(unrecv,0), tcError?'':unrecvCount+' 筆待收'+(overdueCount?' · '+overdueCount+' 筆逾30天':''),'recv','hi-b-recv') +
-        big('投資', posError?'暫時無法取得':curPos.length+' 檔在手', posError?'':('已實現 '+moneyByCurrency(realizedMap)),'invest','hi-b-invest') +
-        big('發票', '對獎彙總', '點進看本期發票與中獎','invoice','hi-b-invoice') +
-        big('訂閱服務', subsError?'暫時無法取得':act.length+' 個', subsError?'':(expired?'⚠ '+expired+' 個已過期 · ':'')+(soon?'⚠ '+soon+' 個 30 天內到期':'30 天內無到期'),'subs','hi-b-subs hi-block-sm') +
+        big('↩','還沒收到的錢', tcError?'暫時無法取得':fmt(unrecv,0), tcError?'':unrecvCount+' 筆待收'+(overdueCount?' · <span class="hi-warn">'+overdueCount+' 筆逾30天</span>':''),'recv','hi-b-recv') +
+        big('↗','投資市值', investValue, investSub,'invest','hi-b-invest') +
+        big('▤','發票', invValue, invSub,'invoice','hi-b-invoice') +
+        big('↻','訂閱服務', subsError?'暫時無法取得':act.length+' 個', subsError?'':(expired?'<span class="hi-warn">⚠ '+expired+' 個已過期</span>':'')+(expired&&soon?'<br>':'')+(soon?'<span class="hi-warn">⚠ '+soon+' 個 30 天內到期</span>':(expired?'':'30 天內無到期')),'subs','hi-b-subs') +
       '</div>';
     status.textContent = [subsError, tcError].filter(Boolean).join(' · ') || ('已更新 · ' + new Date().toLocaleTimeString('zh-TW', {hour:'2-digit', minute:'2-digit'}));
     Array.prototype.forEach.call(main.querySelectorAll('[data-hi-go]'), function(tile){
       tile.addEventListener('click', function(event){
         var selection = document.getSelection();
-        if (event.detail && !event.target.closest('.hi-block-action') && selection && !selection.isCollapsed && selection.rangeCount && selection.getRangeAt(0).intersectsNode(tile)) return;
+        if (event.detail && selection && !selection.isCollapsed && selection.rangeCount && selection.getRangeAt(0).intersectsNode(tile)) return;
         activate(root, tile.getAttribute('data-hi-go'));
+      });
+      tile.addEventListener('keydown', function(event){
+        if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); activate(root, tile.getAttribute('data-hi-go')); }
       });
     });
   }
