@@ -556,15 +556,141 @@ async function syncEntries(userId: string, conn: any, entryIds?: string[]) {
   return { synced: ok, repaired, taskRemoved, pulled, pullSkipped, direction, skipped, failed: fails.length, errors: fails, total: all.length, pending: entries.length, message };
 }
 
+// ---------- ECP 出勤打卡唯讀查詢 ----------
+// 只讀不寫：登入後找「出勤打卡」單元，讀列表資料，取當日上班卡。
+export function extractPunches(raw: unknown): { time: string; type: string; status: string }[] {
+  const out: { time: string; type: string; status: string }[] = [];
+  const seen = new Set<string>();
+  const walk = (o: unknown, d = 0) => {
+    if (!o || typeof o !== "object" || d > 8) return;
+    if (Array.isArray(o)) { o.forEach((x) => walk(x, d + 1)); return; }
+    const r = o as Record<string, unknown>;
+    const str = (...ks: string[]) => ks.map((k) => r[k]).find((v) => typeof v === "string" && v.trim()) as string | undefined;
+    let time = str("FCreateTime", "FPunchTime", "FClockTime", "FTime", "createTime", "punchTime", "FDateTime", "FCheckTime", "FSignTime");
+    if (time) { const dm = time.match(/\/Date\((\d+)\)\//); if (dm) time = fmtTpe(new Date(Number(dm[1]))); }
+    const type = str("FCheckinType$", "FPunchType$", "FType$", "FCheckinType", "FPunchType", "FType", "punchType", "FClockType$", "FCheckType$") || "";
+    const status = str("FStatus$", "FStatus", "status") || "";
+    if (time && /\d{4}-\d{2}-\d{2}/.test(time) && (type || status)) {
+      const norm = time.replace("T", " ").slice(0, 16);
+      const key = norm + "|" + type;
+      if (!seen.has(key)) { seen.add(key); out.push({ time: norm, type, status }); }
+    }
+    Object.values(r).forEach((v) => walk(v, d + 1));
+  };
+  walk(raw);
+  return out.sort((a, b) => a.time.localeCompare(b.time));
+}
+
+async function fetchPunches(ecp: Ecp, diag: string[]) {
+  // 已知單元 Ecp.CheckIn（出勤打卡）直查；失敗才走選單探索備援
+  try {
+    const raw = await ecp.call("Ecp.CheckIn.getListData", {}, "Ecp.CheckIn.List");
+    const list = extractPunches(raw);
+    diag.push(`Ecp.CheckIn.getListData punches:${list.length}`);
+    if (list.length) return { punches: list, unit: "Ecp.CheckIn" };
+  } catch (e) { diag.push("Ecp.CheckIn.getListData ERR " + (e instanceof Error ? e.message.slice(0, 60) : "")); }
+  // 1) 主框架選單找「出勤打卡」單元代碼
+  const units = new Set<string>();
+  try {
+    const html = await ecp.page("Qs.MainFrame.page");
+    diag.push(`mainframe len=${html.length}`);
+    for (const kw of ["出勤打卡", "打卡", "出勤"]) {
+      let i = html.indexOf(kw);
+      let n = 0;
+      while (i >= 0 && n < 3) {
+        const seg = html.slice(Math.max(0, i - 300), i + 300);
+        diag.push(`menu[${kw}] ${seg.replace(/\s+/g, " ").slice(0, 420)}`);
+        for (const m of seg.matchAll(/[A-Za-z][A-Za-z0-9]*\.[A-Za-z][A-Za-z0-9]*/g)) units.add(m[0]);
+        i = html.indexOf(kw, i + kw.length); n++;
+      }
+    }
+  } catch (e) { diag.push("mainframe ERR " + (e instanceof Error ? e.message.slice(0, 60) : "")); }
+  for (const u of ["Ecp.Attendance", "Ecp.Punch", "Ecp.CheckIn", "Ecp.AttendancePunch", "Ecp.PunchCard", "Ecp.ClockIn", "Ecp.SignIn", "Ecp.AttendanceRecord", "Hr.Attendance", "Ecp.WorkAttendance", "Ecp.TimeCard", "Ecp.Duty", "Ecp.OnDuty"])
+    units.add(u);
+  diag.push("units=" + [...units].join(","));
+  // 2) 逐單元試列表頁與列表資料端點（唯讀）
+  let best: ReturnType<typeof extractPunches> = [];
+  for (const unit of units) {
+    if (!/^[A-Za-z][A-Za-z0-9]*\.[A-Za-z][A-Za-z0-9]*$/.test(unit)) continue;
+    if (/^(Qs\.|Ecp\.Activity|Ecp\.Task|Ecp\.Calendar)/.test(unit)) continue;
+    const pc = unit + ".List";
+    for (const m of ["getListData", "getList", "queryList", "getData", "query", "getPageData", "loadList"]) {
+      try {
+        const raw = await ecp.call(`${unit}.${m}`, {}, pc);
+        const list = extractPunches(raw);
+        diag.push(`${unit}.${m} => ${shapeOf(raw).slice(0, 200)} punches:${list.length}${list.length ? " last:" + JSON.stringify(list[list.length - 1]) : ""}`);
+        if (list.length > best.length) best = list;
+        if (best.length >= 5) return { punches: best, unit };
+      } catch (e) { diag.push(`${unit}.${m} ERR ${e instanceof Error ? e.message.slice(0, 50) : ""}`); }
+    }
+  }
+  return { punches: best, unit: "" };
+}
+
+async function checkPunch(userId: string, conn: any, diag: string[] = []) {
+  const pw = await decryptPw(conn.password_cipher, conn.password_iv);
+  const ecp = new Ecp();
+  await ecp.login(conn.login_name, pw);
+  const { punches, unit } = await fetchPunches(ecp, diag);
+  const today = fmtTpe(new Date()).slice(0, 10);
+  const todays = punches.filter((x) => x.time.startsWith(today));
+  const morning = todays.find((x) => x.type.includes("上班")) || todays.find((x) => x.time.slice(11) < "12:00") || null;
+  if (punches.length) {
+    // 回填 2026-12 起每一天的上班卡（航行日誌日曆 ⚓ 小符號）
+    const byDay = new Map<string, typeof punches>();
+    for (const x of punches) {
+      const d = x.time.slice(0, 10);
+      if (d < "2026-12-01") continue;
+      if (!byDay.has(d)) byDay.set(d, []);
+      byDay.get(d)!.push(x);
+    }
+    const rows = [...byDay].map(([d, list]) => {
+      const m = list.find((x) => x.type.includes("上班") || x.type === "1") || list.find((x) => x.time.slice(11) < "12:00") || null;
+      return {
+        user_uuid: userId, work_date: d,
+        morning_at: m ? m.time.slice(11) : null,
+        punches: list, checked_at: new Date().toISOString(),
+      };
+    });
+    if (rows.length) await db("helm_ecp_punch_days", "POST", rows,
+      "resolution=merge-duplicates,return=minimal").catch((e) => diag.push("store ERR " + String(e).slice(0, 80)));
+  }
+  return {
+    ok: punches.length > 0, unit, date: today,
+    morningAt: morning ? morning.time.slice(11) : null,
+    punched: !!morning, todays,
+    total: punches.length, latest: punches[punches.length - 1] || null,
+    message: morning ? `今天已打上班卡 ${morning.time.slice(11)}` : "今天還沒查到上班卡",
+  };
+}
+
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
   try {
     // 背景自動同步（pg_cron 呼叫，service role 驗證）：工時儲存後停手約1分鐘合併同步；
     // 每天早上 force 補漏一次。背景執行，不打斷前台。Google 日曆另有每分鐘 kick 自動同步。
     const cronBody = await req.clone().json().catch(() => ({}));
+
+    if (cronBody.action === "cron_punch") {
+      const auth = (req.headers.get("Authorization") || "").replace("Bearer ", "");
+      const cronSecret = req.headers.get("x-cron-secret") || "";
+      if (auth !== SERVICE && auth !== Deno.env.get("ECP_CRON_SECRET") && cronSecret !== Deno.env.get("ECP_CRON_SECRET")) return json({ error: "unauthorized" }, 401);
+      const conns = await db("helm_ecp_connections?enabled=eq.true&select=*") || [];
+      const results: any[] = [];
+      for (const conn of conns) {
+        const diag: string[] = [];
+        try {
+          const r = await checkPunch(conn.user_uuid, conn, diag);
+          results.push({ user: conn.user_uuid.slice(0, 8), ...r, ...(cronBody.diag ? { diag } : {}) });
+        } catch (e) { results.push({ user: conn.user_uuid.slice(0, 8), error: e instanceof Error ? e.message : String(e), ...(cronBody.diag ? { diag } : {}) }); }
+      }
+      return json({ ok: true, results });
+    }
     if (cronBody.action === "cron_sync") {
       const auth = (req.headers.get("Authorization") || "").replace("Bearer ", "");
-      if (auth !== SERVICE && auth !== Deno.env.get("ECP_CRON_SECRET")) return json({ error: "unauthorized" }, 401);
+      const cronSecret = req.headers.get("x-cron-secret") || "";
+      if (auth !== SERVICE && auth !== Deno.env.get("ECP_CRON_SECRET") && cronSecret !== Deno.env.get("ECP_CRON_SECRET")) return json({ error: "unauthorized" }, 401);
       const conns = await db("helm_ecp_connections?enabled=eq.true&select=*") || [];
       const results: any[] = [];
       for (const conn of conns) {
@@ -648,6 +774,11 @@ Deno.serve(async (req) => {
       if (ident) { conn.ecp_user_name = ident.userName; conn.ecp_department_name = ident.deptName; }
       const monthly = await refreshEcpProfile(user.id, conn, tasks);
       return json({ ok: true, message: "ECP 登入成功" + (ident ? `（${ident.userName || "已取得本人資訊"}${ident.deptName ? "・" + ident.deptName : ""}），負責人/部門/任務已自動帶入${monthly ? "，本月任務：" + monthly.name : ""}` : "，但未取得本人資訊，同步前請再試一次"), taskCount: tasks.length });
+    }
+    if (body.action === "punch") {
+      const diag: string[] = [];
+      const r = await checkPunch(user.id, conn, diag);
+      return json({ ...r, ...(body.diag ? { diag } : {}) });
     }
     if (body.action === "sync") {
       if (!conn.enabled) return json({ error: "ECP 同步已關閉" }, 400);
