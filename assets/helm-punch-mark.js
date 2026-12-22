@@ -29,13 +29,13 @@
         if (getComputedStyle(cell).position === 'static') cell.style.position = 'relative';
         badge = document.createElement('span');
         badge.className = 'helm-punch-mark';
-        badge.textContent = '⚓' + at;
+        badge.textContent = '⚓';
         badge.title = '上班卡 ' + at;
         badge.setAttribute('aria-label', '已打上班卡 ' + at);
-        badge.style.cssText = 'position:absolute;top:1px;right:2px;font-size:9px;line-height:1;pointer-events:none;opacity:.9;';
+        badge.style.cssText = 'position:absolute;top:1px;right:2px;font-size:10px;line-height:1;pointer-events:none;opacity:.9;';
         cell.appendChild(badge);
       } else if (at && badge) {
-        badge.title = '上班卡 ' + at; badge.textContent = '⚓' + at;
+        badge.title = '上班卡 ' + at; badge.textContent = '⚓';
       } else if (!at && badge) {
         badge.remove();
       }

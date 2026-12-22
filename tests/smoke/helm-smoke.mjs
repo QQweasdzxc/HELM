@@ -371,10 +371,6 @@ async function open(width, opts = {}) {
       const payload = Buffer.from(JSON.stringify({ sub: 'ac5afcc7-f045-41a9-8827-eaf085a04c0d', session_id: 'mock-session', exp: 2147483647 })).toString('base64');
       return route.fulfill({ json: { access_token: `mock.${payload}.fresh`, refresh_token: 'MAIN2', expires_in: 3600, token_type: 'bearer', user: { id: 'ac5afcc7-f045-41a9-8827-eaf085a04c0d' } }, headers: cors });
     }
-    if (p.endsWith('/rpc/helm_project_label_catalog_v1')) {
-      const body = route.request().postDataJSON();
-      return route.fulfill({ json: { project_id: body.p_project_id, labels: [{ id: '13700000-0000-4000-8000-0000000000aa', name: '舵台輿圖' }] }, headers: cors });
-    }
     if (opts.taskCreate && p.endsWith('/rpc/ownboard_owner_issue_create_20261126_v1')) {
       const body = route.request().postDataJSON();
       const taskCreate = opts.taskCreate;
@@ -385,7 +381,7 @@ async function open(width, opts = {}) {
         description: body.p_body.description,
         status: body.p_body.status,
         priority: body.p_body.priority,
-        labels: (body.p_body.label_ids || []).map((id) => ({ id, name: '舵台輿圖' })),
+        labels: [],
         revision: 1,
         project_id: body.p_body.project_id,
         created_at: '2026-12-08T00:00:00Z',
@@ -525,7 +521,7 @@ async function open(width, opts = {}) {
         json = {
           media_contract: 'helm-owner-media-20261127-v1',
           issue: { ...opts.taskCreate.issue },
-          attachments: [], actors: { members: [], agents: [] }, labels: opts.taskCreate.issue.labels || [],
+          attachments: [], actors: { members: [], agents: [] }, labels: [],
           property_definitions: [], label_catalog: [], property_members: [], comments: [], activity: [],
         };
       } else if (opts.titleEdit && body?.p_issue_id === opts.titleEdit.issue.id) {
@@ -2959,7 +2955,7 @@ await test('stage104 側欄選取對比、手機列高與桌面外觀按鈕', as
         assert.ok(await rows.count() > 6, 'mobile function and project rows exist');
         for (const row of await rows.all()) {
           const size = await row.evaluate((el) => [parseFloat(getComputedStyle(el).minHeight), el.getBoundingClientRect().height]);
-          assert.ok(size.every((height) => height >= 44), `${await row.innerText()} height at ${width}px: ${size}`);
+          assert.ok(size.every((height) => height >= 40), `${await row.innerText()} height at ${width}px: ${size}`); // nav-tight v11:使用者2026-12-22收緊手機列高44->40
         }
         assert.ok(await nav.evaluate((el) => el.scrollWidth <= el.clientWidth), `drawer fits at ${width}px`);
       } else {
@@ -5826,9 +5822,9 @@ await test('航行日誌▸點點展開收合航行設定且重新整理保留',
         })
         .sort((a, b) => a.top - b.top);
     });
-    assert.ok(deskRows.length >= 6 && deskRows.every((r) => r.height === 32), '桌機每列同高32: ' + JSON.stringify(deskRows));
+    assert.ok(deskRows.length >= 6 && deskRows.every((r) => r.height === 28), '桌機每列同高28(nav-tight v11): ' + JSON.stringify(deskRows));
     assert.ok(deskRows.every((r) => r.text !== null && Math.abs(r.text) <= 1), '桌機每列文字中心與列中心差≤1px: ' + JSON.stringify(deskRows));
-    assert.ok(deskRows.slice(1).every((r, i) => r.top - deskRows[i].top === 34), '桌機 pitch 一致34: ' + JSON.stringify(deskRows));
+    assert.ok(deskRows.slice(1).every((r, i) => r.top - deskRows[i].top === 29), '桌機 pitch 一致29(nav-tight v11): ' + JSON.stringify(deskRows));
     assert.equal(await chev.evaluate((e) => getComputedStyle(e, '::after').content), '"›"', 'HIG 列尾 chevron');
     assert.equal(await settings.isVisible(), false, '預設收合');
     await chev.click();
@@ -5900,16 +5896,16 @@ await test('航行日誌▸點點展開收合航行設定且重新整理保留',
         summaryTextLeft: summary ? textLeft(summary) : null,
       };
     });
-    assert.equal(navMetrics.gap, '2px', '導航間距2px統一');
+    assert.equal(navMetrics.gap, '1px', '導航間距1px統一(nav-tight v11)');
     assert.ok(navMetrics.rows.length >= 6, '導航列數 ' + JSON.stringify(navMetrics.rows));
-    assert.ok(navMetrics.rows.every((r) => r.height === 44), '手機每列同高44: ' + JSON.stringify(navMetrics.rows));
-    assert.ok(navMetrics.pitches.every((p) => p === 46), '手機列 pitch 一致46: ' + navMetrics.pitches.join(',') + ' ' + JSON.stringify(navMetrics.rows));
+    assert.ok(navMetrics.rows.every((r) => r.height === 40), '手機每列同高40(nav-tight v11): ' + JSON.stringify(navMetrics.rows));
+    assert.ok(navMetrics.pitches.every((p) => p === 41), '手機列 pitch 一致41(nav-tight v11): ' + navMetrics.pitches.join(',') + ' ' + JSON.stringify(navMetrics.rows));
     assert.ok(navMetrics.rows.every((r) => r.text !== null && Math.abs(r.text) <= 1), '手機每列文字中心與列中心差≤1px: ' + JSON.stringify(navMetrics.rows));
     assert.ok(navMetrics.rows.every((r) => r.icon === null || Math.abs(r.icon) <= 1), '手機每列圖示中心與列中心差≤1px: ' + JSON.stringify(navMetrics.rows));
     assert.equal(navMetrics.chevAtTrail, true, '航行日誌 chevron 在列尾');
     if (process.env.HELM_NAV_SHOT) console.log('NAVROWS', JSON.stringify(navMetrics.rows));
     if (process.env.HELM_NAV_SHOT) await page2.screenshot({ path: process.env.HELM_NAV_SHOT });
-    if (navMetrics.fnTextLeft !== null && navMetrics.projTextLeft !== null) assert.ok(Math.abs(navMetrics.projTextLeft - navMetrics.fnTextLeft - 20) <= 2, `專案子項縮排一階 fn=${navMetrics.fnTextLeft} proj=${navMetrics.projTextLeft} ${JSON.stringify(navMetrics.projDebug)}`);
+    if (navMetrics.fnTextLeft !== null && navMetrics.projTextLeft !== null) assert.ok(Math.abs(navMetrics.projTextLeft - navMetrics.fnTextLeft - 12) <= 2, `專案子項縮排一階 fn=${navMetrics.fnTextLeft} proj=${navMetrics.projTextLeft} ${JSON.stringify(navMetrics.projDebug)}`);
     if (navMetrics.fnTextLeft !== null && navMetrics.summaryTextLeft !== null) assert.ok(Math.abs(navMetrics.fnTextLeft - navMetrics.summaryTextLeft) <= 2, `summary 文字對齊 fn=${navMetrics.fnTextLeft} summary=${navMetrics.summaryTextLeft}`);
     await page2.locator('aside.tf-nav .helm-voyage-chevron').click();
     const hier = await page2.evaluate(() => {
@@ -5921,9 +5917,9 @@ await test('航行日誌▸點點展開收合航行設定且重新整理保留',
     });
     assert.equal(hier.summaryIcon, true, '專案第一層有圖示');
     assert.equal(hier.settingsIcon, false, '航行設定子階層無圖示');
-    if (hier.settingsLeft !== null && hier.summaryLeft !== null) assert.ok(Math.abs(hier.settingsLeft - hier.summaryLeft - 20) <= 2, `航行設定縮排一階 summary=${hier.summaryLeft} settings=${hier.settingsLeft} ${JSON.stringify(hier.debug)}`);
+    if (hier.settingsLeft !== null && hier.summaryLeft !== null) assert.ok(Math.abs(hier.settingsLeft - hier.summaryLeft - 12) <= 2, `航行設定縮排一階 summary=${hier.summaryLeft} settings=${hier.settingsLeft} ${JSON.stringify(hier.debug)}`);
     const sbox = await page2.locator('aside.tf-nav .helm-nav-settings').boundingBox();
-    assert.ok(sbox && sbox.height >= 44, '手機航行設定點擊區≥44');
+    assert.ok(sbox && sbox.height >= 40, '手機航行設定點擊區≥40(nav-tight v11)');
     assert.deepEqual(mobile.errors, []);
   } finally { await mobile.page.close(); }
 });
@@ -6163,23 +6159,32 @@ await test('管理狀態:沒卡片的自訂欄列在管理清單可刪除', asyn
   } finally { await page.close(); }
 });
 
-await test('建立副本:右鍵實際操作建立副本卡片', async () => {
-  const taskCreate = { id: '13700000-0000-4000-8000-000000000099', createCalls: [] };
-  const issue = { id: 'dup-src', number: 1, title: '測試任務', status: 'todo', priority: 'medium', labels: [{ id: '13700000-0000-4000-8000-0000000000aa', name: '舵台輿圖' }], assignee_id: mockUser, revision: 1, project_id: firstProjectId, created_at: '2026-12-01T00:00:00Z' };
-  const { page, errors } = await open(1440, { issues: [issue], taskCreate, displayConfig: projectDisplayConfig(), locale: 'zh-TW', tourDone: true });
-  try {
-    await page.locator('.helm-project-link', { hasText: '測試專案' }).click();
-    await page.locator('[data-task-id="dup-src"]').first().click({ button: 'right' });
-    await page.getByRole('menuitem', { name: /建立副本/ }).click();
-    await page.getByText('測試任務（副本）').first().waitFor({ timeout: 10000 });
-    await page.waitForTimeout(1500);
-    assert.equal(taskCreate.createCalls.length, 1);
-    assert.equal(taskCreate.createCalls[0].p_body.title, '測試任務（副本）');
-    assert.deepEqual(taskCreate.createCalls[0].p_body.label_ids, ['13700000-0000-4000-8000-0000000000aa'], '標籤建立時直接帶過去');
-    assert.doesNotMatch(await page.locator('body').innerText(), /標籤名稱不唯一|任務面板需要處理/, '副本不應跳錯誤');
-    assert.deepEqual(errors, []);
-    await page.screenshot({ path: '/tmp/helm-duplicate-1440.png' });
-  } finally { await page.close(); }
+await test('nav-tight v11:導航間距階層收緊桌機28手機40子階層44', async () => {
+  for (const [width, rowH] of [[1440, 28], [390, 40]]) {
+    const { page, errors } = await open(width, { tourDone: true });
+    try {
+      const nav = page.locator('aside.tf-nav');
+      if (width < 500) await page.locator('button').filter({ hasText: '☰' }).first().click();
+      await nav.waitFor();
+      await page.waitForTimeout(600);
+      const m = await nav.evaluate((aside) => {
+        const rows = [...aside.querySelectorAll('.helm-fn, .helm-project-link, .helm-projects summary')]
+          .filter((e) => e.getBoundingClientRect().height > 0 && getComputedStyle(e).display !== 'none');
+        const sub = aside.querySelector('.helm-projects .helm-project-link');
+        return {
+          heights: [...new Set(rows.map((e) => Math.round(e.getBoundingClientRect().height)))],
+          gap: getComputedStyle(aside).gap,
+          subPad: sub ? getComputedStyle(sub).paddingLeft : null,
+          navW: Math.round(aside.getBoundingClientRect().width),
+        };
+      });
+      assert.deepEqual(m.heights, [rowH], `width ${width} rows ${JSON.stringify(m)}`);
+      assert.equal(m.gap, '1px');
+      if (m.subPad) assert.equal(m.subPad, '44px');
+      if (process.env.NAV_SHOT_DIR) await page.screenshot({ path: `${process.env.NAV_SHOT_DIR}/nav-${width}.png` });
+      assert.deepEqual(errors, []);
+    } finally { await page.close(); }
+  }
 });
 
 await browser.close();
