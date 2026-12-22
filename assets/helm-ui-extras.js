@@ -558,7 +558,8 @@ if(document.body)start();else document.addEventListener('DOMContentLoaded',start
     // Let the open directory search handle Escape and return focus to its toggle.
     var dir = e.target.closest && e.target.closest('html.helm-directory-open #helm-directory');
     if (dir && dir.querySelector('.dir-search-toggle[aria-expanded="true"]')) return;
-    if ((e.target.closest && e.target.closest('#helm-invest-overlay, #helm-vendor-overlay')) || layerOpen83() || detailOpen83()) {
+    /* #hv-form-wrap:千帆表單掛在 body 不在千帆 overlay 內,也要放行 Escape 讓它先關表單(與海門一致) */
+    if ((e.target.closest && e.target.closest('#helm-invest-overlay, #helm-vendor-overlay, #hv-form-wrap')) || document.getElementById('hv-form-wrap') || layerOpen83() || detailOpen83()) {
       needRestore83 = true;
       return;
     }

@@ -1,5 +1,5 @@
 /* 天眼鑑庫新畫面:手機優先、三主題以 CSS 變數承接 */
-.erp-app{--sk-bg:var(--bg,#f6f7f9);--sk-card:var(--surface,#fff);--sk-text:var(--text,#1c1c1e);--sk-muted:var(--muted,#6b7280);--sk-accent:var(--accent,#2876f0);--sk-border:var(--border,#e5e7eb);background:var(--sk-bg);color:var(--sk-text);font:16px/1.5 -apple-system,"PingFang TC","Microsoft JhengHei",sans-serif;padding:16px;box-sizing:border-box;min-height:100%}
+.erp-app{--sk-bg:var(--bg,#f6f7f9);--sk-card:var(--surface,#fff);--sk-text:var(--text-primary,var(--text,#1c1c1e));--sk-muted:var(--text-tertiary,var(--muted,#6b7280));--sk-accent:var(--accent,#2876f0);--sk-border:var(--border,#e5e7eb);background:var(--sk-bg);color:var(--sk-text);font:16px/1.5 -apple-system,"PingFang TC","Microsoft JhengHei",sans-serif;padding:16px;box-sizing:border-box;min-height:100%}
 #skyeyeApp{max-width:960px;margin:0 auto;display:flex;flex-direction:column;gap:12px}
 .sk-head h1{font-size:28px;margin:4px 0}.sk-head p{color:var(--sk-muted);margin:0}
 .sk-back{min-height:44px;background:none;border:0;color:var(--sk-accent);font-size:16px;cursor:pointer;padding:0}
@@ -15,7 +15,7 @@
 .sk-seat span{color:var(--sk-muted);font-size:13px}
 .sk-row{display:flex;gap:8px}.sk-row input{flex:1;min-height:48px;font-size:17px;padding:8px 12px;border:1px solid var(--sk-border);border-radius:12px;background:var(--sk-bg);color:inherit;box-sizing:border-box}
 .sk-cam video{width:100%;max-height:320px;border-radius:12px;background:#000}
-.sk-msg{color:var(--sk-accent)}.sk-warn{color:#b45309}
+.sk-msg{color:var(--sk-accent)}.sk-warn{color:var(--warning,#b45309)}
 .sk-tag{float:right;color:var(--sk-muted);font-size:13px}
 @media(prefers-color-scheme:dark){.erp-app{--sk-bg:#111;--sk-card:#1c1c1e;--sk-text:#f5f5f7;--sk-border:#333}}
 .sk-big{min-height:64px;font-size:20px;font-weight:700}
@@ -31,7 +31,7 @@
 .sk-stat strong{font-size:30px;line-height:1.1}
 .sk-stat span{color:var(--sk-muted);font-size:13px}
 .sk-stat.big strong{font-size:40px;color:var(--sk-accent)}
-.sk-stat.ok strong{color:#15803d}.sk-stat.warn strong{color:#b45309}
+.sk-stat.ok strong{color:var(--success,#15803d)}.sk-stat.warn strong{color:var(--warning,#b45309)}
 .sk-site-dash{min-height:72px}
 .sk-site-name{display:flex;flex-direction:column;gap:2px}
 .sk-site-name small{color:var(--sk-muted);font-size:14px}

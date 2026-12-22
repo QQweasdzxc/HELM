@@ -112,7 +112,20 @@
     }).join('');
     wrap.innerHTML = '<div class="hv-form"><h3>'+(mode==='edit'?('編輯廠商'+(row&&row.vendorId?'（'+esc(row.vendorId)+'）':'')):'新增廠商')+'</h3><div class="hv-grid">'+inputs+'</div><div class="hv-fbar"><span class="hv-fstatus" data-hvf-status></span><button type="button" data-hvf-save>儲存</button><button type="button" data-hvf-cancel>取消</button></div><div class="hv-fnote">'+(memberVendor() ? '儲存後只會記在你帳號的廠商名錄。' : '儲存後會寫回艦長使用的 Google Sheet 名冊。')+'</div></div>';
     document.body.appendChild(wrap);
-    wrap.querySelector('[data-hvf-cancel]').addEventListener('click', function(){ wrap.remove(); });
+    /* Escape 一致(與海門同一套):表單開著只關表單,不離開千帆。表單是全屏覆蓋且掛在
+       body,焦點可能在表單外(背景刷新後落到 body),所以在 document 層接,關閉時移除。 */
+    function closeForm(){
+      document.removeEventListener('keydown', formEscape, true);
+      wrap.remove();
+    }
+    function formEscape(e){
+      if (e.key === 'Escape' && !e.isComposing) {
+        e.preventDefault(); e.stopPropagation(); closeForm();
+        if (root && root.isConnected) root.focus({ preventScroll: true });
+      }
+    }
+    document.addEventListener('keydown', formEscape, true);
+    wrap.querySelector('[data-hvf-cancel]').addEventListener('click', closeForm);
     var saveButton = wrap.querySelector('[data-hvf-save]'), cancelButton = wrap.querySelector('[data-hvf-cancel]');
     saveButton.addEventListener('click', async function(){
       var st = wrap.querySelector('[data-hvf-status]');
@@ -139,7 +152,7 @@
           FIELDS.forEach(function(f){ if (vals[f.key]) vendor[f.key] = vals[f.key]; });
           await bridgePost({action:'create', vendor: vendor});
         }
-        wrap.remove();
+        closeForm();
         load(root, true);
       } catch (e) {
         st.textContent = e.message || '儲存失敗';
@@ -473,7 +486,7 @@
     if (closeVendor) closeVendor();
 
     var investRoot = document.getElementById('helm-invest-overlay');
-    if (investRoot) investRoot.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    if (investRoot) { var escEv = new KeyboardEvent('keydown', { key: 'Escape' }); escEv.__helmForceClose = true; investRoot.dispatchEvent(escEv); }
 
     var root = vendorRoot = document.createElement('div');
     root.id = 'helm-vendor-overlay';
@@ -485,7 +498,10 @@
       if (item && !isVendorButton(item)) closeAll();
     }
     function closeOnEscape(e){
-      if (e.key === 'Escape' && !document.getElementById('hv-form-wrap')) closeAll();
+      if (e.key !== 'Escape' || e.isComposing) return;
+      var form = document.getElementById('hv-form-wrap');
+      if (form) { form.remove(); root.focus({ preventScroll: true }); return; } /* 表單開著只關表單(與海門同一套) */
+      closeAll();
     }
     var openInvest = window.__helmInvestOpen;
     // Also handle 海門望潮 entry points outside the sidebar.

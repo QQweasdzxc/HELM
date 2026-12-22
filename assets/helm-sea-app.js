@@ -112,8 +112,8 @@
   function card(label, value, note){
     return '<div class="hi-card"><small>'+esc(label)+'</small><b>'+esc(value)+'</b>'+(note?'<span>'+esc(note)+'</span>':'')+'</div>';
   }
-  function table(heads, rows){
-    return '<div class="hi-table-wrap"><table class="hi-table"><thead><tr>'+heads.map(function(h){return '<th>'+esc(h)+'</th>';}).join('')+'</tr></thead><tbody>'+
+  function table(heads, rows, cls){
+    return '<div class="hi-table-wrap'+(cls?' '+cls+'-wrap':'')+'"><table class="hi-table'+(cls?' '+cls:'')+'"><thead><tr>'+heads.map(function(h){return '<th>'+esc(h)+'</th>';}).join('')+'</tr></thead><tbody>'+
       (rows.length ? rows.join('') : '<tr><td colspan="'+heads.length+'" class="hi-empty">目前沒有資料</td></tr>') +
       '</tbody></table></div>';
   }
@@ -386,7 +386,7 @@
       '</div>'+
       '<div class="sz-toolbar"><button type="button" data-sz-add>＋ 新增訂閱</button><button type="button" data-sz-card-add>＋ 新增禮物卡</button></div>'+
       formHtml + cardFormHtml +
-      '<h3>訂閱</h3>'+ table(['名稱','金額','續訂日','狀態','持有者','付款','操作'], rows) +
+      '<h3>訂閱</h3>'+ table(['名稱','金額','續訂日','狀態','持有者','付款','操作'], rows, 'sz-subs-table') +
       '<h3>禮物卡現額</h3>'+ (cardsHtml.length ? '<div class="sz-cards">'+cardsHtml.join('')+'</div>' : '<p class="hi-dim">還沒有禮物卡。點「＋ 新增禮物卡」建立，再把用卡扣款的訂閱連過來。</p>');
   }
 
@@ -544,6 +544,7 @@
       + '#helm-invest-overlay .hi-b-subs b{color:#15803d}'
       + '#helm-invest-overlay .hi-sub{font-size:13px;color:#3f7d8c;margin:12px 0 6px;font-weight:600}'
       + '#helm-invest-overlay [data-hi-tcamt]{background:var(--bg,#000000);border-radius:12px;padding:14px;color:var(--text-primary,#1b1b1b)}'
+      + '@media (max-width:760px){#helm-invest-overlay .sz-subs-table-wrap{overflow:visible;border:0;border-radius:0}'+ '#helm-invest-overlay .sz-subs-table,#helm-invest-overlay .sz-subs-table tbody{display:block}'+ '#helm-invest-overlay .sz-subs-table thead{display:none}'+ '#helm-invest-overlay .sz-subs-table tr{display:grid;grid-template-columns:1fr 1fr;gap:6px 12px;border:1px solid rgba(63,217,255,.25);border-radius:10px;padding:12px;margin-bottom:10px;background:var(--surface,#1c1c1e)}'+ '#helm-invest-overlay .sz-subs-table td{display:block;padding:0;border:0;min-width:0;overflow-wrap:anywhere}'+ '#helm-invest-overlay .sz-subs-table td:nth-child(1){grid-column:1/-1;font-size:15px}'+ '#helm-invest-overlay .sz-subs-table td:nth-child(2)::before{content:"金額"}'+ '#helm-invest-overlay .sz-subs-table td:nth-child(3)::before{content:"續訂日"}'+ '#helm-invest-overlay .sz-subs-table td:nth-child(4)::before{content:"狀態"}'+ '#helm-invest-overlay .sz-subs-table td:nth-child(5)::before{content:"持有者"}'+ '#helm-invest-overlay .sz-subs-table td:nth-child(6)::before{content:"付款"}'+ '#helm-invest-overlay .sz-subs-table td:nth-child(n+2):nth-child(-n+6)::before{display:inline-block;font-size:11px;opacity:.6;margin-right:6px}'+ '#helm-invest-overlay .sz-subs-table td.sz-acts{grid-column:1/-1;display:flex;gap:8px;margin-top:4px}'+ '#helm-invest-overlay .sz-subs-table td.sz-acts button{flex:1;min-height:44px;margin:0;font-size:13px}}'
       + '@media (max-width:760px){#helm-invest-overlay > .hi-tabs{flex-wrap:wrap}#helm-invest-overlay [data-hi-tab]{min-height:44px;white-space:nowrap}#helm-invest-overlay [data-hi-tcamt] input,#helm-invest-overlay [data-hi-tcamt] select,#helm-invest-overlay [data-hi-tcamt] button{min-height:44px}}';
     (document.head||document.documentElement).appendChild(st);
   }
@@ -731,7 +732,15 @@
     };
     var unmount = mountInvest(root, closeAll);
     document.addEventListener('click', closeOnNav, true);
-    root.addEventListener('keydown', function(e){ if (e.key === 'Escape') closeAll(); });
+    root.addEventListener('keydown', function(e){
+      if (e.key !== 'Escape' || e.isComposing) return;
+      /* Escape 一致(與千帆同一套):表單開著只關表單,沒表單才離開海門。
+         千帆開啟時派送的強制關閉事件(__helmForceClose)不受表單影響。 */
+      if (!e.__helmForceClose && (SZ.formOpen || SZ.cardFormOpen) && root.querySelector('.sz-form')) {
+        SZ.formOpen = false; SZ.cardFormOpen = false; SZ.editing = null; paint(root); root.focus({ preventScroll: true }); return;
+      }
+      closeAll();
+    });
     root.focus({ preventScroll: true });
     Array.prototype.forEach.call(root.querySelectorAll('[data-hi-tab]'), function(btn){
       btn.addEventListener('click', function(){
