@@ -113,17 +113,52 @@
     + '#helm-sitemap .hfb-prog[data-prog="暫停"]{opacity:.6;}'
     + '@media (max-width:900px){*:has(> #helm-sitemap){grid-template-columns:auto 148px minmax(0,1fr);}#helm-sitemap{width:148px;min-width:148px;max-width:148px;padding:6px 8px;}}'+ '@media (max-width:700px){#helm-sitemap{margin:0;}#helm-sitemap .hfb-col{flex-basis:78vw;}}'
     + '#helm-sitemap .hsm-meta,#helm-sitemap .hsm-note,#helm-sitemap .hsm-icon{display:none !important;}'
-    /* 星星圖騰收合:點左上 ✦ 收起後只剩一條星欄,看板拿回寬度 */
-    + '*:has(> #helm-sitemap:not([open])){grid-template-columns:auto 44px minmax(0,1fr);}'
-    + '#helm-sitemap:not([open]){width:44px;min-width:44px;max-width:44px;padding:6px 4px;}'
-    + '#helm-sitemap:not([open]) summary{justify-content:center;white-space:nowrap;overflow:hidden;font-size:0;}'
-    + '#helm-sitemap:not([open]) summary::before{content:"✦";font-size:20px;line-height:1;}'
-    + '#helm-sitemap summary{white-space:nowrap;overflow:hidden;}';
+    /* 星✦在「舵台輿圖」標題左邊(2026-12-22 使用者定案):按星展開/收合百分比欄,
+       收合時整欄消失、不留一條白欄在導航欄右邊,看板拿回全部寬度 */
+    + '*:has(> #helm-sitemap:not([open])){grid-template-columns:auto minmax(0,1fr);}'
+    + '*:has(> #helm-sitemap:not([open])) > section.tf-board{grid-column:2;}'
+    + '#helm-sitemap:not([open]){display:none;}'
+    + '#helm-sitemap summary{white-space:nowrap;overflow:hidden;}'
+    + '.helm-sitemap-star{flex:0 0 auto;width:44px;height:44px;min-width:44px;min-height:44px;margin:0 0 0 -8px;padding:0;border:none;border-radius:10px;background:transparent;color:inherit;font-size:20px;line-height:1;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;opacity:.45;}'
+    + '.helm-sitemap-star[aria-expanded="true"]{opacity:1;color:var(--accent,#f5a524);}'
+    + '.helm-sitemap-star:active{background:rgba(127,163,178,.18);}';
   var st = document.createElement('style'); st.textContent = css;
   (document.head || document.documentElement).appendChild(st);
 
   var PROJECT_ID = '4ec9b2ba-91cc-4de8-92de-50b7030f49e0';
   var panel = null;
+  var star = null;
+  function pctStoredOpen() {
+    try { return localStorage.getItem('helm.sitemap.pctOpen') !== '0'; } catch (e) { return true; }
+  }
+  function syncStar() {
+    if (!star || !panel) return;
+    var open = !!panel.open;
+    star.setAttribute('aria-expanded', open ? 'true' : 'false');
+    var label = open ? '收合功能艙區完成度' : '展開功能艙區完成度';
+    star.setAttribute('aria-label', label);
+    star.title = label;
+  }
+  function ensureStar(board) {
+    var switcher = board.querySelector('.workspace-kicker .header-project-switcher');
+    if (!switcher) return;
+    if (!star) {
+      star = document.createElement('button');
+      star.type = 'button';
+      star.className = 'helm-sitemap-star';
+      star.textContent = '✦';
+      star.setAttribute('aria-controls', 'helm-sitemap');
+      star.addEventListener('click', function () {
+        if (!panel) return;
+        panel.open = !panel.open;
+        try { localStorage.setItem('helm.sitemap.pctOpen', panel.open ? '1' : '0'); } catch (e) {}
+        syncStar();
+      });
+    }
+    if (star.nextSibling !== switcher) switcher.parentElement.insertBefore(star, switcher);
+    syncStar();
+  }
+  function removeStar() { if (star && star.isConnected) star.remove(); }
   function isSitemapProject() {
     try {
       var q = new URLSearchParams(location.search).get('project');
@@ -300,9 +335,13 @@
 
   function buildPanel() {
     panel = document.createElement('details');
-    panel.id = 'helm-sitemap'; panel.open = true;
+    panel.id = 'helm-sitemap'; panel.open = pctStoredOpen();
+    panel.addEventListener('toggle', function () {
+      try { localStorage.setItem('helm.sitemap.pctOpen', panel.open ? '1' : '0'); } catch (e) {}
+      syncStar();
+    });
     var sum = document.createElement('summary');
-    sum.textContent = '✦ 舵台輿圖 · 功能艙區完成度';
+    sum.textContent = '舵台輿圖 · 功能艙區完成度';
     var sub = document.createElement('p'); sub.className = 'hsm-sub';
     sub.textContent = '9 個功能艙區,一個箱子一個功能,逐箱完善。清單驅動,即時計算:現階段% = 已完成 ÷ (已完成+待驗收/待決策)。強化建議是未來可加,不拉低現階段%,另標含未來%。點卡片展開清單;下方卡片看板照常推進。';
     var grid = document.createElement('div'); grid.className = 'hsm-grid';
@@ -382,13 +421,17 @@
     var onFeature = document.documentElement.dataset.helmCurrentView === 'feature';
     if (!board || overlay || featureCurrent || onFeature || board.getClientRects().length === 0 || !isSitemapProject()) {
       if (panel && panel.isConnected) panel.remove();
+      removeStar();
       return;
     }
-    if (panel && panel.isConnected && panel.nextSibling === board) { renderFeatureBoard(); return; }
     if (!panel) buildPanel();
-    /* 放在看板 section 外面,避免干擾 React 管理的 DOM */
-    board.parentElement.insertBefore(panel, board);
-    boardSig = ''; renderFeatureBoard();
+    if (!(panel.isConnected && panel.nextSibling === board)) {
+      /* 放在看板 section 外面,避免干擾 React 管理的 DOM */
+      board.parentElement.insertBefore(panel, board);
+      boardSig = '';
+    }
+    ensureStar(board);
+    renderFeatureBoard();
   }
   new MutationObserver(ensure).observe(document.documentElement, { childList: true, subtree: true });
   ensure();
