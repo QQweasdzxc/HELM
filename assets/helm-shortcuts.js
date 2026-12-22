@@ -173,7 +173,7 @@
     var fav = favicon(item.url);
     el.innerHTML =
       '<a href="' + esc(item.url) + '" target="_blank" rel="noopener noreferrer">' +
-        '<span class="helm-shortcut-icon">' + (fav ? '<img alt="" style="display:none" src="' + esc(fav) + '" onload="this.style.display=\'block\';this.nextElementSibling.style.display=\'none\'" onerror="this.remove()">' : '') + '<span>' + esc(initial) + '</span></span>' +
+        '<span class="helm-shortcut-icon">' + (fav ? '<img alt="" style="display:none" src="' + esc(fav) + '">' : '') + '<span>' + esc(initial) + '</span></span>' +
         '<span class="helm-shortcut-name">' + esc(item.name) + '</span>' +
       '</a>' +
       (editing
@@ -184,6 +184,15 @@
             '<button type="button" data-act="del">刪除</button>' +
           '</span>'
         : '');
+    var favImg = el.querySelector('.helm-shortcut-icon img');
+    if (favImg) {
+      favImg.addEventListener('load', function () {
+        favImg.style.display = 'block';
+        if (favImg.nextElementSibling) favImg.nextElementSibling.style.display = 'none';
+      });
+      favImg.addEventListener('error', function () { favImg.remove(); });
+      if (favImg.complete && favImg.naturalWidth > 0) favImg.dispatchEvent(new Event('load'));
+    }
     if (editing) {
       el.querySelector('[data-act=edit]').addEventListener('click', function () { formState = { id: item.id }; rerender(); });
       el.querySelector('[data-act=del]').addEventListener('click', function () {
