@@ -718,7 +718,7 @@
     if (closeInvest && investRoot.isConnected && tab !== 'recv') return;
     if (closeInvest) closeInvest();
     var investButton = Array.prototype.find.call(document.querySelectorAll('aside.tf-nav button'), function(button){
-      return button.textContent.trim() === '◈　海門望潮';
+      return button.textContent.replace(/[\s\u3000]+/g, '') === '◈海門望潮'; /* 圖文間距統一後文字前無全形空白,比對不依賴空白 */
     });
     if (investButton) investButton.setAttribute('data-helm-invest-current', '');
     var root = investRoot = document.createElement('div');

@@ -5965,7 +5965,7 @@ await test('航行日誌▸點點展開收合航行設定且重新整理保留',
     assert.equal(navMetrics.chevAtTrail, true, '航行日誌 chevron 在列尾');
     if (process.env.HELM_NAV_SHOT) console.log('NAVROWS', JSON.stringify(navMetrics.rows));
     if (process.env.HELM_NAV_SHOT) await page2.screenshot({ path: process.env.HELM_NAV_SHOT });
-    if (navMetrics.fnTextLeft !== null && navMetrics.projTextLeft !== null) assert.ok(Math.abs(navMetrics.projTextLeft - navMetrics.fnTextLeft - 12) <= 2, `專案子項縮排一階 fn=${navMetrics.fnTextLeft} proj=${navMetrics.projTextLeft} ${JSON.stringify(navMetrics.projDebug)}`);
+    if (navMetrics.fnTextLeft !== null && navMetrics.projTextLeft !== null) assert.ok(Math.abs(navMetrics.projTextLeft - navMetrics.fnTextLeft - 10) <= 2, `專案子項縮排一階 fn=${navMetrics.fnTextLeft} proj=${navMetrics.projTextLeft} ${JSON.stringify(navMetrics.projDebug)}`);
     if (navMetrics.fnTextLeft !== null && navMetrics.summaryTextLeft !== null) assert.ok(Math.abs(navMetrics.fnTextLeft - navMetrics.summaryTextLeft) <= 2, `summary 文字對齊 fn=${navMetrics.fnTextLeft} summary=${navMetrics.summaryTextLeft}`);
     await page2.locator('aside.tf-nav .helm-voyage-chevron').click();
     const hier = await page2.evaluate(() => {
@@ -5977,7 +5977,25 @@ await test('航行日誌▸點點展開收合航行設定且重新整理保留',
     });
     assert.equal(hier.summaryIcon, true, '專案第一層有圖示');
     assert.equal(hier.settingsIcon, false, '航行設定子階層無圖示');
-    if (hier.settingsLeft !== null && hier.summaryLeft !== null) assert.ok(Math.abs(hier.settingsLeft - hier.summaryLeft - 12) <= 2, `航行設定縮排一階 summary=${hier.summaryLeft} settings=${hier.settingsLeft} ${JSON.stringify(hier.debug)}`);
+    const uni = await page2.evaluate(() => {
+      const nav = document.querySelector('aside.tf-nav');
+      const textLeft = (e) => { const n = [...e.childNodes].find((c) => c.nodeType === 3 && c.textContent.trim()); if (!n) return null; const rg = document.createRange(); rg.selectNodeContents(n); return Math.round(rg.getBoundingClientRect().left); };
+      const first = [...nav.querySelectorAll(':scope > button.helm-fn, details.helm-projects > summary, .helm-nav-footer > .helm-eyebrow')]
+        .filter((e) => e.getClientRects().length && e.querySelector(':scope > .helm-ic'));
+      const settings = nav.querySelector('.helm-nav-settings');
+      const before = settings ? getComputedStyle(settings, '::before') : null;
+      return {
+        gaps: [...new Set(first.map((e) => getComputedStyle(e).gap))],
+        lefts: [...new Set(first.map(textLeft))],
+        sailorLeft: textLeft(nav.querySelector('#helm-sailor-nav')),
+        elbow: before ? { content: before.content, left: before.left, width: before.width, borderLeft: before.borderLeftWidth, borderBottom: before.borderBottomWidth } : null,
+      };
+    });
+    assert.deepEqual(uni.gaps, ['8px'], '圖文間距全站統一8px: ' + JSON.stringify(uni));
+    assert.equal(uni.lefts.length, 1, '第一層文字起始全列對齊(含小水手/專案/靠港): ' + JSON.stringify(uni));
+    assert.equal(uni.sailorLeft, uni.lefts[0], '小水手文字與其他列對齊');
+    assert.ok(uni.elbow && uni.elbow.content !== 'none' && uni.elbow.left === '17px' && uni.elbow.width === '19px', '第二層階層線小符號: ' + JSON.stringify(uni.elbow));
+    if (hier.settingsLeft !== null && hier.summaryLeft !== null) assert.ok(Math.abs(hier.settingsLeft - hier.summaryLeft - 10) <= 2, `航行設定縮排一階 summary=${hier.summaryLeft} settings=${hier.settingsLeft} ${JSON.stringify(hier.debug)}`);
     const sbox = await page2.locator('aside.tf-nav .helm-nav-settings').boundingBox();
     assert.ok(sbox && sbox.height >= 40, '手機航行設定點擊區≥40(nav-tight v11)');
     assert.deepEqual(mobile.errors, []);
@@ -6187,7 +6205,7 @@ await test('順序跨裝置同步:專案順序與欄位顯示順序存 helm_ui_p
   assert.match(sync, /__helmDragState/); // 拖曳/busy 共用狀態(重構第3批)
   assert.match(index, /helm-ui-extras\.js\?v=23/);
   assert.match(index, /helm-access.js\?v=46/);
-  assert.match(index, /helm-nav-order-stage64\.js\?v=20/);
+  assert.match(index, /helm-nav-order-stage64\.js\?v=21/);
   assert.match(sync, /project-order-v1/);
   assert.match(sync, /board-view-v1/);
   assert.match(sync, /HelmPrefs/); // 偏好寫入單一入口(重構第2批)
@@ -6270,7 +6288,7 @@ await test('p1-project:手機工具列兩列不遮頁籤+搜尋空狀態+點擊�
     assert.ok(!source.includes('附件與身份契約未完成'), '契約文案不可外洩');
     assert.ok(source.includes('附件清單讀取失敗，請按重試再試一次'));
   }
-  assert.match(index, /helm-native-metrics\.css\?v=12/);
+  assert.match(index, /helm-native-metrics\.css\?v=13/);
   assert.match(index, /helm-mate\.js\?v=2/);
   {
     const { page, errors } = await open(390, { locale: 'zh-TW', tourDone: true });
