@@ -866,3 +866,61 @@ html[data-theme="dark"] body .board .column-header .add-task-button {
 html body .issue-detail-layout {
   padding-bottom: calc(88px + env(safe-area-inset-bottom)) !important;
 }
+
+/* ===== 圖文間距全站統一 v13 + 導航第二層階層線(2026-12-22 使用者定案)=====
+   規範(寫入 docs/HELM-PRINCIPLES.md 第十二節):
+   圖示欄 18(svg 16 置中)、圖示與文字間距一律 8,靠 flex gap 不靠文字前空白;
+   第一層文字起始全列對齊(列 padding-left 8 + 圖示欄 18 + 間距 8);
+   第二層不放圖示,文字起始再縮 10,左邊加階層線小符號(└ 形):
+   直線對齊父層圖示中心(列內 17),橫線尾端距文字 8,與圖文間距同規格;
+   非最後一列直線向下延續(├ 形),最後一列收尾(└ 形)。三主題皆 currentColor。 */
+html body{
+  --helm-icon-col:18px;
+  --helm-icon-text-gap:8px;
+}
+html body aside.tf-nav :is(.helm-fn,.helm-project-link,.helm-nav-settings,
+  .helm-erpnext-entry,.helm-nav-footer a,.helm-nav-footer button,
+  .helm-projects summary,.helm-project-item){
+  gap:var(--helm-icon-text-gap) !important;
+}
+html body aside.tf-nav .helm-ic{
+  width:var(--helm-icon-col) !important;
+  flex:0 0 var(--helm-icon-col) !important;
+}
+/* 靠港與船員標題列:與第一層同規格(原 padding-left 32 + 圖示 = 雙重縮排,文字跑到 60) */
+html body aside.tf-nav .helm-nav-footer > .helm-eyebrow{
+  padding-left:8px !important;
+  gap:var(--helm-icon-text-gap) !important;
+}
+/* 第二層階層線:航行設定、專案子項 */
+html body aside.tf-nav :is(.helm-nav-settings,.helm-project-link){
+  position:relative !important;
+}
+html body aside.tf-nav :is(.helm-nav-settings,.helm-project-link)::before{
+  content:"" !important;
+  position:absolute !important;
+  left:17px !important;
+  top:0 !important;
+  width:19px !important;
+  height:50% !important;
+  border-left:1.5px solid currentColor !important;
+  border-bottom:1.5px solid currentColor !important;
+  border-bottom-left-radius:6px !important;
+  opacity:.35 !important;
+  pointer-events:none !important;
+  box-sizing:border-box !important;
+}
+/* 非最後一列:直線延續到下一列(├),跨列間距 1px 接上 */
+html body aside.tf-nav .helm-project-item:not(:last-child) .helm-project-link::after,
+html body aside.tf-nav .helm-sub-wrap > .helm-nav-settings:not(:last-child)::after{
+  content:"" !important;
+  position:absolute !important;
+  left:17px !important;
+  top:50% !important;
+  width:0 !important;
+  height:calc(50% + 1px) !important;
+  border-left:1.5px solid currentColor !important;
+  opacity:.35 !important;
+  pointer-events:none !important;
+  box-sizing:border-box !important;
+}
