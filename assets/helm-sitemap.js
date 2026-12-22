@@ -68,13 +68,13 @@
 
   /* 面板全寬在看板上方:父層原本是左欄+看板的橫向 flex,面板插在看板前會被擠成左側窄欄;
      面板在場時父層改 grid(左欄跨兩列、面板與看板同在右欄上下排),面板拿滿右欄寬度 */
-  var css = '*:has(> #helm-sitemap){display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);align-content:start;overflow-y:auto;}'
-    + '*:has(> #helm-sitemap) > aside.tf-nav{grid-row:1 / span 2;}'
-    + '*:has(> #helm-sitemap) > section.tf-board{grid-column:2;min-width:0;min-height:0;}'
-    + '#helm-sitemap{grid-column:2;box-sizing:border-box;width:auto;min-width:0;margin:10px 14px 4px;border:1px solid var(--border-strong,rgba(127,163,178,.35));border-radius:14px;padding:6px 14px 10px;background:var(--surface-raised,rgba(127,163,178,.06));}'
-    + '#helm-sitemap summary{cursor:pointer;font-size:16px;font-weight:700;min-height:44px;display:flex;align-items:center;gap:8px;}'
+  var css = '*:has(> #helm-sitemap){display:grid;grid-template-columns:auto 188px minmax(0,1fr);grid-template-rows:minmax(0,1fr);align-content:start;overflow-y:auto;}'
+    + '*:has(> #helm-sitemap) > aside.tf-nav{grid-column:1;}'
+    + '*:has(> #helm-sitemap) > section.tf-board{grid-column:3;min-width:0;min-height:0;}'
+    + '#helm-sitemap{grid-column:2;box-sizing:border-box;width:188px;min-width:188px;max-width:188px;margin:0;border-top:none;border-bottom:none;border-radius:0;overflow-y:auto;overflow-x:hidden;border:1px solid var(--border-strong,rgba(127,163,178,.35));border-radius:14px;padding:6px 14px 10px;background:var(--surface-raised,rgba(127,163,178,.06));}'
+    + '#helm-sitemap summary{cursor:pointer;font-size:14px;font-weight:700;min-height:44px;display:flex;align-items:center;gap:8px;}'
     + '#helm-sitemap .hsm-sub{font-size:12.5px;opacity:.7;margin:0 0 12px;line-height:1.6;}'
-    + '#helm-sitemap .hsm-grid{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:8px;align-items:start;}'+ '#helm-sitemap .hsm-sub{font-size:11px;margin:0 0 8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}'+ '#helm-sitemap .hsm-card{padding:8px;gap:4px;}'+ '#helm-sitemap .hsm-name{font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}'+ '#helm-sitemap .hsm-detail-box{display:none;border-top:1px solid rgba(127,163,178,.25);margin-top:10px;padding-top:8px;}'+ '#helm-sitemap .hsm-detail-box.open{display:block;}'+ '#helm-sitemap .hfb-wrap{margin-top:8px;}'+ '#helm-sitemap .hfb-wrap>summary{font-size:14px;min-height:44px;}'
+    + '#helm-sitemap .hsm-grid{display:flex;flex-direction:column;gap:6px;}'+ '#helm-sitemap .hsm-sub{display:none;}'+ '#helm-sitemap .hsm-card{padding:8px;gap:4px;}'+ '#helm-sitemap .hsm-name{font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}'+ '#helm-sitemap .hsm-detail-box{display:none;border-top:1px solid rgba(127,163,178,.25);margin-top:10px;padding-top:8px;}'+ '#helm-sitemap .hsm-detail-box.open{display:block;}'+ '#helm-sitemap .hfb-wrap{margin-top:8px;}'+ '#helm-sitemap .hfb-wrap>summary{font-size:14px;min-height:44px;}'
     + '#helm-sitemap .hsm-card{display:flex;flex-direction:column;gap:6px;padding:12px;border-radius:12px;border:1px solid var(--border-strong,rgba(127,163,178,.35));background:var(--surface-raised,rgba(127,163,178,.08));}'
     + '#helm-sitemap .hsm-head{display:flex;flex-direction:column;gap:6px;min-height:44px;background:none;border:none;color:inherit;text-align:left;cursor:pointer;font:inherit;padding:0;}'
     + '#helm-sitemap .hsm-top{display:flex;align-items:center;gap:8px;}'
@@ -111,7 +111,7 @@
     + '#helm-sitemap .hfb-prog[data-prog="已取消"]{opacity:.55;}'
     + '#helm-sitemap .hfb-prog[data-prog="進行中"]{background:rgba(56,132,255,.25);}'
     + '#helm-sitemap .hfb-prog[data-prog="暫停"]{opacity:.6;}'
-    + '@media (max-width:900px){#helm-sitemap .hsm-grid{display:flex;overflow-x:auto;padding-bottom:6px;}#helm-sitemap .hsm-card{flex:0 0 104px;}}'+ '@media (max-width:700px){#helm-sitemap{margin:8px;}#helm-sitemap .hfb-col{flex-basis:78vw;}}'
+    + '@media (max-width:900px){*:has(> #helm-sitemap){grid-template-columns:auto 148px minmax(0,1fr);}#helm-sitemap{width:148px;min-width:148px;max-width:148px;padding:6px 8px;}}'+ '@media (max-width:700px){#helm-sitemap{margin:0;}#helm-sitemap .hfb-col{flex-basis:78vw;}}'
     + '#helm-sitemap .hsm-meta,#helm-sitemap .hsm-note,#helm-sitemap .hsm-icon{display:none !important;}';
   var st = document.createElement('style'); st.textContent = css;
   (document.head || document.documentElement).appendChild(st);
