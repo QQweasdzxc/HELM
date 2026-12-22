@@ -316,6 +316,7 @@
         b.type = 'button';
         b.className = 'helm-theme-option';
         b.setAttribute('role', 'menuitemradio');
+        b.setAttribute('aria-checked', t === current() ? 'true' : 'false');
         b.setAttribute('aria-pressed', t === current() ? 'true' : 'false');
         var name = document.createElement('b');
         name.textContent = LABELS[t][0] + (BASE_THEMES.indexOf(t) === -1 ? ' · 期間限定' : '') + (t === current() ? ' · 使用中' : '');

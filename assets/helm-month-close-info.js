@@ -615,13 +615,20 @@ html[data-helm-theme="christmas"] #${ROOT}{--accent:#195845;--quiet:#435851;--so
 #${ROOT} details.hmt-more{background:var(--bg);border:1px solid var(--edge);border-radius:14px;padding:6px 14px 14px;margin-top:18px}
 #${ROOT} details.hmt-more>summary{cursor:pointer;font-weight:700;font-size:16px;padding:10px 0;min-height:44px}
 #${ROOT} table{width:100%;border-collapse:collapse;font-size:13px}#${ROOT} td,#${ROOT} th{padding:3px;vertical-align:top;text-align:left}
-#${ROOT} .hmt-scroll{overflow-x:auto}#${ROOT} td select{min-width:76px}#${ROOT} .hmt-dl{display:flex;flex-direction:column;gap:2px;align-items:center}#${ROOT} .hmt-dl small{font-size:11px;font-weight:400;overflow-wrap:anywhere}
+#${ROOT} th{white-space:nowrap}
+#${ROOT} .hmt-scroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
+#${ROOT} .hmt-table-o{min-width:720px}#${ROOT} .hmt-table-s{min-width:880px}
+#${ROOT} td select{min-width:76px}
+#${ROOT} td input[data-k=amount]{min-width:118px}
+#${ROOT} td input[data-k=months],#${ROOT} td input[data-k=first]{min-width:82px}
+#${ROOT} td input[data-k=group],#${ROOT} td input[data-k=project]{min-width:104px}
+#${ROOT} td input[data-k=equip],#${ROOT} td input[data-k=income],#${ROOT} td input[data-k=belong]{min-width:76px}#${ROOT} .hmt-dl{display:flex;flex-direction:column;gap:2px;align-items:center}#${ROOT} .hmt-dl small{font-size:11px;font-weight:400;overflow-wrap:anywhere}
 #${ROOT} .hmt-result{margin-top:18px}
 #${ROOT} .hmt-result ul{margin:8px 0;padding-inline-start:20px;color:var(--quiet);font-size:13px}
 #${ROOT} .hmt-guide{margin:8px 0;padding-inline-start:22px;color:var(--quiet);font-size:13px}
 #${ROOT} .hmt-guide li{margin:4px 0}
 #${ROOT}.hmt-drop{outline:3px dashed var(--accent);outline-offset:-8px}
-@media(max-width:640px){#${ROOT} .hmt-grid,#${ROOT} .hmt-row{grid-template-columns:1fr}#${ROOT} .hmt-wrap{padding:14px 12px 40px}#${ROOT} button.hmt-main{width:100%}}
+@media(max-width:640px){#${ROOT} .hmt-scroll{border:1px solid var(--edge);border-radius:10px;padding:2px}#${ROOT} .hmt-grid,#${ROOT} .hmt-row{grid-template-columns:1fr}#${ROOT} .hmt-wrap{padding:14px 12px 40px}#${ROOT} button.hmt-main{width:100%}}
 `;
   let root=null,entry=null,state=null;
   const today=new Date();
@@ -677,14 +684,14 @@ html[data-helm-theme="christmas"] #${ROOT}{--accent:#195845;--quiet:#435851;--so
     <label>扣款備註（仕凱哥有新指示才填）<input id="hmt-dnote" value="${esc(s.deductNote)}" placeholder="例：261211 - 仕凱哥指示接下來每月皆要扣65萬"></label></div>
     <details class="hmt-more" ${s.moreOpen||s.orders.some(o=>o.name)||s.seats.some(x=>x.name)?'open':''}>
       <summary>核對本月新案（依簽名 PDF 填，沒新案可跳過）</summary>
-      <p class="hmt-note">簽名 PDF 是掃描檔、工具不自動讀取，新案金額與席位照 PDF 在這裡填、確認。訂單金額填合約總額，攤提照合約月數；起攤早於成交月的部分併入成交月。</p>
+      <p class="hmt-note">簽名 PDF 是掃描檔、工具不自動讀取，新案金額與席位照 PDF 在這裡填、確認。訂單金額填合約總額，攤提照合約月數；起攤早於成交月的部分併入成交月。手機上表格可左右滑動填寫。</p>
       <h3>新訂單</h3>
-      <div class="hmt-scroll"><table><thead><tr><th>公司</th><th>案名（含期間）</th><th>總金額</th><th>類別</th><th>攤提月</th><th>起攤月</th><th></th></tr></thead>
+      <div class="hmt-scroll"><table class="hmt-table-o"><thead><tr><th>公司</th><th>案名（含期間）</th><th>總金額</th><th>類別</th><th>攤提月</th><th>起攤月</th><th></th></tr></thead>
       <tbody>${s.orders.map(orderRow).join('')}</tbody></table></div>
       <div class="hmt-actions"><button type="button" id="hmt-add-o">＋新增訂單</button></div>
       <h3 style="margin-top:16px">營運席位</h3>
       <p class="hmt-note">席位規格填「月份:席數」逗號分隔，例 202611:22,202612:11；非專小數照填（如 0.2）。</p>
-      <div class="hmt-scroll"><table><thead><tr><th>人力組</th><th>專案</th><th>商機</th><th>設備</th><th>收入</th><th>歸屬</th><th>席位規格</th><th></th></tr></thead>
+      <div class="hmt-scroll"><table class="hmt-table-s"><thead><tr><th>人力組</th><th>專案</th><th>商機</th><th>設備</th><th>收入</th><th>歸屬</th><th>席位規格</th><th></th></tr></thead>
       <tbody>${s.seats.map(seatRow).join('')}</tbody></table></div>
       <div class="hmt-actions"><button type="button" id="hmt-add-s">＋新增席位</button></div>
       <h3 style="margin-top:16px">09 選量與 Aile</h3>
