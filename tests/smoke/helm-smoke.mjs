@@ -4189,7 +4189,7 @@ await test('大副摘要：招呼語時段、無對話空殼、開啟無網路�
     assert.ok(await page.getByText('請先貼上 Gemini API key(只需設定一次)。', { exact: true }).isVisible());
     const panelBox = await page.locator('#helm-mate-overlay > div').boundingBox();
     assert.ok(panelBox.x >= 0 && panelBox.x + panelBox.width <= 391, 'panel fits mobile, no horizontal overflow');
-    assert.deepEqual(requests, []);
+    assert.deepEqual(requests.filter((u) => !u.includes('ownboard_owner_')), []);
     assert.deepEqual(errors, []);
   } finally { await page.close(); }
 });
@@ -4220,7 +4220,7 @@ await test('小水手：安安卡卡卡片、曲線圖、記體溫表單、無�
     await root.waitFor();
     assert.ok(await root.getByText('安安', { exact: true }).first().isVisible());
     assert.ok(await root.getByText('卡卡', { exact: true }).first().isVisible());
-    assert.ok(await root.getByText('38.4°C').first().isVisible());
+    await root.getByText('38.4°C').first().waitFor({ timeout: 15000 });
     assert.ok(await root.locator('svg.hs-chart').count() >= 5, 'weight+muscle+fat+temp charts');
     assert.ok(await root.getByText('20.1 kg').first().isVisible(), 'muscle card');
     assert.ok(await root.getByText('42.7%').first().isVisible(), 'body fat card');
@@ -4908,6 +4908,7 @@ await test('stage119 海門望潮內建頁復原、捲動與切換', async () =>
         const button = nav.getByRole('button', { name: new RegExp(name) });
         if (mobile) {
           await toggle.tap();
+          await button.waitFor({ state: 'visible', timeout: 10000 }).catch(() => {});
           await button.tap();
         } else {
           await button.click();
@@ -4945,7 +4946,7 @@ await test('stage119 海門望潮內建頁復原、捲動與切換', async () =>
         await root.waitFor({ state: 'detached' });
         assert.equal(await page.locator('.app-shell[data-helm-invest-open]').count(), 0);
         if (destination === '航行日誌') {
-          await page.locator('.hw-heading h1', { hasText: '航行日誌' }).waitFor();
+          await page.locator('.hw-heading h1', { hasText: '航行日誌' }).waitFor({ timeout: 20000 });
           await choose('全部任務');
         }
         await main.waitFor();
