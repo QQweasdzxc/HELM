@@ -1,4 +1,7 @@
-/* 海門望潮整盒重做(2026-12-21):應收+任務金額+訂閱;持股歸股票網站。舊UI全翻,後端串接保留(helm_issue_amounts_v1/investment_*),舊8支封存assets/archive/sea/。 */
+/* 海門望潮(2026-12-22 重做):總覽/投資/應收/訂閱與現額/發票五分頁,全內建不跳外站。
+   投資:investment_current_positions_view + stock-quotes 延遲行情(紅漲綠跌)。
+   發票:POST /functions/v1/helm-invoice-bridge {action:'read'},前端依 winning 號碼自動對獎。
+   後端串接保留(helm_issue_amounts_v1/investment_*),舊8支封存assets/archive/sea/。 */
 (function () {
   if (window.__helmInvest) return; window.__helmInvest = 1;
   var SB = 'https://lenpbbhwxyyfwgvjcozf.supabase.co';
@@ -271,7 +274,7 @@
 
 
   /* ---- 訂閱與現額 (third zone) ---- */
-  var SZ = {subs:[], cards:[], balances:{}, events:[], ledgerFor:null, editing:null, formOpen:false, cardFormOpen:false, busy:false};
+  var SZ = {subs:[], cards:[], balances:{}, events:[], ledgerFor:null, editing:null, formOpen:false, cardFormOpen:false, busy:false, openId:null, cardOpenId:null, payOpenId:null};
 
   function badge(days){
     if (days < 0) return '<span class="sz-badge sz-red">已過期 '+(-days)+' 天</span>';
@@ -322,34 +325,51 @@
 
     var rows = act.map(function(s){
       var d = daysUntil(s.next_renewal_on);
+      var open = SZ.openId === s.id;
       var pay = s.pay_method==='gift_card' ? ('禮物卡'+(cardName(s.gift_card_id)?' · '+esc(cardName(s.gift_card_id)):'')) : '現金';
-      return '<tr>'+
-        '<td><b>'+esc(s.name)+'</b>'+(s.category?'<br><small class="hi-dim">'+esc(s.category)+'</small>':'')+'</td>'+
-        '<td>'+fmt(s.amount,0)+' '+esc(s.currency)+'<br><small class="hi-dim">'+(s.cycle==='yearly'?'年繳':'月繳')+'</small></td>'+
-        '<td>'+esc(s.next_renewal_on)+'</td>'+
-        '<td>'+badge(d)+'</td>'+
-        '<td>'+esc(s.owner||'我')+'</td>'+
-        '<td><small class="hi-dim">'+pay+'</small></td>'+
-        '<td class="sz-acts"><button type="button" data-sz-deduct="'+s.id+'">記一次扣款</button><button type="button" data-sz-edit="'+s.id+'">編輯</button></td>'+
-      '</tr>';
+      var detail = '';
+      if (open) {
+        var payEditor = SZ.payOpenId === s.id
+          ? '<div class="sz-payedit"><select data-sz-pay-method aria-label="付款方式"><option value="cash"'+(s.pay_method!=='gift_card'?' selected':'')+'>現金</option><option value="gift_card"'+(s.pay_method==='gift_card'?' selected':'')+'>禮物卡</option></select>'+
+            '<select data-sz-pay-card aria-label="禮物卡"><option value="">（選擇卡片）</option>'+SZ.cards.filter(function(c){return c.active;}).map(function(c){ return '<option value="'+c.id+'"'+(s.gift_card_id===c.id?' selected':'')+'>'+esc(c.name)+'</option>'; }).join('')+'</select>'+
+            '<button type="button" data-sz-pay-save="'+s.id+'">儲存付款方式</button></div>'
+          : '';
+        detail = '<div class="sz-row-detail">'+
+          '<div class="sz-row-sub">'+esc(s.next_renewal_on)+' 續訂 · '+(s.cycle==='yearly'?'年繳':'月繳')+' · '+pay+' · 持有者 '+esc(s.owner||'我')+(s.category?' · '+esc(s.category):'')+(s.note?' · '+esc(s.note):'')+'</div>'+
+          '<div class="sz-row-acts"><button type="button" data-sz-deduct="'+s.id+'">記扣款</button><button type="button" data-sz-edit="'+s.id+'">編輯</button><button type="button" data-sz-pay="'+s.id+'" aria-expanded="'+(SZ.payOpenId===s.id)+'">付款方式</button></div>'+
+          payEditor+'</div>';
+      }
+      return '<div class="sz-row'+(open?' open':'')+'">'+
+        '<button type="button" class="sz-row-head" data-sz-toggle="'+s.id+'" aria-expanded="'+open+'">'+
+          '<span class="sz-row-name">'+esc(s.name)+'</span>'+
+          '<span class="sz-row-amt">'+fmt(s.amount,0)+' '+esc(s.currency)+'</span>'+
+          '<span class="sz-row-date" title="續訂日 '+esc(s.next_renewal_on)+'">'+esc(String(s.next_renewal_on||'').slice(5))+'</span>'+
+          badge(d)+
+          '<span class="sz-row-chev" aria-hidden="true">'+(open?'▾':'›')+'</span>'+
+        '</button>'+detail+'</div>';
     });
 
     var cardsHtml = SZ.cards.filter(function(c){return c.active;}).map(function(c){
       var info = topupInfo(c);
+      var open = SZ.cardOpenId === c.id;
       var cover = info.linkedCount===0 ? '尚未連結訂閱' :
         (info.firstShort ? '可用到 '+(info.coveredUntil?info.coveredUntil.slice(0,7):'（不足一期）')+' · <b class="sz-warn">建議 '+info.firstShort.date+' 前儲值 '+fmt(info.firstShort.short,0)+' '+esc(c.currency)+'</b>'
                          : '未來 24 個月內現額足夠');
-      return '<div class="sz-card"><div class="sz-card-head"><b>'+esc(c.name)+'</b><span>'+esc(c.currency)+'</span></div>'+
-        ((c.card_type||c.region||c.purchase_account)?'<div class="sz-card-sub">'+[c.card_type,c.region,c.purchase_account].filter(Boolean).map(esc).join(' · ')+'</div>':'')+
-        '<div class="sz-card-bal">現額 <b>'+fmt(info.balance,0)+'</b></div>'+
-        '<div class="sz-card-sub">每月固定扣款 '+fmt(info.burn,0)+' · 連結訂閱 '+info.linkedCount+' 個</div>'+
-        '<div class="sz-card-sub">'+cover+'</div>'+
+      var detail = open ? '<div class="sz-row-detail">'+
+        ((c.card_type||c.region||c.purchase_account)?'<div class="sz-row-sub">'+[c.card_type,c.region,c.purchase_account].filter(Boolean).map(esc).join(' · ')+'</div>':'')+
+        '<div class="sz-row-sub">每月固定扣款 '+fmt(info.burn,0)+' · 連結訂閱 '+info.linkedCount+' 個</div>'+
+        '<div class="sz-row-sub">'+cover+'</div>'+
         '<div class="sz-card-acts"><input type="number" min="1" step="1" placeholder="儲值點數" data-sz-topup-amt="'+c.id+'">'+
         '<input type="number" min="0" step="1" placeholder="實付台幣（可留空）" data-sz-topup-paid="'+c.id+'">'+
         '<input type="text" placeholder="來源／單號（可留空）" data-sz-topup-src="'+c.id+'"><button type="button" data-sz-topup="'+c.id+'">儲值</button></div>'+
         '<div class="sz-card-acts"><button type="button" data-sz-ledger="'+c.id+'">'+(SZ.ledgerFor===c.id?'收合明細':'明細')+'</button></div>'+
-        (SZ.ledgerFor===c.id?ledgerHtml(c.id):'')+
-      '</div>';
+        (SZ.ledgerFor===c.id?ledgerHtml(c.id):'')+'</div>' : '';
+      return '<div class="sz-row sz-gcard'+(open?' open':'')+'">'+
+        '<button type="button" class="sz-row-head" data-sz-card-toggle="'+c.id+'" aria-expanded="'+open+'">'+
+          '<span class="sz-row-name">'+esc(c.name)+'</span>'+
+          '<span class="sz-row-amt">現額 '+fmt(info.balance,0)+' '+esc(c.currency)+'</span>'+
+          '<span class="sz-row-chev" aria-hidden="true">'+(open?'▾':'›')+'</span>'+
+        '</button>'+detail+'</div>';
     });
 
     var cardOpts = SZ.cards.filter(function(c){return c.active;}).map(function(c){ return '<option value="'+c.id+'">'+esc(c.name)+'</option>'; }).join('');
@@ -376,17 +396,30 @@
     return '<div class="hi-note">訂閱提醒與禮物卡現額 · 資料只存在你自己的帳號下</div>'+
       '<div class="hi-cards sz-tiles">'+
         '<div class="hi-card sz-t-red"><small>已過期</small><b>'+expired+'</b></div>'+
-        '<div class="hi-card sz-t-orange"><small>即將到期（30 天內）</small><b>'+soon+'</b></div>'+
+        '<div class="hi-card sz-t-orange"><small>30 天內到期</small><b>'+soon+'</b></div>'+
         '<div class="hi-card sz-t-green"><small>安全</small><b>'+safe+'</b></div>'+
       '</div>'+
       '<div class="sz-toolbar"><button type="button" data-sz-add>＋ 新增訂閱</button><button type="button" data-sz-card-add>＋ 新增禮物卡</button></div>'+
       formHtml + cardFormHtml +
-      '<h3>訂閱</h3>'+ table(['名稱','金額','續訂日','狀態','持有者','付款','操作'], rows, 'sz-subs-table') +
-      '<h3>禮物卡現額</h3>'+ (cardsHtml.length ? '<div class="sz-cards">'+cardsHtml.join('')+'</div>' : '<p class="hi-dim">還沒有禮物卡。點「＋ 新增禮物卡」建立，再把用卡扣款的訂閱連過來。</p>');
+      '<h3>訂閱</h3>'+ (rows.length ? '<div class="sz-list">'+rows.join('')+'</div>' : '<p class="hi-dim">目前沒有訂閱。點「＋ 新增訂閱」建立。</p>') +
+      '<h3>禮物卡現額</h3>'+ (cardsHtml.length ? '<div class="sz-list">'+cardsHtml.join('')+'</div>' : '<p class="hi-dim">還沒有禮物卡。點「＋ 新增禮物卡」建立，再把用卡扣款的訂閱連過來。</p>');
   }
 
   function bindSubs(root){
     function on(sel, fn){ Array.prototype.forEach.call(root.querySelectorAll(sel), function(el){ el.addEventListener('click', function(ev){ fn(el, ev); }); }); }
+    on('[data-sz-toggle]', function(el){ var id=el.getAttribute('data-sz-toggle'); SZ.openId = (SZ.openId===id)?null:id; if (SZ.openId!==id) SZ.payOpenId=null; paint(root); });
+    on('[data-sz-card-toggle]', function(el){ var id=el.getAttribute('data-sz-card-toggle'); SZ.cardOpenId = (SZ.cardOpenId===id)?null:id; paint(root); });
+    on('[data-sz-pay]', function(el){ var id=el.getAttribute('data-sz-pay'); SZ.payOpenId = (SZ.payOpenId===id)?null:id; paint(root); });
+    on('[data-sz-pay-save]', function(el){
+      var id = el.getAttribute('data-sz-pay-save');
+      var method = root.querySelector('[data-sz-pay-method]').value;
+      var cardId = root.querySelector('[data-sz-pay-card]').value;
+      if (method==='gift_card' && !cardId) { alert('請先選擇禮物卡'); return; }
+      el.disabled = true;
+      rest('investment_subscriptions?id=eq.'+id, 'PATCH', {pay_method:method, gift_card_id:method==='gift_card'?cardId:null, updated_at:new Date().toISOString()})
+        .then(function(){ SZ.payOpenId=null; return loadSubs(root); })
+        .catch(function(err){ el.disabled=false; alert('付款方式沒有存好：'+err.message); });
+    });
     on('[data-sz-add]', function(){ SZ.editing=null; SZ.formOpen=true; paint(root); });
     on('[data-sz-cancel]', function(){ SZ.formOpen=false; SZ.editing=null; paint(root); });
     on('[data-sz-card-add]', function(){ SZ.cardFormOpen=true; paint(root); });
@@ -545,7 +578,60 @@
       + '#helm-invest-overlay .hi-sub{font-size:13px;color:#3f7d8c;margin:12px 0 6px;font-weight:600}'
       + '#helm-invest-overlay [data-hi-tcamt]{background:var(--bg,#000000);border-radius:12px;padding:14px;color:var(--text-primary,#1b1b1b)}'
       + '@media (max-width:760px){#helm-invest-overlay .sz-subs-table-wrap{overflow:visible;border:0;border-radius:0}'+ '#helm-invest-overlay .sz-subs-table,#helm-invest-overlay .sz-subs-table tbody{display:block}'+ '#helm-invest-overlay .sz-subs-table thead{display:none}'+ '#helm-invest-overlay .sz-subs-table tr{display:grid;grid-template-columns:1fr 1fr;gap:6px 12px;border:1px solid rgba(63,217,255,.25);border-radius:10px;padding:12px;margin-bottom:10px;background:var(--surface,#1c1c1e)}'+ '#helm-invest-overlay .sz-subs-table td{display:block;padding:0;border:0;min-width:0;overflow-wrap:anywhere}'+ '#helm-invest-overlay .sz-subs-table td:nth-child(1){grid-column:1/-1;font-size:15px}'+ '#helm-invest-overlay .sz-subs-table td:nth-child(2)::before{content:"金額"}'+ '#helm-invest-overlay .sz-subs-table td:nth-child(3)::before{content:"續訂日"}'+ '#helm-invest-overlay .sz-subs-table td:nth-child(4)::before{content:"狀態"}'+ '#helm-invest-overlay .sz-subs-table td:nth-child(5)::before{content:"持有者"}'+ '#helm-invest-overlay .sz-subs-table td:nth-child(6)::before{content:"付款"}'+ '#helm-invest-overlay .sz-subs-table td:nth-child(n+2):nth-child(-n+6)::before{display:inline-block;font-size:11px;opacity:.6;margin-right:6px}'+ '#helm-invest-overlay .sz-subs-table td.sz-acts{grid-column:1/-1;display:flex;gap:8px;margin-top:4px}'+ '#helm-invest-overlay .sz-subs-table td.sz-acts button{flex:1;min-height:44px;margin:0;font-size:13px}}'
-      + '@media (max-width:760px){#helm-invest-overlay > .hi-tabs{flex-wrap:wrap;padding:0 12px 8px}#helm-invest-overlay [data-hi-tab]{min-height:44px;white-space:nowrap;padding:6px 10px}#helm-invest-overlay [data-hi-main]{padding:10px 12px 32px}#helm-invest-overlay .hi-head{padding:10px 12px}#helm-invest-overlay .hi-dash-compact{grid-template-columns:1fr 1fr}#helm-invest-overlay .hi-cards{grid-template-columns:repeat(3,1fr);gap:8px}#helm-invest-overlay .hi-card{padding:8px 10px}#helm-invest-overlay .hi-card b{font-size:16px}#helm-invest-overlay .sz-cards{grid-template-columns:1fr}#helm-invest-overlay .sz-card-acts{flex-wrap:wrap}#helm-invest-overlay .sz-card-acts input{flex:1 1 100px;width:auto;min-width:0;min-height:44px;font-size:16px}#helm-invest-overlay .sz-card-acts button{min-height:44px}#helm-invest-overlay .sz-grid{grid-template-columns:1fr 1fr}#helm-invest-overlay .sz-grid input,#helm-invest-overlay .sz-grid select{min-height:44px;font-size:16px}#helm-invest-overlay [data-hi-tcamt]{padding:10px}#helm-invest-overlay [data-hi-tcamt] input,#helm-invest-overlay [data-hi-tcamt] select,#helm-invest-overlay [data-hi-tcamt] button{min-height:44px}}';
+      + '#helm-invest-overlay .hi-tabs{overflow-x:auto;scrollbar-width:none}#helm-invest-overlay .hi-tabs::-webkit-scrollbar{display:none}'
+      + '#helm-invest-overlay .hi-tabs button{min-height:44px;flex:0 0 auto;white-space:nowrap}'
+      + '#helm-invest-overlay button:focus-visible,#helm-invest-overlay input:focus-visible,#helm-invest-overlay select:focus-visible,#helm-invest-overlay summary:focus-visible{outline:2px solid var(--accent,#317cff);outline-offset:2px}'
+      + '#helm-invest-overlay .hi-dash{align-items:start}'
+      + '#helm-invest-overlay .hi-block{color:var(--text-primary,#1b1b1b)}'
+      + '#helm-invest-overlay .hi-b-invest{color:var(--text-primary,#1b1b1b)}#helm-invest-overlay .hi-b-invest b{color:#8b5cf6}'
+      + '#helm-invest-overlay .hi-b-recv,#helm-invest-overlay .hi-b-invoice{color:var(--text-primary,#1b1b1b)}#helm-invest-overlay .hi-b-recv b,#helm-invest-overlay .hi-b-invoice b{color:#d97706}'
+      + '#helm-invest-overlay .hi-b-subs{color:var(--text-primary,#1b1b1b)}#helm-invest-overlay .hi-b-subs b{color:#16a34a}'
+      + '#helm-invest-overlay .hi-dash-compact .hi-block-sm{padding:8px 12px}#helm-invest-overlay .hi-dash-compact .hi-block-sm b{font-size:16px;display:inline;margin:0 8px 0 0}#helm-invest-overlay .hi-dash-compact .hi-block-sm small{display:inline;margin:0 8px 0 0}#helm-invest-overlay .hi-dash-compact .hi-block-sm span{display:inline;font-size:12px}#helm-invest-overlay .hi-dash-compact .hi-block-sm em{min-height:44px;margin-top:0}'
+      + '#helm-invest-overlay .sz-toolbar button{min-height:44px;padding:8px 14px;font-size:14px}'
+      + '#helm-invest-overlay .sz-list{display:flex;flex-direction:column;gap:8px}'
+      + '#helm-invest-overlay .sz-row{background:var(--surface,#1c1c1e);border:1px solid var(--border,rgba(63,217,255,.3));border-radius:12px;overflow:hidden}'
+      + '#helm-invest-overlay .sz-row-head{display:flex;align-items:center;gap:8px;width:100%;min-height:44px;padding:8px 12px;background:none;border:0;color:var(--text-primary,#1b1b1b);font:inherit;font-size:14px;text-align:left;cursor:pointer;box-sizing:border-box}'
+      + '#helm-invest-overlay .sz-row-name{flex:1 1 auto;min-width:0;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}'
+      + '#helm-invest-overlay .sz-row-amt{flex:0 0 auto;font-variant-numeric:tabular-nums;white-space:nowrap}'
+      + '#helm-invest-overlay .sz-row-date{flex:0 0 auto;color:var(--text-tertiary,#747477);font-size:12px;font-variant-numeric:tabular-nums}'
+      + '#helm-invest-overlay .sz-row .sz-badge{flex:0 0 auto}'
+      + '#helm-invest-overlay .sz-row-chev{flex:0 0 auto;color:var(--text-tertiary,#747477)}'
+      + '#helm-invest-overlay .sz-row-detail{padding:0 12px 12px;border-top:1px solid var(--border,rgba(63,217,255,.18))}'
+      + '#helm-invest-overlay .sz-row-sub{font-size:12px;color:var(--text-secondary,#5d5d5f);padding-top:8px;line-height:1.5;overflow-wrap:anywhere}'
+      + '#helm-invest-overlay .sz-row-acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}'
+      + '#helm-invest-overlay .sz-row-acts button,#helm-invest-overlay .sz-payedit button{min-height:44px;padding:8px 14px;border-radius:10px;border:1px solid var(--border,rgba(63,217,255,.5));background:var(--surface-muted,#f3f3f4);color:var(--text-primary,#1b1b1b);font-size:14px;cursor:pointer}'
+      + '#helm-invest-overlay .sz-payedit{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}'
+      + '#helm-invest-overlay .sz-payedit select{min-height:44px;flex:1 1 120px;min-width:0;background:var(--bg,#000000);border:1px solid var(--border,rgba(63,217,255,.35));color:var(--text-primary,#1b1b1b);border-radius:10px;padding:8px;font-size:16px}'
+      + '#helm-invest-overlay .sz-card-acts button{min-height:44px}'
+      + '#helm-invest-overlay .iv-summary{display:flex;flex-wrap:wrap;gap:6px 18px;background:var(--surface,#1c1c1e);border:1px solid var(--border,rgba(63,217,255,.3));border-radius:12px;padding:10px 14px;margin-bottom:10px;font-size:13px}'
+      + '#helm-invest-overlay .iv-summary b{font-size:16px;font-variant-numeric:tabular-nums}'
+      + '#helm-invest-overlay .iv-list{display:flex;flex-direction:column;gap:8px}'
+      + '#helm-invest-overlay .iv-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;align-items:center;min-height:44px;background:var(--surface,#1c1c1e);border:1px solid var(--border,rgba(63,217,255,.25));border-radius:12px;padding:8px 12px;box-sizing:border-box}'
+      + '#helm-invest-overlay .iv-name{font-weight:600;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}'
+      + '#helm-invest-overlay .iv-sub{font-size:12px;color:var(--text-tertiary,#747477);font-variant-numeric:tabular-nums;line-height:1.45}'
+      + '#helm-invest-overlay .iv-price{text-align:right;font-weight:600;font-size:14px;font-variant-numeric:tabular-nums;white-space:nowrap}'
+      + '#helm-invest-overlay .iv-mv{text-align:right;font-size:12px;color:var(--text-secondary,#5d5d5f);font-variant-numeric:tabular-nums;white-space:nowrap}'
+      + '#helm-invest-overlay .iv-up{color:var(--danger,#d92d20)}#helm-invest-overlay .iv-dn{color:var(--success,#12805c)}'
+      + '#helm-invest-overlay .inv-nav{display:flex;align-items:center;gap:8px;margin-bottom:8px}'
+      + '#helm-invest-overlay .inv-nav button{min-width:44px;min-height:44px;border-radius:10px;border:1px solid var(--border,rgba(63,217,255,.45));background:var(--surface,#1c1c1e);color:var(--text-primary,#1b1b1b);font-size:16px;cursor:pointer}'
+      + '#helm-invest-overlay .inv-period{flex:1;text-align:center;font-size:17px;font-weight:700}'
+      + '#helm-invest-overlay .inv-meta{display:flex;flex-wrap:wrap;gap:4px 16px;align-items:center;font-size:13px;color:var(--text-secondary,#5d5d5f);margin-bottom:10px}'
+      + '#helm-invest-overlay .inv-meta b{color:var(--text-primary,#1b1b1b);font-variant-numeric:tabular-nums}'
+      + '#helm-invest-overlay .inv-countdown{font-weight:600;color:#d97706}'
+      + '#helm-invest-overlay .inv-list{display:flex;flex-direction:column;gap:8px}'
+      + '#helm-invest-overlay .inv-row{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:2px 10px;align-items:center;min-height:44px;background:var(--surface,#1c1c1e);border:1px solid var(--border,rgba(63,217,255,.25));border-radius:12px;padding:8px 12px;box-sizing:border-box}'
+      + '#helm-invest-overlay .inv-row.win{border-color:#d97706;background:rgba(245,166,35,.16)}'
+      + '#helm-invest-overlay .inv-day{text-align:center;line-height:1.15}#helm-invest-overlay .inv-day b{display:block;font-size:17px}#helm-invest-overlay .inv-day span{font-size:11px;color:var(--text-tertiary,#747477)}'
+      + '#helm-invest-overlay .inv-merchant{font-weight:600;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}'
+      + '#helm-invest-overlay .inv-cat{font-size:12px;color:var(--text-tertiary,#747477);font-weight:400;margin-left:6px}'
+      + '#helm-invest-overlay .inv-amt{text-align:right;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}'
+      + '#helm-invest-overlay .inv-num{grid-column:2;font-size:12px;color:var(--text-tertiary,#747477);font-variant-numeric:tabular-nums;letter-spacing:.04em}'
+      + '#helm-invest-overlay .inv-state{grid-column:3;text-align:right;font-size:12px;white-space:nowrap}'
+      + '#helm-invest-overlay .inv-state.win{color:#b45309;font-weight:700}'
+      + '#helm-invest-overlay .inv-winnums{margin-bottom:10px;font-size:13px}#helm-invest-overlay .inv-winnums summary{min-height:44px;display:flex;align-items:center;cursor:pointer;font-weight:600}'
+      + '#helm-invest-overlay .inv-winnums div{padding:2px 0;color:var(--text-secondary,#5d5d5f);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}'
+      + '#helm-invest-overlay .hi-retry{min-height:44px;padding:8px 16px;border-radius:10px;border:1px solid var(--border,rgba(63,217,255,.5));background:var(--surface,#1c1c1e);color:var(--text-primary,#1b1b1b);font-size:14px;cursor:pointer;margin-top:8px}'
+      + '@media (max-width:760px){#helm-invest-overlay > .hi-tabs{flex-wrap:nowrap;padding:0 12px 8px}#helm-invest-overlay [data-hi-tab]{min-height:44px;white-space:nowrap;padding:6px 10px}#helm-invest-overlay [data-hi-main]{padding:10px 12px 32px}#helm-invest-overlay .hi-head{padding:10px 12px}#helm-invest-overlay .hi-dash-compact{grid-template-columns:1fr 1fr}#helm-invest-overlay .hi-cards{grid-template-columns:repeat(3,1fr);gap:8px}#helm-invest-overlay .hi-card{padding:8px 10px}#helm-invest-overlay .hi-card b{font-size:16px}#helm-invest-overlay .sz-cards{grid-template-columns:1fr}#helm-invest-overlay .sz-card-acts{flex-wrap:wrap}#helm-invest-overlay .sz-card-acts input{flex:1 1 100px;width:auto;min-width:0;min-height:44px;font-size:16px}#helm-invest-overlay .sz-card-acts button{min-height:44px}#helm-invest-overlay .sz-grid{grid-template-columns:1fr 1fr}#helm-invest-overlay .sz-grid input,#helm-invest-overlay .sz-grid select{min-height:44px;font-size:16px}#helm-invest-overlay [data-hi-tcamt]{padding:10px}#helm-invest-overlay [data-hi-tcamt] input,#helm-invest-overlay [data-hi-tcamt] select,#helm-invest-overlay [data-hi-tcamt] button{min-height:44px}}';
     (document.head||document.documentElement).appendChild(st);
   }
 
@@ -633,22 +719,298 @@
     Array.prototype.forEach.call(root.querySelectorAll('[data-hi-tab]'), function(b){ b.classList.toggle('on', b.getAttribute('data-hi-tab') === tb); });
     root.querySelector('[data-hi-status]').textContent = '讀取中…';
     root.querySelector('[data-hi-main]').innerHTML = '<p class="hi-status">讀取中…</p>';
-    var loader={subs:loadSubs,dash:loadDash,recv:loadReceivables,invoice:loadInvoice}[tb]||loadDash;
+    var loader={subs:loadSubs,dash:loadDash,invest:loadInvest,recv:loadReceivables,invoice:loadInvoice}[tb]||loadDash;
     void window.HelmRefresh.run('invest','tab',()=>loader(root),{current:()=>root.isConnected&&isActiveTab(root,tb)});
   }
 
-  /* 發票獨立分頁:只在這裡顯示一次,不掛在訂閱/禮物卡下面重複出現。 */
-  function loadInvoice(root){
+
+  /* ---- 投資分頁:持股小列 + 延遲行情(stock-quotes),台股紅漲綠跌 ---- */
+  function quoteParam(symbol, market){
+    var s = String(symbol||'').trim().toUpperCase();
+    var m = String(market||'').toUpperCase();
+    if (!s) return null;
+    if (/^\d/.test(s)) return (m.indexOf('OTC') >= 0 || m.indexOf('TPEX') >= 0 || m.indexOf('上櫃') >= 0 ? 'OTC:' : 'TW:') + s;
+    return 'US:' + s;
+  }
+  async function fetchQuotes(params){
+    if (!params.length) return {};
+    var r = await fetch(SB + '/functions/v1/stock-quotes?symbols=' + encodeURIComponent(params.join(',')), {headers:{apikey:ANON}});
+    if (!r.ok) throw new Error('行情讀取失敗（HTTP ' + r.status + '）');
+    var j = await r.json();
+    var map = {};
+    ((j && j.rows) || []).forEach(function(row){ if (row && row.symbol && !row.error) map[row.market + ':' + String(row.symbol).toUpperCase()] = row; });
+    return map;
+  }
+  function quoteFor(map, p){
+    var prm = quoteParam(p.symbol, p.market);
+    var sym = String(p.symbol||'').trim().toUpperCase();
+    return (prm && map[prm]) || map['TW:' + sym] || map['OTC:' + sym] || map['US:' + sym] || null;
+  }
+  function pctText(v){
+    if (v == null || isNaN(Number(v))) return '';
+    var n = Number(v);
+    return (n > 0 ? '+' : '') + n.toFixed(2) + '%';
+  }
+  function plClass(v){ return v > 0 ? 'iv-up' : v < 0 ? 'iv-dn' : ''; }
+  function signedFmt(v){ var n = Number(v); return (n > 0 ? '+' : '') + fmt(n, 0); }
+
+  var IV = {pos:[], quotes:{}, err:'', quoteErr:''};
+  async function loadInvest(root){
+    if (!isActiveTab(root, 'invest')) return;
     var status = root.querySelector('[data-hi-status]');
-    root.querySelector('[data-hi-main]').innerHTML =
-      '<div class="hi-note">email 發票的費用彙總與對獎在試算表，HELM 只給入口，不重做抓信。</div>' +
-      '<div class="hi-dash hi-dash-compact">' +
-        '<div class="hi-block hi-b-invoice"><small>email 發票</small><b>費用彙總・對獎</b><span>資料來自 Gmail 智慧助理同步的「Gmail發票整理」試算表。</span><em><a href="https://docs.google.com/spreadsheets/d/1z4JjAO5jl-rHkTfHEbYMyAW7Db5qQSuQNYenrktbDJw/edit" target="_blank" rel="noopener" style="font-weight:700;">開啟發票整理 ›</a></em></div>' +
-      '</div>';
-    status.textContent = '已更新 · ' + new Date().toLocaleTimeString('zh-TW', {hour:'2-digit', minute:'2-digit'});
+    if (!hiQuiet) status.textContent = '讀取中…';
+    IV.err = ''; IV.quoteErr = '';
+    try {
+      var pos = await q('investment_current_positions_view?select=symbol,name,market,asset_type,quantity,avg_cost,invested_cost,realized_pnl,currency,position_status&order=market,symbol');
+      IV.pos = (pos || []).filter(function(x){ return x.position_status === 'current' && Number(x.quantity) > 0; });
+    } catch (e) {
+      IV.pos = []; IV.err = e.message || '持股讀取失敗，請稍後再試。';
+    }
+    if (!IV.err && IV.pos.length) {
+      var params = [], seen = {};
+      IV.pos.forEach(function(x){ var prm = quoteParam(x.symbol, x.market); if (prm && !seen[prm]) { seen[prm] = 1; params.push(prm); } });
+      try { IV.quotes = await fetchQuotes(params); }
+      catch (e) { IV.quotes = {}; IV.quoteErr = '行情暫時查不到，持股先照成本顯示。'; }
+    }
+    if (!isActiveTab(root, 'invest')) return;
+    paintInvest(root);
+    status.textContent = IV.err ? IV.err : ('已更新 · ' + new Date().toLocaleTimeString('zh-TW', {hour:'2-digit', minute:'2-digit'}));
+  }
+  function paintInvest(root){
+    if (hiDefer('invest', function(){ paintInvest(root); })) return;
+    var main = root.querySelector('[data-hi-main]');
+    if (IV.err) {
+      main.innerHTML = '<div class="hi-note">投資</div><p class="hi-status">' + esc(IV.err) + '</p><button type="button" class="hi-retry" data-iv-retry>重新讀取</button>';
+      main.querySelector('[data-iv-retry]').addEventListener('click', function(){ loadInvest(root); });
+      return;
+    }
+    if (!IV.pos.length) {
+      main.innerHTML = '<div class="hi-note">投資</div><p class="hi-status">目前沒有在手持股。</p>';
+      return;
+    }
+    var costMap = {}, mvMap = {}, plMap = {}, quoted = 0;
+    var rows = IV.pos.map(function(x){
+      var cur = x.currency || 'TWD';
+      var cost = Number(x.invested_cost || 0);
+      costMap[cur] = (costMap[cur] || 0) + cost;
+      var qt = quoteFor(IV.quotes, x);
+      var priceHtml, mvHtml;
+      if (qt && qt.price != null) {
+        quoted++;
+        var mv = Number(qt.price) * Number(x.quantity || 0);
+        var pl = mv - cost;
+        mvMap[cur] = (mvMap[cur] || 0) + mv;
+        plMap[cur] = (plMap[cur] || 0) + pl;
+        priceHtml = fmt(qt.price, 2) + (qt.changePct != null ? ' <span class="' + plClass(Number(qt.changePct)) + '">' + pctText(qt.changePct) + '</span>' : '');
+        mvHtml = '市值 ' + fmt(mv, 0) + ' · <span class="' + plClass(pl) + '">未實現 ' + signedFmt(pl) + '</span>';
+      } else {
+        priceHtml = '<span class="hi-dim">行情暫無</span>';
+        mvHtml = '成本 ' + fmt(cost, 0) + ' ' + esc(cur);
+      }
+      return '<div class="iv-row"><div class="iv-name">' + esc(x.name || x.symbol) + '</div>' +
+        '<div class="iv-price">' + priceHtml + '</div>' +
+        '<div class="iv-sub">' + esc(x.symbol || '') + ' · ' + fmt(x.quantity, 0) + ' 股 · 均價 ' + fmt(x.avg_cost) + ' · 成本 ' + fmt(cost, 0) + '</div>' +
+        '<div class="iv-mv">' + mvHtml + '</div></div>';
+    });
+    main.innerHTML =
+      '<div class="hi-note">延遲行情，僅供參考（台股官方延遲／美股約延遲 15 分鐘）· 紅漲綠跌' + (IV.quoteErr ? ' · ' + esc(IV.quoteErr) : '') + '</div>' +
+      '<div class="iv-summary"><span>在手 <b>' + IV.pos.length + ' 檔</b></span>' +
+      '<span>成本 <b>' + esc(moneyByCurrency(costMap)) + '</b></span>' +
+      (quoted ? '<span>市值 <b>' + esc(moneyByCurrency(mvMap)) + '</b></span><span>未實現 <b class="' + plClass(Object.keys(plMap).reduce(function(a,k){return a+plMap[k];},0)) + '">' + esc(moneyByCurrency(plMap)) + '</b></span>' : '') +
+      '</div><div class="iv-list">' + rows.join('') + '</div>';
   }
 
-  /* 總覽:小卡一眼看完。持股在股票網站,這裡只看應收/訂閱。 */
+  /* ---- 發票分頁:像發票 app,期別切換 + 前端自動對獎 ---- */
+  var INV = {data:null, err:'', period:null};
+  var PRIZE_AMOUNTS = {'特別獎':10000000,'特獎':2000000,'頭獎':200000,'二獎':40000,'三獎':10000,'四獎':4000,'五獎':1000,'六獎':200,'增開六獎':200};
+  function invDigits(v){ return String(v == null ? '' : v).replace(/\D/g, ''); }
+  function periodOf(year, month){ /* 回 {roc, start(奇數月)} */
+    var roc = year > 1911 ? year - 1911 : year;
+    var start = month % 2 === 1 ? month : month - 1;
+    if (start < 1) { start = 11; roc -= 1; }
+    return {roc:roc, start:start};
+  }
+  function parsePeriod(v, dateStr){
+    var nums = String(v == null ? '' : v).match(/\d+/g);
+    if (nums && nums.length >= 2) {
+      var y = Number(nums[0]), m = Number(nums[1]);
+      if (nums[0].length === 6 && nums.length === 1) { /* 不會走到 */ }
+      if (m >= 1 && m <= 12 && y >= 100) return periodOf(y, m);
+    }
+    if (nums && nums.length === 1 && nums[0].length >= 5) {
+      var t = nums[0];
+      return periodOf(Number(t.slice(0, t.length - 2)), Number(t.slice(-2)));
+    }
+    var d = String(dateStr || '').match(/(\d{4})-(\d{2})/);
+    if (d) return periodOf(Number(d[1]), Number(d[2]));
+    return null;
+  }
+  function periodKey(p){ return p.roc + '-' + String(p.start).padStart(2, '0'); }
+  function periodLabel(p){ return p.roc + '年' + p.start + '-' + (p.start + 1) + '月'; }
+  function shiftPeriod(p, n){ /* n 以「期」為單位,每期 2 個月 */
+    var total = p.roc * 12 + (p.start - 1) + n * 2;
+    return {roc: Math.floor(total / 12), start: (total % 12) + 1};
+  }
+  function drawDate(p){ /* 開獎:下一奇數月 25 日 */
+    var y = p.roc + 1911, m = p.start + 2;
+    if (m > 12) { m -= 12; y += 1; }
+    return y + '-' + String(m).padStart(2, '0') + '-25';
+  }
+  function winList(v){ /* 實際欄位 firstPrizes/extraSixth 為陣列,容忍字串 */
+    if (Array.isArray(v)) return v;
+    if (v == null || v === '') return [];
+    return String(v).split(/[,、\s]+/).filter(Boolean);
+  }
+  function matchPrize(number, win){
+    if (!win) return null;
+    var num = invDigits(number).slice(-8);
+    if (num.length < 8) return null;
+    var special = invDigits(win.specialPrize).slice(-8);
+    var grand = invDigits(win.grandPrize).slice(-8);
+    if (special.length === 8 && num === special) return '特別獎';
+    if (grand.length === 8 && num === grand) return '特獎';
+    var firsts = winList(win.firstPrizes).map(function(f){ return invDigits(f).slice(-8); }).filter(function(f){ return f.length === 8; });
+    if (firsts.indexOf(num) >= 0) return '頭獎';
+    var names = ['二獎','三獎','四獎','五獎','六獎'];
+    for (var len = 7; len >= 3; len--) {
+      var suffix = num.slice(-len);
+      for (var i = 0; i < firsts.length; i++) {
+        if (firsts[i].slice(-len) === suffix) return names[7 - len];
+      }
+    }
+    var extras = winList(win.extraSixth).map(function(f){ return invDigits(f).slice(-3); }).filter(function(f){ return f.length === 3; });
+    if (extras.indexOf(num.slice(-3)) >= 0) return '增開六獎';
+    return null;
+  }
+  async function fetchInvoices(){
+    var tok = await accessToken();
+    var r;
+    try {
+      r = await fetch(SB + '/functions/v1/helm-invoice-bridge', {
+        method:'POST',
+        headers:{apikey:ANON, Authorization:'Bearer ' + (tok || ANON), 'Content-Type':'application/json'},
+        body: JSON.stringify({action:'read'})
+      });
+    } catch (e) { throw new Error('連不上發票服務，請檢查網路後再試。'); }
+    if (r.status === 401 || r.status === 403) throw new Error('登入授權已過期，請重新登入後再試。');
+    if (r.status === 404) throw new Error('發票服務尚未開通，請稍後再試。');
+    if (!r.ok) throw new Error('發票讀取失敗，請稍後再試（HTTP ' + r.status + '）。');
+    var j = await r.json().catch(function(){ return null; });
+    if (!j || !Array.isArray(j.invoices)) throw new Error('發票資料格式不對，請稍後再試。');
+    return {invoices:j.invoices, winning:Array.isArray(j.winning) ? j.winning : []};
+  }
+  async function loadInvoice(root){
+    if (!isActiveTab(root, 'invoice')) return;
+    var status = root.querySelector('[data-hi-status]');
+    if (!hiQuiet && !INV.data) {
+      status.textContent = '讀取中…';
+      root.querySelector('[data-hi-main]').innerHTML = '<p class="hi-status">發票讀取中…</p>';
+    }
+    try {
+      INV.data = await fetchInvoices();
+      INV.err = '';
+      if (!INV.period) {
+        var latest = null;
+        INV.data.invoices.forEach(function(inv){
+          var p = parsePeriod(inv.period, inv.date);
+          if (p && (!latest || periodKey(p) > periodKey(latest))) latest = p;
+        });
+        var t = todayTW().split('-');
+        INV.period = latest || periodOf(Number(t[0]), Number(t[1]));
+      }
+    } catch (e) {
+      INV.err = e.message || '發票讀取失敗，請稍後再試。';
+      if (!INV.period) { var t2 = todayTW().split('-'); INV.period = periodOf(Number(t2[0]), Number(t2[1])); }
+    }
+    if (!isActiveTab(root, 'invoice')) return;
+    paintInvoice(root);
+    status.textContent = INV.err ? INV.err : ('已更新 · ' + new Date().toLocaleTimeString('zh-TW', {hour:'2-digit', minute:'2-digit'}));
+  }
+  function paintInvoice(root){
+    if (hiDefer('invest', function(){ paintInvoice(root); })) return;
+    var main = root.querySelector('[data-hi-main]');
+    var p = INV.period;
+    var nav = '<div class="inv-nav"><button type="button" data-inv-prev aria-label="上一期">◀</button>' +
+      '<div class="inv-period">' + esc(periodLabel(p)) + '</div>' +
+      '<button type="button" data-inv-next aria-label="下一期">▶</button></div>';
+    function bindNav(){
+      main.querySelector('[data-inv-prev]').addEventListener('click', function(){ INV.period = shiftPeriod(INV.period, -1); paintInvoice(root); });
+      main.querySelector('[data-inv-next]').addEventListener('click', function(){ INV.period = shiftPeriod(INV.period, 1); paintInvoice(root); });
+    }
+    if (INV.err && !INV.data) {
+      main.innerHTML = nav + '<p class="hi-status">' + esc(INV.err) + '</p><button type="button" class="hi-retry" data-inv-retry>重新讀取</button>';
+      bindNav();
+      main.querySelector('[data-inv-retry]').addEventListener('click', function(){ INV.err=''; loadInvoice(root); });
+      return;
+    }
+    var key = periodKey(p);
+    var win = null;
+    (INV.data.winning || []).forEach(function(w){
+      var wp = parsePeriod(w.period, '');
+      if (wp && periodKey(wp) === key) win = w;
+    });
+    var list = INV.data.invoices.filter(function(inv){
+      var ip = parsePeriod(inv.period, inv.date);
+      return ip && periodKey(ip) === key;
+    }).sort(function(a, b){ return String(b.date || '') < String(a.date || '') ? -1 : 1; });
+    var total = 0, winCount = 0;
+    var rows = list.map(function(inv){
+      var amt = (inv.amount == null || inv.amount === '' || isNaN(Number(inv.amount))) ? null : Number(inv.amount);
+      if (amt != null) total += amt;
+      var prize = matchPrize(inv.number, win);
+      var state, stateCls = '';
+      if (prize) {
+        winCount++;
+        var prizeAmt = inv.prizeAmount != null && !isNaN(Number(inv.prizeAmount)) ? Number(inv.prizeAmount) : PRIZE_AMOUNTS[prize];
+        state = '中獎 · ' + (inv.prize || prize) + (prizeAmt ? ' ' + fmt(prizeAmt, 0) + ' 元' : '') + (inv.claimed ? ' · 已領獎' : '');
+        stateCls = ' win';
+      } else if (win) {
+        state = '未中獎';
+      } else if (inv.win) {
+        winCount++;
+        state = '中獎' + (inv.prize ? ' · ' + inv.prize : '') + (inv.prizeAmount ? ' ' + fmt(inv.prizeAmount, 0) + ' 元' : '') + (inv.claimed ? ' · 已領獎' : '');
+        stateCls = ' win';
+      } else {
+        state = '尚未開獎';
+      }
+      var dparts = String(inv.date || '').split('-');
+      var day = dparts.length === 3 ? String(Number(dparts[2])) : '—';
+      var mon = dparts.length === 3 ? Number(dparts[1]) + '月' : '';
+      return '<div class="inv-row' + stateCls + '">' +
+        '<div class="inv-day"><b>' + esc(day) + '</b><span>' + esc(mon) + '</span></div>' +
+        '<div class="inv-merchant">' + esc(inv.merchant || '（未知商家）') + (inv.category ? '<span class="inv-cat">' + esc(inv.category) + '</span>' : '') + '</div>' +
+        '<div class="inv-amt">' + (amt == null ? '—' : fmt(amt, 0)) + '</div>' +
+        '<div class="inv-num">' + esc(inv.number || '') + '</div>' +
+        '<div class="inv-state' + stateCls + '">' + esc(state) + '</div></div>';
+    });
+    var dd = drawDate(p);
+    var dleft = daysUntil(dd);
+    var countdown = win ? '已開獎'
+      : dleft > 0 ? '還有 ' + dleft + ' 天開獎（' + Number(dd.slice(5,7)) + '月25日）'
+      : dleft === 0 ? '今天開獎（25日）'
+      : '開獎日已到，中獎號碼尚未公布';
+    var winNums = '';
+    if (win) {
+      var firsts = winList(win.firstPrizes).map(function(f){ return invDigits(f).slice(-8); }).filter(Boolean);
+      var extras = winList(win.extraSixth).map(function(f){ return invDigits(f).slice(-3); }).filter(Boolean);
+      winNums = '<details class="inv-winnums"><summary>本期中獎號碼</summary>' +
+        (win.specialPrize ? '<div>特別獎 ' + esc(invDigits(win.specialPrize).slice(-8)) + '</div>' : '') +
+        (win.grandPrize ? '<div>特獎 ' + esc(invDigits(win.grandPrize).slice(-8)) + '</div>' : '') +
+        (firsts.length ? '<div>頭獎 ' + esc(firsts.join('、')) + '</div>' : '') +
+        (extras.length ? '<div>增開六獎 ' + esc(extras.join('、')) + '</div>' : '') +
+        '</details>';
+    }
+    main.innerHTML = nav +
+      '<div class="inv-meta"><span class="inv-countdown">' + esc(countdown) + '</span>' +
+      '<span>共 <b>' + list.length + ' 張</b></span><span>總金額 <b>' + fmt(total, 0) + ' 元</b></span>' +
+      (winCount ? '<span>中獎 <b>' + winCount + ' 張</b></span>' : '') + '</div>' +
+      winNums +
+      (rows.length ? '<div class="inv-list">' + rows.join('') + '</div>'
+                   : '<p class="hi-status">這一期還沒有發票。</p>');
+    bindNav();
+  }
+
+  /* 總覽:小卡一眼看完。投資/發票點進內建分頁,不跳外站。 */
   async function loadDash(root){
     var status = root.querySelector('[data-hi-status]');
     var main = root.querySelector('[data-hi-main]');
@@ -670,10 +1032,9 @@
       '<div class="hi-note">跟錢有關都放一起：應收代墊、訂閱消費、發票、股票</div>' +
       '<div class="hi-dash hi-dash-compact">' +
         big('還沒收到的錢', tcError?'暫時無法取得':fmt(unrecv,0), tcError?'':unrecvCount+' 筆待收'+(overdueCount?' · '+overdueCount+' 筆逾30天':''),'recv','hi-b-recv') +
-        big('已經收到的錢', tcError?'暫時無法取得':fmt(received,0), '任務卡應收已收合計','recv','hi-b-done') +
-        big('訂閱服務', subsError?'暫時無法取得':act.length+' 個', subsError?'':(expired?'⚠ '+expired+' 個已過期 · ':'')+(soon?'⚠ '+soon+' 個 30 天內到期':'30 天內無到期'),'subs','hi-b-subs') +
-        big('發票', '對獎彙總', 'email 發票入口','invoice','hi-b-invoice') +
-        '<div class="hi-block hi-b-invest"><small>股票監測</small><b>' + (posError?'點我看':curPos.length+' 檔在手') + '</b><span>' + (posError?'持股賺賠與一個字判讀在股票監測':'已實現 '+esc(moneyByCurrency(realizedMap))) + '</span><em><a href="https://stock-dashboard.qq1025.workers.dev/" target="_blank" rel="noopener" style="font-weight:700;">開啟股票監測 ›</a></em></div>' +
+        big('投資', posError?'暫時無法取得':curPos.length+' 檔在手', posError?'':('已實現 '+moneyByCurrency(realizedMap)),'invest','hi-b-invest') +
+        big('發票', '對獎彙總', '點進看本期發票與中獎','invoice','hi-b-invoice') +
+        big('訂閱服務', subsError?'暫時無法取得':act.length+' 個', subsError?'':(expired?'⚠ '+expired+' 個已過期 · ':'')+(soon?'⚠ '+soon+' 個 30 天內到期':'30 天內無到期'),'subs','hi-b-subs hi-block-sm') +
       '</div>';
     status.textContent = [subsError, tcError].filter(Boolean).join(' · ') || ('已更新 · ' + new Date().toLocaleTimeString('zh-TW', {hour:'2-digit', minute:'2-digit'}));
     Array.prototype.forEach.call(main.querySelectorAll('[data-hi-go]'), function(tile){
@@ -706,7 +1067,7 @@
     var on = root.isConnected ? root.querySelector('[data-hi-tab].on') : null;
     var tb = on && on.getAttribute('data-hi-tab');
     if (!tb) return;
-    var loader = {subs:loadSubs,dash:loadDash,recv:loadReceivables,invoice:loadInvoice}[tb] || loadDash;
+    var loader = {subs:loadSubs,dash:loadDash,invest:loadInvest,recv:loadReceivables,invoice:loadInvoice}[tb] || loadDash;
     void window.HelmRefresh.run('invest', reason, async function(){
       hiQuiet = true;
       try { await loader(root); } finally { hiQuiet = false; }
@@ -715,7 +1076,7 @@
   window.__helmInvestOpen = function (tab) {
     ensureStyle();
     closeDrawer();
-    if (closeInvest && investRoot.isConnected && tab !== 'recv') return;
+    if (closeInvest && investRoot.isConnected && !tab) return;
     if (closeInvest) closeInvest();
     var investButton = Array.prototype.find.call(document.querySelectorAll('aside.tf-nav button'), function(button){
       return button.textContent.replace(/[\s\u3000]+/g, '') === '◈海門望潮'; /* 圖文間距統一後文字前無全形空白,比對不依賴空白 */
@@ -724,7 +1085,7 @@
     var root = investRoot = document.createElement('div');
     root.id = 'helm-invest-overlay';
     root.tabIndex = -1;
-    root.innerHTML = '<div class="hi-head"><h2>海門望潮 · 應收與訂閱</h2><span class="hi-status" data-hi-status></span></div><div class="hi-tabs"><button type="button" data-hi-tab="dash" class="on">總覽</button><button type="button" data-hi-tab="recv">應收</button><button type="button" data-hi-tab="subs">訂閱與現額</button><button type="button" data-hi-tab="invoice">發票</button></div><div data-hi-main></div>';
+    root.innerHTML = '<div class="hi-head"><h2>海門望潮</h2><span class="hi-status" data-hi-status></span></div><div class="hi-tabs"><button type="button" data-hi-tab="dash" class="on">總覽</button><button type="button" data-hi-tab="invest">投資</button><button type="button" data-hi-tab="recv">應收</button><button type="button" data-hi-tab="subs">訂閱與現額</button><button type="button" data-hi-tab="invoice">發票</button></div><div data-hi-main></div>';
     var closeOnNav = function(e){
       var button = e.target.closest && e.target.closest('aside.tf-nav button');
       if (button && button !== investButton) closeAll();
@@ -733,6 +1094,7 @@
       if (investRefreshTimer && investRefreshTimer.clear) investRefreshTimer.clear();
       investOffReturn();
       document.removeEventListener('click', closeOnNav, true);
+      document.removeEventListener('keydown', onSeaEscape, true);
       unmount();
       if (investButton) investButton.removeAttribute('data-helm-invest-current');
       root.remove();
@@ -741,22 +1103,29 @@
     };
     var unmount = mountInvest(root, closeAll);
     document.addEventListener('click', closeOnNav, true);
-    root.addEventListener('keydown', function(e){
-      if (e.key !== 'Escape' || e.isComposing) return;
+    /* 文件層監聽:重繪後焦點可能掉回 body,只掛 root 會漏接 Escape。海門關閉即移除。 */
+    var onSeaEscape = function(e){
+      if (e.key !== 'Escape' || e.isComposing || !root.isConnected) return;
+      var t = e.target;
+      if (t && t.closest && t.closest('[role="dialog"]') && !root.contains(t)) return;
       /* Escape 一致(與千帆同一套):表單開著只關表單,沒表單才離開海門。
          千帆開啟時派送的強制關閉事件(__helmForceClose)不受表單影響。 */
       if (!e.__helmForceClose && (SZ.formOpen || SZ.cardFormOpen) && root.querySelector('.sz-form')) {
         SZ.formOpen = false; SZ.cardFormOpen = false; SZ.editing = null; paint(root); root.focus({ preventScroll: true }); return;
       }
+      if (!e.__helmForceClose && isActiveTab(root, 'subs') && (SZ.openId || SZ.cardOpenId || SZ.payOpenId)) {
+        SZ.openId = null; SZ.cardOpenId = null; SZ.payOpenId = null; SZ.ledgerFor = null; paint(root); root.focus({ preventScroll: true }); return;
+      }
       closeAll();
-    });
+    };
+    document.addEventListener('keydown', onSeaEscape, true);
     root.focus({ preventScroll: true });
     Array.prototype.forEach.call(root.querySelectorAll('[data-hi-tab]'), function(btn){
       btn.addEventListener('click', function(){
         activate(root, btn.getAttribute('data-hi-tab'));
       });
     });
-    activate(root, tab === 'recv' ? 'recv' : location.hash === '#subs' ? 'subs' : location.hash === '#invoice' ? 'invoice' : 'dash');
+    activate(root, ['dash','invest','recv','subs','invoice'].indexOf(tab) >= 0 ? tab : location.hash === '#subs' ? 'subs' : location.hash === '#invoice' ? 'invoice' : location.hash === '#invest' ? 'invest' : 'dash');
     investRefreshTimer = window.HelmRefresh.every(window.HelmRefresh.cadenceMs, function(){ quietReload(root, 'background'); });
     investOffReturn = window.HelmRefresh.onReturn(function(reason){ quietReload(root, reason); });
   };
