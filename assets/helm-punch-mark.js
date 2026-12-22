@@ -29,13 +29,13 @@
         if (getComputedStyle(cell).position === 'static') cell.style.position = 'relative';
         badge = document.createElement('span');
         badge.className = 'helm-punch-mark';
-        badge.textContent = '⚓';
+        badge.textContent = '⚓︎';
         badge.title = '上班卡 ' + at;
         badge.setAttribute('aria-label', '已打上班卡 ' + at);
-        badge.style.cssText = 'position:absolute;top:1px;right:2px;font-size:10px;line-height:1;pointer-events:none;opacity:.9;';
+        badge.style.cssText = 'position:absolute;top:2px;right:2px;font-size:12px;line-height:1;pointer-events:none;opacity:1;color:#b45309;z-index:2;text-shadow:0 0 2px rgba(255,255,255,.8);';
         cell.appendChild(badge);
       } else if (at && badge) {
-        badge.title = '上班卡 ' + at; badge.textContent = '⚓';
+        badge.title = '上班卡 ' + at; badge.textContent = '⚓︎';
       } else if (!at && badge) {
         badge.remove();
       }
@@ -47,5 +47,9 @@
     timer = setTimeout(function () { timer = null; paint(); }, 250);
   }).observe(document.documentElement, { childList: true, subtree: true });
   load();
+  /* 橋接/登入可能晚於本檔就緒:沒載到就每 3 秒重試,載到後每 5 分鐘刷新,
+     不要等 5 分鐘才出現小錨(2026-12-22 實機看不到) */
+  setInterval(function () { if (!loaded) load(); }, 3000);
   setInterval(load, 5 * 60 * 1000);
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) load(); });
 })();
