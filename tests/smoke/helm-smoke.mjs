@@ -371,6 +371,10 @@ async function open(width, opts = {}) {
       const payload = Buffer.from(JSON.stringify({ sub: 'ac5afcc7-f045-41a9-8827-eaf085a04c0d', session_id: 'mock-session', exp: 2147483647 })).toString('base64');
       return route.fulfill({ json: { access_token: `mock.${payload}.fresh`, refresh_token: 'MAIN2', expires_in: 3600, token_type: 'bearer', user: { id: 'ac5afcc7-f045-41a9-8827-eaf085a04c0d' } }, headers: cors });
     }
+    if (p.endsWith('/rpc/helm_project_label_catalog_v1')) {
+      const body = route.request().postDataJSON();
+      return route.fulfill({ json: { project_id: body.p_project_id, labels: [{ id: '13700000-0000-4000-8000-0000000000aa', name: '舵台輿圖' }] }, headers: cors });
+    }
     if (opts.taskCreate && p.endsWith('/rpc/ownboard_owner_issue_create_20261126_v1')) {
       const body = route.request().postDataJSON();
       const taskCreate = opts.taskCreate;
@@ -381,7 +385,7 @@ async function open(width, opts = {}) {
         description: body.p_body.description,
         status: body.p_body.status,
         priority: body.p_body.priority,
-        labels: [],
+        labels: (body.p_body.label_ids || []).map((id) => ({ id, name: '舵台輿圖' })),
         revision: 1,
         project_id: body.p_body.project_id,
         created_at: '2026-12-08T00:00:00Z',
@@ -521,7 +525,7 @@ async function open(width, opts = {}) {
         json = {
           media_contract: 'helm-owner-media-20261127-v1',
           issue: { ...opts.taskCreate.issue },
-          attachments: [], actors: { members: [], agents: [] }, labels: [],
+          attachments: [], actors: { members: [], agents: [] }, labels: opts.taskCreate.issue.labels || [],
           property_definitions: [], label_catalog: [], property_members: [], comments: [], activity: [],
         };
       } else if (opts.titleEdit && body?.p_issue_id === opts.titleEdit.issue.id) {
@@ -5574,7 +5578,7 @@ await test('box9 狀態名稱統一與新增狀態入口錨點（上線 bundle�
     readFile(resolve(repo, 'assets/4-helm-board-native-start-name-v11.js'), 'utf8'),
     readFile(resolve(repo, 'index.html'), 'utf8'),
   ]);
-  assert.match(index, /4-helm-board-native-start-name-v11\.js\?v=20/);
+  assert.match(index, /4-helm-board-native-start-name-v11\.js\?v=21/);
   assert.ok(bundle.includes('Backlog: `待辦`, "To do": `未開始`'));
   assert.ok(bundle.includes('backlog:`待辦`,todo:`未開始`'));
   assert.ok(bundle.includes('in_review:`驗收中`,blocked:`阻礙`'));
@@ -6156,6 +6160,25 @@ await test('管理狀態:沒卡片的自訂欄列在管理清單可刪除', asyn
     await page.waitForFunction(() => !document.querySelector('.helm-status-manage-row[data-status-key="c_asd"]'));
     assert.ok(statusOps.calls.some((c) => c.p_op === 'delete' && c.p_status_key === 'c_asd'), 'delete 已寫入後端');
     assert.deepEqual(errors, []);
+  } finally { await page.close(); }
+});
+
+await test('建立副本:右鍵實際操作建立副本卡片', async () => {
+  const taskCreate = { id: '13700000-0000-4000-8000-000000000099', createCalls: [] };
+  const issue = { id: 'dup-src', number: 1, title: '測試任務', status: 'todo', priority: 'medium', labels: [{ id: '13700000-0000-4000-8000-0000000000aa', name: '舵台輿圖' }], assignee_id: mockUser, revision: 1, project_id: firstProjectId, created_at: '2026-12-01T00:00:00Z' };
+  const { page, errors } = await open(1440, { issues: [issue], taskCreate, displayConfig: projectDisplayConfig(), locale: 'zh-TW', tourDone: true });
+  try {
+    await page.locator('.helm-project-link', { hasText: '測試專案' }).click();
+    await page.locator('[data-task-id="dup-src"]').first().click({ button: 'right' });
+    await page.getByRole('menuitem', { name: /建立副本/ }).click();
+    await page.getByText('測試任務（副本）').first().waitFor({ timeout: 10000 });
+    await page.waitForTimeout(1500);
+    assert.equal(taskCreate.createCalls.length, 1);
+    assert.equal(taskCreate.createCalls[0].p_body.title, '測試任務（副本）');
+    assert.deepEqual(taskCreate.createCalls[0].p_body.label_ids, ['13700000-0000-4000-8000-0000000000aa'], '標籤建立時直接帶過去');
+    assert.doesNotMatch(await page.locator('body').innerText(), /標籤名稱不唯一|任務面板需要處理/, '副本不應跳錯誤');
+    assert.deepEqual(errors, []);
+    await page.screenshot({ path: '/tmp/helm-duplicate-1440.png' });
   } finally { await page.close(); }
 });
 
