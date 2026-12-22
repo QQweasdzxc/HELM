@@ -148,6 +148,36 @@
     if (saved) generate(overlay);
   }
   window.__helmAiSummaryOpen = open;
+  /* 大副浮鈕避讓(p1-project):右下有儲存等操作鈕被浮鈕壓住時,浮鈕自動上移,
+     沒重疊就回右下角。詳情底部另有留白(helm-native-metrics.css),雙保險。 */
+  function avoidOverlap(b){
+    if (!b) return;
+    var size = 44, margin = 18;
+    var defTop = window.innerHeight - margin - size;
+    var defLeft = window.innerWidth - margin - size;
+    var lift = 0;
+    var els = document.querySelectorAll('.issue-detail button,dialog[open] button');
+    els.forEach(function (el) {
+      if (el === b || el.closest('#helm-mate-overlay')) return;
+      var r = el.getBoundingClientRect();
+      if (!r.width || !r.height) return;
+      var overlapX = r.right > defLeft && r.left < defLeft + size;
+      var overlapY = r.bottom > defTop && r.top < defTop + size;
+      if (overlapX && overlapY) lift = Math.max(lift, window.innerHeight - r.top + 10 - margin);
+    });
+    lift = Math.min(lift, Math.round(window.innerHeight * 0.45));
+    b.style.bottom = 'max(' + (margin + lift) + 'px,env(safe-area-inset-bottom))';
+  }
+  var avoidTimer = null;
+  function scheduleAvoid(){
+    if (avoidTimer) return;
+    avoidTimer = setTimeout(function () {
+      avoidTimer = null;
+      avoidOverlap(document.getElementById('helm-ai-summary-btn'));
+    }, 120);
+  }
+  document.addEventListener('scroll', scheduleAvoid, true);
+  window.addEventListener('resize', scheduleAvoid);
   function injectButton(){
     var existing = document.getElementById('helm-ai-summary-btn');
     if (!hasLogin() || !mateEnabled()) {
@@ -155,7 +185,8 @@
       if (overlay && !mateEnabled()) close();
       return;
     }
-    if (existing || !document.body) return;
+    if (existing) { avoidOverlap(existing); return; }
+    if (!document.body) return;
     var b = document.createElement('button');
     b.id = 'helm-ai-summary-btn';
     b.setAttribute('aria-label', '大副');
@@ -187,6 +218,7 @@
     b.style.cssText = 'position:fixed;right:max(18px,env(safe-area-inset-right));bottom:max(18px,env(safe-area-inset-bottom));z-index:9000;background:var(--surface-raised,#fff);color:var(--accent,#168b9d);border:1px solid var(--border,rgba(0,0,0,.12));box-shadow:0 2px 8px rgba(0,0,0,.16);box-sizing:border-box;width:44px;height:44px;border-radius:50%;padding:0;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;';
     b.onclick = open;
     document.body.appendChild(b);
+    avoidOverlap(b);
   }
   function bootFab(){ injectButton(); setTimeout(bootFab, 2000); }
   window.addEventListener('helm-feature-switch-changed', injectButton);

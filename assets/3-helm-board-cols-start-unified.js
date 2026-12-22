@@ -107,7 +107,12 @@
     + '.helm-status-notice-msg{flex:1;min-width:0;}'
     + '.helm-status-notice button{min-width:44px;min-height:44px;padding:6px 10px;border:1px solid var(--border-strong,rgba(127,163,178,.45));background:none;color:inherit;cursor:pointer;border-radius:9px;font-size:13px;flex:0 0 auto;}'
     + '.helm-status-form .helm-status-scope-note{font-size:12px;opacity:.65;line-height:1.6;}'
-    + '@media (hover:none){.helm-col-menu-btn{min-width:44px;min-height:44px;}}';
+    + '@media (hover:none){.helm-col-menu-btn{min-width:44px;min-height:44px;}}'
+    /* 搜尋無結果空狀態(p1-project):不再整片空白,給白話文案+清除搜尋入口 */
+    + '.helm-board-search-empty{flex:0 1 min(420px,calc(100vw - 36px));max-width:calc(100vw - 36px);box-sizing:border-box;grid-column:1/-1;align-self:flex-start;display:flex;flex-direction:column;align-items:flex-start;gap:8px;margin:4px;padding:20px;border:1px dashed var(--border-strong,rgba(127,163,178,.45));border-radius:14px;color:var(--text-primary,inherit);}'
+    + '.helm-board-search-empty strong{font-size:15px;}'
+    + '.helm-board-search-empty span{font-size:13px;color:var(--text-secondary,inherit);line-height:1.6;overflow-wrap:anywhere;}'
+    + '.helm-board-search-empty button{min-height:44px;padding:8px 16px;border-radius:9px;border:1px solid var(--border-strong,rgba(127,163,178,.45));background:transparent;color:inherit;cursor:pointer;font-size:13px;}';
   var st = document.createElement('style'); st.textContent = css; (document.head || document.documentElement).appendChild(st);
 
   /* 12/03: 把「外觀」按鈕從 body 移進頂列,放在品牌字左邊 */
@@ -1021,9 +1026,40 @@
     });
   }
 
+  /* 搜尋有字但看板 0 張卡:顯示空狀態(同舟名錄已有,看板補齊同一套) */
+  function syncSearchEmpty(board) {
+    var input = document.querySelector('.board-toolbar .search-field input');
+    var q = input ? (input.value || '').trim() : '';
+    var cards = board ? board.querySelectorAll('.task-card') : [];
+    var visible = 0;
+    cards.forEach(function (c) { var r = c.getBoundingClientRect(); if (r.width > 0 && r.height > 0) visible++; });
+    var existing = board ? board.querySelector('.helm-board-search-empty') : null;
+    if (!board || !q || visible > 0) { if (existing) existing.remove(); return; }
+    if (existing) return;
+    var box = document.createElement('div');
+    box.className = 'helm-board-search-empty';
+    box.setAttribute('role', 'status');
+    var title = document.createElement('strong'); title.textContent = '沒有符合的任務';
+    var hint = document.createElement('span'); hint.textContent = '搜尋「' + q + '」找不到任務，換個關鍵字，或清除搜尋看全部。';
+    var clear = document.createElement('button');
+    clear.type = 'button'; clear.textContent = '清除搜尋';
+    clear.addEventListener('click', function () {
+      var el = document.querySelector('.board-toolbar .search-field input');
+      if (!el) return;
+      var setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set;
+      setter.call(el, '');
+      el.dispatchEvent(new Event('input', { bubbles: true }));
+      el.focus();
+    });
+    box.appendChild(title); box.appendChild(hint); box.appendChild(clear);
+    var btnCol = board.querySelector('.helm-status-btn-col');
+    if (btnCol) board.insertBefore(box, btnCol); else board.appendChild(box);
+  }
+
   function decorate() {
     var pid = currentProjectId();
     var board = document.querySelector('.board');
+    syncSearchEmpty(board);
     if (board && mainSections().length && !board.querySelector('.helm-manage-status-btn')) {
       if (board.querySelector('.helm-add-status-btn')) board.querySelector('.helm-add-status-btn').remove();
       var addBtn = document.createElement('button');
