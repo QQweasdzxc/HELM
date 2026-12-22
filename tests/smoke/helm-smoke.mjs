@@ -3696,13 +3696,13 @@ await test('stage97 手機專案分頁與深色空橋（390px）', async () => {
 
     await openNav(page, /空橋/);
     const panel = page.locator('.helm-shortcuts-panel');
-    const close = panel.getByRole('button', { name: '關閉' });
+    const close = panel.getByRole('button', { name: '編輯' });
     const box = await close.boundingBox();
     assert.ok(box && box.height >= 44 && box.width >= 44);
     assert.ok(await panel.getByRole('button', { name: /新增捷徑/ }).isVisible(), 'chrome-style add tile');
     await panel.getByRole('button', { name: /新增捷徑/ }).click();
     const colors = await panel.evaluate((el) => ({
-      background: getComputedStyle(el).backgroundColor,
+      background: getComputedStyle(document.querySelector('#helm-shortcuts-overlay')).backgroundColor,
       text: getComputedStyle(el.querySelector('input')).color,
       fits: el.scrollWidth <= el.clientWidth,
     }));
@@ -3710,8 +3710,7 @@ await test('stage97 手機專案分頁與深色空橋（390px）', async () => {
     assert.ok(rgb(colors.background).every((value) => value <= 80));
     assert.ok(rgb(colors.text).every((value) => value >= 180));
     assert.ok(colors.fits);
-    await close.click();
-    await panel.waitFor({ state: 'hidden' });
+    assert.ok(await page.evaluate(() => !!document.querySelector('.app-shell > #helm-shortcuts-overlay')), 'shortcuts embedded page mobile');
   } finally { await page.close(); }
 });
 
@@ -3727,8 +3726,8 @@ await test('stage97 桌面看板捲軸、空橋與總覽停靠（1440px）', asy
         overflow: el.scrollWidth > el.clientWidth,
       };
     });
-    assert.equal(scrollbar.left, 258, 'desktop board left edge');
-    assert.equal(scrollbar.width, 1164, 'desktop board width');
+    assert.equal(scrollbar.left, 206, 'desktop board left edge');
+    assert.equal(scrollbar.width, 1216, 'desktop board width');
     assert.ok(scrollbar.bottom <= scrollbar.viewportHeight && scrollbar.overflow && scrollbar.height >= 8);
     assert.ok(await board.evaluate((el) => {
       el.scrollLeft = el.scrollWidth;
@@ -3738,9 +3737,8 @@ await test('stage97 桌面看板捲軸、空橋與總覽停靠（1440px）', asy
     await openNav(page, /空橋/);
     const panel = page.locator('.helm-shortcuts-panel');
     await panel.waitFor();
-    const channels = (await panel.evaluate((el) => getComputedStyle(el).backgroundColor)).match(/\d+/g).map(Number);
-    assert.ok(channels.slice(0, 3).every((value) => value >= 230), 'default dialog is light');
-    await panel.getByRole('button', { name: '關閉' }).click();
+    const channels = (await page.evaluate(() => getComputedStyle(document.querySelector('#helm-shortcuts-overlay')).backgroundColor)).match(/\d+/g).map(Number);
+    assert.ok(channels.slice(0, 3).every((value) => value >= 230), 'embedded page is light');
 
     await openNav(page, /海門望潮/);
     await page.locator('#helm-invest-overlay .hi-block').nth(2).waitFor();
@@ -3754,8 +3752,8 @@ await test('stage97 桌面看板捲軸、空橋與總覽停靠（1440px）', asy
         headBottom: rect('#helm-invest-overlay .hi-head').bottom,
       };
     });
-    assert.deepEqual(layout.nav, [0, 44, 240]);
-    assert.deepEqual(layout.overview, [240, 44]);
+    assert.deepEqual(layout.nav, [0, 44, 188]);
+    assert.deepEqual(layout.overview, [188, 44]);
     assert.equal(layout.tabTop, layout.headBottom);
   } finally { await page.close(); }
 });
@@ -4227,6 +4225,7 @@ await test('小水手：安安卡卡卡片、曲線圖、記體溫表單、無�
     assert.ok(await root.getByText('20.1 kg').first().isVisible(), 'muscle card');
     assert.ok(await root.getByText('42.7%').first().isVisible(), 'body fat card');
     assert.ok(await root.evaluate((el) => el.scrollWidth <= el.clientWidth + 1), 'no horizontal overflow');
+    assert.ok(await page.evaluate(() => !!document.querySelector('.app-shell > #helm-sailor-overlay')), 'sailor embedded page, sidebar kept');
     await root.locator('[data-hs-kid="kaka"] [data-hs-kind="temp"]').click();
     const form = page.locator('#hs-form-wrap');
     await form.waitFor();
@@ -4280,6 +4279,7 @@ await test('空橋逐筆合併：離線新增不被雲端舊版蓋掉、刪除�
     const panel = page.locator('.helm-shortcuts-panel');
     await panel.waitFor();
     assert.ok(await panel.getByRole('button', { name: /新增捷徑/ }).isVisible());
+    assert.ok(await page.evaluate(() => !!document.querySelector('.app-shell > #helm-shortcuts-overlay')), 'shortcuts embedded page');
     const fits = await panel.evaluate((el) => el.scrollWidth <= el.clientWidth);
     assert.ok(fits, 'shortcuts panel no horizontal overflow');
   } finally { await page.close(); }
@@ -5591,12 +5591,12 @@ await test('harbor 權限後端拒絕錨點(天眼+空橋同一套)', async () =
   assert.equal(mig.split("helm_feature_allowed_v1('shortcuts')").length - 1, 4);
   const index = await readFile(resolve(repo, 'index.html'), 'utf8');
   assert.match(index, /helm-access\.js\?v=46/);
-  assert.match(index, /helm-sailor\.js\?v=5/);
+  assert.match(index, /helm-sailor\.js\?v=6/);
   const sailorMig = await readFile(resolve(repo, 'supabase/migrations/20261221_sailor.sql'), 'utf8');
   assert.match(sailorMig, /helm_feature_allowed_v1\('sailor'\)/);
   assert.match(sailorMig, /'sailor','小水手','sailor',12/);
   assert.match(sailorMig, /NOT IN \('month_close','sailor'\)/);
-  assert.match(index, /helm-shortcuts\.js\?v=1/);
+  assert.match(index, /helm-shortcuts\.js\?v=2/);
   assert.match(index, /helm-mate\.js\?v=1/);
   assert.ok(!index.includes('2-helm-shortcuts-stage52') && !index.includes('2-helm-ai-summary-stage59'), 'old stage files archived');
   const mateMig = await readFile(resolve(repo, 'supabase/migrations/20261221_mate_gate.sql'), 'utf8');

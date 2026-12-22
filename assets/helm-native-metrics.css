@@ -201,10 +201,10 @@ html body .board :is(.label-chip, .priority-chip, .due-date-chip, .project-chip)
 
 /* ===== 左欄（功能保留，數值套原生專案選單：寬 240、列 32／字 11／padding 3 7／圓角 5）===== */
 html body aside.tf-nav {
-  width: 240px !important;
-  min-width: 240px !important;
-  max-width: 240px !important;
-  flex: 0 0 240px !important;
+  width: 188px !important;
+  min-width: 188px !important;
+  max-width: 188px !important;
+  flex: 0 0 188px !important;
   padding: 5px !important;
   gap: 2px !important;
   font-size: 11px !important;
@@ -385,9 +385,9 @@ html body .header-project-menu .project-avatar {
 
 @media (max-width: 980px) {
   html body aside.tf-nav {
-    width: min(240px, calc(100vw - 64px)) !important;
+    width: min(188px, calc(100vw - 64px)) !important;
     min-width: 0 !important;
-    max-width: min(240px, calc(100vw - 64px)) !important;
+    max-width: min(188px, calc(100vw - 64px)) !important;
     flex: none !important;
   }
 }
@@ -691,3 +691,7 @@ html body aside.tf-nav .helm-nav-settings > .helm-ic {
   display: none !important;
 }
 /* nav-hierarchy v7 */
+
+/* embedded-pages v8:左欄收窄188(2026-12-22使用者:導航文字沒那麼多) */
+html body aside.tf-nav .helm-brand{white-space:nowrap !important}
+html body aside.tf-nav .helm-brand *{white-space:nowrap !important}

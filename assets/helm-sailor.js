@@ -47,14 +47,18 @@
         + '<text x="'+(padL-4)+'" y="'+(gy+3).toFixed(1)+'" text-anchor="end" font-size="9" fill="currentColor" opacity=".55">'+gv.toFixed(1)+'</text>';
     }
     var line = pts.map(function(r,i){ return X(i).toFixed(1)+','+Y(Number(r[key])).toFixed(1); }).join(' ');
+    /* 標籤降密度(原則12):只標首/最新/最高/最低,其餘點按看title;日期稀疏 */
+    var iMax = vals.indexOf(Math.max.apply(null, vals)), iMin = vals.indexOf(Math.min.apply(null, vals));
+    var dateStep = Math.max(1, Math.ceil(pts.length / 6));
     var dots = pts.map(function(r,i){
       var med = feverLine && r.antipyretic;
-      var above = i % 2 === 0;
-      var vy = Y(Number(r[key])) + (above ? -8 : 15);
+      var showVal = i === 0 || i === pts.length - 1 || i === iMax || i === iMin || med;
+      var showDate = i === 0 || i === pts.length - 1 || i % dateStep === 0;
+      var vy = Y(Number(r[key])) - 8;
       return '<circle cx="'+X(i).toFixed(1)+'" cy="'+Y(Number(r[key])).toFixed(1)+'" r="'+(med?5:3.5)+'" fill="'+(med?'#ff9f0a':color)+'"><title>'+esc(fmtTime(r.recorded_at))+' '+esc(r[key])+unit+(med?' · 已吃退燒藥':'')+'</title></circle>'
-        + '<text x="'+X(i).toFixed(1)+'" y="'+vy.toFixed(1)+'" text-anchor="middle" font-size="9" font-weight="700" fill="'+color+'">'+esc(r[key])+'</text>'
-        + (med ? '<text x="'+X(i).toFixed(1)+'" y="'+(Y(Number(r[key]))-18).toFixed(1)+'" text-anchor="middle" font-size="10" fill="#ff9f0a" font-weight="700">藥</text>' : '')
-        + '<text x="'+X(i).toFixed(1)+'" y="'+(H-22)+'" text-anchor="end" font-size="8.5" fill="currentColor" opacity=".6" transform="rotate(-38 '+X(i).toFixed(1)+' '+(H-22)+')">'+dlabel(r.recorded_at)+'</text>';
+        + (showVal ? '<text x="'+X(i).toFixed(1)+'" y="'+vy.toFixed(1)+'" text-anchor="middle" font-size="10" font-weight="700" fill="'+color+'">'+esc(r[key])+'</text>' : '')
+        + (med ? '<text x="'+X(i).toFixed(1)+'" y="'+(Y(Number(r[key]))-20).toFixed(1)+'" text-anchor="middle" font-size="10" fill="#ff9f0a" font-weight="700">藥</text>' : '')
+        + (showDate ? '<text x="'+X(i).toFixed(1)+'" y="'+(H-22)+'" text-anchor="end" font-size="8.5" fill="currentColor" opacity=".6" transform="rotate(-38 '+X(i).toFixed(1)+' '+(H-22)+')">'+dlabel(r.recorded_at)+'</text>' : '');
     }).join('');
     var fever = feverLine ? '<line x1="'+padL+'" x2="'+(W-padR)+'" y1="'+Y(38).toFixed(1)+'" y2="'+Y(38).toFixed(1)+'" stroke="#ff453a" stroke-dasharray="4 4" opacity=".7"/><text x="'+(W-padR)+'" y="'+(Y(38)-4).toFixed(1)+'" text-anchor="end" font-size="10" fill="#ff453a">38°</text>' : '';
     return '<svg class="hs-chart" viewBox="0 0 '+W+' '+H+'" role="img" aria-label="'+esc(unit)+'曲線圖">'
@@ -206,7 +210,10 @@
     styleEl = document.createElement('style');
     styleEl.id = 'helm-sailor-css';
     styleEl.textContent =
-      '#helm-sailor-overlay{position:fixed;inset:0;z-index:90000;background:var(--bg,#f5f5f7);color:var(--text-primary,#1b1b1b);overflow-y:auto;overflow-x:hidden;font-family:inherit;box-sizing:border-box}'
+      '#helm-sailor-overlay{background:var(--bg,#f5f5f7);color:var(--text-primary,#1b1b1b);overflow-y:auto;overflow-x:hidden;font-family:inherit;box-sizing:border-box}'
+      + 'body > #helm-sailor-overlay{position:fixed;inset:0;z-index:90000}'
+      + '.app-shell[data-helm-sailor-open] > main.workspace{display:none}'
+      + '.app-shell > #helm-sailor-overlay{position:relative;flex:1;min-width:0;min-height:0;max-width:100%}'
       + '#helm-sailor-overlay *{box-sizing:border-box;max-width:100%}'
       + '.hs-head{display:flex;align-items:center;gap:12px;padding:14px 18px;border-bottom:1px solid var(--border,rgba(0,0,0,.1));position:sticky;top:0;background:var(--bg,#f5f5f7);z-index:2}'
       + '.hs-head h2{margin:0;font-size:22px;flex:1;white-space:nowrap}'
@@ -258,6 +265,7 @@
   }
   function close(){
     closeForm();
+    document.querySelectorAll('.app-shell[data-helm-sailor-open]').forEach(function(s){ s.removeAttribute('data-helm-sailor-open'); });
     if (root) { root.remove(); root = null; }
     document.removeEventListener('click', closeOnNav, true);
   }
@@ -274,9 +282,11 @@
     root = document.createElement('div');
     root.id = 'helm-sailor-overlay';
     root.innerHTML = '<div class="hs-head"><h2>小水手</h2><span data-hs-status></span>'
-      + '<button type="button" data-hs-refresh>↻</button><button type="button" data-hs-close>關閉</button></div>'
+      + '<button type="button" data-hs-refresh>↻ 重新整理</button></div>'
       + '<div data-hs-main></div>';
-    document.body.appendChild(root);
+    var main = document.querySelector('.app-shell > main.workspace');
+    if (main) { main.after(root); main.parentElement.setAttribute('data-helm-sailor-open',''); }
+    else document.body.appendChild(root);
     document.addEventListener('click', closeOnNav, true);
     root.addEventListener('click', async function(e){
       var add = e.target.closest && e.target.closest('[data-hs-add]');
