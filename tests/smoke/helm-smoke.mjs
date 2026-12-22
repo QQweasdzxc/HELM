@@ -5573,7 +5573,7 @@ await test('box9 狀態名稱統一與新增狀態入口錨點（上線 bundle�
     readFile(resolve(repo, 'assets/4-helm-board-native-start-name-v11.js'), 'utf8'),
     readFile(resolve(repo, 'index.html'), 'utf8'),
   ]);
-  assert.match(index, /4-helm-board-native-start-name-v11\.js\?v=19/);
+  assert.match(index, /4-helm-board-native-start-name-v11\.js\?v=20/);
   assert.ok(bundle.includes('Backlog: `待辦`, "To do": `未開始`'));
   assert.ok(bundle.includes('backlog:`待辦`,todo:`未開始`'));
   assert.ok(bundle.includes('in_review:`驗收中`,blocked:`阻礙`'));
@@ -5948,6 +5948,7 @@ await test('舵台輿圖:Ai Board 專案頁完成度總覽、點卡前往功能'
     assert.ok(panelBox.x + panelBox.width <= boardBox.x + 4, `三欄並排 panel=${JSON.stringify(panelBox)} board=${JSON.stringify(boardBox)}`);
     /* 功能欄看板:欄位=功能、空欄保留、進度標籤+篩選 */
     await page.locator('#helm-sitemap .hfb-wrap > summary').click();
+    await page.waitForFunction(() => document.querySelectorAll('#helm-sitemap .hfb-col').length === 10);
     const fbCols = page.locator('#helm-sitemap .hfb-col');
     assert.deepEqual(await fbCols.evaluateAll((els) => els.map((e) => e.dataset.feature)),
       ['專案', '同舟名錄', '航行日誌', '千帆名錄', '海門望潮', '天眼鑑庫', '司庫總賬', '空橋', '靠港與船員', '未歸類'],

@@ -356,6 +356,7 @@
     var fbSum = document.createElement('summary'); fbSum.textContent = '功能欄看板（點開）';
     fbWrap.append(fbSum, buildFeatureBoard());
     fbWrap.addEventListener('toggle', function () { if (fbWrap.open) { boardSig = ''; renderFeatureBoard(); } });
+    fbSum.addEventListener('click', function () { setTimeout(function () { if (fbWrap.open) { boardSig = ''; renderFeatureBoard(); } }, 0); });
     panel.append(sum, sub, grid, detailBox, fbWrap);
     return panel;
   }
