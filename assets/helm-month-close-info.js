@@ -577,37 +577,48 @@
     return zipStored(parts);
   }
 
-  // ---------- UI ----------
+  // ---------- UI（內建頁面：內容區、左欄保留） ----------
   const css=`
-#${ROOT}{--bg:#fff;--ink:#1d2939;--edge:#d6dee9;--accent:#164a80;--quiet:#506077;--soft:#edf5ff;--alert:#9b352c;width:min(860px,calc(100vw - 24px));box-sizing:border-box;height:fit-content;max-height:calc(100dvh - 24px);max-width:none;margin:auto;padding:0;border-radius:16px;border:1px solid var(--edge);background:var(--bg);color:var(--ink);overflow:auto;overscroll-behavior:contain;font:15px/1.55 system-ui,sans-serif}
-html[data-helm-theme="hig-dark"] #${ROOT},html[data-theme="dark"] #${ROOT}{--bg:#202126;--ink:#f3f4f7;--edge:#4f5564;--accent:#b5daff;--quiet:#c2cad7;--soft:#28384e;--alert:#ffc0af}
-html[data-helm-theme="christmas"] #${ROOT}{--bg:#fffaf4;--ink:#242d29;--edge:#e3d4c6;--accent:#195845;--quiet:#435851;--soft:#eaf4ee}
-#${ROOT}::backdrop{background:rgba(10,14,22,.55)}#${ROOT} [hidden]{display:none!important}
-#${ROOT} .hmt-head{position:sticky;z-index:1;top:0;padding:10px 18px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--edge);background:var(--bg)}
-#${ROOT} .hmt-body{padding:14px 18px 19px}#${ROOT} h1,#${ROOT} h2,#${ROOT} h3,#${ROOT} p{margin:0}#${ROOT} h1{font-size:22px}#${ROOT} h2{font-size:18px;margin-top:14px}#${ROOT} h3{font-size:15px}
-#${ROOT} .hmt-kicker{font-size:12px;font-weight:650;color:var(--accent)}
-#${ROOT} button{font:inherit;color:var(--accent);background:var(--bg);border:1px solid var(--edge);border-radius:9px;min-height:44px;padding:6px 12px;cursor:pointer}
-#${ROOT} button.hmt-main{background:var(--accent);color:var(--bg);border-color:var(--accent);font-weight:700}
-#${ROOT} .hmt-banner{border-inline-start:3px solid var(--accent);padding:5px 9px;color:var(--quiet);font-size:13px}
-#${ROOT} .hmt-grid{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:9px}
-#${ROOT} .hmt-box{border:1px solid var(--edge);border-radius:10px;padding:10px 11px;min-width:0}
-#${ROOT} .hmt-box p,#${ROOT} .hmt-note{color:var(--quiet);font-size:13px;margin:4px 0 7px}
-#${ROOT} label{display:block;font-weight:650;margin-top:6px;font-size:13px}
-#${ROOT} input,#${ROOT} select,#${ROOT} textarea{background:var(--bg);color:var(--ink);box-sizing:border-box;border:1px solid var(--edge);border-radius:7px;padding:6px 8px;width:100%;min-height:40px;font:inherit;font-size:15px}
-#${ROOT} .hmt-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
-#${ROOT} .hmt-error{color:var(--alert);font-weight:650;margin:6px 0}
-#${ROOT} table{width:100%;border-collapse:collapse;font-size:13px}#${ROOT} td,#${ROOT} th{padding:3px;vertical-align:top}
-#${ROOT} .hmt-scroll{overflow-x:auto}
-@media(max-width:560px){#${ROOT} .hmt-grid{grid-template-columns:1fr}#${ROOT} .hmt-head,#${ROOT} .hmt-body{padding-inline:12px}}
+.app-shell[data-helm-sikuo-open] > main.workspace{display:none}
+#${ROOT}{--bg:var(--surface,#fff);--page:var(--bg,#f5f5f7);--ink:var(--text-primary,#1d2939);--edge:var(--border,#d6dee9);--accent:#164a80;--quiet:#506077;--soft:#edf5ff;--alert:#9b352c;flex:1;min-width:0;min-height:0;overflow-y:auto;overflow-x:hidden;background:var(--page);color:var(--ink);font:15px/1.55 system-ui,sans-serif;box-sizing:border-box}
+html[data-helm-theme="hig-dark"] #${ROOT},html[data-theme="dark"] #${ROOT}{--accent:#b5daff;--quiet:#c2cad7;--soft:#28384e;--alert:#ffc0af}
+html[data-helm-theme="christmas"] #${ROOT}{--accent:#195845;--quiet:#435851;--soft:#eaf4ee}
+#${ROOT} *{box-sizing:border-box}
+#${ROOT} .hmt-wrap{max-width:980px;margin:0 auto;padding:18px 18px 48px}
+#${ROOT} h1{font-size:26px;margin:0}#${ROOT} h2{font-size:18px;margin:22px 0 8px}#${ROOT} h3{font-size:15px;margin:0}#${ROOT} p{margin:0}
+#${ROOT} .hmt-sub{color:var(--quiet);margin-top:4px}
+#${ROOT} .hmt-steps{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0 4px}
+#${ROOT} .hmt-steps span{background:var(--soft);color:var(--accent);border-radius:999px;padding:4px 12px;font-weight:650;font-size:13px}
+#${ROOT} button{font:inherit;color:var(--accent);background:var(--bg);border:1px solid var(--edge);border-radius:10px;min-height:44px;padding:6px 14px;cursor:pointer}
+#${ROOT} button.hmt-main{background:var(--accent);color:var(--page);border-color:var(--accent);font-weight:700;font-size:17px;min-height:52px;padding:10px 26px}
+#${ROOT} button:disabled{opacity:.55;cursor:default}
+#${ROOT} .hmt-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
+#${ROOT} .hmt-box{background:var(--bg);border:1px solid var(--edge);border-radius:14px;padding:14px;min-width:0}
+#${ROOT} .hmt-box.done{border-color:var(--accent)}
+#${ROOT} .hmt-box p,#${ROOT} .hmt-note{color:var(--quiet);font-size:13px;margin:4px 0 8px;overflow-wrap:anywhere}
+#${ROOT} .hmt-file{margin-top:6px;font-size:13px;font-weight:650;color:var(--accent);overflow-wrap:anywhere}
+#${ROOT} label{display:block;font-weight:650;margin-top:8px;font-size:13px}
+#${ROOT} input,#${ROOT} select{background:var(--bg);color:var(--ink);border:1px solid var(--edge);border-radius:8px;padding:6px 8px;width:100%;min-height:44px;font:inherit;font-size:15px}
+#${ROOT} input[type=file]{padding:9px 8px}
+#${ROOT} .hmt-row{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+#${ROOT} .hmt-actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px;align-items:center}
+#${ROOT} .hmt-error{color:var(--alert);font-weight:650;margin:10px 0}
+#${ROOT} details.hmt-more{background:var(--bg);border:1px solid var(--edge);border-radius:14px;padding:6px 14px 14px;margin-top:18px}
+#${ROOT} details.hmt-more>summary{cursor:pointer;font-weight:700;font-size:16px;padding:10px 0;min-height:44px}
+#${ROOT} table{width:100%;border-collapse:collapse;font-size:13px}#${ROOT} td,#${ROOT} th{padding:3px;vertical-align:top;text-align:left}
+#${ROOT} .hmt-scroll{overflow-x:auto}#${ROOT} td select{min-width:76px}#${ROOT} .hmt-dl{display:flex;flex-direction:column;gap:2px;align-items:center}#${ROOT} .hmt-dl small{font-size:11px;font-weight:400;overflow-wrap:anywhere}
+#${ROOT} .hmt-result{margin-top:18px}
+#${ROOT} .hmt-result ul{margin:8px 0;padding-inline-start:20px;color:var(--quiet);font-size:13px}
+@media(max-width:640px){#${ROOT} .hmt-grid,#${ROOT} .hmt-row{grid-template-columns:1fr}#${ROOT} .hmt-wrap{padding:14px 12px 40px}#${ROOT} button.hmt-main{width:100%}}
 `;
-  let dialog,entry,state=null;
+  let root=null,entry=null,state=null;
   const today=new Date();
   const defaultDeal=(()=>{const d=new Date(today.getFullYear(),today.getMonth()-1,1);return d.getFullYear()*100+d.getMonth()+1;})();
   function fresh(){return {files:{},deal:defaultDeal,deduct:{CK:'',CS:''},deductNote:'',
     qty:{CK:[88,88,74,74,7],CS:[318,318,78,6]},aileQ:131,
     orders:[{comp:'CS',name:'',amount:'',cat:'租金',months:12,first:defaultDeal}],
     seats:[{group:'',project:'',name:'',equip:'CK',income:'CS',belong:'CK',spec:''}],
-    result:null,error:'',busy:false};}
+    result:null,error:'',busy:false,moreOpen:false};}
   function orderRow(o,i){return `<tr>
     <td><select data-o="${i}" data-k="comp">${['CK','CS'].map(c=>`<option ${o.comp===c?'selected':''}>${c}</option>`).join('')}</select></td>
     <td style="min-width:220px"><input data-o="${i}" data-k="name" value="${esc(o.name)}" placeholder="【CS】案名(20261101-20271031)"></td>
@@ -626,48 +637,55 @@ html[data-helm-theme="christmas"] #${ROOT}{--bg:#fffaf4;--ink:#242d29;--edge:#e3
     <td style="min-width:170px"><input data-s="${i}" data-k="spec" value="${esc(s.spec)}" placeholder="202611:22,202612:11"></td>
     <td><button type="button" data-del-s="${i}">刪</button></td></tr>`;}
   function repaint(){
-    if(!state||!allowed()||!dialog.open)return;
-    const s=state,host=dialog.querySelector('.hmt-view');
-    const fileBox=(key,label,hint,accept,multiple)=>`<section class="hmt-box"><h3>${label}</h3><p>${hint}</p>
-      <input type="file" data-file="${key}" accept="${accept}" ${multiple?'multiple':''}>
-      <p role="status">${s.files[key]?esc([].concat(s.files[key]).map(f=>f.name).join('、')):'尚未選檔'}</p></section>`;
+    if(!state||!allowed()||!root||!root.isConnected)return;
+    const s=state,host=root.querySelector('.hmt-view');
+    const name=(typeof window.__helmExplicitFeatureLabel==='function'&&window.__helmExplicitFeatureLabel(FLAG))||LABEL;
+    const fileBox=(key,label,hint,accept,multiple)=>{
+      const picked=s.files[key]?[].concat(s.files[key]):[];
+      return `<section class="hmt-box${picked.length?' done':''}"><h3>${label}</h3><p>${hint}</p>
+      <input type="file" data-file="${key}" accept="${accept}" ${multiple?'multiple':''} aria-label="${label}">
+      ${picked.length?`<p class="hmt-file" role="status">✓ ${esc(picked.map(f=>f.name).join('、'))}</p>`:''}</section>`;};
     host.innerHTML=`
-    <p class="hmt-banner"><strong>瀏覽器端處理，檔案不外傳。</strong>上傳上月 Final 01／02、簽名 PDF、人員清冊與扣款截圖；PDF 為掃描檔，請在確認表核對訂單、席位與扣款後產檔。</p>
+    <h1>${esc(name)}</h1>
+    <p class="hmt-sub">上傳檔案，產出下載。檔案只在這台瀏覽器處理，不外傳。</p>
+    <div class="hmt-steps"><span>1 上傳</span><span>2 產出</span><span>3 下載 01／02</span></div>
     ${s.error?`<p class="hmt-error" role="alert">${esc(s.error)}</p>`:''}
     <div class="hmt-grid">
-      ${fileBox('f01','A　上月 Final 01','SIPX 及 QS 統計 XLSX','.xlsx')}
-      ${fileBox('f02','B　上月 Final 02','合作公司交易報價 XLSX','.xlsx')}
-      ${fileBox('pdf','C　簽名 PDF','本月成交案簽名利潤試算表（可多檔）','.pdf',true)}
-      ${fileBox('roster','D　人員清冊','本月清冊 XLSX（公司／部門／專案／人數）','.xlsx')}
-      ${fileBox('deductImg','E　扣款截圖（可選）','扣款指示截圖，金額填右邊欄位','image/*')}
-      <section class="hmt-box"><h3>F　月份與扣款</h3>
-        <label>成交月份（YYYYMM）<input id="hmt-deal" inputmode="numeric" value="${s.deal}"></label>
-        <label>CK 扣款（未稅，沿用上月可不改）<input id="hmt-dck" inputmode="decimal" value="${esc(s.deduct.CK)}"></label>
-        <label>CS 扣款（未稅）<input id="hmt-dcs" inputmode="decimal" value="${esc(s.deduct.CS)}"></label>
-        <label>扣款備註（有新指示才填）<input id="hmt-dnote" value="${esc(s.deductNote)}" placeholder="261211 - 仕凱哥指示接下來每月皆要扣65萬"></label>
-      </section>
+      ${fileBox('f01','上月 Final 01','SIPX 及 QS 統計 XLSX','.xlsx')}
+      ${fileBox('f02','上月 Final 02','合作公司交易報價 XLSX','.xlsx')}
+      ${fileBox('pdf','簽名利潤試算表','本月成交案簽名 PDF，可多選','.pdf',true)}
+      ${fileBox('roster','人員清冊','本月人資清冊 XLSX','.xlsx')}
     </div>
-    <h2>確認表：本月新訂單（依簽名 PDF）</h2>
-    <p class="hmt-note">金額填合約總額；起攤早於成交月的部分會併入成交月。攤提月數照合約（例：三年案第一年仍填 36）。</p>
-    <div class="hmt-scroll"><table><thead><tr><th>公司</th><th>案名（含期間）</th><th>總金額</th><th>類別</th><th>攤提月</th><th>起攤月</th><th></th></tr></thead>
-    <tbody>${s.orders.map(orderRow).join('')}</tbody></table></div>
-    <div class="hmt-actions"><button type="button" id="hmt-add-o">＋新增訂單</button></div>
-    <h2>確認表：營運席位</h2>
-    <p class="hmt-note">席位規格填「月份:席數」逗號分隔，例 202611:22,202612:11；非專小數照填（如 0.2）。</p>
-    <div class="hmt-scroll"><table><thead><tr><th>人力組</th><th>專案</th><th>商機</th><th>設備</th><th>收入</th><th>歸屬</th><th>席位規格</th><th></th></tr></thead>
-    <tbody>${s.seats.map(seatRow).join('')}</tbody></table></div>
-    <div class="hmt-actions"><button type="button" id="hmt-add-s">＋新增席位</button></div>
-    <h2>09選量與 Aile</h2>
-    <div class="hmt-grid">
-      <section class="hmt-box"><h3>CK 數量</h3><p>線路／語音／電話席次／關懷席次／主管</p>
-      <input id="hmt-qck" value="${s.qty.CK.join(',')}"></section>
-      <section class="hmt-box"><h3>CS 數量</h3><p>連線／Vxml／Foundation／督導</p>
-      <input id="hmt-qcs" value="${s.qty.CS.join(',')}"></section>
-      <section class="hmt-box"><h3>Aile 數量</h3><input id="hmt-aile" inputmode="numeric" value="${s.aileQ}"></section>
-      <section class="hmt-box"><h3>交接手冊</h3><p>每月流程、對帳檢核與例外處理。</p>
-      <a href="./docs/HELM-SIKUO-HANDOFF.md" target="_blank" rel="noopener">開啟交接手冊</a></section>
+    <h2>月份與扣款</h2>
+    <div class="hmt-box"><div class="hmt-row">
+      <label>成交月份（YYYYMM）<input id="hmt-deal" inputmode="numeric" value="${s.deal}"></label>
+      <label>CK 扣款（未稅）<input id="hmt-dck" inputmode="decimal" value="${esc(s.deduct.CK)}" placeholder="空白＝沿用上月"></label>
+      <label>CS 扣款（未稅）<input id="hmt-dcs" inputmode="decimal" value="${esc(s.deduct.CS)}" placeholder="空白＝沿用上月"></label>
     </div>
-    <div class="hmt-actions"><button type="button" class="hmt-main" id="hmt-run" ${s.busy?'disabled':''}>${s.busy?'處理中…':'產出 01／02／例外報告'}</button></div>
+    <label>扣款備註（仕凱哥有新指示才填）<input id="hmt-dnote" value="${esc(s.deductNote)}" placeholder="例：261211 - 仕凱哥指示接下來每月皆要扣65萬"></label></div>
+    <details class="hmt-more" ${s.moreOpen||s.orders.some(o=>o.name)||s.seats.some(x=>x.name)?'open':''}>
+      <summary>核對本月新案（依簽名 PDF 填，沒新案可跳過）</summary>
+      <p class="hmt-note">簽名 PDF 是掃描檔、讀不到文字，新案金額與席位在這裡核對。訂單金額填合約總額，攤提照合約月數；起攤早於成交月的部分併入成交月。</p>
+      <h3>新訂單</h3>
+      <div class="hmt-scroll"><table><thead><tr><th>公司</th><th>案名（含期間）</th><th>總金額</th><th>類別</th><th>攤提月</th><th>起攤月</th><th></th></tr></thead>
+      <tbody>${s.orders.map(orderRow).join('')}</tbody></table></div>
+      <div class="hmt-actions"><button type="button" id="hmt-add-o">＋新增訂單</button></div>
+      <h3 style="margin-top:16px">營運席位</h3>
+      <p class="hmt-note">席位規格填「月份:席數」逗號分隔，例 202611:22,202612:11；非專小數照填（如 0.2）。</p>
+      <div class="hmt-scroll"><table><thead><tr><th>人力組</th><th>專案</th><th>商機</th><th>設備</th><th>收入</th><th>歸屬</th><th>席位規格</th><th></th></tr></thead>
+      <tbody>${s.seats.map(seatRow).join('')}</tbody></table></div>
+      <div class="hmt-actions"><button type="button" id="hmt-add-s">＋新增席位</button></div>
+      <h3 style="margin-top:16px">09 選量與 Aile</h3>
+      <div class="hmt-row">
+        <label>CK 數量（線路,語音,電話席次,關懷席次,主管）<input id="hmt-qck" value="${s.qty.CK.join(',')}"></label>
+        <label>CS 數量（連線,Vxml,Foundation,督導）<input id="hmt-qcs" value="${s.qty.CS.join(',')}"></label>
+        <label>Aile 數量<input id="hmt-aile" inputmode="numeric" value="${s.aileQ}"></label>
+      </div>
+    </details>
+    <div class="hmt-actions">
+      <button type="button" class="hmt-main" id="hmt-run" ${s.busy?'disabled':''}>${s.busy?'處理中…':'產出 01／02'}</button>
+      <a href="./docs/HELM-SIKUO-HANDOFF.md" target="_blank" rel="noopener">交接手冊</a>
+    </div>
     <div id="hmt-result">${s.result?resultHtml(s.result):''}</div>`;
     host.querySelectorAll('[data-file]').forEach(inp=>inp.onchange=()=>{
       s.files[inp.dataset.file]=inp.multiple?[...inp.files]:inp.files[0]; repaint();});
@@ -682,38 +700,38 @@ html[data-helm-theme="christmas"] #${ROOT}{--bg:#fffaf4;--ink:#242d29;--edge:#e3
     host.querySelectorAll('[data-s]').forEach(e=>e.oninput=()=>{s.seats[+e.dataset.s][e.dataset.k]=e.value;});
     host.querySelectorAll('[data-del-o]').forEach(b=>b.onclick=()=>{s.orders.splice(+b.dataset.delO,1);repaint();});
     host.querySelectorAll('[data-del-s]').forEach(b=>b.onclick=()=>{s.seats.splice(+b.dataset.delS,1);repaint();});
+    host.querySelector('details.hmt-more').addEventListener('toggle',e=>{s.moreOpen=e.target.open;});
     host.querySelector('#hmt-add-o').onclick=()=>{s.orders.push({comp:'CS',name:'',amount:'',cat:'租金',months:12,first:s.deal});repaint();};
     host.querySelector('#hmt-add-s').onclick=()=>{s.seats.push({group:'',project:'',name:'',equip:'CK',income:'CS',belong:'CK',spec:''});repaint();};
     host.querySelector('#hmt-run').onclick=run;
     if(s.result)host.querySelectorAll('[data-dl]').forEach(b=>b.onclick=()=>download(+b.dataset.dl));
   }
   function resultHtml(r){
-    return `<section class="hmt-box" role="status"><h3>產出完成（${r.deal}）</h3>
+    return `<section class="hmt-box hmt-result" role="status"><h3>產出完成（${r.deal}），下載核對後再定 Final</h3>
     <p>CK 小計 ${Math.round(r.report.ck_total).toLocaleString()}（終端 ${r.report.terminal.CK.toLocaleString()}）；
     CS 小計 ${Math.round(r.report.cs_total).toLocaleString()}（終端 ${r.report.terminal.CS.toLocaleString()}）；
     清冊合計 ${r.report.rTotal} 人。</p>
     <ul>${r.report.exceptions.map(e=>'<li>'+esc(e)+'</li>').join('')}</ul>
-    <div class="hmt-actions">${r.files.map((f,i)=>`<button type="button" data-dl="${i}">下載 ${esc(f.name)}</button>`).join('')}</div></section>`;
+    <div class="hmt-actions">${r.files.map((f,i)=>`<button type="button" class="hmt-main hmt-dl" data-dl="${i}">下載 ${['01','02','例外報告'][i]}<small>${esc(f.name)}</small></button>`).join('')}</div></section>`;
   }
   function download(i){
     const f=state.result.files[i]; if(!f)return;
     const url=URL.createObjectURL(f.blob);
-    const a=document.createElement('a');a.href=url;a.download=f.name;document.body.append(a);a.click();a.remove();
+    const a=document.createElement('a');a.href=url;a.setAttribute('download',f.name);document.body.append(a);a.click();a.remove();
     setTimeout(()=>URL.revokeObjectURL(url),2000);
   }
   async function run(){
     const s=state; s.error=''; s.result=null;
     try{
-      if(!s.files.f01||!s.files.f02||!s.files.roster)throw new Error('請先選上月 Final 01、02 與人員清冊。');
-      if(!s.files.pdf||!s.files.pdf.length)throw new Error('請選簽名 PDF（至少一檔），並核對確認表。');
+      if(!s.files.f01||!s.files.f02||!s.files.roster)throw new Error('請先上傳上月 Final 01、02 與人員清冊。');
+      if(!s.files.pdf||!s.files.pdf.length)throw new Error('請上傳簽名 PDF（至少一檔）。');
       s.busy=true; repaint();
       const b1=await Book.open(s.files.f01), b2=await Book.open(s.files.f02);
       const rosterBook=await Book.open(s.files.roster);
       const rosterSheet=[...rosterBook.sheets.keys()][0];
       const rosterRows=rosterBook.rows(rosterSheet,500,10).slice(1).filter(r=>r[5]!=null);
-      // deduction: blank = carry prior month from 02 09試算
-      const priorCol=colName(colNum('X')-2);
-      const deduct={CK:s.deduct.CK===''?b2.value('09.試算',priorCol.replace('V','W')+'21'): +s.deduct.CK,
+      // 扣款空白＝沿用上月（02 09試算上月欄）
+      const deduct={CK:s.deduct.CK===''?b2.value('09.試算','W21'): +s.deduct.CK,
                     CS:s.deduct.CS===''?b2.value('09.試算','W43'): +s.deduct.CS};
       const orders=s.orders.filter(o=>o.name.trim()).map(o=>({comp:o.comp,name:o.name.trim(),
         amount:+o.amount,cat:o.cat,months:+o.months,first:+o.first}));
@@ -733,39 +751,51 @@ html[data-helm-theme="christmas"] #${ROOT}{--bg:#fffaf4;--ink:#242d29;--edge:#e3
         {name:`${s.deal}-關係人交易-對帳例外報告(試做待核).xlsx`,blob:exceptionBook(s.deal,report)}]};
     }catch(e){ s.error=e.message||String(e); }
     s.busy=false; repaint();
+    const res=root&&root.querySelector('#hmt-result');
+    if(res&&state.result)res.scrollIntoView({behavior:'smooth',block:'start'});
   }
-  function show(){if(!allowed()||!dialog)return;
-    if(!dialog.open){state=fresh();dialog.showModal();dialog.scrollTop=0;repaint();}}
+  function close(){
+    document.querySelectorAll('.app-shell[data-helm-sikuo-open]').forEach(el=>el.removeAttribute('data-helm-sikuo-open'));
+    if(root){root.remove();root=null;}
+    document.removeEventListener('click',closeOnNav,true);
+  }
+  function closeOnNav(e){
+    const item=e.target.closest&&e.target.closest('aside.tf-nav :is(button, a)');
+    if(item&&item.id!==ENTRY)close();
+  }
+  function show(){
+    if(!allowed())return;
+    if(root&&root.isConnected)return;
+    if(!document.getElementById(ROOT+'-css')){
+      const st=document.createElement('style');st.id=ROOT+'-css';st.textContent=css;document.head.append(st);
+    }
+    const backdrop=document.querySelector('button.helm-backdrop');
+    if(backdrop&&backdrop.getBoundingClientRect().width>0)backdrop.click();
+    if(!state)state=fresh();
+    root=document.createElement('section');root.id=ROOT;root.setAttribute('aria-label',LABEL);
+    root.innerHTML='<div class="hmt-wrap"><div class="hmt-view"></div></div>';
+    const main=document.querySelector('.app-shell > main.workspace');
+    if(main){main.after(root);main.parentElement.setAttribute('data-helm-sikuo-open','');}
+    else document.body.append(root);
+    document.addEventListener('click',closeOnNav,true);
+    root.scrollTop=0; repaint();
+  }
   function clearPath(){const u=new URL(location.href);
     if(u.searchParams.get('guide')===QUERY){u.searchParams.delete('guide');history.replaceState(history.state,'',u);}}
   function sync(){
     if(!allowed()){
-      if(dialog){if(dialog.open)dialog.close();dialog.remove();dialog=null;}
+      close(); clearPath();
       if(entry){entry.remove();entry=null;}
       return;
     }
     const nav=document.querySelector('aside.tf-nav');
     const anchor=nav?.querySelector(':scope > .helm-project-search');
     if(!anchor)return;
-    if(!document.getElementById(ROOT+'-css')){
-      const st=document.createElement('style');st.id=ROOT+'-css';st.textContent=css;document.head.append(st);
-    }
-    if(!dialog){
-      dialog=document.createElement('dialog');dialog.id=ROOT;dialog.setAttribute('aria-labelledby','hmci-title');
-      const name=(typeof window.__helmExplicitFeatureLabel==='function'&&window.__helmExplicitFeatureLabel(FLAG))||LABEL;
-      dialog.innerHTML=`<header class="hmt-head"><div><p class="hmt-kicker">月結工具</p><h1 id="hmci-title">${esc(name)}</h1></div>
-      <button type="button" class="hmt-close" aria-label="關閉司庫總賬">關閉</button></header>
-      <div class="hmt-body"><div class="hmt-view"></div></div>`;
-      document.body.append(dialog);
-      const owner=dialog;
-      owner.querySelector('.hmt-close').onclick=()=>owner.close();
-      owner.addEventListener('close',()=>{if(dialog!==owner)return;clearPath();entry?.focus({preventScroll:true});});
-    }
     if(!entry||!entry.isConnected){
       entry=document.createElement('button');entry.type='button';entry.id=ENTRY;entry.className='helm-fn';
       const name=(typeof window.__helmExplicitFeatureLabel==='function'&&window.__helmExplicitFeatureLabel(FLAG))||LABEL;
       entry.textContent='＄　'+name;entry.setAttribute('aria-label',name);
-      entry.setAttribute('aria-haspopup','dialog');entry.onclick=show;nav.insertBefore(entry,anchor);
+      entry.onclick=show;nav.insertBefore(entry,anchor);
     }
     if(new URL(location.href).searchParams.get('guide')===QUERY)show();
     window.__helmSikuoEngine={Book,processBooks,exceptionBook};
