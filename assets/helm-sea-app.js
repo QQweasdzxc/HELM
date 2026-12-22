@@ -1,5 +1,5 @@
 /* 海門望潮(2026-12-22 重做):總覽/投資/應收/訂閱與現額/發票五分頁,全內建不跳外站。
-   投資:investment_current_positions_view + stock-quotes 延遲行情(紅漲綠跌)。
+   投資:內嵌原股票網站 stock-dashboard.qq1025.workers.dev 完整功能,不另開新頁。
    發票:POST /functions/v1/helm-invoice-bridge {action:'read'},前端依 winning 號碼自動對獎。
    後端串接保留(helm_issue_amounts_v1/investment_*),舊8支封存assets/archive/sea/。 */
 (function () {
@@ -755,26 +755,16 @@
   function signedFmt(v){ var n = Number(v); return (n > 0 ? '+' : '') + fmt(n, 0); }
 
   var IV = {pos:[], quotes:{}, err:'', quoteErr:''};
-  async function loadInvest(root){
+  var STOCK_URL = 'https://stock-dashboard.qq1025.workers.dev/';
+  function loadInvest(root){
     if (!isActiveTab(root, 'invest')) return;
     var status = root.querySelector('[data-hi-status]');
-    if (!hiQuiet) status.textContent = '讀取中…';
-    IV.err = ''; IV.quoteErr = '';
-    try {
-      var pos = await q('investment_current_positions_view?select=symbol,name,market,asset_type,quantity,avg_cost,invested_cost,realized_pnl,currency,position_status&order=market,symbol');
-      IV.pos = (pos || []).filter(function(x){ return x.position_status === 'current' && Number(x.quantity) > 0; });
-    } catch (e) {
-      IV.pos = []; IV.err = e.message || '持股讀取失敗，請稍後再試。';
-    }
-    if (!IV.err && IV.pos.length) {
-      var params = [], seen = {};
-      IV.pos.forEach(function(x){ var prm = quoteParam(x.symbol, x.market); if (prm && !seen[prm]) { seen[prm] = 1; params.push(prm); } });
-      try { IV.quotes = await fetchQuotes(params); }
-      catch (e) { IV.quotes = {}; IV.quoteErr = '行情暫時查不到，持股先照成本顯示。'; }
-    }
-    if (!isActiveTab(root, 'invest')) return;
-    paintInvest(root);
-    status.textContent = IV.err ? IV.err : ('已更新 · ' + new Date().toLocaleTimeString('zh-TW', {hour:'2-digit', minute:'2-digit'}));
+    var main = root.querySelector('[data-hi-main]');
+    status.textContent = '股票網站';
+    if (main.querySelector('iframe[data-stock-embed]')) return;
+    main.innerHTML = '<iframe data-stock-embed title="股票監測" src="' + STOCK_URL + '" ' +
+      'style="width:100%;height:calc(100dvh - 190px);min-height:520px;border:0;border-radius:14px;background:#fff" ' +
+      'allow="clipboard-write" referrerpolicy="no-referrer"></iframe>';
   }
   function paintInvest(root){
     if (hiDefer('invest', function(){ paintInvest(root); })) return;
