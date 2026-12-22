@@ -665,6 +665,54 @@ async function checkPunch(userId: string, conn: any, diag: string[] = []) {
 }
 
 
+// ---------- 工時建議卡：每人用自己的 ECP 過往活動學習 ----------
+export function classifyCard(name: string): string {
+  if (/出差|外勤|拜訪|駐點/.test(name)) return "trip";
+  if (/請假|休假|特休|病假|事假|年假|補休/.test(name)) return "leave";
+  if (/會議|開會|週會|月會/.test(name)) return "meeting";
+  return "work";
+}
+export function aggregateCards(acts: {name:string;start:string;end?:string;hours:number;taskName?:string}[]) {
+  const map = new Map<string, any>();
+  for (const a of acts) {
+    const name = String(a.name||"").trim(); if (!name) continue;
+    const key = name.replace(/\s+/g,"").toLowerCase()+"|"+String(a.taskName||"");
+    let hrs = Number(a.hours)||0;
+    if (!hrs && a.end) { const d=(new Date(a.end.replace(" ","T")).getTime()-new Date(a.start.replace(" ","T")).getTime())/36e5; if(d>0&&d<=24) hrs=d; }
+    const cur = map.get(key) || {key,name,taskName:a.taskName||"",kind:classifyCard(name),count:0,hoursSum:0,hoursN:0,starts:{},lastDate:""};
+    cur.count++; if(hrs>0){cur.hoursSum+=hrs;cur.hoursN++;}
+    const st=String(a.start||"").replace("T"," ").slice(11,16); if(/^\d{2}:\d{2}$/.test(st)) cur.starts[st]=(cur.starts[st]||0)+1;
+    const dt=String(a.start||"").slice(0,10); if(dt>cur.lastDate)cur.lastDate=dt;
+    map.set(key,cur);
+  }
+  return [...map.values()].map(c=>({
+    key:c.key,name:c.name,taskName:c.taskName,kind:c.kind,count:c.count,lastDate:c.lastDate,
+    defaultHours: c.hoursN? Math.min(12,Math.max(0.5,Math.round((c.hoursSum/c.hoursN)*2)/2)) : (c.kind==="trip"||c.kind==="leave"?8:1),
+    usualStart: Object.entries(c.starts).sort((a:any,b:any)=>b[1]-a[1])[0]?.[0]||"09:00",
+  })).sort((a,b)=>b.count-a.count||b.lastDate.localeCompare(a.lastDate)).slice(0,12);
+}
+async function suggestionCards(userId:string, conn:any){
+  const now=new Date(); const from=new Date(now.getFullYear(),now.getMonth()-3,1);
+  const fromMonth=`${from.getFullYear()}-${String(from.getMonth()+1).padStart(2,"0")}`;
+  let cards:any[]=[]; let source="ecp";
+  if(conn){
+    const pw=await decryptPw(conn.password_cipher,conn.password_iv);
+    const ecp=new Ecp(); await ecp.login(conn.login_name,pw);
+    const acts=await ecp.fetchActivities(fromMonth).catch(()=>[]);
+    cards=aggregateCards(acts);
+  }
+  if(!cards.length){
+    source="helm-history";
+    const rows=await db(`work_entries?user_uuid=eq.${userId}&select=title,work_date,started_at,ended_at,hours,event_type,ecp_task_name_snapshot&deleted_at=is.null&order=work_date.desc&limit=300`).catch(()=>[])||[];
+    cards=aggregateCards(rows.map((r:any)=>({name:r.title,start:r.started_at?fmtTpe(new Date(r.started_at)):`${r.work_date} 09:00`,end:r.ended_at?fmtTpe(new Date(r.ended_at)):"",hours:Number(r.hours)||0,taskName:r.ecp_task_name_snapshot||""})));
+  }
+  // 出差、請假永遠有卡，預設 8 小時（使用者可調）
+  for(const [kind,name] of [["trip","出差"],["leave","請假"]] as const){
+    if(!cards.some(c=>c.kind===kind)) cards.push({key:kind+"-default",name,taskName:"",kind,count:0,lastDate:"",defaultHours:8,usualStart:"09:00"});
+  }
+  return {cards,source,fromMonth};
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
   try {
@@ -760,6 +808,7 @@ Deno.serve(async (req) => {
       await db(`helm_ecp_connections?user_uuid=eq.${user.id}`, "DELETE", undefined, "return=minimal");
       return json({ ok: true });
     }
+    if (!conn && body.action === "suggestion_cards") return json(await suggestionCards(user.id, null));
     if (!conn) return json({ error: "尚未設定 ECP 帳密，請先在航行設定填寫" }, 400);
     if (body.action === "test") {
       const pw = await decryptPw(conn.password_cipher, conn.password_iv);
@@ -774,6 +823,9 @@ Deno.serve(async (req) => {
       if (ident) { conn.ecp_user_name = ident.userName; conn.ecp_department_name = ident.deptName; }
       const monthly = await refreshEcpProfile(user.id, conn, tasks);
       return json({ ok: true, message: "ECP 登入成功" + (ident ? `（${ident.userName || "已取得本人資訊"}${ident.deptName ? "・" + ident.deptName : ""}），負責人/部門/任務已自動帶入${monthly ? "，本月任務：" + monthly.name : ""}` : "，但未取得本人資訊，同步前請再試一次"), taskCount: tasks.length });
+    }
+    if (body.action === "suggestion_cards") {
+      return json(await suggestionCards(user.id, conn));
     }
     if (body.action === "punch") {
       const diag: string[] = [];
