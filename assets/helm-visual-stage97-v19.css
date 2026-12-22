@@ -1,10 +1,10 @@
 /* The shortcut markup ships with inline colors. Keep its controls on the active theme palette. */
 #helm-shortcuts-overlay .helm-shortcuts-panel {
-  background: var(--surface, #fff) !important;
+  background: none !important;
   color: var(--text-primary, #1b1b1b);
-  border: 1px solid var(--border, #e1e1e1) !important;
-  border-radius: 12px !important;
-  box-shadow: var(--dialog-shadow, 0 12px 32px #0003) !important;
+  border: none !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
 }
 #helm-shortcuts-overlay :is(.helm-shortcuts-head > *, .helm-shortcut-tile a, input) {
   color: var(--text-primary, #1b1b1b) !important;
