@@ -4523,8 +4523,15 @@ await test('stage106 海門望潮按鈕尺寸、表格文字與手機版寬度',
       await checkMinimum('[data-sz-add], [data-sz-card-add]', 'minHeight', buttonMin);
       await checkMinimum('.hi-table small.hi-dim', 'fontSize', 12);
       if (width === 390) {
-        const row = overlay.locator('.hi-table tbody tr').first();
-        assert.ok((await row.boundingBox()).height <= 80, 'subscription actions fit a compact row');
+        /* 訂閱表手機改卡片式:整卡在畫面內、操作按鈕不橫滑就看得到 */
+        const row = overlay.locator('.sz-subs-table tbody tr').first();
+        const box = await row.boundingBox();
+        assert.ok(box.x >= 0 && box.x + box.width <= width && box.height <= 340,
+          'subscription card fits phone width: ' + JSON.stringify(box));
+        const acts = await row.locator('.sz-acts button').evaluateAll((bs) =>
+          bs.map((b) => { const r = b.getBoundingClientRect(); return [r.right, r.height]; }));
+        assert.ok(acts.length >= 2 && acts.every(([right, h]) => right <= width && h >= 44),
+          'subscription actions visible without horizontal scroll: ' + JSON.stringify(acts));
       }
       await checkPageWidth();
 
@@ -4571,6 +4578,49 @@ await test('海門望潮總覽：訂閱服務讀取失敗時顯示暫時無法�
     assert.doesNotMatch(await block.innerText(), /個訂閱中|天內到期/);
     assert.match(await page.locator('[data-hi-status]').innerText(), /訂閱服務.*HTTP 500/);
     assert.match(await page.locator('.hi-b-recv').first().innerText(), /還沒收到的錢/);
+    assert.deepEqual(errors, []);
+  } finally { await page.close(); }
+});
+await test('P1 千帆海門天眼：訂閱表手機不橫滑、Escape 先關表單、天眼深色變數', async () => {
+  const skyCss = await readFile(join(repo, 'assets/erp-native/skyeye-app.css'), 'utf8');
+  assert.match(skyCss, /--sk-text:var\(--text-primary/, '天眼文字色要接主題 --text-primary,不可落到黑字 fallback');
+  assert.match(skyCss, /--sk-muted:var\(--text-tertiary/, '天眼次要色要接主題 --text-tertiary');
+  const { page, errors } = await open(390, { hasTouch: true, isMobile: true, tourDone: true });
+  try {
+    await openNav(page, /海門望潮/);
+    const invest = page.locator('#helm-invest-overlay');
+    await invest.locator('[data-hi-tab="subs"]').click();
+    await page.getByText('測試訂閱').waitFor();
+    const table = await invest.locator('.sz-subs-table').evaluate((el) => {
+      const wrap = el.closest('.sz-subs-table-wrap');
+      const acts = [...el.querySelectorAll('.sz-acts button')].map((b) => {
+        const r = b.getBoundingClientRect(); return { right: r.right, height: r.height };
+      });
+      return { wrapScrollW: wrap.scrollWidth, wrapClientW: wrap.clientWidth, acts,
+        docScrollW: document.documentElement.scrollWidth };
+    });
+    assert.ok(table.wrapScrollW <= table.wrapClientW + 1, '訂閱表手機不可橫滑 ' + JSON.stringify(table));
+    assert.ok(table.acts.length >= 2 && table.acts.every((a) => a.right <= 390 && a.height >= 44),
+      '操作按鈕要在畫面內且高>=44 ' + JSON.stringify(table));
+    await invest.locator('[data-sz-add]').click();
+    await invest.locator('.sz-form').waitFor();
+    await invest.locator('[data-szf="name"]').click();
+    await page.keyboard.press('Escape');
+    await invest.locator('.sz-form').waitFor({ state: 'detached' });
+    assert.equal(await invest.count(), 1, '海門表單開著按 Escape 只關表單,不離頁');
+    await page.keyboard.press('Escape');
+    await invest.waitFor({ state: 'detached' });
+    await openNav(page, /千帆名錄/);
+    const vendor = page.locator('#helm-vendor-overlay');
+    await vendor.locator('.hv-note').waitFor();
+    await vendor.locator('[data-hv-add]').click();
+    await page.locator('#hv-form-wrap').waitFor();
+    await page.locator('#hv-form-wrap [data-hvf="vendorName"]').click();
+    await page.keyboard.press('Escape');
+    await page.locator('#hv-form-wrap').waitFor({ state: 'detached' });
+    assert.equal(await vendor.count(), 1, '千帆表單開著按 Escape 只關表單,不離頁');
+    await page.keyboard.press('Escape');
+    await vendor.waitFor({ state: 'detached' });
     assert.deepEqual(errors, []);
   } finally { await page.close(); }
 });
