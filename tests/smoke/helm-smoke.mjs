@@ -5946,7 +5946,9 @@ await test('舵台輿圖:Ai Board 專案頁完成度總覽、點卡前往功能'
     const boardBox = await page.locator('section.tf-board:has(.issue-board-layout)').first().boundingBox();
     assert.ok(panelBox && boardBox && panelBox.width >= boardBox.width - 40, `面板全寬 panel=${JSON.stringify(panelBox)} board=${JSON.stringify(boardBox)}`);
     assert.ok(panelBox.y + panelBox.height <= boardBox.y + 4, `面板在看板上方 panel=${JSON.stringify(panelBox)} board=${JSON.stringify(boardBox)}`);
+    assert.ok(panelBox.height < 230, '面板縮小一排小卡不覆蓋頁面 height='+panelBox.height);
     /* 功能欄看板:欄位=功能、空欄保留、進度標籤+篩選 */
+    await page.locator('#helm-sitemap .hfb-wrap > summary').click();
     const fbCols = page.locator('#helm-sitemap .hfb-col');
     assert.deepEqual(await fbCols.evaluateAll((els) => els.map((e) => e.dataset.feature)),
       ['專案', '同舟名錄', '航行日誌', '千帆名錄', '海門望潮', '天眼鑑庫', '司庫總賬', '空橋', '靠港與船員', '未歸類'],
@@ -5963,7 +5965,7 @@ await test('舵台輿圖:Ai Board 專案頁完成度總覽、點卡前往功能'
     });
     assert.ok(fade.content === 'none' || fade.backgroundImage === 'none', JSON.stringify(fade));
     await page.locator('.hsm-card[data-sitemap-name="航行日誌"] .hsm-head').click();
-    await page.locator('.hsm-card[data-sitemap-name="航行日誌"] .hsm-go').click();
+    await page.locator('#helm-sitemap .hsm-detail-box .hsm-go').click();
     await page.locator('.hw-heading h1', { hasText: '航行日誌' }).waitFor();
     assert.equal(await page.locator('#helm-sitemap').count(), 0, '舵台輿圖總覽不外洩到其他頁面');
     assert.deepEqual(errors, []);
