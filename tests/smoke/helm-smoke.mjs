@@ -3803,11 +3803,12 @@ await test('stage117 看板欄位標題對比（三種主題）', async () => {
     ...stage114Issues[0], id: `stage117-${index}`, number: index + 1, status: key,
   }));
 
-  // Computed heading colors on main, in the status order above.
+  // Computed heading colors, in the status order above. Dark/christmas headings
+  // are near-white for contrast (p1-project); status color stays in tint/icon.
   const mainColors = {
     native: '93,93,95 113,56,187 11,107,58 70,80,181 27,27,27 36,89,174 173,40,47 27,27,27 27,27,27',
-    'hig-dark': '143,145,151 153,155,161 228,181,15 145,154,240 245,245,247 83,185,138 239,104,109 245,245,247 245,245,247',
-    christmas: '143,145,151 153,155,161 228,181,15 145,154,240 238,238,239 83,185,138 239,104,109 238,238,239 238,238,239',
+    'hig-dark': Array(9).fill('245,245,247').join(' '),
+    christmas: Array(9).fill('238,238,239').join(' '),
   };
 
   for (const theme of Object.keys(mainColors)) {
@@ -6175,7 +6176,7 @@ await test('順序跨裝置同步:專案順序與欄位顯示順序存 helm_ui_p
   const index = await readFile(join(repo, 'index.html'), 'utf8');
   assert.match(index, /helm-order-sync\.js\?v=3/);
   assert.match(sync, /__helmDragState/); // 拖曳/busy 共用狀態(重構第3批)
-  assert.match(index, /helm-ui-extras\.js\?v=22/);
+  assert.match(index, /helm-ui-extras\.js\?v=23/);
   assert.match(index, /helm-access.js\?v=46/);
   assert.match(index, /helm-nav-order-stage64\.js\?v=20/);
   assert.match(sync, /project-order-v1/);
