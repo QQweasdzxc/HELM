@@ -71,10 +71,10 @@
   var css = '*:has(> #helm-sitemap){display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);align-content:start;overflow-y:auto;}'
     + '*:has(> #helm-sitemap) > aside.tf-nav{grid-row:1 / span 2;}'
     + '*:has(> #helm-sitemap) > section.tf-board{grid-column:2;min-width:0;min-height:0;}'
-    + '#helm-sitemap{grid-column:2;box-sizing:border-box;width:auto;min-width:0;margin:10px 14px 4px;border:1px solid var(--border-strong,rgba(127,163,178,.35));border-radius:14px;padding:10px 14px 14px;background:var(--surface-raised,rgba(127,163,178,.06));}'
+    + '#helm-sitemap{grid-column:2;box-sizing:border-box;width:auto;min-width:0;margin:10px 14px 4px;border:1px solid var(--border-strong,rgba(127,163,178,.35));border-radius:14px;padding:6px 14px 10px;background:var(--surface-raised,rgba(127,163,178,.06));}'
     + '#helm-sitemap summary{cursor:pointer;font-size:16px;font-weight:700;min-height:44px;display:flex;align-items:center;gap:8px;}'
     + '#helm-sitemap .hsm-sub{font-size:12.5px;opacity:.7;margin:0 0 12px;line-height:1.6;}'
-    + '#helm-sitemap .hsm-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px;align-items:start;}'
+    + '#helm-sitemap .hsm-grid{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:8px;align-items:start;}'+ '#helm-sitemap .hsm-sub{font-size:11px;margin:0 0 8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}'+ '#helm-sitemap .hsm-card{padding:8px;gap:4px;}'+ '#helm-sitemap .hsm-name{font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}'+ '#helm-sitemap .hsm-detail-box{display:none;border-top:1px solid rgba(127,163,178,.25);margin-top:10px;padding-top:8px;}'+ '#helm-sitemap .hsm-detail-box.open{display:block;}'+ '#helm-sitemap .hfb-wrap{margin-top:8px;}'+ '#helm-sitemap .hfb-wrap>summary{font-size:14px;min-height:44px;}'
     + '#helm-sitemap .hsm-card{display:flex;flex-direction:column;gap:6px;padding:12px;border-radius:12px;border:1px solid var(--border-strong,rgba(127,163,178,.35));background:var(--surface-raised,rgba(127,163,178,.08));}'
     + '#helm-sitemap .hsm-head{display:flex;flex-direction:column;gap:6px;min-height:44px;background:none;border:none;color:inherit;text-align:left;cursor:pointer;font:inherit;padding:0;}'
     + '#helm-sitemap .hsm-top{display:flex;align-items:center;gap:8px;}'
@@ -111,7 +111,8 @@
     + '#helm-sitemap .hfb-prog[data-prog="已取消"]{opacity:.55;}'
     + '#helm-sitemap .hfb-prog[data-prog="進行中"]{background:rgba(56,132,255,.25);}'
     + '#helm-sitemap .hfb-prog[data-prog="暫停"]{opacity:.6;}'
-    + '@media (max-width:700px){#helm-sitemap{margin:8px;}#helm-sitemap .hsm-grid{grid-template-columns:1fr 1fr;}#helm-sitemap .hfb-col{flex-basis:78vw;}}';
+    + '@media (max-width:900px){#helm-sitemap .hsm-grid{display:flex;overflow-x:auto;padding-bottom:6px;}#helm-sitemap .hsm-card{flex:0 0 104px;}}'+ '@media (max-width:700px){#helm-sitemap{margin:8px;}#helm-sitemap .hfb-col{flex-basis:78vw;}}'
+    + '#helm-sitemap .hsm-meta,#helm-sitemap .hsm-note,#helm-sitemap .hsm-icon{display:none !important;}';
   var st = document.createElement('style'); st.textContent = css;
   (document.head || document.documentElement).appendChild(st);
 
@@ -214,7 +215,7 @@
     return out;
   }
   function renderFeatureBoard() {
-    if (!boardEl) return;
+    if (!boardEl || (boardEl.closest('.hfb-wrap') && !boardEl.closest('.hfb-wrap').open)) return;
     var cards = readNativeCards();
     var sig = filterProg + '|' + cards.map(function (c) { return c.id + ':' + c.prog + ':' + c.feature; }).join(',');
     if (sig === boardSig) return;
@@ -324,23 +325,38 @@
       note.textContent = d.pending.length ? d.pending[0] : '現階段清單全完成,點開看強化建議';
       head.append(top, bar, meta, note);
       head.addEventListener('click', function () {
-        var open = card.classList.toggle('open');
-        head.setAttribute('aria-expanded', open ? 'true' : 'false');
+        var wasOpen = card.classList.contains('open');
+        grid.querySelectorAll('.hsm-card.open').forEach(function (c) { c.classList.remove('open'); c.querySelector('.hsm-head').setAttribute('aria-expanded', 'false'); });
+        detailBox.textContent = '';
+        if (wasOpen) { detailBox.classList.remove('open'); return; }
+        card.classList.add('open');
+        head.setAttribute('aria-expanded', 'true');
+        var detail = document.createElement('div'); detail.className = 'hsm-detail';
+        detail.style.display = 'block';
+        var dh = document.createElement('div'); dh.className = 'hsm-sec';
+        dh.textContent = d.name + ' ' + p.now + '% · 完成 ' + d.done.length + '/' + (d.done.length + d.pending.length) + ' · 含未來 ' + p.withFuture + '% · ' + statusOf(d);
+        detail.appendChild(dh);
+        detail.appendChild(section('現有功能(已完成)', d.done));
+        if (d.pending.length) detail.appendChild(section('待驗收 / 待決策', d.pending));
+        detail.appendChild(section('強化建議(未來可加,目標 95%+)', d.future));
+        if (d.match.length) {
+          var goBtn = document.createElement('button');
+          goBtn.type = 'button'; goBtn.className = 'hsm-go'; goBtn.textContent = '前往「' + d.name + '」';
+          goBtn.addEventListener('click', function () { go(d); });
+          detail.appendChild(goBtn);
+        }
+        detailBox.appendChild(detail);
+        detailBox.classList.add('open');
       });
-      var detail = document.createElement('div'); detail.className = 'hsm-detail';
-      detail.appendChild(section('現有功能(已完成)', d.done));
-      if (d.pending.length) detail.appendChild(section('待驗收 / 待決策', d.pending));
-      detail.appendChild(section('強化建議(未來可加,目標 95%+)', d.future));
-      if (d.match.length) {
-        var goBtn = document.createElement('button');
-        goBtn.type = 'button'; goBtn.className = 'hsm-go'; goBtn.textContent = '前往「' + d.name + '」';
-        goBtn.addEventListener('click', function () { go(d); });
-        detail.appendChild(goBtn);
-      }
-      card.append(head, detail);
+      card.append(head);
       grid.appendChild(card);
     });
-    panel.append(sum, sub, grid, buildFeatureBoard());
+    var detailBox = document.createElement('div'); detailBox.className = 'hsm-detail-box';
+    var fbWrap = document.createElement('details'); fbWrap.className = 'hfb-wrap';
+    var fbSum = document.createElement('summary'); fbSum.textContent = '功能欄看板（點開）';
+    fbWrap.append(fbSum, buildFeatureBoard());
+    fbWrap.addEventListener('toggle', function () { if (fbWrap.open) { boardSig = ''; renderFeatureBoard(); } });
+    panel.append(sum, sub, grid, detailBox, fbWrap);
     return panel;
   }
 
