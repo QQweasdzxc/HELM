@@ -710,3 +710,32 @@ html body aside.tf-nav{box-sizing:border-box !important}
 html body aside.tf-nav .helm-brand{font-size:15px !important;letter-spacing:0 !important}
 html body aside.tf-nav .helm-brand > *{font-size:15px !important}
 html body aside.tf-nav .helm-brand{padding:6px 4px !important;gap:6px !important}
+
+/* nav-tight v11:導航間距階層收緊(2026-12-22使用者:間距階層離得有點遠)
+   桌機列32->28、手機44->40、gap2->1、圖示欄20->18、文字起始38->32、
+   子階層縮排58->44。等距等高、置中、chevron、拖曳把手不變。 */
+html body aside.tf-nav{gap:1px !important;padding:4px !important}
+html body aside.tf-nav > .helm-brand{padding:4px 4px 2px !important}
+html body aside.tf-nav .helm-project-list{gap:1px !important;margin-top:1px !important}
+html body aside.tf-nav .helm-nav-footer{gap:1px !important}
+html body aside.tf-nav :is(.helm-fn,.helm-project-link,.helm-nav-settings,.helm-erpnext-entry,.helm-nav-footer a,.helm-nav-footer button,.helm-projects summary,.helm-project-item),
+html body aside.tf-nav .helm-nav-footer > :not(a):not(button),
+html body aside.tf-nav .helm-project-search input{
+  height:28px !important;min-height:28px !important;max-height:28px !important;line-height:28px !important;gap:6px !important}
+html body aside.tf-nav .helm-ic{width:18px !important;flex:0 0 18px !important;height:18px !important;line-height:18px !important}
+html body aside.tf-nav .helm-ic > svg{width:16px !important;height:16px !important}
+html body aside.tf-nav :is(.helm-fn,.helm-erpnext-entry,.helm-nav-footer a,.helm-nav-footer button),
+html body aside.tf-nav details.helm-projects > summary,
+html body aside.tf-nav button.helm-fn[aria-expanded]{padding-left:8px !important}
+html body aside.tf-nav .helm-projects .helm-project-link,
+html body aside.tf-nav .helm-sub-wrap button.helm-nav-settings,
+html body aside.tf-nav .helm-nav-settings{padding-left:44px !important}
+html body aside.tf-nav .helm-nav-footer > :not(a):not(button){padding-left:32px !important}
+@media (max-width:768px),(pointer:coarse){
+  html body aside.tf-nav :is(.helm-fn,.helm-project-link,.helm-nav-settings,.helm-erpnext-entry,.helm-nav-footer a,.helm-nav-footer button,.helm-projects summary,.helm-project-item),
+  html body aside.tf-nav .helm-nav-footer > :not(a):not(button),
+  html body aside.tf-nav .helm-project-search input{
+    height:40px !important;min-height:40px !important;max-height:40px !important;line-height:40px !important}
+  html body aside.tf-nav .helm-project-grip{width:40px !important;min-width:40px !important;height:40px !important;min-height:40px !important}
+  html body aside.tf-nav .helm-voyage-chevron{height:44px !important;top:-2px !important;bottom:auto !important}
+}
