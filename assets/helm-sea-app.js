@@ -589,7 +589,7 @@
       + '@media (max-width:760px){#helm-invest-overlay .sz-subs-table-wrap{overflow:visible;border:0;border-radius:0}'+ '#helm-invest-overlay .sz-subs-table,#helm-invest-overlay .sz-subs-table tbody{display:block}'+ '#helm-invest-overlay .sz-subs-table thead{display:none}'+ '#helm-invest-overlay .sz-subs-table tr{display:grid;grid-template-columns:1fr 1fr;gap:6px 12px;border:1px solid rgba(63,217,255,.25);border-radius:10px;padding:12px;margin-bottom:10px;background:var(--surface,#1c1c1e)}'+ '#helm-invest-overlay .sz-subs-table td{display:block;padding:0;border:0;min-width:0;overflow-wrap:anywhere}'+ '#helm-invest-overlay .sz-subs-table td:nth-child(1){grid-column:1/-1;font-size:15px}'+ '#helm-invest-overlay .sz-subs-table td:nth-child(2)::before{content:"金額"}'+ '#helm-invest-overlay .sz-subs-table td:nth-child(3)::before{content:"續訂日"}'+ '#helm-invest-overlay .sz-subs-table td:nth-child(4)::before{content:"狀態"}'+ '#helm-invest-overlay .sz-subs-table td:nth-child(5)::before{content:"持有者"}'+ '#helm-invest-overlay .sz-subs-table td:nth-child(6)::before{content:"付款"}'+ '#helm-invest-overlay .sz-subs-table td:nth-child(n+2):nth-child(-n+6)::before{display:inline-block;font-size:11px;opacity:.6;margin-right:6px}'+ '#helm-invest-overlay .sz-subs-table td.sz-acts{grid-column:1/-1;display:flex;gap:8px;margin-top:4px}'+ '#helm-invest-overlay .sz-subs-table td.sz-acts button{flex:1;min-height:44px;margin:0;font-size:13px}}'
       + '#helm-invest-overlay .hi-tabs button{min-height:44px;white-space:nowrap}'
       + '#helm-invest-overlay button:focus-visible,#helm-invest-overlay input:focus-visible,#helm-invest-overlay select:focus-visible,#helm-invest-overlay summary:focus-visible{outline:2px solid var(--accent,#317cff);outline-offset:2px}'
-      + '#helm-invest-overlay .hi-dash{align-items:start}'
+      + '#helm-invest-overlay .hi-dash{align-items:stretch;grid-auto-rows:1fr}'
       + '#helm-invest-overlay .hi-block{color:var(--text-primary,#1b1b1b)}'
       + '#helm-invest-overlay .hi-b-invest{color:var(--text-primary,#1b1b1b)}#helm-invest-overlay .hi-b-invest b{color:#8b5cf6}'
       + '#helm-invest-overlay .hi-b-recv,#helm-invest-overlay .hi-b-invoice{color:var(--text-primary,#1b1b1b)}#helm-invest-overlay .hi-b-recv b,#helm-invest-overlay .hi-b-invoice b{color:#d97706}'
@@ -639,9 +639,10 @@
       + '#helm-invest-overlay .inv-winnums{margin-bottom:10px;font-size:13px}#helm-invest-overlay .inv-winnums summary{min-height:44px;display:flex;align-items:center;cursor:pointer;font-weight:600}'
       + '#helm-invest-overlay .inv-winnums div{padding:2px 0;color:var(--text-secondary,#5d5d5f);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}'
       + '#helm-invest-overlay .hi-retry{min-height:44px;padding:8px 16px;border-radius:10px;border:1px solid var(--border,rgba(63,217,255,.5));background:var(--surface,#1c1c1e);color:var(--text-primary,#1b1b1b);font-size:14px;cursor:pointer;margin-top:8px}'
-      /* 總覽四卡:Apple 小精簡——白卡+彩色 icon 磚+大數字,無彩色底無廢話 */
-      + '#helm-invest-overlay .hi-dash-compact{grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-top:2px}'
-      + '#helm-invest-overlay .hi-dash-compact .hi-block{position:relative;background:var(--surface,#fff);border:0;border-radius:18px;padding:14px;box-shadow:0 1px 3px rgba(0,0,0,.07),0 0 0 .5px rgba(120,120,128,.16);transition:transform .18s cubic-bezier(.3,1.4,.36,1)}'
+      /* 總覽四卡:Apple 小精簡——白卡+彩色 icon 磚+大數字,無彩色底無廢話。四卡等高等寬:
+         grid-auto-rows:1fr 讓手機 2x2 兩列同高、桌機一排同高,投資卡多一行也不比較高 */
+      + '#helm-invest-overlay .hi-dash-compact{grid-template-columns:repeat(auto-fit,minmax(170px,1fr));grid-auto-rows:1fr;align-items:stretch;gap:12px;margin-top:2px}'
+      + '#helm-invest-overlay .hi-dash-compact .hi-block{position:relative;height:100%;box-sizing:border-box;min-width:0;background:var(--surface,#fff);border:0;border-radius:18px;padding:14px;box-shadow:0 1px 3px rgba(0,0,0,.07),0 0 0 .5px rgba(120,120,128,.16);transition:transform .18s cubic-bezier(.3,1.4,.36,1)}'
       + '#helm-invest-overlay .hi-dash-compact .hi-block:active{transform:scale(.97)}'
       + '#helm-invest-overlay .hi-block .hi-ico{display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;border-radius:10px;color:#fff;font-size:17px;font-weight:700;margin-bottom:10px}'
       + '#helm-invest-overlay .hi-b-recv .hi-ico{background:linear-gradient(145deg,#ffb340,#f59e0b)}'
@@ -654,7 +655,7 @@
       + '#helm-invest-overlay .hi-dash-compact .hi-block span{font-size:12px;color:var(--text-secondary,#5d5d5f);line-height:1.45;opacity:1}'
       + '#helm-invest-overlay .hi-dash-compact .hi-block span.hi-pl-up{color:#d92d20;font-weight:700}#helm-invest-overlay .hi-dash-compact .hi-block span.hi-pl-dn{color:#12805c;font-weight:700}'
       + '#helm-invest-overlay .hi-dash-compact .hi-block span.hi-warn{color:#d97706;font-weight:700}'
-      + '@media (max-width:760px){#helm-invest-overlay > .hi-tabs{margin:0 12px 10px}#helm-invest-overlay [data-hi-tab]{min-height:44px;white-space:nowrap;padding:6px 2px;font-size:12.5px}#helm-invest-overlay .hi-tabs button .hi-seg-ico{margin-right:2px;font-size:11px}#helm-invest-overlay [data-hi-main]{padding:10px 12px 32px}#helm-invest-overlay .hi-head{padding:10px 12px}#helm-invest-overlay .hi-dash-compact{grid-template-columns:1fr 1fr}#helm-invest-overlay .hi-cards{grid-template-columns:repeat(3,1fr);gap:8px}#helm-invest-overlay .hi-card{padding:8px 10px}#helm-invest-overlay .hi-card b{font-size:16px}#helm-invest-overlay .sz-cards{grid-template-columns:1fr}#helm-invest-overlay .sz-card-acts{flex-wrap:wrap}#helm-invest-overlay .sz-card-acts input{flex:1 1 100px;width:auto;min-width:0;min-height:44px;font-size:16px}#helm-invest-overlay .sz-card-acts button{min-height:44px}#helm-invest-overlay .sz-grid{grid-template-columns:1fr 1fr}#helm-invest-overlay .sz-grid input,#helm-invest-overlay .sz-grid select{min-height:44px;font-size:16px}#helm-invest-overlay [data-hi-tcamt]{padding:10px}#helm-invest-overlay [data-hi-tcamt] input,#helm-invest-overlay [data-hi-tcamt] select,#helm-invest-overlay [data-hi-tcamt] button{min-height:44px}}';
+      + '@media (max-width:760px){#helm-invest-overlay > .hi-tabs{margin:0 12px 10px}#helm-invest-overlay [data-hi-tab]{min-height:44px;white-space:nowrap;padding:6px 2px;font-size:12.5px}#helm-invest-overlay .hi-tabs button .hi-seg-ico{margin-right:2px;font-size:11px}#helm-invest-overlay [data-hi-main]{padding:10px 12px 32px}#helm-invest-overlay .hi-head{padding:10px 12px}#helm-invest-overlay .hi-dash-compact{grid-template-columns:repeat(2,minmax(0,1fr))}#helm-invest-overlay .hi-cards{grid-template-columns:repeat(3,1fr);gap:8px}#helm-invest-overlay .hi-card{padding:8px 10px}#helm-invest-overlay .hi-card b{font-size:16px}#helm-invest-overlay .sz-cards{grid-template-columns:1fr}#helm-invest-overlay .sz-card-acts{flex-wrap:wrap}#helm-invest-overlay .sz-card-acts input{flex:1 1 100px;width:auto;min-width:0;min-height:44px;font-size:16px}#helm-invest-overlay .sz-card-acts button{min-height:44px}#helm-invest-overlay .sz-grid{grid-template-columns:1fr 1fr}#helm-invest-overlay .sz-grid input,#helm-invest-overlay .sz-grid select{min-height:44px;font-size:16px}#helm-invest-overlay [data-hi-tcamt]{padding:10px}#helm-invest-overlay [data-hi-tcamt] input,#helm-invest-overlay [data-hi-tcamt] select,#helm-invest-overlay [data-hi-tcamt] button{min-height:44px}}';
     (document.head||document.documentElement).appendChild(st);
   }
 
@@ -790,16 +791,43 @@
   function signedFmt(v){ var n = Number(v); return (n > 0 ? '+' : '') + fmt(n, 0); }
 
   var IV = {pos:[], quotes:{}, err:'', quoteErr:''};
-  var STOCK_URL = 'https://stock-dashboard.qq1025.workers.dev/';
+  var STOCK_ORIGIN = 'https://stock-dashboard.qq1025.workers.dev';
+  var STOCK_URL = STOCK_ORIGIN + '/';
+  /* SSO 傳送端:把 HELM 已登入的 Supabase access token 交給內嵌股票網站,免二次登入。
+     只用 postMessage 送到精確 origin,絕不用 '*',不寫 URL/localStorage/log。 */
+  var stockFrame = null;
+  var stockSsoListening = false;
+  async function sendStockSso(frame){
+    if (!frame || frame !== stockFrame || !frame.isConnected || !frame.contentWindow) return;
+    var tok = await accessToken();
+    if (!tok) return;
+    /* 取 token 期間 iframe 可能已被換掉/移除,送出前再驗一次 */
+    if (frame !== stockFrame || !frame.isConnected || !frame.contentWindow) return;
+    frame.contentWindow.postMessage({type:'helm-stock-sso', access_token:tok}, STOCK_ORIGIN);
+  }
+  function ensureStockSsoListener(){
+    if (stockSsoListening) return;
+    stockSsoListening = true;
+    window.addEventListener('message', function(event){
+      if (event.origin !== STOCK_ORIGIN) return;
+      if (!stockFrame || !stockFrame.contentWindow || event.source !== stockFrame.contentWindow) return;
+      if (!event.data || event.data.type !== 'helm-stock-sso-request') return;
+      void sendStockSso(stockFrame);
+    });
+  }
   function loadInvest(root){
     if (!isActiveTab(root, 'invest')) return;
     var status = root.querySelector('[data-hi-status]');
     var main = root.querySelector('[data-hi-main]');
     status.textContent = '股票網站';
-    if (main.querySelector('iframe[data-stock-embed]')) return;
+    ensureStockSsoListener();
+    var existing = main.querySelector('iframe[data-stock-embed]');
+    if (existing) { stockFrame = existing; void sendStockSso(existing); return; }
     main.innerHTML = '<iframe data-stock-embed title="股票監測" src="' + STOCK_URL + '" ' +
       'style="width:100%;height:calc(100dvh - 190px);min-height:520px;border:0;border-radius:14px;background:#fff" ' +
       'allow="clipboard-write" referrerpolicy="no-referrer"></iframe>';
+    var frame = stockFrame = main.querySelector('iframe[data-stock-embed]');
+    frame.addEventListener('load', function(){ void sendStockSso(frame); });
   }
   function paintInvest(root){
     if (hiDefer('invest', function(){ paintInvest(root); })) return;
