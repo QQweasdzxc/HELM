@@ -5940,6 +5940,18 @@ await test('舵台輿圖:Ai Board 專案頁完成度總覽、點卡前往功能'
     assert.match(await page.locator('#helm-sitemap').evaluate((e) => e.textContent), /清單驅動/);
     assert.match(await page.locator('#helm-sitemap').evaluate((e) => e.textContent), /9 個功能艙區/, '輿圖 9 箱統稱功能艙區');
     assert.match(await cards.filter({ hasText: '航行日誌' }).first().innerText(), /\d+%/);
+    /* 輿圖清單須跟上現況:司庫是上傳產出工具、海門四區、天眼已盤點(2026-12-22 全站掃描 P1) */
+    const sitemapText = await page.locator('#helm-sitemap').evaluate((e) => e.textContent);
+    assert.match(sitemapText, /小水手是家人功能/, '輿圖提及小水手(9箱外)');
+    await cards.filter({ hasText: '司庫總賬' }).first().locator('.hsm-head').click();
+    const sikuoDetail = await page.locator('#helm-sitemap .hsm-detail-box').innerText();
+    assert.match(sikuoDetail, /司庫總賬 80%/, '司庫百分比依現行清單計算: ' + sikuoDetail.slice(0, 80));
+    assert.match(sikuoDetail, /一頁上傳→產出→下載01\/02/);
+    assert.doesNotMatch(sikuoDetail, /交易紀錄|應收款篩選/, '司庫舊清單不得殘留');
+    await cards.filter({ hasText: '天眼鑑庫' }).first().locator('.hsm-head').click();
+    const skyDetail = await page.locator('#helm-sitemap .hsm-detail-box').innerText();
+    assert.match(skyDetail, /選地方→點位子→掃設備/);
+    assert.doesNotMatch(skyDetail, /待決策:盤點範圍|待決策:是否建表/, '天眼舊待決策不得殘留');
     assert.equal(await page.locator('aside.tf-nav .helm-sitemap-nav').count(), 0, '左欄不新增導航項');
     await page.waitForTimeout(1000);
     assert.equal(await page.locator('aside.tf-nav [data-helm-pct]').count(), 0, '左欄不顯示百分比');
