@@ -5936,17 +5936,16 @@ await test('舵台輿圖:Ai Board 專案頁完成度總覽、點卡前往功能'
     assert.equal(await cards.count(), 9, '功能卡數量:9 箱');
     assert.deepEqual(await cards.evaluateAll((els) => els.map((e) => e.dataset.sitemapName)),
       ['專案', '同舟名錄', '航行日誌', '千帆名錄', '海門望潮', '天眼鑑庫', '司庫總賬', '空橋', '靠港與船員'], '9 箱照左欄序');
-    assert.match(await page.locator('#helm-sitemap').innerText(), /清單驅動/);
-    assert.match(await page.locator('#helm-sitemap').innerText(), /9 個功能艙區/, '輿圖 9 箱統稱功能艙區');
+    assert.match(await page.locator('#helm-sitemap').evaluate((e) => e.textContent), /清單驅動/);
+    assert.match(await page.locator('#helm-sitemap').evaluate((e) => e.textContent), /9 個功能艙區/, '輿圖 9 箱統稱功能艙區');
     assert.match(await cards.filter({ hasText: '航行日誌' }).first().innerText(), /\d+%/);
     assert.equal(await page.locator('aside.tf-nav .helm-sitemap-nav').count(), 0, '左欄不新增導航項');
     await page.waitForTimeout(1000);
     assert.equal(await page.locator('aside.tf-nav [data-helm-pct]').count(), 0, '左欄不顯示百分比');
     const panelBox = await page.locator('#helm-sitemap').boundingBox();
     const boardBox = await page.locator('section.tf-board:has(.issue-board-layout)').first().boundingBox();
-    assert.ok(panelBox && boardBox && panelBox.width >= boardBox.width - 40, `面板全寬 panel=${JSON.stringify(panelBox)} board=${JSON.stringify(boardBox)}`);
-    assert.ok(panelBox.y + panelBox.height <= boardBox.y + 4, `面板在看板上方 panel=${JSON.stringify(panelBox)} board=${JSON.stringify(boardBox)}`);
-    assert.ok(panelBox.height < 230, '面板縮小一排小卡不覆蓋頁面 height='+panelBox.height);
+    assert.ok(panelBox && boardBox && Math.abs(panelBox.width - 188) <= 2, `百分比欄同導航寬 panel=${JSON.stringify(panelBox)}`);
+    assert.ok(panelBox.x + panelBox.width <= boardBox.x + 4, `三欄並排 panel=${JSON.stringify(panelBox)} board=${JSON.stringify(boardBox)}`);
     /* 功能欄看板:欄位=功能、空欄保留、進度標籤+篩選 */
     await page.locator('#helm-sitemap .hfb-wrap > summary').click();
     const fbCols = page.locator('#helm-sitemap .hfb-col');
