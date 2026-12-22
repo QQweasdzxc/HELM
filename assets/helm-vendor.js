@@ -27,7 +27,7 @@
     {key:'csrOriginal',label:'CSR 原始資料'}
   ];
   var rows = [];
-  var state = {q:'', company:'', category:'', product:''};
+  var state = {q:'', searchOpen:false}; /* 2026-12-22 使用者:只留放大鏡展開第一搜尋框,其他篩選不出現(搜尋本來就搜全部欄位) */
   var expanded = {};
 
   function esc(v){ return String(v==null?'':v).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
@@ -177,11 +177,8 @@
   }
 
   function filtered(){
-    var q = state.q.toLowerCase();
+    var q = state.q.trim().toLowerCase();
     return rows.filter(function(row){
-      if (state.company && String(row.company||'') !== state.company) return false;
-      if (state.category && String(row.businessCategory||'').indexOf(state.category) < 0) return false;
-      if (state.product && String(row.products||'').toLowerCase().indexOf(state.product.toLowerCase()) < 0) return false;
       if (q) {
         var hay = COLS.map(function(c){ return row[c.key]; }).join(' ').toLowerCase();
         if (hay.indexOf(q) < 0) return false;
@@ -222,33 +219,51 @@
     if (!list.length) return '<div class="hv-empty">沒有符合的廠商。換個關鍵字，或按「＋ 新增廠商」。</div>';
     return list.map(cardHtml).join('');
   }
+  var SEARCH_ICON = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.8-3.8"/></svg>';
   function render(root){
     var list = filtered();
-    var companies = []; var seen = {};
-    rows.forEach(function(r){ var c = String(r.company||'').trim(); if (c && !seen[c]) { seen[c]=1; companies.push(c); } });
-    var companyOpts = companies.map(function(c){ return '<option value="'+esc(c)+'"'+(state.company===c?' selected':'')+'>'+esc(c)+'</option>'; }).join('');
+    var wasSearchFocused = !!(document.activeElement && root.contains(document.activeElement) && document.activeElement.hasAttribute('data-hv-q'));
     root.querySelector('[data-hv-main]').innerHTML =
-      '<div class="hv-filters">'+
-        '<input type="search" data-hv-q placeholder="搜尋廠商、產品、聯絡人、電話、Email…" value="'+esc(state.q)+'">'+
-        '<select data-hv-company><option value="">全部公司</option>'+companyOpts+'</select>'+
-        '<select data-hv-category><option value="">全部業務分類</option><option value="採購"'+(state.category==='採購'?' selected':'')+'>採購</option><option value="總務"'+(state.category==='總務'?' selected':'')+'>總務</option></select>'+
-        '<input type="search" data-hv-product placeholder="產品／服務" value="'+esc(state.product)+'">'+
-        '<button type="button" data-hv-refresh>↻ 重新整理</button>'+
-        '<button type="button" data-hv-add>＋ 新增廠商</button>'+
+      '<div class="hv-toolbar'+(state.searchOpen?' hv-search-open':'')+'">'+
+        '<span class="hv-count" data-hv-count>'+list.length+' 筆資料</span>'+
+        (state.searchOpen
+          ? '<input type="search" data-hv-q placeholder="搜尋廠商、產品、聯絡人、電話、Email…" value="'+esc(state.q)+'" aria-label="搜尋廠商">'
+          : '')+
+        '<button type="button" class="hv-icon-btn'+(state.searchOpen?' on':'')+'" data-hv-search-toggle aria-expanded="'+state.searchOpen+'" aria-label="'+(state.searchOpen?'收起搜尋':'搜尋廠商')+'" title="'+(state.searchOpen?'收起搜尋':'搜尋')+'">'+SEARCH_ICON+'</button>'+
+        '<button type="button" class="hv-add" data-hv-add>＋ 新增廠商</button>'+
       '</div>'+
-      '<div class="hv-meta"><span data-hv-count>'+list.length+' 筆資料</span><span class="hv-note">'+(memberVendor() ? '只有你的帳號可查看及編輯這份廠商名錄' : '資料來自艦長使用的 Google Sheet 名冊 · 新增、編輯、刪除會寫回原表')+'</span></div>'+
       '<div class="hv-list-wrap"><div class="hv-list">'+listHtml(list)+'</div></div>';
-    bind(root);
+    bind(root, wasSearchFocused);
   }
 
-  function bind(root){
+  function bind(root, restoreSearchFocus){
+    var toggle = root.querySelector('[data-hv-search-toggle]');
+    toggle.addEventListener('click', function(){
+      state.searchOpen = !state.searchOpen;
+      if (!state.searchOpen) state.q = ''; /* 收起就清關鍵字,不留看不見的篩選 */
+      render(root);
+      if (state.searchOpen) {
+        var input = root.querySelector('[data-hv-q]');
+        if (input) input.focus();
+      } else {
+        var t = root.querySelector('[data-hv-search-toggle]');
+        if (t) t.focus({preventScroll:true});
+      }
+    });
     var q = root.querySelector('[data-hv-q]');
-    q.addEventListener('input', function(){ state.q = q.value; refreshTable(root); });
-    root.querySelector('[data-hv-company]').addEventListener('change', function(){ state.company = this.value; render(root); });
-    root.querySelector('[data-hv-category]').addEventListener('change', function(){ state.category = this.value; render(root); });
-    var prod = root.querySelector('[data-hv-product]');
-    prod.addEventListener('input', function(){ state.product = prod.value; refreshTable(root); });
-    root.querySelector('[data-hv-refresh]').addEventListener('click', function(){ load(root, true); });
+    if (q) {
+      q.addEventListener('input', function(){ state.q = q.value; refreshTable(root); });
+      q.addEventListener('keydown', function(e){
+        if (e.key === 'Escape' && !e.isComposing) {
+          e.preventDefault(); e.stopPropagation();
+          state.searchOpen = false; state.q = '';
+          render(root);
+          var t = root.querySelector('[data-hv-search-toggle]');
+          if (t) t.focus({preventScroll:true});
+        }
+      });
+      if (restoreSearchFocus) { q.focus({preventScroll:true}); var v=q.value; q.setSelectionRange(v.length, v.length); }
+    }
     root.querySelector('[data-hv-add]').addEventListener('click', function(){ openForm(root, 'create', null); });
   }
 
@@ -326,13 +341,15 @@
       + '#helm-vendor-overlay .hv-head h2{margin:0;font-size:18px;color:var(--accent,#317cff);flex:1}'
       + '#helm-vendor-overlay .hv-status{min-width:0;overflow-wrap:anywhere;font-size:12px;opacity:.75}'
       + '#helm-vendor-overlay [data-hv-main]{flex:1;display:flex;flex-direction:column;min-height:0;min-width:0;max-width:100%;overflow-x:hidden;box-sizing:border-box;padding:12px 18px}'
-      + '#helm-vendor-overlay .hv-filters{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:8px;min-width:0;max-width:100%}'
-      + '#helm-vendor-overlay .hv-filters input[type=search],#helm-vendor-overlay .hv-filters select{background:var(--surface,#1c1c1e);border:1px solid rgba(63,217,255,.35);color:var(--text-primary,#1b1b1b);border-radius:6px;padding:7px 10px;font-size:13px}'
-      + '#helm-vendor-overlay .hv-filters input[type=search]{flex:1 1 220px;min-width:min(220px,100%);max-width:100%;box-sizing:border-box}'
-      + '#helm-vendor-overlay .hv-filters select{max-width:100%;box-sizing:border-box}'
-      + '#helm-vendor-overlay .hv-filters button{background:var(--surface,#1c1c1e);border:1px solid rgba(63,217,255,.5);color:var(--text-primary,#1b1b1b);border-radius:6px;padding:7px 12px;cursor:pointer;font-size:13px}'
-      + '#helm-vendor-overlay .hv-meta{display:flex;flex-wrap:wrap;gap:4px 14px;align-items:baseline;min-width:0;max-width:100%;margin-bottom:8px;font-size:13px}'
-      + '#helm-vendor-overlay .hv-note{font-size:12px;opacity:.6}'
+      + '#helm-vendor-overlay .hv-toolbar{display:flex;align-items:center;gap:8px;margin-bottom:10px;min-width:0;max-width:100%}'
+      + '#helm-vendor-overlay .hv-count{font-size:13px;opacity:.75;white-space:nowrap;margin-right:auto}'
+      + '#helm-vendor-overlay .hv-search-open .hv-count{display:none}'
+      + '#helm-vendor-overlay .hv-toolbar input[type=search]{flex:1 1 auto;min-width:0;box-sizing:border-box;background:var(--surface,#1c1c1e);border:1px solid var(--border,rgba(63,217,255,.35));color:var(--text-primary,#1b1b1b);border-radius:999px;padding:8px 14px;font-size:14px;min-height:44px;outline:none}'
+      + '#helm-vendor-overlay .hv-toolbar input[type=search]:focus{border-color:var(--accent,#317cff)}'
+      + '#helm-vendor-overlay .hv-icon-btn{flex:0 0 44px;width:44px;height:44px;display:grid;place-items:center;border-radius:50%;background:var(--surface,#1c1c1e);border:1px solid var(--border,rgba(63,217,255,.35));color:var(--text-primary,#1b1b1b);cursor:pointer;padding:0}'
+      + '#helm-vendor-overlay .hv-icon-btn.on{color:var(--accent,#317cff);border-color:var(--accent,#317cff)}'
+      + '#helm-vendor-overlay .hv-icon-btn:active,#helm-vendor-overlay .hv-add:active{transform:scale(.96)}'
+      + '#helm-vendor-overlay .hv-add{flex:0 0 auto;background:var(--surface,#1c1c1e);border:1px solid var(--border,rgba(63,217,255,.5));color:var(--text-primary,#1b1b1b);border-radius:999px;padding:7px 13px;cursor:pointer;font-size:13px;min-height:44px;display:inline-flex;align-items:center;box-sizing:border-box}'
       + '#helm-vendor-overlay .hv-list-wrap{flex:1;min-height:0;min-width:0;max-width:100%;overflow-y:auto;overflow-x:hidden}'
       + '#helm-vendor-overlay .hv-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(340px,100%),1fr));gap:10px;align-items:start;padding-bottom:16px}'
       + '#helm-vendor-overlay .hv-card{position:relative;min-width:0;max-width:100%;overflow:hidden;border:1px solid var(--border,rgba(63,217,255,.25));border-radius:16px;background:var(--surface,#1c1c1e);color:var(--text-primary,#1b1b1b)}'
@@ -364,8 +381,6 @@
       + '#hv-form-wrap .hv-fstatus{font-size:12px;color:var(--warning,#f0bf00);flex:1}'
       + '#hv-form-wrap .hv-fnote{margin-top:10px;font-size:12px;opacity:.6}'
       + '@media (max-width:760px){'
-      + '#helm-vendor-overlay .hv-filters input[type=search],#helm-vendor-overlay .hv-filters select{min-height:44px;box-sizing:border-box}'
-      + '#helm-vendor-overlay .hv-filters button{min-height:44px;display:inline-flex;align-items:center;box-sizing:border-box}'
       + '#helm-vendor-overlay .hv-list{grid-template-columns:minmax(0,1fr)}'
       + '#hv-form-wrap .hv-fl input,#hv-form-wrap .hv-fl select{min-height:44px;box-sizing:border-box}'
       + '#hv-form-wrap .hv-fbar button{min-height:44px;display:inline-flex;align-items:center;box-sizing:border-box}'
