@@ -4550,12 +4550,15 @@ await test('海門望潮總覽：大字四塊著陸並可進入對應區塊', as
     await openNav(page, /海門望潮/);
     await page.locator('#helm-invest-overlay .hi-block').nth(2).waitFor();
     const overlay = page.locator('#helm-invest-overlay');
-    assert.deepEqual(await overlay.locator('[data-hi-tab]').allTextContents(), ['總覽', '應收／應付', '訂閱與現額']);
+    assert.deepEqual(await overlay.locator('[data-hi-tab]').allTextContents(), ['總覽', '應收', '訂閱與現額', '發票']);
+    assert.doesNotMatch(await overlay.innerText(), /應付|要付出去/);
     const blocks = overlay.locator('.hi-block');
     assert.equal(await blocks.count(), 5);
     assert.match(await blocks.nth(0).innerText(), /還沒收到的錢/);
     assert.match(await blocks.nth(1).innerText(), /已經收到的錢/);
-    assert.match(await blocks.nth(3).innerText(), /訂閱服務/);
+    assert.match(await blocks.nth(2).innerText(), /訂閱服務/);
+    assert.match(await blocks.nth(3).innerText(), /發票/);
+    assert.ok((await blocks.nth(0).boundingBox()).height <= 150, 'overview cards are compact');
     await blocks.nth(1).click();
     await overlay.locator('[data-hi-tab="recv"].on').waitFor();
     await overlay.locator('[data-hi-tcamt]').getByText('未收合計', { exact: true }).waitFor();
@@ -4567,6 +4570,10 @@ await test('海門望潮總覽：大字四塊著陸並可進入對應區塊', as
     await page.locator('#helm-invest-overlay [data-hi-tab="subs"].on').waitFor();
     await page.getByText('測試訂閱').waitFor();
     assert.match(await page.locator('#helm-invest-overlay [data-hi-main]').innerText(), /測試訂閱/);
+    assert.doesNotMatch(await page.locator('#helm-invest-overlay [data-hi-main]').innerText(), /開啟發票整理/);
+    await page.locator('#helm-invest-overlay [data-hi-tab="invoice"]').click();
+    await page.locator('#helm-invest-overlay [data-hi-tab="invoice"].on').waitFor();
+    assert.equal(await page.locator('#helm-invest-overlay').getByText('開啟發票整理 ›').count(), 1);
     assert.deepEqual(errors, []);
   } finally { await page.close(); }
 });
@@ -4892,7 +4899,7 @@ await test('stage118 海門望潮與側欄並存（三種主題，1375px／390px
         for (const box of [layout.title, layout.status]) {
           assert.ok(box.top >= layout.head.top && box.bottom <= layout.head.bottom && box.right <= width, label);
         }
-        assert.equal(layout.tabs.length, 3, label);
+        assert.equal(layout.tabs.length, 4, label);
         assert.ok(layout.fits, label);
         for (const box of layout.tabs) {
           if (mobile) assert.ok(box.height >= 44 && box.width >= 44, label);
@@ -5015,7 +5022,7 @@ await test('stage119 海門望潮在主工作區重掛後保留應收搜尋與�
   const root = page.locator('#helm-invest-overlay');
   try {
     await openNav(page, /海門望潮/);
-    await root.getByRole('button', { name: '應收／應付', exact: true }).click();
+    await root.getByRole('button', { name: '應收', exact: true }).click();
     const amount = root.locator('[data-hi-tcamt] input[data-f=filter]').first();
     await amount.fill('測試任務');
     const original = await root.elementHandle();
@@ -5200,16 +5207,16 @@ await test('stage125 詳情金額驗證、明確儲存及共用資料同步', as
     // Keep the detail mounted while opening the existing table so both can observe a refresh.
     await page.evaluate(() => window.__helmInvestOpen('recv'));
     const tableRow = page.locator('#helm-invest-overlay [data-hi-tcamt] tr[data-id="i1"]');
-    await tableRow.getByText('1,234.56', { exact: true }).waitFor();
-    await tableRow.getByText('應付', { exact: true }).waitFor();
-    assert.equal(await tableRow.locator('input, select').count(), 0, 'receivables table has no inline editing');
-    assert.ok(await tableRow.getByRole('button', { name: '＋再加一筆代墊' }).isVisible());
+    await page.locator('#helm-invest-overlay [data-hi-tcamt]').getByText('未收合計').waitFor();
+    assert.equal(await tableRow.count(), 0, 'payable rows do not enter the employee receivables view');
 
     Object.assign(taskAmounts[0], { amount: 88, amount_kind: '代墊' });
     await page.evaluate(() => window.__helmBoardAmounts.refresh());
     await tableRow.getByText('88', { exact: true }).waitFor();
     await waitForValue('.helm-detail-amount-row input', '88');
-    await tableRow.getByText('應收', { exact: true }).waitFor();
+    await tableRow.getByText('未收', { exact: true }).waitFor();
+    assert.equal(await tableRow.locator('input, select').count(), 0, 'receivables table has no inline editing');
+    assert.ok(await tableRow.getByRole('button', { name: '＋再加一筆代墊' }).isVisible());
 
     await openNav(page, /全部任務/);
     await page.locator('.task-card-open').click();
@@ -5299,8 +5306,9 @@ await test('stage126 舊代墊安全併入應收，瀏覽不改資料，收款�
     const table = page.locator('#helm-invest-overlay [data-hi-tcamt]');
     const row = table.locator('tr[data-id="i1"]');
     const totals = table.locator(':scope > div:first-child > div');
-    await row.getByText('應收', { exact: true }).waitFor();
-    assert.deepEqual(await totals.allTextContents(), ['未收合計1,498', '已收合計502', '應付合計300']);
+    await row.getByText('未收', { exact: true }).waitFor();
+    assert.equal(await table.locator('tr[data-id="i3"]').count(), 0, 'payable task is hidden in sea');
+    assert.deepEqual(await totals.allTextContents(), ['未收合計1,498', '已收合計502']);
     assert.equal(await table.locator('tbody select, tbody input').count(), 0);
     assert.equal(legacy.amount_kind, '代墊');
     await openNav(page, /全部任務/);
@@ -5323,8 +5331,8 @@ await test('stage126 舊代墊安全併入應收，瀏覽不改資料，收款�
     await openNav(page, /全部任務/);
     await badge.filter({ hasText: /^已收齊$/ }).waitFor();
     await badge.click();
-    await row.getByRole('cell', { name: '已收 2026-12-17', exact: true }).waitFor();
-    assert.deepEqual(await totals.allTextContents(), ['未收合計0', '已收合計2,000', '應付合計300']);
+    await row.getByRole('cell', { name: '已收 12-17', exact: true }).waitFor();
+    assert.deepEqual(await totals.allTextContents(), ['未收合計0', '已收合計2,000']);
     assert.deepEqual(errors, []);
   } finally { await page.close(); }
 });
@@ -5345,9 +5353,10 @@ await test('海門望潮應收分頁：任務卡金額唯讀表與合計', async
     const row = tc.locator('tr[data-id="i1"]');
     await row.getByText(/測試任務/).waitFor();
     await row.getByText('5,000', { exact: true }).waitFor();
-    await row.getByText('應收', { exact: true }).waitFor();
+    await row.getByText('未收', { exact: true }).waitFor();
     assert.ok(await row.getByRole('button',{name:'＋再加一筆代墊'}).isVisible());
-    assert.match(await tc.innerText(), /未收合計.*已收合計.*應付合計/s);
+    assert.match(await tc.innerText(), /未收合計.*已收合計/s);
+    assert.doesNotMatch(await tc.innerText(), /應付/);
     assert.ok(await tc.getByPlaceholder('搜尋 TQ 代號、標題或專案').isVisible());
     assert.ok(await tc.getByRole('button',{name:'只看未收'}).isVisible());
     assert.equal(log.some((x) => x.kind === 'tcset'), false);

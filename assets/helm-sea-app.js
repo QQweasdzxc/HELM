@@ -129,8 +129,8 @@
       return;
     }
     root.querySelector('[data-hi-main]').innerHTML =
-      '<h3 id="hi-recv" style="margin:4px 0 6px;font-size:17px;font-weight:600;letter-spacing:.01em;">應收／應付</h3>'+
-      '<div class="hi-note" style="color:var(--text-tertiary,#747477);opacity:1;">員工代墊、公司還錢。代墊綁任務卡填金額才進應收；公司 email 通知發放後，對好金額在這裡勾已收。發票繳回公司系統報銷，不在 HELM。</div>'+
+      '<h3 id="hi-recv" style="margin:4px 0 6px;font-size:17px;font-weight:600;letter-spacing:.01em;">應收</h3>'+
+      '<div class="hi-note" style="color:var(--text-tertiary,#747477);opacity:1;">員工代墊、公司還錢。代墊綁任務卡填金額才進應收；公司 email 通知發放後，對好金額在這裡勾已收。發票彙總在「發票」分頁。</div>'+
       '<div data-hi-tcamt><p class="hi-status">讀取中…</p></div>';
     status.textContent = '已更新 · ' + new Date().toLocaleTimeString('zh-TW', {hour:'2-digit', minute:'2-digit'});
     tcLoad(root);
@@ -141,7 +141,7 @@
   function tcReceived(x){ var r = Number(x.received_amount); return Number.isFinite(r) && r > 0 ? r : 0; }
   function tcRemaining(x){ var a = Number(x.amount); if (!Number.isFinite(a)) return 0; return Math.max(a - tcReceived(x), 0); }
   function tcRecvDate(x){ return x.received_at ? String(x.received_at).slice(0, 10) : ''; }
-  var TC_KINDS = ['應收','應付'];
+  var TC_KINDS = ['應收']; /* 員工思維:只有應收(代墊),沒有要付的;既有該類資料不刪,只是不進海門 */
   var TC_STATUS = {backlog:'Backlog', todo:'To do', in_progress:'In progress', in_review:'In review', blocked:'Blocked', done:'完成', cancelled:'已取消'};
   async function tcLoad(root){
     var box = root.querySelector('[data-hi-tcamt]');
@@ -195,45 +195,44 @@
     var closed = kind === '應收' && Number(x.amount) > 0 && tcRemaining(x) <= 0;
     var sub = [tcStatusLabel(x.status), x.project_title || ''].filter(Boolean).join(' · ');
     var amtCell = x.amount == null
-      ? '<td style="padding:12px 10px 12px 6px;text-align:right;color:var(--text-tertiary,#747477);font-size:14px;">—</td>'
-      : '<td class="tc-num" style="padding:12px 10px 12px 6px;text-align:right;font-size:14px;color:' + (closed ? 'var(--text-tertiary,#747477)' : 'var(--text-primary,#1b1b1b)') + ';">' + esc(fmt(x.amount)) + '</td>';
+      ? '<td style="padding:10px 6px;text-align:right;color:var(--text-tertiary,#747477);font-size:13px;white-space:nowrap;">—</td>'
+      : '<td class="tc-num" style="padding:10px 6px;text-align:right;font-size:13px;white-space:nowrap;color:' + (closed ? 'var(--text-tertiary,#747477)' : 'var(--text-primary,#1b1b1b)') + ';">' + esc(fmt(x.amount)) + '</td>';
     var kindCell = closed
-      ? '<td style="padding:12px 6px;white-space:nowrap;"><span class="tc-badge tc-badge-done">已收' + (tcRecvDate(x) ? ' ' + esc(tcRecvDate(x)) : '') + '</span></td>'
-      : '<td style="padding:12px 6px;white-space:nowrap;color:var(--text-primary,#1b1b1b);font-size:13px;">' + esc(kind || '—') + '</td>';
+      ? '<td style="padding:10px 4px;"><span class="tc-badge tc-badge-done">已收' + (tcRecvDate(x) ? '<br>' + esc(tcRecvDate(x).slice(5)) : '') + '</span></td>'
+      : '<td style="padding:10px 4px;white-space:nowrap;color:var(--text-primary,#1b1b1b);font-size:12px;">' + '未收' + '</td>';
     var overdue = kind==='應收' && tcRemaining(x)>0 && x.created_at && (Date.now()-new Date(x.created_at).getTime())>30*86400000;
     var acts = overdue ? '<span style="color:#dc2626;font-weight:700;">逾30天未收</span> ' : '';
-    if (x.entry_id && kind === '應收' && tcRemaining(x) > 0) acts += '<button type="button" data-f="receipt" data-entry="' + esc(x.entry_id) + '" style="min-height:48px;padding:10px 16px;border-radius:12px;font-size:15px;font-weight:600;cursor:pointer;border:0;background:var(--success,#16a34a);color:#fff;">勾已收</button> ';
-    if (x.amount != null) acts += '<button type="button" data-f="add-entry" data-issue="' + esc(x.id) + '" style="min-height:48px;padding:10px 16px;border-radius:12px;font-size:15px;cursor:pointer;background:none;border:2px solid var(--accent,#317cff);color:var(--text-primary,#1b1b1b);">＋再加一筆代墊</button>';
+    if (x.entry_id && kind === '應收' && tcRemaining(x) > 0) acts += '<button type="button" data-f="receipt" data-entry="' + esc(x.entry_id) + '" style="min-height:44px;padding:8px 12px;border-radius:10px;font-size:14px;font-weight:600;cursor:pointer;border:0;background:var(--success,#16a34a);color:#fff;">勾已收</button> ';
+    if (x.amount != null) acts += '<button type="button" data-f="add-entry" data-issue="' + esc(x.id) + '" style="min-height:44px;padding:8px 12px;border-radius:10px;font-size:14px;cursor:pointer;background:none;border:2px solid var(--accent,#317cff);color:var(--text-primary,#1b1b1b);">＋再加一筆代墊</button>';
     return '<tr data-id="' + esc(x.id) + '" style="border-top:1px solid rgba(24,224,255,.08);">' +
-      '<td style="padding:12px 10px;color:var(--text-primary,#1b1b1b);font-size:14px;line-height:1.4;max-width:280px;word-break:break-all;">' + esc(label) + tcStatusBadge(x) +
+      '<td style="padding:10px 8px;color:var(--text-primary,#1b1b1b);font-size:13px;line-height:1.4;overflow-wrap:anywhere;">' + esc(label) +
         '<div style="color:var(--text-tertiary,#747477);font-size:12px;margin-top:2px;">' + esc(sub) + '</div>' +
         (acts ? '<div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap;">' + acts + '</div>' : '') + '</td>' +
       amtCell + kindCell +
     '</tr>';
   }
   function tcStat(label, value, color){
-    return '<div style="flex:1 1 120px;background:var(--surface-muted,#f3f3f4);border:1px solid rgba(24,224,255,.25);border-radius:10px;padding:10px 14px;">' +
+    return '<div style="flex:1 1 100px;background:var(--surface-muted,#f3f3f4);border:1px solid rgba(24,224,255,.25);border-radius:10px;padding:8px 10px;">' +
       '<div style="color:var(--text-tertiary,#747477);font-size:12px;">' + esc(label) + '</div>' +
-      '<div class="tc-num" style="color:' + color + ';font-size:18px;font-weight:600;">' + esc(value) + '</div></div>';
+      '<div class="tc-num" style="color:' + color + ';font-size:16px;font-weight:600;">' + esc(value) + '</div></div>';
   }
   function tcPaint(root){
     if (hiDefer('invest', function(){ tcPaint(root); })) return;
     var box = root.querySelector('[data-hi-tcamt]');
     if (!box) return;
-    var t = {未收:0, 已收:0, 應付:0};
+    var t = {未收:0, 已收:0};
     TC.tasks.forEach(function(x){
       var kind = displayKind(x.amount_kind);
       if (x.amount == null || !TC_KINDS.includes(kind)) return;
-      if (kind === '應收') { t.未收 += tcRemaining(x); t.已收 += tcReceived(x); }
-      else t.應付 += Number(x.amount);
+      t.未收 += tcRemaining(x); t.已收 += tcReceived(x);
     });
     var ft = TC.filter.trim().toLowerCase();
     var rows = TC.tasks.filter(function(x){
       if (TC.only && x.amount == null) return false;
       var kind2 = displayKind(x.amount_kind);
+      if (kind2 !== '應收') return false;
       if (TC.mode === 'unrecv' && !(kind2 === '應收' && tcRemaining(x) > 0)) return false;
       if (TC.mode === 'recv' && !(kind2 === '應收' && Number(x.amount) > 0 && tcRemaining(x) <= 0)) return false;
-      if (TC.mode === 'pay' && kind2 !== '應付') return false;
       if (ft) {
         var hay = ('tq-' + (x.number||'') + ' ' + (x.title||'') + ' ' + (x.project_title||'')).toLowerCase();
         if (hay.indexOf(ft) < 0) return false;
@@ -244,17 +243,16 @@
       '<div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px;">' +
         tcStat('未收合計', fmt(t.未收), 'var(--accent)') +
         tcStat('已收合計', fmt(t.已收), 'var(--success)') +
-        tcStat('應付合計', fmt(t.應付), 'var(--warning)') +
       '</div>' +
       '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;">' +
-        [['all','全部'],['unrecv','只看未收'],['recv','已收完'],['pay','應付']].map(function(m){ return '<button type="button" data-f="mode" data-mode="'+m[0]+'" style="min-height:48px;padding:10px 18px;border-radius:12px;font-size:16px;font-weight:600;cursor:pointer;border:2px solid var(--accent,#317cff);'+(TC.mode===m[0]?'background:var(--accent,#317cff);color:#fff;':'background:none;color:var(--text-primary,#1b1b1b);')+'">'+m[1]+'</button>'; }).join('') +
-        '<button type="button" data-f="reload" style="min-height:48px;padding:10px 18px;border-radius:12px;font-size:16px;cursor:pointer;background:none;border:1px solid rgba(24,224,255,.35);color:var(--text-secondary,#5d5d5f);">重新整理</button>' +
+        [['all','全部'],['unrecv','只看未收'],['recv','已收完']].map(function(m){ return '<button type="button" data-f="mode" data-mode="'+m[0]+'" style="min-height:44px;padding:8px 14px;border-radius:10px;font-size:15px;font-weight:600;cursor:pointer;border:2px solid var(--accent,#317cff);'+(TC.mode===m[0]?'background:var(--accent,#317cff);color:#fff;':'background:none;color:var(--text-primary,#1b1b1b);')+'">'+m[1]+'</button>'; }).join('') +
+        '<button type="button" data-f="reload" style="min-height:44px;padding:8px 14px;border-radius:10px;font-size:15px;cursor:pointer;background:none;border:1px solid rgba(24,224,255,.35);color:var(--text-secondary,#5d5d5f);">重新整理</button>' +
       '</div>' +
-      '<input data-f="filter" type="text" placeholder="搜尋 TQ 代號、標題或專案" value="' + esc(TC.filter) + '" style="width:100%;box-sizing:border-box;margin-bottom:12px;background:var(--bg,#000000);border:1px solid rgba(24,224,255,.3);border-radius:12px;color:var(--text-primary,#1b1b1b);padding:14px;font-size:16px;">' +
+      '<input data-f="filter" type="text" placeholder="搜尋 TQ 代號、標題或專案" value="' + esc(TC.filter) + '" style="width:100%;box-sizing:border-box;margin-bottom:12px;background:var(--bg,#000000);border:1px solid rgba(24,224,255,.3);border-radius:12px;color:var(--text-primary,#1b1b1b);padding:10px 12px;font-size:16px;">' +
       '<div data-f="msg"' + (TC.msg ? '' : ' hidden') + ' style="color:var(--priority-urgent,#ff7236);font-size:12px;margin-bottom:8px;">' + esc(TC.msg) + '</div>' +
-      '<div style="max-height:46vh;overflow:auto;border:1px solid rgba(24,224,255,.15);border-radius:10px;">' +
-      '<table style="width:100%;border-collapse:collapse;"><thead><tr style="color:var(--text-tertiary,#747477);font-size:12px;text-align:left;">' +
-        '<th style="padding:8px 10px;">任務卡</th><th style="padding:8px 10px 8px 6px;text-align:right;">金額</th><th style="padding:8px 6px;">類型</th>' +
+      '<div style="max-height:52vh;overflow-y:auto;overflow-x:hidden;border:1px solid rgba(24,224,255,.15);border-radius:10px;">' +
+      '<table class="tc-table" style="width:100%;table-layout:fixed;border-collapse:collapse;"><colgroup><col style="width:auto"><col style="width:76px"><col style="width:64px"></colgroup><thead><tr style="color:var(--text-tertiary,#747477);font-size:12px;text-align:left;">' +
+        '<th style="padding:8px;">任務卡</th><th style="padding:8px 6px;text-align:right;">金額</th><th style="padding:8px 4px;">狀態</th>' +
       '</tr></thead><tbody>' +
         (rows.length ? rows.map(tcRow).join('') : '<tr><td colspan="3" style="padding:16px;color:var(--text-secondary,#5d5d5f);font-size:13px;line-height:1.7;">' + (TC.only && !TC.filter.trim() ? '目前還沒有任何任務卡填過金額。' : '沒有符合的任務卡') + '</td></tr>') +
       '</tbody></table></div>';
@@ -351,9 +349,6 @@
         '<input type="text" placeholder="來源／單號（可留空）" data-sz-topup-src="'+c.id+'"><button type="button" data-sz-topup="'+c.id+'">儲值</button></div>'+
         '<div class="sz-card-acts"><button type="button" data-sz-ledger="'+c.id+'">'+(SZ.ledgerFor===c.id?'收合明細':'明細')+'</button></div>'+
         (SZ.ledgerFor===c.id?ledgerHtml(c.id):'')+
-      '</div>' +
-      '<h3>發票</h3><div class="hi-dash">' +
-        '<div class="hi-block hi-b-recv"><small>email 發票</small><b style="font-size:28px">費用彙總・對獎</b><span>資料來自 Gmail 智慧助理同步的「Gmail發票整理」試算表，HELM 只顯示入口與提醒，不重做抓信。Gmail 已斷開，同步可能停在最後一次。</span><em><a href="https://docs.google.com/spreadsheets/d/1z4JjAO5jl-rHkTfHEbYMyAW7Db5qQSuQNYenrktbDJw/edit" target="_blank" rel="noopener" style="font-weight:700;">開啟發票整理 ›</a></em></div>' +
       '</div>';
     });
 
@@ -488,17 +483,17 @@
       + '#helm-invest-overlay .hi-head h2{margin:0;font-size:18px;color:var(--accent,#317cff);flex:1}'
       + '#helm-invest-overlay .hi-status{font-size:12px;opacity:.75}'
       + '#helm-invest-overlay [data-hi-main]{flex:1;min-height:0;overflow:auto;padding:14px 18px 40px}'
-      + '#helm-invest-overlay .hi-note{font-size:12px;opacity:.65;margin-bottom:10px}'+ '#helm-invest-overlay [data-hi-tcamt] thead th{position:sticky;top:0;background:var(--bg,var(--bg,#000000));font-weight:600;z-index:1}'+ '#helm-invest-overlay [data-hi-tcamt] tbody tr{transition:background .12s ease}'+ '#helm-invest-overlay [data-hi-tcamt] tbody tr:hover{background:rgba(63,217,255,.05)}'+ '#helm-invest-overlay [data-hi-tcamt] .tc-num{font-variant-numeric:tabular-nums}'+ '#helm-invest-overlay [data-hi-tcamt] .tc-badge{margin-left:6px}'+ '#helm-invest-overlay [data-hi-tcamt] input[type=text]:focus-visible,#helm-invest-overlay [data-hi-tcamt] button:focus-visible,#helm-invest-overlay [data-hi-tcamt] input[type=checkbox]:focus-visible{outline:2px solid var(--accent,#317cff);outline-offset:2px}'+ '@media (max-width:600px){#helm-invest-overlay [data-hi-tcamt] input[data-f=filter]{font-size:16px}#helm-invest-overlay [data-hi-tcamt] label{display:flex;align-items:center;min-height:44px}#helm-invest-overlay [data-hi-tcamt] button[data-f=reload]{min-height:44px}}'
-      + '#helm-invest-overlay .hi-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;margin-bottom:16px}'
+      + '#helm-invest-overlay .hi-note{font-size:12px;opacity:.65;margin-bottom:10px}'+ '#helm-invest-overlay [data-hi-tcamt] thead th{position:sticky;top:0;background:var(--bg,var(--bg,#000000));font-weight:600;z-index:1}'+ '#helm-invest-overlay [data-hi-tcamt] tbody tr{transition:background .12s ease}'+ '#helm-invest-overlay [data-hi-tcamt] tbody tr:hover{background:rgba(63,217,255,.05)}'+ '#helm-invest-overlay [data-hi-tcamt] .tc-num{font-variant-numeric:tabular-nums}'+ '#helm-invest-overlay [data-hi-tcamt] .tc-badge{margin-left:0;white-space:normal;text-align:center;line-height:1.35}'+ '#helm-invest-overlay [data-hi-tcamt] input[type=text]:focus-visible,#helm-invest-overlay [data-hi-tcamt] button:focus-visible,#helm-invest-overlay [data-hi-tcamt] input[type=checkbox]:focus-visible{outline:2px solid var(--accent,#317cff);outline-offset:2px}'+ '@media (max-width:600px){#helm-invest-overlay [data-hi-tcamt] input[data-f=filter]{font-size:16px}#helm-invest-overlay [data-hi-tcamt] label{display:flex;align-items:center;min-height:44px}#helm-invest-overlay [data-hi-tcamt] button[data-f=reload]{min-height:44px}}'
+      + '#helm-invest-overlay .hi-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px;margin-bottom:12px}'
       + '#helm-invest-overlay .hi-card{background:var(--surface,#1c1c1e);border:1px solid rgba(63,217,255,.3);border-radius:10px;padding:12px 14px;display:flex;flex-direction:column;gap:4px}'
       + '#helm-invest-overlay .hi-card small{font-size:12px;opacity:.7}'
       + '#helm-invest-overlay .hi-card b{font-size:18px;color:var(--accent,#317cff)}'
       + '#helm-invest-overlay .hi-card span{font-size:11px;opacity:.6}'
       + '#helm-invest-overlay h3{color:var(--accent,#317cff);font-size:15px;margin:18px 0 8px}'
-      + '#helm-invest-overlay .hi-table-wrap{overflow:auto;border:1px solid rgba(63,217,255,.25);border-radius:8px}'
-      + '#helm-invest-overlay .hi-table{border-collapse:collapse;width:100%;font-size:13px}'
-      + '#helm-invest-overlay .hi-table th{position:sticky;top:0;background:var(--surface,#1c1c1e);color:var(--accent,#317cff);text-align:left;padding:8px 10px;border-bottom:1px solid rgba(63,217,255,.35);white-space:nowrap}'
-      + '#helm-invest-overlay .hi-table td{padding:7px 10px;border-bottom:1px solid rgba(63,217,255,.12);vertical-align:top}'
+      + '#helm-invest-overlay .hi-table-wrap{overflow-x:hidden;overflow-y:auto;border:1px solid rgba(63,217,255,.25);border-radius:8px}'
+      + '#helm-invest-overlay .hi-table{border-collapse:collapse;width:100%;table-layout:fixed;font-size:13px}'
+      + '#helm-invest-overlay .hi-table th{position:sticky;top:0;background:var(--surface,#1c1c1e);color:var(--accent,#317cff);text-align:left;padding:7px 8px;border-bottom:1px solid rgba(63,217,255,.35);overflow-wrap:anywhere}'
+      + '#helm-invest-overlay .hi-table td{padding:7px 8px;border-bottom:1px solid rgba(63,217,255,.12);vertical-align:top;overflow-wrap:anywhere}'
       + '#helm-invest-overlay .hi-table tr:hover td{background:rgba(63,217,255,.06)}'
       + '#helm-invest-overlay .hi-dim{opacity:.6}'
       + '#helm-invest-overlay .hi-empty{text-align:center;opacity:.6;padding:18px}'
@@ -529,6 +524,11 @@
       + '#helm-invest-overlay .sz-ledger{margin-top:8px}'
       + '#helm-invest-overlay .sz-card-acts input{width:110px;background:var(--bg,#000000);border:1px solid rgba(63,217,255,.35);color:var(--text-primary,#1b1b1b);border-radius:6px;padding:6px 8px;font-size:13px}'
       + '#helm-invest-overlay .hi-dash{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px;margin-top:6px}'
+      + '#helm-invest-overlay .hi-dash-compact{grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}'
+      + '#helm-invest-overlay .hi-dash-compact .hi-block{padding:10px 12px;border-radius:12px}'
+      + '#helm-invest-overlay .hi-dash-compact .hi-block b{font-size:20px;line-height:1.25;margin-bottom:2px}.hi-dash-compact .hi-block small{margin-bottom:2px}'
+      + '#helm-invest-overlay .hi-dash-compact .hi-block span{font-size:12px;line-height:1.45}'
+      + '#helm-invest-overlay .hi-dash-compact .hi-block em{margin-top:2px;min-height:44px;display:flex;align-items:center}.hi-dash-compact .hi-block em a{display:inline-flex;align-items:center;min-height:44px}'
       + '#helm-invest-overlay .hi-block{display:block;text-align:left;border-radius:14px;padding:18px;cursor:pointer;border:1px solid;min-height:44px;font-family:inherit;width:100%}'
       + '#helm-invest-overlay .hi-block small{display:block;font-size:12px;opacity:.8;margin-bottom:6px;letter-spacing:.08em}'
       + '#helm-invest-overlay .hi-block b{display:block;font-size:20px;margin-bottom:4px}'
@@ -538,14 +538,14 @@
       + '#helm-invest-overlay .hi-block em{display:block;font-style:normal;font-size:12px;margin-top:10px;opacity:.9}'
       + '#helm-invest-overlay .hi-b-invest{background:rgba(139,92,246,.14);border-color:#8b5cf6;color:#4c348f}'
       + '#helm-invest-overlay .hi-b-invest b{color:#6d28d9}'
-      + '#helm-invest-overlay .hi-b-recv{background:rgba(245,166,35,.14);border-color:#d48806;color:#6e4a08}'
-      + '#helm-invest-overlay .hi-b-recv b{color:#b45309}'
+      + '#helm-invest-overlay .hi-b-recv,#helm-invest-overlay .hi-b-invoice{background:rgba(245,166,35,.14);border-color:#d48806;color:#6e4a08}'
+      + '#helm-invest-overlay .hi-b-recv b,#helm-invest-overlay .hi-b-invoice b{color:#b45309}'
       + '#helm-invest-overlay .hi-b-subs{background:rgba(61,220,132,.14);border-color:#16a34a;color:#14532d}'
       + '#helm-invest-overlay .hi-b-subs b{color:#15803d}'
       + '#helm-invest-overlay .hi-sub{font-size:13px;color:#3f7d8c;margin:12px 0 6px;font-weight:600}'
       + '#helm-invest-overlay [data-hi-tcamt]{background:var(--bg,#000000);border-radius:12px;padding:14px;color:var(--text-primary,#1b1b1b)}'
       + '@media (max-width:760px){#helm-invest-overlay .sz-subs-table-wrap{overflow:visible;border:0;border-radius:0}'+ '#helm-invest-overlay .sz-subs-table,#helm-invest-overlay .sz-subs-table tbody{display:block}'+ '#helm-invest-overlay .sz-subs-table thead{display:none}'+ '#helm-invest-overlay .sz-subs-table tr{display:grid;grid-template-columns:1fr 1fr;gap:6px 12px;border:1px solid rgba(63,217,255,.25);border-radius:10px;padding:12px;margin-bottom:10px;background:var(--surface,#1c1c1e)}'+ '#helm-invest-overlay .sz-subs-table td{display:block;padding:0;border:0;min-width:0;overflow-wrap:anywhere}'+ '#helm-invest-overlay .sz-subs-table td:nth-child(1){grid-column:1/-1;font-size:15px}'+ '#helm-invest-overlay .sz-subs-table td:nth-child(2)::before{content:"金額"}'+ '#helm-invest-overlay .sz-subs-table td:nth-child(3)::before{content:"續訂日"}'+ '#helm-invest-overlay .sz-subs-table td:nth-child(4)::before{content:"狀態"}'+ '#helm-invest-overlay .sz-subs-table td:nth-child(5)::before{content:"持有者"}'+ '#helm-invest-overlay .sz-subs-table td:nth-child(6)::before{content:"付款"}'+ '#helm-invest-overlay .sz-subs-table td:nth-child(n+2):nth-child(-n+6)::before{display:inline-block;font-size:11px;opacity:.6;margin-right:6px}'+ '#helm-invest-overlay .sz-subs-table td.sz-acts{grid-column:1/-1;display:flex;gap:8px;margin-top:4px}'+ '#helm-invest-overlay .sz-subs-table td.sz-acts button{flex:1;min-height:44px;margin:0;font-size:13px}}'
-      + '@media (max-width:760px){#helm-invest-overlay > .hi-tabs{flex-wrap:wrap}#helm-invest-overlay [data-hi-tab]{min-height:44px;white-space:nowrap}#helm-invest-overlay [data-hi-tcamt] input,#helm-invest-overlay [data-hi-tcamt] select,#helm-invest-overlay [data-hi-tcamt] button{min-height:44px}}';
+      + '@media (max-width:760px){#helm-invest-overlay > .hi-tabs{flex-wrap:wrap;padding:0 12px 8px}#helm-invest-overlay [data-hi-tab]{min-height:44px;white-space:nowrap;padding:6px 10px}#helm-invest-overlay [data-hi-main]{padding:10px 12px 32px}#helm-invest-overlay .hi-head{padding:10px 12px}#helm-invest-overlay .hi-dash-compact{grid-template-columns:1fr 1fr}#helm-invest-overlay .hi-cards{grid-template-columns:repeat(3,1fr);gap:8px}#helm-invest-overlay .hi-card{padding:8px 10px}#helm-invest-overlay .hi-card b{font-size:16px}#helm-invest-overlay .sz-cards{grid-template-columns:1fr}#helm-invest-overlay .sz-card-acts{flex-wrap:wrap}#helm-invest-overlay .sz-card-acts input{flex:1 1 100px;width:auto;min-width:0;min-height:44px;font-size:16px}#helm-invest-overlay .sz-card-acts button{min-height:44px}#helm-invest-overlay .sz-grid{grid-template-columns:1fr 1fr}#helm-invest-overlay .sz-grid input,#helm-invest-overlay .sz-grid select{min-height:44px;font-size:16px}#helm-invest-overlay [data-hi-tcamt]{padding:10px}#helm-invest-overlay [data-hi-tcamt] input,#helm-invest-overlay [data-hi-tcamt] select,#helm-invest-overlay [data-hi-tcamt] button{min-height:44px}}';
     (document.head||document.documentElement).appendChild(st);
   }
 
@@ -633,11 +633,22 @@
     Array.prototype.forEach.call(root.querySelectorAll('[data-hi-tab]'), function(b){ b.classList.toggle('on', b.getAttribute('data-hi-tab') === tb); });
     root.querySelector('[data-hi-status]').textContent = '讀取中…';
     root.querySelector('[data-hi-main]').innerHTML = '<p class="hi-status">讀取中…</p>';
-    var loader={subs:loadSubs,dash:loadDash,recv:loadReceivables}[tb]||loadDash;
+    var loader={subs:loadSubs,dash:loadDash,recv:loadReceivables,invoice:loadInvoice}[tb]||loadDash;
     void window.HelmRefresh.run('invest','tab',()=>loader(root),{current:()=>root.isConnected&&isActiveTab(root,tb)});
   }
 
-  /* 總覽:大字數字,老闆問直接念。持股在股票網站,這裡只看應收/應付/訂閱。 */
+  /* 發票獨立分頁:只在這裡顯示一次,不掛在訂閱/禮物卡下面重複出現。 */
+  function loadInvoice(root){
+    var status = root.querySelector('[data-hi-status]');
+    root.querySelector('[data-hi-main]').innerHTML =
+      '<div class="hi-note">email 發票的費用彙總與對獎在試算表，HELM 只給入口，不重做抓信。</div>' +
+      '<div class="hi-dash hi-dash-compact">' +
+        '<div class="hi-block hi-b-invoice"><small>email 發票</small><b>費用彙總・對獎</b><span>資料來自 Gmail 智慧助理同步的「Gmail發票整理」試算表。</span><em><a href="https://docs.google.com/spreadsheets/d/1z4JjAO5jl-rHkTfHEbYMyAW7Db5qQSuQNYenrktbDJw/edit" target="_blank" rel="noopener" style="font-weight:700;">開啟發票整理 ›</a></em></div>' +
+      '</div>';
+    status.textContent = '已更新 · ' + new Date().toLocaleTimeString('zh-TW', {hour:'2-digit', minute:'2-digit'});
+  }
+
+  /* 總覽:小卡一眼看完。持股在股票網站,這裡只看應收/訂閱。 */
   async function loadDash(root){
     var status = root.querySelector('[data-hi-status]');
     var main = root.querySelector('[data-hi-main]');
@@ -645,8 +656,8 @@
     var subs = [], subsError = '', tcError = '', pos = [], posError='';
     try { pos = await q('investment_current_positions_view?select=quantity,invested_cost,realized_pnl,currency,position_status'); } catch(e){ posError=e.message; }
     try { subs = await q('investment_subscriptions?select=id,active,next_renewal_on'); } catch (e) { subsError = '訂閱服務：' + e.message; }
-    var unrecvCount=0, unrecv=0, received=0, pay=0, overdueCount=0;
-    try { var tcList = await rpc('helm_issue_amounts_v1', {}); tcList.forEach(function(x){ var kind=displayKind(x.amount_kind); if (x.amount==null) return; if (kind==='應收'){ received+=tcReceived(x); if (tcRemaining(x)>0){unrecvCount++; unrecv+=tcRemaining(x); if(x.created_at && (Date.now()-new Date(x.created_at).getTime())>30*86400000) overdueCount++;} } else if (kind==='應付') pay+=Number(x.amount||0); }); } catch (e) { tcError = '任務卡金額：' + e.message; }
+    var unrecvCount=0, unrecv=0, received=0, overdueCount=0;
+    try { var tcList = await rpc('helm_issue_amounts_v1', {}); tcList.forEach(function(x){ var kind=displayKind(x.amount_kind); if (x.amount==null) return; if (kind==='應收'){ received+=tcReceived(x); if (tcRemaining(x)>0){unrecvCount++; unrecv+=tcRemaining(x); if(x.created_at && (Date.now()-new Date(x.created_at).getTime())>30*86400000) overdueCount++;} } }); } catch (e) { tcError = '任務卡金額：' + e.message; }
     var curPos = pos.filter(function(p){ return p.position_status==='current' && Number(p.quantity)>0; });
     var realizedMap={}; pos.forEach(function(p){ var c=p.currency||'?'; realizedMap[c]=(realizedMap[c]||0)+Number(p.realized_pnl||0); });
     var act = subs.filter(function(x){ return x.active; });
@@ -654,17 +665,15 @@
     var soon = act.filter(function(x){ var d = daysUntil(x.next_renewal_on); return d >= 0 && d <= 30; }).length;
     if (!isActiveTab(root, 'dash')) return;
     if (hiDefer('invest', function(){ loadDash(root); })) return;
-    function big(label,value,sub,go,cls){ return '<div class="hi-block '+cls+'" data-hi-go="'+go+'"><small>'+label+'</small><b style="font-size:34px">'+value+'</b><span>'+sub+'</span><em><button class="hi-block-action" type="button">點我看 ›</button></em></div>'; }
+    function big(label,value,sub,go,cls){ return '<div class="hi-block '+cls+'" data-hi-go="'+go+'"><small>'+label+'</small><b>'+value+'</b><span>'+sub+'</span><em><button class="hi-block-action" type="button">點我看 ›</button></em></div>'; }
     main.innerHTML =
-      '<div class="hi-note">跟錢有關都放一起：股票、應收代墊、訂閱消費、發票</div>' +
-      '<div class="hi-dash">' +
+      '<div class="hi-note">跟錢有關都放一起：應收代墊、訂閱消費、發票、股票</div>' +
+      '<div class="hi-dash hi-dash-compact">' +
         big('還沒收到的錢', tcError?'暫時無法取得':fmt(unrecv,0), tcError?'':unrecvCount+' 筆待收'+(overdueCount?' · '+overdueCount+' 筆逾30天':''),'recv','hi-b-recv') +
         big('已經收到的錢', tcError?'暫時無法取得':fmt(received,0), '任務卡應收已收合計','recv','hi-b-done') +
-        big('要付出去的錢', tcError?'暫時無法取得':fmt(pay,0), '任務卡應付合計','recv','hi-b-pay') +
         big('訂閱服務', subsError?'暫時無法取得':act.length+' 個', subsError?'':(expired?'⚠ '+expired+' 個已過期 · ':'')+(soon?'⚠ '+soon+' 個 30 天內到期':'30 天內無到期'),'subs','hi-b-subs') +
-      '</div>' +
-      '<h3>股票</h3><div class="hi-dash">' +
-        '<div class="hi-block hi-b-invest"><small>股票監測</small><b style="font-size:34px">' + (posError?'點我看':curPos.length+' 檔在手') + '</b><span>' + (posError?'持股賺賠與一個字判讀在股票監測':'已實現損益 '+esc(moneyByCurrency(realizedMap))+' · 股息下次入帳與賺賠判讀點我看') + '</span><em><a href="https://stock-dashboard.qq1025.workers.dev/" target="_blank" rel="noopener" style="font-weight:700;">開啟股票監測 ›</a></em></div>' +
+        big('發票', '對獎彙總', 'email 發票入口','invoice','hi-b-invoice') +
+        '<div class="hi-block hi-b-invest"><small>股票監測</small><b>' + (posError?'點我看':curPos.length+' 檔在手') + '</b><span>' + (posError?'持股賺賠與一個字判讀在股票監測':'已實現 '+esc(moneyByCurrency(realizedMap))) + '</span><em><a href="https://stock-dashboard.qq1025.workers.dev/" target="_blank" rel="noopener" style="font-weight:700;">開啟股票監測 ›</a></em></div>' +
       '</div>';
     status.textContent = [subsError, tcError].filter(Boolean).join(' · ') || ('已更新 · ' + new Date().toLocaleTimeString('zh-TW', {hour:'2-digit', minute:'2-digit'}));
     Array.prototype.forEach.call(main.querySelectorAll('[data-hi-go]'), function(tile){
@@ -697,7 +706,7 @@
     var on = root.isConnected ? root.querySelector('[data-hi-tab].on') : null;
     var tb = on && on.getAttribute('data-hi-tab');
     if (!tb) return;
-    var loader = {subs:loadSubs,dash:loadDash,recv:loadReceivables}[tb] || loadDash;
+    var loader = {subs:loadSubs,dash:loadDash,recv:loadReceivables,invoice:loadInvoice}[tb] || loadDash;
     void window.HelmRefresh.run('invest', reason, async function(){
       hiQuiet = true;
       try { await loader(root); } finally { hiQuiet = false; }
@@ -715,7 +724,7 @@
     var root = investRoot = document.createElement('div');
     root.id = 'helm-invest-overlay';
     root.tabIndex = -1;
-    root.innerHTML = '<div class="hi-head"><h2>海門望潮 · 應收與訂閱</h2><span class="hi-status" data-hi-status></span></div><div class="hi-tabs"><button type="button" data-hi-tab="dash" class="on">總覽</button><button type="button" data-hi-tab="recv">應收／應付</button><button type="button" data-hi-tab="subs">訂閱與現額</button></div><div data-hi-main></div>';
+    root.innerHTML = '<div class="hi-head"><h2>海門望潮 · 應收與訂閱</h2><span class="hi-status" data-hi-status></span></div><div class="hi-tabs"><button type="button" data-hi-tab="dash" class="on">總覽</button><button type="button" data-hi-tab="recv">應收</button><button type="button" data-hi-tab="subs">訂閱與現額</button><button type="button" data-hi-tab="invoice">發票</button></div><div data-hi-main></div>';
     var closeOnNav = function(e){
       var button = e.target.closest && e.target.closest('aside.tf-nav button');
       if (button && button !== investButton) closeAll();
@@ -747,7 +756,7 @@
         activate(root, btn.getAttribute('data-hi-tab'));
       });
     });
-    activate(root, tab === 'recv' ? 'recv' : location.hash === '#subs' ? 'subs' : 'dash');
+    activate(root, tab === 'recv' ? 'recv' : location.hash === '#subs' ? 'subs' : location.hash === '#invoice' ? 'invoice' : 'dash');
     investRefreshTimer = window.HelmRefresh.every(window.HelmRefresh.cadenceMs, function(){ quietReload(root, 'background'); });
     investOffReturn = window.HelmRefresh.onReturn(function(reason){ quietReload(root, reason); });
   };
