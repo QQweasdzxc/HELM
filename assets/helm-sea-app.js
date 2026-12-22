@@ -87,8 +87,11 @@
     },
     refresh: function(){
       boardAmountRequest = null;
-      if (boardAmountListeners.size || investRoot?.querySelector('[data-hi-tcamt]')) readBoardAmounts(true);
-      else publishBoardAmountStatus('loading');
+      // Resolves rows, or null on read failure; never rejects, so existing
+      // fire-and-forget callers keep working.
+      if (boardAmountListeners.size || investRoot?.querySelector('[data-hi-tcamt]')) return readBoardAmounts(true).catch(function(){ return null; });
+      publishBoardAmountStatus('loading');
+      return Promise.resolve([]);
     },
     subscribe: function(listener){
       boardAmountListeners.add(listener);

@@ -142,8 +142,11 @@
   var overlay = null, editing = false, formState = null; /* formState: {id|null} 編輯/新增表單開啟中 */
 
   var CSS = ''
-    + '.helm-shortcuts-panel{background:var(--surface-muted,#f3f3f4);color:var(--text-primary,#1b1b1b);border:1px solid var(--border,rgba(0,0,0,.12));border-radius:16px;max-width:640px;width:100%;max-height:86vh;overflow:auto;overflow-x:hidden;padding:20px 22px;box-shadow:0 8px 32px rgba(0,0,0,.18);font-family:inherit;box-sizing:border-box}'
-    + '.helm-shortcut-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(88px,1fr));gap:8px;margin-bottom:14px}'
+    + '.helm-shortcuts-panel{color:var(--text-primary,#1b1b1b);max-width:960px;width:100%;margin:0 auto;overflow-x:hidden;padding:28px 22px;font-family:inherit;box-sizing:border-box;background:none;border:none;border-radius:0;box-shadow:none;max-height:none}'
+    + '.app-shell[data-helm-shortcuts-open] > main.workspace{display:none}'
+    + '.app-shell > #helm-shortcuts-overlay{position:relative;flex:1;min-width:0;min-height:0;overflow-y:auto;overflow-x:hidden;background:var(--bg,#f5f5f7)}'
+    + 'body > #helm-shortcuts-overlay{position:fixed;inset:0;z-index:9999;background:var(--bg,#f5f5f7);overflow-y:auto}'
+    + '.helm-shortcut-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:12px;margin-bottom:14px}'
     + '.helm-shortcut-tile{position:relative;display:flex;flex-direction:column;align-items:center;gap:8px;padding:14px 6px 10px;border-radius:12px;min-width:0}'
     + '.helm-shortcut-tile:hover{background:var(--surface-hover,rgba(127,127,127,.12))}'
     + '.helm-shortcut-tile a{display:flex;flex-direction:column;align-items:center;gap:8px;text-decoration:none;color:inherit;width:100%;min-height:44px}'
@@ -270,9 +273,23 @@
     body.appendChild(note);
   }
 
+  function closePage(){
+    document.querySelectorAll('.app-shell[data-helm-shortcuts-open]').forEach(function(s){ s.removeAttribute('data-helm-shortcuts-open'); });
+    if (overlay) overlay.style.display = 'none';
+  }
+  document.addEventListener('click', function(e){
+    if (!overlay || overlay.style.display === 'none') return;
+    var item = e.target.closest && e.target.closest('aside.tf-nav :is(button, a)');
+    if (item && !/空橋/.test(item.textContent)) closePage();
+  }, true);
   window.__helmShortcutsOpen = function () {
+    var backdrop = document.querySelector('button.helm-backdrop');
+    if (backdrop && backdrop.getBoundingClientRect().width > 0) backdrop.click();
     if (overlay) {
-      overlay.style.display = 'flex';
+      overlay.style.display = '';
+      var m0 = document.querySelector('.app-shell > main.workspace');
+      if (m0 && overlay.parentElement !== m0.parentElement) m0.after(overlay);
+      if (m0) m0.parentElement.setAttribute('data-helm-shortcuts-open','');
       pullSync(function () {
         var body = overlay.querySelector('[data-helm-shortcut-body]');
         if (body && !formState) render(body);
@@ -286,17 +303,14 @@
     }
     overlay = document.createElement('div');
     overlay.id = 'helm-shortcuts-overlay';
-    overlay.style.cssText = 'position:fixed;inset:0;background:rgba(2,8,12,.72);z-index:9999;display:flex;align-items:center;justify-content:center;padding:20px;box-sizing:border-box;overflow-x:hidden;';
     var panel = document.createElement('div');
     panel.className = 'helm-shortcuts-panel';
     var head = document.createElement('div');
     head.className = 'helm-shortcuts-head';
-    head.innerHTML = '<span style="font-size:16px;font-weight:600;letter-spacing:.08em;">⧉　空橋</span>' +
-      '<span style="display:flex;gap:8px;"><button type="button" data-edit-toggle>編輯</button>' +
-      '<button type="button" data-close aria-label="關閉">✕</button></span>';
+    head.innerHTML = '<span style="font-size:22px;font-weight:700;">空橋</span>' +
+      '<span style="display:flex;gap:8px;"><button type="button" data-edit-toggle>編輯</button></span>';
     var body = document.createElement('div');
     body.setAttribute('data-helm-shortcut-body', '');
-    head.querySelector('[data-close]').addEventListener('click', function () { overlay.style.display = 'none'; });
     head.querySelector('[data-edit-toggle]').addEventListener('click', function () {
       editing = !editing;
       this.textContent = editing ? '完成' : '編輯';
@@ -304,9 +318,9 @@
     });
     panel.appendChild(head); panel.appendChild(body);
     overlay.appendChild(panel);
-    overlay.addEventListener('click', function (e) { if (e.target === overlay) overlay.style.display = 'none'; });
-    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && overlay) overlay.style.display = 'none'; });
-    document.body.appendChild(overlay);
+    var main = document.querySelector('.app-shell > main.workspace');
+    if (main) { main.after(overlay); main.parentElement.setAttribute('data-helm-shortcuts-open',''); }
+    else document.body.appendChild(overlay);
     render(body);
     pullSync(function () { if (body.isConnected && !formState) render(body); });
     var lastSig = null;

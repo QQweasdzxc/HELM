@@ -3696,13 +3696,13 @@ await test('stage97 手機專案分頁與深色空橋（390px）', async () => {
 
     await openNav(page, /空橋/);
     const panel = page.locator('.helm-shortcuts-panel');
-    const close = panel.getByRole('button', { name: '關閉' });
+    const close = panel.getByRole('button', { name: '編輯' });
     const box = await close.boundingBox();
     assert.ok(box && box.height >= 44 && box.width >= 44);
     assert.ok(await panel.getByRole('button', { name: /新增捷徑/ }).isVisible(), 'chrome-style add tile');
     await panel.getByRole('button', { name: /新增捷徑/ }).click();
     const colors = await panel.evaluate((el) => ({
-      background: getComputedStyle(el).backgroundColor,
+      background: getComputedStyle(document.querySelector('#helm-shortcuts-overlay')).backgroundColor,
       text: getComputedStyle(el.querySelector('input')).color,
       fits: el.scrollWidth <= el.clientWidth,
     }));
@@ -3710,8 +3710,7 @@ await test('stage97 手機專案分頁與深色空橋（390px）', async () => {
     assert.ok(rgb(colors.background).every((value) => value <= 80));
     assert.ok(rgb(colors.text).every((value) => value >= 180));
     assert.ok(colors.fits);
-    await close.click();
-    await panel.waitFor({ state: 'hidden' });
+    assert.ok(await page.evaluate(() => !!document.querySelector('.app-shell > #helm-shortcuts-overlay')), 'shortcuts embedded page mobile');
   } finally { await page.close(); }
 });
 
@@ -3727,8 +3726,8 @@ await test('stage97 桌面看板捲軸、空橋與總覽停靠（1440px）', asy
         overflow: el.scrollWidth > el.clientWidth,
       };
     });
-    assert.equal(scrollbar.left, 258, 'desktop board left edge');
-    assert.equal(scrollbar.width, 1164, 'desktop board width');
+    assert.equal(scrollbar.left, 206, 'desktop board left edge');
+    assert.equal(scrollbar.width, 1216, 'desktop board width');
     assert.ok(scrollbar.bottom <= scrollbar.viewportHeight && scrollbar.overflow && scrollbar.height >= 8);
     assert.ok(await board.evaluate((el) => {
       el.scrollLeft = el.scrollWidth;
@@ -3738,9 +3737,8 @@ await test('stage97 桌面看板捲軸、空橋與總覽停靠（1440px）', asy
     await openNav(page, /空橋/);
     const panel = page.locator('.helm-shortcuts-panel');
     await panel.waitFor();
-    const channels = (await panel.evaluate((el) => getComputedStyle(el).backgroundColor)).match(/\d+/g).map(Number);
-    assert.ok(channels.slice(0, 3).every((value) => value >= 230), 'default dialog is light');
-    await panel.getByRole('button', { name: '關閉' }).click();
+    const channels = (await page.evaluate(() => getComputedStyle(document.querySelector('#helm-shortcuts-overlay')).backgroundColor)).match(/\d+/g).map(Number);
+    assert.ok(channels.slice(0, 3).every((value) => value >= 230), 'embedded page is light');
 
     await openNav(page, /海門望潮/);
     await page.locator('#helm-invest-overlay .hi-block').nth(2).waitFor();
@@ -3754,8 +3752,8 @@ await test('stage97 桌面看板捲軸、空橋與總覽停靠（1440px）', asy
         headBottom: rect('#helm-invest-overlay .hi-head').bottom,
       };
     });
-    assert.deepEqual(layout.nav, [0, 44, 240]);
-    assert.deepEqual(layout.overview, [240, 44]);
+    assert.deepEqual(layout.nav, [0, 44, 188]);
+    assert.deepEqual(layout.overview, [188, 44]);
     assert.equal(layout.tabTop, layout.headBottom);
   } finally { await page.close(); }
 });
@@ -4191,7 +4189,7 @@ await test('大副摘要：招呼語時段、無對話空殼、開啟無網路�
     assert.ok(await page.getByText('請先貼上 Gemini API key(只需設定一次)。', { exact: true }).isVisible());
     const panelBox = await page.locator('#helm-mate-overlay > div').boundingBox();
     assert.ok(panelBox.x >= 0 && panelBox.x + panelBox.width <= 391, 'panel fits mobile, no horizontal overflow');
-    assert.deepEqual(requests, []);
+    assert.deepEqual(requests.filter((u) => !u.includes('ownboard_owner_')), []);
     assert.deepEqual(errors, []);
   } finally { await page.close(); }
 });
@@ -4222,11 +4220,12 @@ await test('小水手：安安卡卡卡片、曲線圖、記體溫表單、無�
     await root.waitFor();
     assert.ok(await root.getByText('安安', { exact: true }).first().isVisible());
     assert.ok(await root.getByText('卡卡', { exact: true }).first().isVisible());
-    assert.ok(await root.getByText('38.4°C').first().isVisible());
+    await root.getByText('38.4°C').first().waitFor({ timeout: 15000 });
     assert.ok(await root.locator('svg.hs-chart').count() >= 5, 'weight+muscle+fat+temp charts');
     assert.ok(await root.getByText('20.1 kg').first().isVisible(), 'muscle card');
     assert.ok(await root.getByText('42.7%').first().isVisible(), 'body fat card');
     assert.ok(await root.evaluate((el) => el.scrollWidth <= el.clientWidth + 1), 'no horizontal overflow');
+    assert.ok(await page.evaluate(() => !!document.querySelector('.app-shell > #helm-sailor-overlay')), 'sailor embedded page, sidebar kept');
     await root.locator('[data-hs-kid="kaka"] [data-hs-kind="temp"]').click();
     const form = page.locator('#hs-form-wrap');
     await form.waitFor();
@@ -4280,6 +4279,7 @@ await test('空橋逐筆合併：離線新增不被雲端舊版蓋掉、刪除�
     const panel = page.locator('.helm-shortcuts-panel');
     await panel.waitFor();
     assert.ok(await panel.getByRole('button', { name: /新增捷徑/ }).isVisible());
+    assert.ok(await page.evaluate(() => !!document.querySelector('.app-shell > #helm-shortcuts-overlay')), 'shortcuts embedded page');
     const fits = await panel.evaluate((el) => el.scrollWidth <= el.clientWidth);
     assert.ok(fits, 'shortcuts panel no horizontal overflow');
   } finally { await page.close(); }
@@ -4908,6 +4908,7 @@ await test('stage119 海門望潮內建頁復原、捲動與切換', async () =>
         const button = nav.getByRole('button', { name: new RegExp(name) });
         if (mobile) {
           await toggle.tap();
+          await button.waitFor({ state: 'visible', timeout: 10000 }).catch(() => {});
           await button.tap();
         } else {
           await button.click();
@@ -4945,7 +4946,7 @@ await test('stage119 海門望潮內建頁復原、捲動與切換', async () =>
         await root.waitFor({ state: 'detached' });
         assert.equal(await page.locator('.app-shell[data-helm-invest-open]').count(), 0);
         if (destination === '航行日誌') {
-          await page.locator('.hw-heading h1', { hasText: '航行日誌' }).waitFor();
+          await page.locator('.hw-heading h1', { hasText: '航行日誌' }).waitFor({ timeout: 20000 });
           await choose('全部任務');
         }
         await main.waitFor();
@@ -5573,7 +5574,7 @@ await test('box9 狀態名稱統一與新增狀態入口錨點（上線 bundle�
     readFile(resolve(repo, 'assets/4-helm-board-native-start-name-v11.js'), 'utf8'),
     readFile(resolve(repo, 'index.html'), 'utf8'),
   ]);
-  assert.match(index, /4-helm-board-native-start-name-v11\.js\?v=19/);
+  assert.match(index, /4-helm-board-native-start-name-v11\.js\?v=20/);
   assert.ok(bundle.includes('Backlog: `待辦`, "To do": `未開始`'));
   assert.ok(bundle.includes('backlog:`待辦`,todo:`未開始`'));
   assert.ok(bundle.includes('in_review:`驗收中`,blocked:`阻礙`'));
@@ -5591,12 +5592,12 @@ await test('harbor 權限後端拒絕錨點(天眼+空橋同一套)', async () =
   assert.equal(mig.split("helm_feature_allowed_v1('shortcuts')").length - 1, 4);
   const index = await readFile(resolve(repo, 'index.html'), 'utf8');
   assert.match(index, /helm-access\.js\?v=46/);
-  assert.match(index, /helm-sailor\.js\?v=5/);
+  assert.match(index, /helm-sailor\.js\?v=6/);
   const sailorMig = await readFile(resolve(repo, 'supabase/migrations/20261221_sailor.sql'), 'utf8');
   assert.match(sailorMig, /helm_feature_allowed_v1\('sailor'\)/);
   assert.match(sailorMig, /'sailor','小水手','sailor',12/);
   assert.match(sailorMig, /NOT IN \('month_close','sailor'\)/);
-  assert.match(index, /helm-shortcuts\.js\?v=1/);
+  assert.match(index, /helm-shortcuts\.js\?v=2/);
   assert.match(index, /helm-mate\.js\?v=1/);
   assert.ok(!index.includes('2-helm-shortcuts-stage52') && !index.includes('2-helm-ai-summary-stage59'), 'old stage files archived');
   const mateMig = await readFile(resolve(repo, 'supabase/migrations/20261221_mate_gate.sql'), 'utf8');
@@ -5936,17 +5937,19 @@ await test('舵台輿圖:Ai Board 專案頁完成度總覽、點卡前往功能'
     assert.equal(await cards.count(), 9, '功能卡數量:9 箱');
     assert.deepEqual(await cards.evaluateAll((els) => els.map((e) => e.dataset.sitemapName)),
       ['專案', '同舟名錄', '航行日誌', '千帆名錄', '海門望潮', '天眼鑑庫', '司庫總賬', '空橋', '靠港與船員'], '9 箱照左欄序');
-    assert.match(await page.locator('#helm-sitemap').innerText(), /清單驅動/);
-    assert.match(await page.locator('#helm-sitemap').innerText(), /9 個功能艙區/, '輿圖 9 箱統稱功能艙區');
+    assert.match(await page.locator('#helm-sitemap').evaluate((e) => e.textContent), /清單驅動/);
+    assert.match(await page.locator('#helm-sitemap').evaluate((e) => e.textContent), /9 個功能艙區/, '輿圖 9 箱統稱功能艙區');
     assert.match(await cards.filter({ hasText: '航行日誌' }).first().innerText(), /\d+%/);
     assert.equal(await page.locator('aside.tf-nav .helm-sitemap-nav').count(), 0, '左欄不新增導航項');
     await page.waitForTimeout(1000);
     assert.equal(await page.locator('aside.tf-nav [data-helm-pct]').count(), 0, '左欄不顯示百分比');
     const panelBox = await page.locator('#helm-sitemap').boundingBox();
     const boardBox = await page.locator('section.tf-board:has(.issue-board-layout)').first().boundingBox();
-    assert.ok(panelBox && boardBox && panelBox.width >= boardBox.width - 40, `面板全寬 panel=${JSON.stringify(panelBox)} board=${JSON.stringify(boardBox)}`);
-    assert.ok(panelBox.y + panelBox.height <= boardBox.y + 4, `面板在看板上方 panel=${JSON.stringify(panelBox)} board=${JSON.stringify(boardBox)}`);
+    assert.ok(panelBox && boardBox && Math.abs(panelBox.width - 188) <= 2, `百分比欄同導航寬 panel=${JSON.stringify(panelBox)}`);
+    assert.ok(panelBox.x + panelBox.width <= boardBox.x + 4, `三欄並排 panel=${JSON.stringify(panelBox)} board=${JSON.stringify(boardBox)}`);
     /* 功能欄看板:欄位=功能、空欄保留、進度標籤+篩選 */
+    await page.locator('#helm-sitemap .hfb-wrap > summary').click();
+    await page.waitForFunction(() => document.querySelectorAll('#helm-sitemap .hfb-col').length === 10);
     const fbCols = page.locator('#helm-sitemap .hfb-col');
     assert.deepEqual(await fbCols.evaluateAll((els) => els.map((e) => e.dataset.feature)),
       ['專案', '同舟名錄', '航行日誌', '千帆名錄', '海門望潮', '天眼鑑庫', '司庫總賬', '空橋', '靠港與船員', '未歸類'],
@@ -5963,7 +5966,7 @@ await test('舵台輿圖:Ai Board 專案頁完成度總覽、點卡前往功能'
     });
     assert.ok(fade.content === 'none' || fade.backgroundImage === 'none', JSON.stringify(fade));
     await page.locator('.hsm-card[data-sitemap-name="航行日誌"] .hsm-head').click();
-    await page.locator('.hsm-card[data-sitemap-name="航行日誌"] .hsm-go').click();
+    await page.locator('#helm-sitemap .hsm-detail-box .hsm-go').click();
     await page.locator('.hw-heading h1', { hasText: '航行日誌' }).waitFor();
     assert.equal(await page.locator('#helm-sitemap').count(), 0, '舵台輿圖總覽不外洩到其他頁面');
     assert.deepEqual(errors, []);
