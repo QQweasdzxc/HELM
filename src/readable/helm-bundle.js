@@ -13414,7 +13414,7 @@ function V({
           ),
       )
     )
-      throw Error(`invalid_pending`);
+      throw Error(`待確認的上傳紀錄有問題，請重新選擇檔案`);
     return t;
   }
   let u = (e, t) => {
@@ -13431,21 +13431,21 @@ function V({
           `finalized_absent`,
         ].includes(e.state))
     )
-      throw Error(`unverified_receipt`);
+      throw Error(`上傳結果還沒確認，請重新選擇同一個檔案續傳`);
     return e;
   };
   function d(e) {
     if (
       (s(), n.setItem(c, JSON.stringify(e)), n.getItem(c) !== JSON.stringify(e))
     )
-      throw Error(`pending_not_saved`);
+      throw Error(`上傳紀錄還沒存好，請再試一次`);
   }
   async function f(t, r, i) {
     for (; i.state === `uploading`;) {
       s();
       let n = i.offset_bytes;
       if (!Number.isSafeInteger(n) || n < 0 || n >= t.size)
-        throw Error(`invalid_offset`);
+        throw Error(`上傳進度有問題，請重新選擇同一個檔案續傳`);
       a({ sent: n, total: t.size });
       let o = new Uint8Array(
         await t.slice(n, Math.min(n + ae, t.size)).arrayBuffer(),
@@ -13453,14 +13453,14 @@ function V({
       s();
       let c = u(await e(`chunk`, r, { offset: n, bytes: o }), r);
       if (c.state === `uploading` && c.offset_bytes <= n)
-        throw Error(`upload_no_progress`);
+        throw Error(`上傳沒有進展，請重新選擇檔案再試一次`);
       i = c;
     }
     if (
       (i.state === `pending_verify` && (i = u(await e(`finalize`, r), r)),
       i.state !== `committed`)
     )
-      throw Error(`upload_not_committed`);
+      throw Error(`上傳還沒完成確認，請重新選擇同一個檔案續傳`);
     return (s(), n.removeItem(c), a({ sent: t.size, total: t.size }), i);
   }
   let p = {
@@ -13472,14 +13472,14 @@ function V({
           comment_id: n,
           request_id: crypto.randomUUID(),
         });
-        if (!Array.isArray(r.items)) throw Error(`invalid_list`);
+        if (!Array.isArray(r.items)) throw Error(`附件清單讀取失敗，請按重試再試一次`);
         return r.items.map((e) => {
           if (
             e.issue_id !== t ||
             (e.comment_id ?? null) !== n ||
             e.state !== `committed`
           )
-            throw Error(`scope_mismatch`);
+            throw Error(`附件清單與這筆任務對不上，請重新整理後再試`);
           return e;
         });
       },
@@ -13495,7 +13495,7 @@ function V({
           throw Error(
             `已有待確認的上傳，未另送新請求。請重新選擇剛才上傳的同一個檔案以續傳。`,
           );
-        if (!n || n.size < 1 || n.size > oe) throw Error(`file_size_limit`);
+        if (!n || n.size < 1 || n.size > oe) throw Error(`檔案大小不符合限制，請換一個檔案再試`);
         let o = await t(n);
         s();
         let c = { request_id: a, issue_id: r };
@@ -13524,7 +13524,7 @@ function V({
       },
       async resume(r) {
         let i = l();
-        if (!i) throw Error(`no_pending`);
+        if (!i) throw Error(`找不到待確認的上傳，請重新選擇檔案`);
         s();
         let a = u(await e(`recover`, i), i);
         if (
@@ -13571,11 +13571,11 @@ function V({
         );
       },
       async detach(t) {
-        if ((s(), l())) throw Error(`recover_before_detach`);
+        if ((s(), l())) throw Error(`請先確認上次上傳結果，再移除附件`);
         let r = { request_id: t.request_id, issue_id: t.issue_id };
         d(r);
         let i = u(await e(`detach`, r), r);
-        if (i.state !== `detached`) throw Error(`detach_unconfirmed`);
+        if (i.state !== `detached`) throw Error(`附件移除還沒確認，請重新整理確認`);
         return (n.removeItem(c), i);
       },
     },
@@ -13646,7 +13646,7 @@ async function H({
     e.size_bytes > 104857600 ||
     !/^[a-f0-9]{64}$/.test(e.sha256)
   )
-    throw Error(`invalid_download`);
+    throw Error(`附件下載失敗，請再試一次`);
   let a = z.create(),
     o = [];
   try {
@@ -13661,13 +13661,13 @@ async function H({
             length: c,
           }),
         );
-      if ((n(), l.length !== c)) throw Error(`range_short`);
+      if ((n(), l.length !== c)) throw Error(`附件下載不完整，請再試一次`);
       (a.update(l),
         o.push(new Blob([l])),
         i({ received: s + c, total: e.size_bytes }),
         await new Promise((e) => setTimeout(e, 0)));
     }
-    if (B(a.digest()) !== e.sha256) throw Error(`integrity_failed`);
+    if (B(a.digest()) !== e.sha256) throw Error(`附件內容核對不一致，請重新下載或上傳`);
     if ((n(), r?.aborted)) throw Error(`aborted`);
     return new Blob(o, { type: `application/octet-stream` });
   } finally {
@@ -15263,7 +15263,7 @@ async function Rt(e) {
     !Array.isArray(n.attachments) ||
     !n.actors
   )
-    throw Error(`附件與身份契約未完成，未以空值替代`);
+    throw Error(`附件資料還沒讀好，請按重試再試一次`);
   if (t !== Et) throw Error(`登入已改變`);
   if (!Array.isArray(n.labels)) {
     let r = await Pt(`ownboard_owner_issue_read_20261126_v1`, {
@@ -70027,35 +70027,21 @@ function JR() {
       for (; __s.has(__n);) __n = e.title + "（副本 " + __i++ + "）";
       let t = await ra(e.projectId, {
         title: __n,
-        description: (e.description || "").replace(
-          /<!--taskboard-inline-(?:image|attachment):[^>]*-->/g,
-          "",
-        ),
+        description: e.description,
         status: e.status,
         priority: e.priority,
         startDate: e.startDate,
         dueDate: e.dueDate,
-        labels: [...(e.labels || [])],
+        labels: [],
         developmentContext: null,
         recurrence: null,
       });
-      B((e) => GR([...e.filter((x) => x.id !== t.id), t]));
+      B((e) => GR([...e, t]));
       {
         let __a = wp(e.assignee, er);
-        if (__a) {
-          try {
-            if (Mn) await Ir(Mn, { quiet: !0 });
-            let __fresh = bn.current.find((x) => x.id === t.id) || t;
-            t = await Ni(__fresh, { assigneeTarget: __a });
-          } catch {
-            U(
-              u(
-                `${t.identifier} 副本已建立，但指派沒有帶過去，請在副本卡片補指派。`,
-                `${t.identifier} copy was created, but the assignee was not carried over.`,
-              ),
-            );
-          }
-        }
+        if (__a) t = await Ni(t, { assigneeTarget: __a });
+        for (const __l of e.labels || [])
+          t = await Ni(t, { labels: [...t.labels, __l] });
       }
       Rr(
         u(`${t.identifier} 副本已建立。`, `${t.identifier} copy was created.`),
@@ -71140,7 +71126,7 @@ function JR() {
                   (0, K.jsxs)(`div`, {
                     children: [
                       (0, K.jsx)(`strong`, {
-                        children: u(`任務面板需要處理`, `任務面板需要處理`),
+                        children: u(`任務資料還沒讀好`, `任務資料還沒讀好`),
                       }),
                       (0, K.jsx)(`p`, { children: me ?? fe?.message }),
                     ],
