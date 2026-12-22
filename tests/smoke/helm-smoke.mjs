@@ -3803,11 +3803,12 @@ await test('stage117 看板欄位標題對比（三種主題）', async () => {
     ...stage114Issues[0], id: `stage117-${index}`, number: index + 1, status: key,
   }));
 
-  // Computed heading colors on main, in the status order above.
+  // Computed heading colors, in the status order above. Dark/christmas headings
+  // are near-white for contrast (p1-project); status color stays in tint/icon.
   const mainColors = {
     native: '93,93,95 113,56,187 11,107,58 70,80,181 27,27,27 36,89,174 173,40,47 27,27,27 27,27,27',
-    'hig-dark': '143,145,151 153,155,161 228,181,15 145,154,240 245,245,247 83,185,138 239,104,109 245,245,247 245,245,247',
-    christmas: '143,145,151 153,155,161 228,181,15 145,154,240 238,238,239 83,185,138 239,104,109 238,238,239 238,238,239',
+    'hig-dark': Array(9).fill('245,245,247').join(' '),
+    christmas: Array(9).fill('238,238,239').join(' '),
   };
 
   for (const theme of Object.keys(mainColors)) {
@@ -5624,7 +5625,7 @@ await test('box9 狀態名稱統一與新增狀態入口錨點（上線 bundle�
     readFile(resolve(repo, 'assets/4-helm-board-native-start-name-v11.js'), 'utf8'),
     readFile(resolve(repo, 'index.html'), 'utf8'),
   ]);
-  assert.match(index, /4-helm-board-native-start-name-v11\.js\?v=21/);
+  assert.match(index, /4-helm-board-native-start-name-v11\.js\?v=22/);
   assert.ok(bundle.includes('Backlog: `待辦`, "To do": `未開始`'));
   assert.ok(bundle.includes('backlog:`待辦`,todo:`未開始`'));
   assert.ok(bundle.includes('in_review:`驗收中`,blocked:`阻礙`'));
@@ -5647,8 +5648,8 @@ await test('harbor 權限後端拒絕錨點(天眼+空橋同一套)', async () =
   assert.match(sailorMig, /helm_feature_allowed_v1\('sailor'\)/);
   assert.match(sailorMig, /'sailor','小水手','sailor',12/);
   assert.match(sailorMig, /NOT IN \('month_close','sailor'\)/);
-  assert.match(index, /helm-shortcuts\.js\?v=2/);
-  assert.match(index, /helm-mate\.js\?v=1/);
+  assert.match(index, /helm-shortcuts\.js\?v=4/);
+  assert.match(index, /helm-mate\.js\?v=2/);
   assert.ok(!index.includes('2-helm-shortcuts-stage52') && !index.includes('2-helm-ai-summary-stage59'), 'old stage files archived');
   const mateMig = await readFile(resolve(repo, 'supabase/migrations/20261221_mate_gate.sql'), 'utf8');
   assert.match(mateMig, /helm_feature_allowed_v1\('mate'\)/);
@@ -6175,7 +6176,7 @@ await test('順序跨裝置同步:專案順序與欄位顯示順序存 helm_ui_p
   const index = await readFile(join(repo, 'index.html'), 'utf8');
   assert.match(index, /helm-order-sync\.js\?v=3/);
   assert.match(sync, /__helmDragState/); // 拖曳/busy 共用狀態(重構第3批)
-  assert.match(index, /helm-ui-extras\.js\?v=22/);
+  assert.match(index, /helm-ui-extras\.js\?v=23/);
   assert.match(index, /helm-access.js\?v=46/);
   assert.match(index, /helm-nav-order-stage64\.js\?v=20/);
   assert.match(sync, /project-order-v1/);
@@ -6244,6 +6245,85 @@ await test('nav-tight v11:導航間距階層收緊桌機28手機40子階層44', 
       assert.equal(m.gap, '1px');
       if (m.subPad) assert.equal(m.subPad, '44px');
       if (process.env.NAV_SHOT_DIR) await page.screenshot({ path: `${process.env.NAV_SHOT_DIR}/nav-${width}.png` });
+      assert.deepEqual(errors, []);
+    } finally { await page.close(); }
+  }
+});
+
+await test('p1-project:手機工具列兩列不遮頁籤+搜尋空狀態+點擊區44+深色對比+白話錯誤+大副不壓儲存', async () => {
+  const [bundle, readable, index] = await Promise.all([
+    readFile(resolve(repo, 'assets/4-helm-board-native-start-name-v11.js'), 'utf8'),
+    readFile(resolve(repo, 'src/readable/helm-bundle.js'), 'utf8'),
+    readFile(resolve(repo, 'index.html'), 'utf8'),
+  ]);
+  for (const source of [bundle, readable]) {
+    assert.ok(!source.includes('invalid_list'), 'invalid_list 不可外洩');
+    assert.ok(!source.includes('附件與身份契約未完成'), '契約文案不可外洩');
+    assert.ok(source.includes('附件清單讀取失敗，請按重試再試一次'));
+  }
+  assert.match(index, /helm-native-metrics\.css\?v=12/);
+  assert.match(index, /helm-mate\.js\?v=2/);
+  {
+    const { page, errors } = await open(390, { locale: 'zh-TW', tourDone: true });
+    try {
+      await page.waitForTimeout(800);
+      const m = await page.evaluate(() => {
+        const rect = (e) => { const r = e.getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height, right: r.right, bottom: r.bottom }; };
+        const tabs = [...document.querySelectorAll('.view-tab')].filter((e) => e.getBoundingClientRect().width > 0);
+        const menu = [...document.querySelectorAll('.helm-col-menu-btn')].find((e) => e.getBoundingClientRect().width > 0);
+        const chip = document.querySelector('.board .priority-chip');
+        const badge = document.querySelector('.board .helm-issue-amount-badge');
+        return {
+          tabs: tabs.map(rect), tools: rect(document.querySelector('.toolbar-tools')),
+          menu: menu && rect(menu), chip: chip && rect(chip), badge: badge && rect(badge),
+          overflowX: document.documentElement.scrollWidth - innerWidth,
+        };
+      });
+      assert.equal(m.tabs.length, 4);
+      for (const tab of m.tabs) assert.ok(tab.x >= 0 && tab.right <= 390 && tab.h >= 44, `頁籤全可見 ${JSON.stringify(tab)}`);
+      assert.ok(m.tools.y >= m.tabs[0].bottom - 1, '工具列第二列不遮頁籤');
+      assert.ok(m.menu.w >= 44 && m.menu.h >= 44, `欄位⋯ 44 ${JSON.stringify(m.menu)}`);
+      assert.ok(m.chip.h >= 44, `優先序 chip 44 ${JSON.stringify(m.chip)}`);
+      assert.ok(m.badge.h >= 44, `應收標章 44 ${JSON.stringify(m.badge)}`);
+      assert.equal(m.overflowX, 0);
+      await page.getByPlaceholder('搜尋任務…').fill('不存在xyz123');
+      const empty = page.locator('.helm-board-search-empty');
+      await empty.waitFor();
+      assert.match(await empty.innerText(), /沒有符合的任務/);
+      await empty.getByRole('button', { name: '清除搜尋' }).click();
+      await page.locator('.task-card-open').first().waitFor();
+      await page.waitForFunction(() => !document.querySelector('.helm-board-search-empty'));
+      assert.deepEqual(errors, []);
+    } finally { await page.close(); }
+  }
+  {
+    const { page, errors } = await open(390, { locale: 'zh-TW', tourDone: true, theme: 'hig-dark' });
+    try {
+      await page.waitForTimeout(800);
+      const c = await page.evaluate(() => {
+        const head = document.querySelector('.board-column.status-todo .column-heading > span');
+        const menu = [...document.querySelectorAll('.helm-col-menu-btn')].find((e) => e.getBoundingClientRect().width > 0);
+        return { head: getComputedStyle(head).color, menu: getComputedStyle(menu).color, opacity: getComputedStyle(menu).opacity };
+      });
+      assert.equal(c.head, 'rgb(245, 245, 247)', `深色欄標題對比 ${JSON.stringify(c)}`);
+      assert.equal(c.opacity, '1');
+      assert.deepEqual(errors, []);
+    } finally { await page.close(); }
+  }
+  {
+    const { page, errors } = await open(1440, { locale: 'zh-TW', tourDone: true });
+    try {
+      await page.locator('.task-card-open').first().click();
+      await page.waitForTimeout(1200);
+      const body = await page.locator('body').innerText();
+      assert.ok(!body.includes('invalid_list') && !body.includes('契約未完成'), '詳情錯誤白話');
+      assert.match(body, /附件清單讀取失敗|附件資料還沒讀好/);
+      const overlap = await page.evaluate(() => {
+        const mate = document.querySelector('#helm-ai-summary-btn').getBoundingClientRect();
+        const save = [...document.querySelectorAll('button')].find((b) => b.innerText.trim() === '儲存').getBoundingClientRect();
+        return mate.left < save.right && mate.right > save.left && mate.top < save.bottom && mate.bottom > save.top;
+      });
+      assert.equal(overlap, false, '大副不壓儲存');
       assert.deepEqual(errors, []);
     } finally { await page.close(); }
   }
