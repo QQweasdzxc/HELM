@@ -70027,21 +70027,35 @@ function JR() {
       for (; __s.has(__n);) __n = e.title + "（副本 " + __i++ + "）";
       let t = await ra(e.projectId, {
         title: __n,
-        description: e.description,
+        description: (e.description || "").replace(
+          /<!--taskboard-inline-(?:image|attachment):[^>]*-->/g,
+          "",
+        ),
         status: e.status,
         priority: e.priority,
         startDate: e.startDate,
         dueDate: e.dueDate,
-        labels: [],
+        labels: [...(e.labels || [])],
         developmentContext: null,
         recurrence: null,
       });
-      B((e) => GR([...e, t]));
+      B((e) => GR([...e.filter((x) => x.id !== t.id), t]));
       {
         let __a = wp(e.assignee, er);
-        if (__a) t = await Ni(t, { assigneeTarget: __a });
-        for (const __l of e.labels || [])
-          t = await Ni(t, { labels: [...t.labels, __l] });
+        if (__a) {
+          try {
+            if (Mn) await Ir(Mn, { quiet: !0 });
+            let __fresh = bn.current.find((x) => x.id === t.id) || t;
+            t = await Ni(__fresh, { assigneeTarget: __a });
+          } catch {
+            U(
+              u(
+                `${t.identifier} 副本已建立，但指派沒有帶過去，請在副本卡片補指派。`,
+                `${t.identifier} copy was created, but the assignee was not carried over.`,
+              ),
+            );
+          }
+        }
       }
       Rr(
         u(`${t.identifier} 副本已建立。`, `${t.identifier} copy was created.`),
