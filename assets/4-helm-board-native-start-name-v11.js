@@ -204,8 +204,18 @@ function HelmIssueDetailAmount({issueId, text}) {
           p_received_at: received ? recvDate : null,
         });
       }
+      // Read back before claiming success: a write that cannot be read
+      // back must not show 已儲存 (2026-12-22 TQ-114 amount vanished).
+      const readBackRows = await store.refresh();
+      const saved = store.get(issueId);
+      const readBackOk = readBackRows !== null && (amount === null
+        ? saved?.amount == null
+        : Number(saved?.amount) === amount && helmIssueEditableAmountKind(saved?.amount_kind) === kind);
+      if (!readBackOk) {
+        setMessage(text("儲存後讀回不一致，金額可能沒存進去，請再按一次儲存或重新整理確認。", "Saved value could not be read back. Please save again or refresh to confirm."));
+        return;
+      }
       dirty.current = false;
-      store.refresh();
       setMessage(text("已儲存", "Saved"));
     } catch (error) {
       setMessage(error.message || text("儲存失敗", "Save failed"));
