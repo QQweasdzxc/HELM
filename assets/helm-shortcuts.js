@@ -302,7 +302,9 @@
       if (main && (overlay.parentElement !== main.parentElement || !overlay.isConnected)) mountOverlay();
       else if (!overlay.isConnected) mountOverlay();
     });
-    mountObserver.observe(document.body, { childList: true, subtree: true });
+    mountObserver.observe(document.body, { childList: true });
+    var shell0 = document.querySelector('.app-shell');
+    if (shell0) mountObserver.observe(shell0, { childList: true });
   }
   function closePage(){
     document.querySelectorAll('.app-shell[data-helm-shortcuts-open]').forEach(function(s){ s.removeAttribute('data-helm-shortcuts-open'); });
