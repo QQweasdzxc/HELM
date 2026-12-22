@@ -215,7 +215,7 @@
         mapped.set(nextRow,r[5]); newRows.set(nextRow,[r[0],r[2]||r[3],r[3]==='---'?r[2]:r[3]]); nextRow++;
       }else if(!(cfg.manualKeys||[]).includes(key)) stillUnmatched.push(r);
     }
-    if(stillUnmatched.length)exceptions.push('清冊有 '+stillUnmatched.length+' 列未配對到 04（'+stillUnmatched.map(r=>r[3]||r[0]).join('、')+'），未寫入，請指定列號後重產。');
+    if(stillUnmatched.length)exceptions.push(['清冊有 '+stillUnmatched.length+' 列未配對到 04（'+stillUnmatched.map(r=>r[3]||r[0]).join('、')+'），未寫入。','先確認是新專案還是改名：新專案在 04 新增列、改名對到舊列；確認後改清冊或 04 底稿再重跑，不要直接改產出檔硬湊。']);
     const dealCol04=colName(7+(DEAL%100)); // H=1月
     const priorCol04=colName(6+(DEAL%100));
     const all04=new Map();
@@ -460,7 +460,7 @@
     const ck_target=ck_total-cfg.deduct.CK,cs_target=cs_total-cfg.deduct.CS;
     const ck_items=ck_q.reduce((s,q,i)=>s+q*ckPrices[i],0),ck_tech=ck_target-ck_items;
     const cs_items=cs_q.reduce((s,q,i)=>s+q*csPrices[i],0),cs_tech=cs_target-cs_items;
-    if(ck_tech<0||cs_tech<0)exceptions.push('技術支援人力殘差為負（CK '+Math.round(ck_tech)+'／CS '+Math.round(cs_tech)+'），09選量或扣款需核對。');
+    if(ck_tech<0||cs_tech<0)exceptions.push(['技術支援人力殘差為負（CK '+Math.round(ck_tech)+'／CS '+Math.round(cs_tech)+'）。','回核對表改 09 選量（調低數量）或扣款金額，改完重跑；殘差應落在每家 12,000～15,000，差額 0 才算對。']);
     const ck_al=ck_q.reduce((s,q,i)=>s+q*xround(ckPrices[i]*0.9),0)+xround(ck_tech*0.9);
     const aile_cons=ck_al-cfg.aileQ*6000;
     sheet='08.營運(由SIPX及QS統計-貼上)';
@@ -553,18 +553,27 @@
       L22:ck_q[0]*m8+ck_q[1]*m9,L23:m10,L24:n11,L25:n11*1.05,
       L36:ck_q[2]*r8+ck_q[3]*r9,L37:ck_q[4]*r10,L38:s11,L39:s11*1.05}))
       b2.setCached(sheet,ref,v);
-    exceptions.push('樞紐表（03.席位統計樞紐等）未由工具重建：用 Excel 開啟 01 後「全部重新整理」，再核對 07／05／99。');
-    exceptions.push('10.進入ECP／11.統整／12.發票記錄的申請與發票編號未填，產出後人工填入。');
-    exceptions.push('簽名 PDF 為掃描檔、無文字層：訂單、席位與扣款以確認表人工核對值為準。');
+    exceptions.push(['樞紐表（03.席位統計樞紐等）未由工具重建。','桌面 Excel 開 01 → 資料 → 全部重新整理，再核對 07／05／99 數字有跟著動；沒動先檢查樞紐來源範圍，不要手改樞紐數字。']);
+    exceptions.push(['10.進入ECP／11.統整／12.發票記錄的申請與發票編號未填。','產出後人工填入；工具不送 ECP、不寄報價、不開發票，編號沒填之前不要當已送出。']);
+    exceptions.push(['簽名 PDF 為掃描檔、無文字層，工具不自動讀取。','訂單、席位與扣款以核對表人工確認值為準；數字對不上先回 PDF 原件核對，改核對表重跑，不要改產出檔。']);
     return {ck_total,cs_total,ck_ke,cs_ke,ck_line,cs_line,ck_tech,cs_tech,lease,terminal,
       qTotal,rTotal,unmatched:stillUnmatched,exceptions};
   }
-  function exceptionBook(deal,report){
+  function exceptionBook(deal,report,approvals,contact){
     const enc=new TextEncoder();
-    const rows=[['項目','說明'],['月份',String(deal)],
-      ['CK小計',report.ck_total],['CS小計',report.cs_total],
-      ...report.exceptions.map((e,i)=>['例外'+(i+1),e])];
-    const cell=(r,c,v)=>'<c r="'+colName(c)+r+'"'+(typeof v==='string'?' t="inlineStr"><is><t>'+esc(v)+'</t></is>':"><v>"+v)+'</c>';
+    const rows=[['項目','說明','有問題怎麼辦'],['月份',String(deal),''],
+      ['CK小計',report.ck_total,'與 02 的 08 同月欄核對，不一致回核對表改輸入重跑。'],
+      ['CS小計',report.cs_total,'同上；CS 小計已含 1.15 計價係數。'],
+      ...report.exceptions.map((e,i)=>['例外'+(i+1),e[0],e[1]]),
+      ['產出後檢查1','桌面 Excel 開 01、02，確認不跳修復、公式有重算。','跳修復或數字沒重算：不要存檔，截圖回報並重新產出。'],
+      ['產出後檢查2','01 全部重新整理樞紐，核對 07 八個值＝02 的 08 同月。','不一致：先查新訂單／席位核對表與清冊，改輸入重跑，不要手改 07／08。'],
+      ['產出後檢查3','02 的 09：CK／CS 技援殘差每家 12,000～15,000、差額 0。','超出範圍或差額不為 0：改 09 選量或扣款重跑；無合法整數解列例外核定，不要硬湊。'],
+      ['產出後檢查4','月報價 CK／CS 各自重算；13 顧問一式未稅 20,000～25,000、驗算 0。','超出門檻：回 09 選量／Aile 數量調整重跑，或列例外請核定。'],
+      ['產出後檢查5','列印預覽逐頁看，編號欄（ECP／發票）人工補齊。','版面跑掉先調列印設定；編號未補不要送出。'],
+      ['定版','以上都過、例外都核定後，才把檔名改 Final。','工具產出永遠是「試做待核」，不要直接改名 Final 跳過檢查。'],
+      ...Array.from({length:report.exceptions.length},(_,i)=>['例外'+(i+1)+'核定',(approvals||[])[i]||'未處理','核定人與日期請註記在下一欄或紙本簽核。']),
+      ['聯絡窗口',contact||'（未填，見交接手冊聯絡窗口欄）','自助檢查都做完還解不了，帶例外報告找窗口，不要自行改產出檔。']];
+    const cell=(r,c,v)=>'<c r="'+colName(c)+r+'"'+(typeof v==='string'?' t="inlineStr"><is><t>'+esc(v)+'</t></is>':"><v>"+v+'</v>')+'</c>';
     const sheetXml='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<worksheet xmlns="'+NS+'"><sheetData>'
       +rows.map((row,i)=>'<row r="'+(i+1)+'">'+row.map((v,j)=>cell(i+1,j+1,v)).join('')+'</row>').join('')
       +'</sheetData></worksheet>';
@@ -609,6 +618,9 @@ html[data-helm-theme="christmas"] #${ROOT}{--accent:#195845;--quiet:#435851;--so
 #${ROOT} .hmt-scroll{overflow-x:auto}#${ROOT} td select{min-width:76px}#${ROOT} .hmt-dl{display:flex;flex-direction:column;gap:2px;align-items:center}#${ROOT} .hmt-dl small{font-size:11px;font-weight:400;overflow-wrap:anywhere}
 #${ROOT} .hmt-result{margin-top:18px}
 #${ROOT} .hmt-result ul{margin:8px 0;padding-inline-start:20px;color:var(--quiet);font-size:13px}
+#${ROOT} .hmt-guide{margin:8px 0;padding-inline-start:22px;color:var(--quiet);font-size:13px}
+#${ROOT} .hmt-guide li{margin:4px 0}
+#${ROOT}.hmt-drop{outline:3px dashed var(--accent);outline-offset:-8px}
 @media(max-width:640px){#${ROOT} .hmt-grid,#${ROOT} .hmt-row{grid-template-columns:1fr}#${ROOT} .hmt-wrap{padding:14px 12px 40px}#${ROOT} button.hmt-main{width:100%}}
 `;
   let root=null,entry=null,state=null;
@@ -618,7 +630,7 @@ html[data-helm-theme="christmas"] #${ROOT}{--accent:#195845;--quiet:#435851;--so
     qty:{CK:[88,88,74,74,7],CS:[318,318,78,6]},aileQ:131,
     orders:[{comp:'CS',name:'',amount:'',cat:'租金',months:12,first:defaultDeal}],
     seats:[{group:'',project:'',name:'',equip:'CK',income:'CS',belong:'CK',spec:''}],
-    result:null,error:'',busy:false,moreOpen:false};}
+    result:null,error:'',busy:false,moreOpen:false,approvals:[],contact:localStorage.getItem('helm-sikuo-contact')||''};}
   function orderRow(o,i){return `<tr>
     <td><select data-o="${i}" data-k="comp">${['CK','CS'].map(c=>`<option ${o.comp===c?'selected':''}>${c}</option>`).join('')}</select></td>
     <td style="min-width:220px"><input data-o="${i}" data-k="name" value="${esc(o.name)}" placeholder="【CS】案名(20261101-20271031)"></td>
@@ -647,7 +659,7 @@ html[data-helm-theme="christmas"] #${ROOT}{--accent:#195845;--quiet:#435851;--so
       ${picked.length?`<p class="hmt-file" role="status">✓ ${esc(picked.map(f=>f.name).join('、'))}</p>`:''}</section>`;};
     host.innerHTML=`
     <h1>${esc(name)}</h1>
-    <p class="hmt-sub">上傳檔案，產出下載。檔案只在這台瀏覽器處理，不外傳。</p>
+    <p class="hmt-sub">上傳檔案，產出下載。可一次拖放多個檔案到這一頁，自動分類。檔案只在這台瀏覽器處理，不外傳。</p>
     <div class="hmt-steps"><span>1 上傳</span><span>2 產出</span><span>3 下載 01／02</span></div>
     ${s.error?`<p class="hmt-error" role="alert">${esc(s.error)}</p>`:''}
     <div class="hmt-grid">
@@ -665,7 +677,7 @@ html[data-helm-theme="christmas"] #${ROOT}{--accent:#195845;--quiet:#435851;--so
     <label>扣款備註（仕凱哥有新指示才填）<input id="hmt-dnote" value="${esc(s.deductNote)}" placeholder="例：261211 - 仕凱哥指示接下來每月皆要扣65萬"></label></div>
     <details class="hmt-more" ${s.moreOpen||s.orders.some(o=>o.name)||s.seats.some(x=>x.name)?'open':''}>
       <summary>核對本月新案（依簽名 PDF 填，沒新案可跳過）</summary>
-      <p class="hmt-note">簽名 PDF 是掃描檔、讀不到文字，新案金額與席位在這裡核對。訂單金額填合約總額，攤提照合約月數；起攤早於成交月的部分併入成交月。</p>
+      <p class="hmt-note">簽名 PDF 是掃描檔、工具不自動讀取，新案金額與席位照 PDF 在這裡填、確認。訂單金額填合約總額，攤提照合約月數；起攤早於成交月的部分併入成交月。</p>
       <h3>新訂單</h3>
       <div class="hmt-scroll"><table><thead><tr><th>公司</th><th>案名（含期間）</th><th>總金額</th><th>類別</th><th>攤提月</th><th>起攤月</th><th></th></tr></thead>
       <tbody>${s.orders.map(orderRow).join('')}</tbody></table></div>
@@ -682,6 +694,23 @@ html[data-helm-theme="christmas"] #${ROOT}{--accent:#195845;--quiet:#435851;--so
         <label>Aile 數量<input id="hmt-aile" inputmode="numeric" value="${s.aileQ}"></label>
       </div>
     </details>
+    <details class="hmt-more">
+      <summary>故障排除（先自助檢查）</summary>
+      <ol class="hmt-guide">
+        <li><b>左欄找不到司庫總賬</b>：功能開關沒開。請艦長在「艦長大小事」開啟司庫開關，重新整理再看。</li>
+        <li><b>按產出跳錯誤訊息</b>：照訊息補齊檔案／欄位；成交月份填 YYYYMM（如 202611），訂單名稱要含期間 (20261101-20271031)。</li>
+        <li><b>拖放沒反應</b>：拖到司庫頁面範圍內放開；檔名含 01／02／清冊會自動分類，PDF 一律進簽名利潤試算表。分類錯就用各格「選擇檔案」重選。</li>
+        <li><b>下載檔 Excel 跳修復</b>：不要存檔、不要改名 Final。重新產出一次；還跳，截圖錯誤訊息＋例外報告找聯絡窗口。</li>
+        <li><b>數字跟 Final／預期對不上</b>：先核對簽名 PDF 原件金額、攤提月數、起攤月、席位規格、清冊人數、扣款；改核對表重跑，不要手改產出檔。</li>
+        <li><b>清冊未配對</b>：確認新專案（04 新增列）或改名（對到舊列），改清冊或底稿重跑。</li>
+        <li><b>技援殘差負或超 12,000～15,000、顧問超 20,000～25,000</b>：改 09 選量／扣款／Aile 數量重跑；無合法整數解在例外核定選「待窗口確認」。</li>
+        <li><b>樞紐數字沒跟著動</b>：Excel「全部重新整理」後再看；還沒動檢查樞紐來源範圍，不要手改樞紐。</li>
+        <li><b>下載檔名亂碼</b>：換 Chrome 下載；檔案內容不受影響，核對後再改名。</li>
+        <li><b>以上都檢查還解不了</b>：例外逐筆選核定狀態，下載例外報告，帶報告找聯絡窗口，不要自行改產出檔硬湊。</li>
+      </ol>
+      <label>聯絡窗口（姓名／分機／信箱，交接時填，會記在這台瀏覽器並寫進例外報告）
+        <input id="hmt-contact" value="${esc(s.contact)}" placeholder="例：王小明 分機1234 wang@example.com"></label>
+    </details>
     <div class="hmt-actions">
       <button type="button" class="hmt-main" id="hmt-run" ${s.busy?'disabled':''}>${s.busy?'處理中…':'產出 01／02'}</button>
       <a href="./docs/HELM-SIKUO-HANDOFF.md" target="_blank" rel="noopener">交接手冊</a>
@@ -689,6 +718,23 @@ html[data-helm-theme="christmas"] #${ROOT}{--accent:#195845;--quiet:#435851;--so
     <div id="hmt-result">${s.result?resultHtml(s.result):''}</div>`;
     host.querySelectorAll('[data-file]').forEach(inp=>inp.onchange=()=>{
       s.files[inp.dataset.file]=inp.multiple?[...inp.files]:inp.files[0]; repaint();});
+    root.ondragover=e=>{e.preventDefault();root.classList.add('hmt-drop');};
+    root.ondragleave=()=>root.classList.remove('hmt-drop');
+    root.ondrop=e=>{
+      e.preventDefault(); root.classList.remove('hmt-drop');
+      const dropped=[...e.dataTransfer.files]; if(!dropped.length)return;
+      const pdfs=dropped.filter(f=>/\.pdf$/i.test(f.name));
+      if(pdfs.length)s.files.pdf=[...(s.files.pdf||[]),...pdfs];
+      for(const f of dropped.filter(f=>/\.xlsx$/i.test(f.name))){
+        if(/清冊|^03/i.test(f.name))s.files.roster=f;
+        else if(/合作|報價|^02/i.test(f.name))s.files.f02=f;
+        else if(/SIPX|QS|統計|^01/i.test(f.name))s.files.f01=f;
+        else if(!s.files.f01)s.files.f01=f;
+        else if(!s.files.f02)s.files.f02=f;
+        else s.files.roster=f;
+      }
+      repaint();
+    };
     const bind=(id,fn)=>{const e=host.querySelector(id);if(e)e.oninput=()=>fn(e.value);};
     bind('#hmt-deal',v=>s.deal=+v||s.deal);
     bind('#hmt-dck',v=>s.deduct.CK=v); bind('#hmt-dcs',v=>s.deduct.CS=v);
@@ -696,6 +742,8 @@ html[data-helm-theme="christmas"] #${ROOT}{--accent:#195845;--quiet:#435851;--so
     bind('#hmt-qck',v=>s.qty.CK=v.split(',').map(x=>+x.trim()));
     bind('#hmt-qcs',v=>s.qty.CS=v.split(',').map(x=>+x.trim()));
     bind('#hmt-aile',v=>s.aileQ=+v||0);
+    bind('#hmt-contact',v=>{s.contact=v;try{localStorage.setItem('helm-sikuo-contact',v);}catch(e){}});
+    host.querySelectorAll('[data-appr]').forEach(e=>e.onchange=()=>{s.approvals[+e.dataset.appr]=e.value;});
     host.querySelectorAll('[data-o]').forEach(e=>e.oninput=()=>{s.orders[+e.dataset.o][e.dataset.k]=e.value;});
     host.querySelectorAll('[data-s]').forEach(e=>e.oninput=()=>{s.seats[+e.dataset.s][e.dataset.k]=e.value;});
     host.querySelectorAll('[data-del-o]').forEach(b=>b.onclick=()=>{s.orders.splice(+b.dataset.delO,1);repaint();});
@@ -711,17 +759,31 @@ html[data-helm-theme="christmas"] #${ROOT}{--accent:#195845;--quiet:#435851;--so
     <p>CK 小計 ${Math.round(r.report.ck_total).toLocaleString()}（終端 ${r.report.terminal.CK.toLocaleString()}）；
     CS 小計 ${Math.round(r.report.cs_total).toLocaleString()}（終端 ${r.report.terminal.CS.toLocaleString()}）；
     清冊合計 ${r.report.rTotal} 人。</p>
-    <ul>${r.report.exceptions.map(e=>'<li>'+esc(e)+'</li>').join('')}</ul>
+    <ul>${r.report.exceptions.map((e,i)=>'<li>'+esc(e[0])+'<br><b>怎麼辦：</b>'+esc(e[1])
+      +'<br><label style="display:inline-block;margin-top:4px">核定：<select data-appr="'+i+'" style="width:auto;min-height:36px">'
+      +['未處理','改輸入重跑','核定接受','待窗口確認'].map(o=>'<option '+((state.approvals[i]||'未處理')===o?'selected':'')+'>'+o+'</option>').join('')
+      +'</select></label></li>').join('')}</ul>
+    <p class="hmt-note">例外核定選項會寫進例外報告（下載時即時產生），一筆一決定。</p>
+    <h3 style="margin-top:14px">產出後檢查（都過才改名 Final）</h3>
+    <ol class="hmt-guide">
+      <li>桌面 Excel 開 01、02：不跳修復、公式有重算。跳修復不要存檔，截圖回報重新產出。</li>
+      <li>01「全部重新整理」樞紐，核對 07 八個值＝02 的 08 同月欄。</li>
+      <li>02 的 09：技援殘差每家 12,000～15,000、差額 0；13 顧問一式未稅 20,000～25,000、驗算 0。</li>
+      <li>列印預覽逐頁看；ECP／發票編號人工補齊（工具不送 ECP、不寄報價、不開發票）。</li>
+      <li>有問題：改核對表／清冊／扣款等輸入重跑，不要手改產出檔硬湊；無合法解的列例外請核定，一筆一決定。</li>
+      <li>檢查都過、例外都核定，才把「試做待核」改名 Final。</li>
+    </ol>
     <div class="hmt-actions">${r.files.map((f,i)=>`<button type="button" class="hmt-main hmt-dl" data-dl="${i}">下載 ${['01','02','例外報告'][i]}<small>${esc(f.name)}</small></button>`).join('')}</div></section>`;
   }
   function download(i){
-    const f=state.result.files[i]; if(!f)return;
+    let f=state.result.files[i]; if(!f)return;
+    if(i===2)f={name:f.name,blob:exceptionBook(state.result.deal,state.result.report,state.approvals,state.contact)};
     const url=URL.createObjectURL(f.blob);
     const a=document.createElement('a');a.href=url;a.setAttribute('download',f.name);document.body.append(a);a.click();a.remove();
     setTimeout(()=>URL.revokeObjectURL(url),2000);
   }
   async function run(){
-    const s=state; s.error=''; s.result=null;
+    const s=state; s.error=''; s.result=null; s.approvals=[];
     try{
       if(!s.files.f01||!s.files.f02||!s.files.roster)throw new Error('請先上傳上月 Final 01、02 與人員清冊。');
       if(!s.files.pdf||!s.files.pdf.length)throw new Error('請上傳簽名 PDF（至少一檔）。');
