@@ -695,3 +695,17 @@ html body aside.tf-nav .helm-nav-settings > .helm-ic {
 /* embedded-pages v8:左欄收窄188(2026-12-22使用者:導航文字沒那麼多) */
 html body aside.tf-nav .helm-brand{white-space:nowrap !important}
 html body aside.tf-nav .helm-brand *{white-space:nowrap !important}
+
+/* embedded-pages v8 fix:chevron不擋列中心點擊,抽屜不橫溢 */
+html body aside.tf-nav{overflow-x:hidden !important}
+html body aside.tf-nav .helm-voyage-chevron{right:34px !important;width:28px !important}
+html body aside.tf-nav button.helm-fn[aria-expanded]{padding-right:66px !important}
+html body aside.tf-nav .helm-projects summary::after{right:40px !important}
+@media (max-width:768px),(pointer:coarse){
+  html body aside.tf-nav .helm-voyage-chevron{right:40px !important;width:36px !important}
+  html body aside.tf-nav .helm-projects summary::after{right:46px !important}
+}
+html body aside.tf-nav{box-sizing:border-box !important}
+html body aside.tf-nav .helm-brand{font-size:15px !important;letter-spacing:0 !important}
+html body aside.tf-nav .helm-brand > *{font-size:15px !important}
+html body aside.tf-nav .helm-brand{padding:6px 4px !important;gap:6px !important}
