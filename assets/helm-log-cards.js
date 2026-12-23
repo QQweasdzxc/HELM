@@ -394,20 +394,44 @@ function buildShell(page){
 function setImp(el,prop,val){if(el.style.getPropertyValue(prop)!==val||el.style.getPropertyPriority(prop)!=='important')el.style.setProperty(prop,val,'important');}
 function fitHeight(page){
  if(window.innerWidth<=860){page.style.height='';page.style.width='';page.style.margin='';return;}
- /* 留天留地：上下左右外邊距與三區塊間距統一 16px（扣掉外層既有內距）；
-    高度滿版到底只留下方 16px，不留大片空白（強制套用，蓋過外層舊樣式） */
+ if(page.__hluFitting)return;page.__hluFitting=1;
+ try{
+ /* 留天留地：上下左右外邊距與三區塊間距全部統一 16px。
+    不猜外層樣式：直接量三區塊外框實際位置（左界=左欄右緣、上界=頂欄下緣、
+    右/下界=視窗邊），差多少補多少，祖先幾層 padding/margin 都修正到齊。 */
  var par=page.parentElement,cs=par?getComputedStyle(par):null;
  var pl=cs?parseFloat(cs.paddingLeft)||0:0,pr=cs?parseFloat(cs.paddingRight)||0:0,pt=cs?parseFloat(cs.paddingTop)||0:0;
- setImp(page,'padding','0px');setImp(page,'width','auto');setImp(page,'max-height','none');setImp(page,'min-height','0px');
- setImp(page,'margin-left',(16-pl)+'px');setImp(page,'margin-right',(16-pr)+'px');
- setImp(page,'margin-top',(16-pt)+'px');setImp(page,'margin-bottom','0px');
- var top=page.getBoundingClientRect().top;
- var want=Math.max(320,Math.round(window.innerHeight-top-16));
- if(Math.abs(page.getBoundingClientRect().height-want)>1)setImp(page,'height',want+'px');
- /* 版面晚到變化（橫幅消失、字體載入）後再校正，避免下方留白 */
+ setImp(page,'padding','0px');setImp(page,'max-height','none');setImp(page,'min-height','0px');setImp(page,'box-sizing','border-box');
+ if(!page.__hluFitInit){page.__hluFitInit=1;
+  setImp(page,'width','auto');
+  setImp(page,'margin-left',(16-pl)+'px');setImp(page,'margin-right',(16-pr)+'px');
+  setImp(page,'margin-top',(16-pt)+'px');setImp(page,'margin-bottom','0px');}
+ var leftBound=0,topBound=0;
+ document.querySelectorAll('aside.tf-nav,.tf-nav,nav,.sidebar').forEach(function(el){
+  var r=el.getBoundingClientRect();
+  if(r.width>40&&r.height>200&&r.right>0&&r.right<window.innerWidth/2&&r.right>leftBound)leftBound=r.right;});
+ var tb=document.querySelector('.helm-topbar');
+ if(tb){var tr=tb.getBoundingClientRect();if(tr.height>20&&tr.top<=1&&tr.bottom>topBound)topBound=tr.bottom;}
+ var tL=leftBound+16,tT=topBound+16,tR=window.innerWidth-16,tB=window.innerHeight-16;
+ for(var i=0;i<3;i++){
+  var r=page.getBoundingClientRect();
+  var dx=tL-r.left,dy=tT-r.top,dw=(tR-tL)-r.width,dh=(tB-tT)-r.height;
+  if(Math.abs(dx)<0.6&&Math.abs(dy)<0.6&&Math.abs(dw)<0.6&&Math.abs(dh)<0.6)break;
+  var ml=parseFloat(page.style.marginLeft)||0,mt=parseFloat(page.style.marginTop)||0;
+  setImp(page,'margin-left',Math.round((ml+dx)*10)/10+'px');
+  setImp(page,'margin-top',Math.round((mt+dy)*10)/10+'px');
+  setImp(page,'margin-right','0px');setImp(page,'margin-bottom','0px');
+  setImp(page,'width',Math.max(320,Math.round((r.width+dw)*10)/10)+'px');
+  setImp(page,'height',Math.max(320,Math.round((r.height+dh)*10)/10)+'px');
+ }
+ }finally{page.__hluFitting=0;}
+ /* 版面晚到變化（橫幅消失、左欄收合、字體載入）後再校正，避免間距跑掉 */
  if(!page.__hluFitTimers){page.__hluFitTimers=1;
-  [120,400,1000].forEach(function(ms){setTimeout(function(){if(page.isConnected)fitHeight(page);},ms);});
-  if(window.ResizeObserver&&par){var ro=new ResizeObserver(function(){fitHeight(page);});ro.observe(par);ro.observe(document.documentElement);}}
+  [120,400,1000,2500].forEach(function(ms){setTimeout(function(){if(page.isConnected)fitHeight(page);},ms);});
+  setInterval(function(){if(page.isConnected&&!document.hidden)fitHeight(page);},800);
+  if(window.ResizeObserver){var ro=new ResizeObserver(function(){fitHeight(page);});
+   if(page.parentElement)ro.observe(page.parentElement);ro.observe(document.documentElement);
+   var nav=document.querySelector('aside.tf-nav,.tf-nav,nav');if(nav)ro.observe(nav);}}
 }
 window.addEventListener('resize',function(){var p=document.querySelector('.hw-page.hlu-on');if(p)fitHeight(p);});
 if(window.visualViewport)window.visualViewport.addEventListener('resize',function(){var p=document.querySelector('.hw-page.hlu-on');if(p)fitHeight(p);});
