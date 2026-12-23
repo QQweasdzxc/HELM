@@ -254,6 +254,8 @@ function style(){if(document.getElementById('hlu-css'))return;var st=document.cr
    改列高伸展填滿：卡片少時每列等高拉滿、最後一排底距外框底永遠 16；
    卡片多到要捲時列高不低於 84，捲到底一樣是 16。 */
 +'.hw-page.hlu-on .hw-aside>.hlu-models{grid-auto-rows:minmax(84px,1fr) !important;align-content:stretch}'
+/* 卡片自帶 8px 外距會讓下方變 16+8=24（實測），模型卡外距歸零，下方才是真的 16 */
++'.hw-page.hlu-on .hlu-model-card{margin:0 !important}'
 /* 管理按鈕改名「管理建議卡」、一顆放標題右邊（2026-12-23 使用者），不整排佔版面 */
 +'.hlu-sug-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 4px}'
 +'.hw-page.hlu-on .hlu-sug-head h2{margin:0 !important}'
@@ -575,7 +577,7 @@ function buildShell(page){
  els.cal=h('section',{cls:'hlu-card hlu-cal'});
  els.tl=h('section',{cls:'hlu-card hlu-tl'});
  els.sync=h('div',{cls:'hlu-sync'});
- var qinp=h('input',{type:'text',placeholder:'快速記一句… 例：15:00 跟仕凱哥對扣款'});qinp.setAttribute('aria-label','快速記');
+ var qinp=h('input',{type:'text',placeholder:'快速記一句… 例：與某某某會議中'});qinp.setAttribute('aria-label','快速記');
  function quick(){var v=qinp.value.trim();if(!v)return;
   var m=v.match(/^(\d{1,2}:\d{2})\s+(.+)$/);
   fill(m?m[2]:v,1,'work',m?m[1].padStart(5,'0'):null).then(function(){qinp.value='';});}
