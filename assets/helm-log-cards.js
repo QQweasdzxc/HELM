@@ -20,7 +20,7 @@ var els={};
 function loadEntries(){var s=session();if(!s)return Promise.resolve();var ym=S.date.slice(0,7);
  return Promise.all([
   api('work_entries?user_uuid=eq.'+s.u+'&work_date=eq.'+S.date+'&deleted_at=is.null&select=id,title,work_date,started_at,ended_at,hours,event_type,ecp_task_name_snapshot,task_uuid,task_title_snapshot&order=started_at.asc'),
-  api('work_entries?user_uuid=eq.'+s.u+'&work_date=gte.'+addDays(ym+'-01',-7)+'&work_date=lte.'+addDays(ym+'-01',38)+'&deleted_at=is.null&select=work_date,hours,event_type'),
+  api('work_entries?user_uuid=eq.'+s.u+'&work_date=gte.'+addDays(ym+'-01',-7)+'&work_date=lte.'+addDays(ym+'-01',38)+'&deleted_at=is.null&select=id,work_date,hours,event_type'),
   api('helm_ecp_punch_days?user_uuid=eq.'+s.u+'&work_date=gte.'+addDays(ym+'-01',-7)+'&work_date=lte.'+addDays(ym+'-01',38)+'&select=work_date,morning_at').catch(function(){return[];}),
   api('helm_ecp_sync_bindings?user_uuid=eq.'+s.u+'&select=entry_id,status,synced_at').catch(function(){return[];})
  ]).then(function(r){S.entries=r[0]||[];S.monthEntries=r[1]||[];S.punches={};(r[2]||[]).forEach(function(x){if(x.morning_at)S.punches[x.work_date]=x.morning_at;});
@@ -93,7 +93,7 @@ function style(){if(document.getElementById('hlu-css'))return;var st=document.cr
 +'.hlu-day small{display:block;opacity:.6;font-size:11px}.hlu-day b,.hlu-mday b{font-size:16px}'
 +'.hlu-day .a,.hlu-mday .a{display:block;height:15px;font-size:11px}'
 +'.hlu-day.on,.hlu-mday.on{background:#0a84ff;color:#fff}.hlu-mday.dim{opacity:.3}'
-+'.hlu-hrs{display:block;font-size:11px;font-weight:600;color:#30d158}.on .hlu-hrs{color:#fff}'
++'.hlu-hrs{display:flex;gap:4px;flex-wrap:wrap;font-size:11px;font-weight:700}.hlu-hrs .ok{color:#30d158}.hlu-hrs .pend{color:#ff9f0a}.on .hlu-hrs span{background:rgba(0,0,0,.38);border-radius:6px;padding:0 4px}'
 +'.hlu-sum{display:flex;align-items:center;gap:12px;flex-wrap:wrap}'
 +'.hlu-sum h3{margin:0;font-size:16px;white-space:nowrap}'
 +'.hlu-stat{flex:1 1 110px;min-width:100px;border-radius:14px;padding:8px 12px;background:color-mix(in srgb,currentColor 6%,transparent)}'
@@ -103,7 +103,7 @@ function style(){if(document.getElementById('hlu-css'))return;var st=document.cr
 +'.hlu-tl-row{display:flex;gap:10px;padding:11px 12px;border-top:1px solid color-mix(in srgb,currentColor 8%,transparent);font-size:14px;border-radius:14px}'
 +'.hlu-tl-row time{opacity:.55;flex:0 0 44px;font-variant-numeric:tabular-nums;font-weight:600}.hlu-tl-row b{flex:1;min-width:0;overflow-wrap:anywhere;font-size:15px;line-height:1.35}'
 +'.hlu-dot{flex:0 0 auto;width:10px;height:10px;border-radius:50%;margin-top:5px;background:#ff9f0a;box-shadow:0 0 0 3px color-mix(in srgb,currentColor 8%,transparent)}'
-+'.hlu-dot.ok{background:#30d158}.hlu-dot.blue{background:#0a84ff}'
++'.hlu-dot.ok{background:#30d158}'
 +'.hlu-st{display:block;font-size:12px;font-weight:600;margin-top:2px;color:#ff9f0a}.hlu-st.ok{color:#30d158}'
 +'.hlu-tl-sub{display:block;font-size:12px;opacity:.6;font-weight:400}'
 +'.hw-page.hlu-on .hw-entry .hlu-dot{display:inline-block;margin:0 8px 0 2px;vertical-align:middle}'
@@ -157,16 +157,18 @@ function style(){if(document.getElementById('hlu-css'))return;var st=document.cr
 +'.hlu-sheet .btns .save{background:#0a84ff;color:#fff}.hlu-sheet .btns .del{color:#ff453a}'
 +'.hlu-toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:9999;background:#30d158;color:#000;font-weight:700;padding:11px 16px;border-radius:999px;display:flex;gap:14px;align-items:center;box-shadow:0 8px 30px rgba(0,0,0,.3)}'
 +'.hlu-toast button{border:0;background:transparent;font:inherit;font-weight:800;cursor:pointer;text-decoration:underline}'
-+/* Icon 絕對置中：編輯/刪除/＋/分段/動作按鈕一律 flex 雙向置中 */
+/* Icon 絕對置中：編輯/刪除/＋/分段/動作按鈕一律 flex 雙向置中 */
 +'.hlu-icon,.hw-page.hlu-on .hw-suggestion>button[aria-label^="加入"],.hlu-seg button,.hlu-actions button,.hlu-sync button,.hlu-quick button,.hlu-swipe-del,.hlu-sheet .btns button{display:inline-flex;align-items:center;justify-content:center;text-align:center;line-height:1}'
 +'.hlu-icon,.hw-page.hlu-on .hw-suggestion>button[aria-label^="加入"]{padding:0}'
 +'.hlu-day .a{display:flex;align-items:center;justify-content:center}'
 /* 網頁版照最早 WorkLog：一畫面看全部不上下滑，上摘要、左月曆展開、中時間軸+快速記、右建議兩欄 */
 +'@media(min-width:861px){'
-+'.hw-page.hlu-on{max-width:none;margin:0;height:calc(100dvh - 52px);min-height:560px;'
++'.hw-page.hlu-on{max-width:none;margin:0;height:100%;min-height:0;box-sizing:border-box;'
 +'grid-template-columns:repeat(3,minmax(0,1fr));'
 +'grid-template-rows:auto minmax(0,1fr) auto;'
 +'grid-template-areas:"cal tl sync" "cal tl sug" "cal quick sug";gap:12px;align-items:stretch}'
++'html:has(.hw-page.hlu-on),body:has(.hw-page.hlu-on),#root:has(.hw-page.hlu-on){height:100%}'
++'body *:has(>.hw-page.hlu-on){height:100%;min-height:0}'
 +'.hw-page.hlu-on .hw-main{display:none !important}'
 +'.hw-page.hlu-on .hlu-tl{grid-area:tl;min-height:0;overflow:hidden}'
 +'.hw-page.hlu-on .hw-main .hw-dayhead{display:none}'
@@ -188,7 +190,8 @@ function style(){if(document.getElementById('hlu-css'))return;var st=document.cr
 +'}'
 +'@media(max-width:860px){.hlu-icon.del{display:none}.hw-page.hlu-on .hw-main{display:none}.hlu-card{padding:12px}.hlu-actions button{flex:1;padding:10px 6px;font-size:14px;white-space:nowrap}.hlu-day{padding:5px 0;min-height:58px}.hlu-day b{font-size:15px}.hlu-hrs{font-size:10px}.hlu-sync{flex-wrap:nowrap}.hw-page.hlu-on .hw-suggestion{padding:10px !important;min-height:88px}.hw-page.hlu-on .hw-suggestion label{padding-right:0}.hw-page.hlu-on .hw-suggestion b{overflow-wrap:normal}.hw-page.hlu-on .hw-suggestion>button[aria-label^="加入"]{position:static;align-self:flex-end;margin-top:auto}}';
  document.head.appendChild(st);}
-function dotsFor(ds){var n=0,hrs=0;S.monthEntries.forEach(function(e){if(e.work_date===ds){n++;hrs+=+e.hrs||+e.hours||0;}});return{n:n,hrs:hrs};}
+function dotsFor(ds){var n=0,ok=0,pend=0;S.monthEntries.forEach(function(e){if(e.work_date===ds){n++;var hh=+e.hrs||+e.hours||0;if(entryStatus(e).ok)ok+=hh;else pend+=hh;}});return{n:n,hrs:Math.round((ok+pend)*10)/10,ok:Math.round(ok*10)/10,pend:Math.round(pend*10)/10};}
+function hrsSpan(d){var sp=h('span',{cls:'hlu-hrs'});if(d.ok)sp.appendChild(h('span',{cls:'ok',text:d.ok+'h'}));if(d.pend)sp.appendChild(h('span',{cls:'pend',text:d.pend+'h'}));return sp;}
 function renderCal(){
  var c=els.cal;c.innerHTML='';
  var desktop=window.innerWidth>860;if(desktop)S.view='month';
@@ -208,13 +211,13 @@ function renderCal(){
    grid.appendChild(h('button',{cls:'hlu-day'+(ds===S.date?' on':''),on:{click:function(){selectDate(ds);}}},
     h('small',{text:'週'+w}),h('b',{text:String(+ds.slice(8))}),
     h('span',{cls:'a',text:S.punches[ds]?'⚓':''}),
-    h('span',{cls:'hlu-hrs',text:d.hrs?d.hrs+'h':''})));});
+    hrsSpan(d)));});
  }else{var ym=S.date.slice(0,7),start=sunday(ym+'-01');
   ['日','一','二','三','四','五','六'].forEach(function(w){grid.appendChild(h('div',{text:w,style:'text-align:center;opacity:.6;font-size:12px'}));});
   for(var i=0;i<42;i++){(function(ds){var d=dotsFor(ds);
    grid.appendChild(h('button',{cls:'hlu-mday'+(ds===S.date?' on':'')+(ds.slice(0,7)!==ym?' dim':''),on:{click:function(){selectDate(ds);}}},
     h('b',{text:String(+ds.slice(8))}),h('span',{cls:'a',text:S.punches[ds]?'⚓':''}),
-    h('span',{cls:'hlu-hrs',text:d.hrs?d.hrs+'h':''})));})(addDays(start,i));}
+    hrsSpan(d)));})(addDays(start,i));}
  }
  c.appendChild(grid);
  if(S.view==='week')c.appendChild(h('div',{cls:'hlu-cal-foot',text:'本月已填 '+sumRange(null,null,S.date.slice(0,7))+' 小時 · 點「月」看整月'}));
@@ -306,7 +309,7 @@ function renderTl(){els.tl.innerHTML='';els.tl.appendChild(h('div',{cls:'hlu-tl-
    e.started_at?new Date(e.started_at).toLocaleTimeString('zh-TW',{timeZone:'Asia/Taipei',hour:'2-digit',minute:'2-digit',hour12:false}):'',
    e.title+(e.event_type==='LEAVE'?'（請假）':''),
    e.hours+' 小時',
-   entryStatus(e),e.event_type==='LEAVE'?'blue':null,e));});
+   entryStatus(e),null,e));});
 }
 /* 填入後原「我的工時」未刷新前，先把新筆補進時間軸區塊，刷新後自動以正式列取代 */
 function syncMainEntries(){var main=document.querySelector('.hw-page .hw-main');if(!main)return;
@@ -330,7 +333,7 @@ function syncMainEntries(){var main=document.querySelector('.hw-page .hw-main');
    var st=e?entryStatus(e):{ok:false,text:'待同步'};
    var dot=row.querySelector(':scope > .hlu-dot');
    if(!dot){dot=h('span',{cls:'hlu-dot'});row.insertBefore(dot,row.firstChild);}
-   var dc='hlu-dot'+(e&&e.event_type==='LEAVE'?' blue':st.ok?' ok':'');
+   var dc='hlu-dot'+(st.ok?' ok':'');
    if(dot.className!==dc)dot.className=dc;
    var chip=row.querySelector(':scope > .hlu-st');
    if(!chip){chip=h('span',{cls:'hlu-st'});row.appendChild(chip);}
