@@ -15,7 +15,7 @@ function h(tag,props){var e=document.createElement(tag);for(var k in props||{}){
 function tpeToday(){return new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Taipei',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());}
 function addDays(ds,n){var d=new Date(ds+'T12:00:00Z');d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10);}
 function sunday(ds){var d=new Date(ds+'T12:00:00Z');return addDays(ds,-d.getUTCDay());}
-var S={date:tpeToday(),view:(window.innerWidth>860?'month':'week'),entries:[],monthEntries:[],punches:{},bindings:{},tasks:[],ecpTasks:[],ecpTaskIds:{},defaultTask:'',lastTask:'',msg:'',busy:false,loaded:false,syncMsg:''};
+var S={date:tpeToday(),view:(window.innerWidth>860?'month':'week'),entries:[],monthEntries:[],punches:{},bindings:{},tasks:[],ecpTasks:[],ecpTaskIds:{},defaultTask:'',lastTask:'',msg:'',busy:false,loaded:false,syncMsg:'',models:null,modelsAt:0,modelsLoading:false};
 var els={};
 /* .hw-page 是共用版面類別：同舟名錄(#helm-directory)、航行設定(#helm-settings)也用它。
    只認真正的航行日誌頁（有工時建議卡/日曆），不可把日誌殼注入其他頁。 */
@@ -35,9 +35,20 @@ function loadEntries(){var s=session();if(!s)return Promise.resolve();var ym=S.d
   api('helm_ecp_sync_bindings?user_uuid=eq.'+s.u+'&select=entry_id,status,synced_at').catch(function(){return[];}),
   /* 關聯的是 ECP 任務（user_ecp_tasks），不是任務卡片 user_tasks/WLTK（2026-12-23 使用者） */
   api('user_ecp_tasks?user_uuid=eq.'+s.u+'&is_active=eq.true&select=id,name&order=sort_order.asc,name.asc').catch(function(){return[];}),
-  api('user_work_profiles?user_uuid=eq.'+s.u+'&select=default_task').catch(function(){return[];})
+  api('user_work_profiles?user_uuid=eq.'+s.u+'&select=default_task').catch(function(){return[];}),
+  /* 工時建議卡來源＝管理工作模型已啟用項目（2026-12-23 使用者：請勿自創、要接受管理；
+     之後 ECP 歷史也要先入管理、啟用才顯示）。只抓 is_active=true。 */
+  api('user_work_models?user_uuid=eq.'+s.u+'&is_active=eq.true&select=id,name,default_duration_minutes,sort_order&order=sort_order.asc,name.asc').catch(function(){return null;})
  ]).then(function(r){S.entries=r[0]||[];S.monthEntries=r[1]||[];S.punches={};(r[2]||[]).forEach(function(x){if(x.morning_at)S.punches[x.work_date]=x.morning_at;});
-  S.bindings={};(r[3]||[]).forEach(function(x){S.bindings[x.entry_id]=x;});S.ecpTasks=(r[4]||[]).map(function(x){return x.name;}).filter(Boolean);S.ecpTaskIds={};(r[4]||[]).forEach(function(x){if(x.name&&x.id)S.ecpTaskIds[x.name]=x.id;});S.defaultTask=(r[5]&&r[5][0]&&r[5][0].default_task)||'';});}
+  S.bindings={};(r[3]||[]).forEach(function(x){S.bindings[x.entry_id]=x;});S.ecpTasks=(r[4]||[]).map(function(x){return x.name;}).filter(Boolean);S.ecpTaskIds={};(r[4]||[]).forEach(function(x){if(x.name&&x.id)S.ecpTaskIds[x.name]=x.id;});S.defaultTask=(r[5]&&r[5][0]&&r[5][0].default_task)||'';
+  if(r[6]){S.models=r[6].filter(function(x){return x&&x.name;});S.modelsAt=Date.now();}});}
+/* 管理模型啟用/停用後要即時反映：節流重抓已啟用清單（正式資料，不自創） */
+function refreshModels(force){
+ if(S.modelsLoading||(!force&&Date.now()-S.modelsAt<8000))return;
+ var s=session();if(!s)return;S.modelsLoading=true;
+ api('user_work_models?user_uuid=eq.'+s.u+'&is_active=eq.true&select=id,name,default_duration_minutes,sort_order&order=sort_order.asc,name.asc')
+ .then(function(r){S.models=(r||[]).filter(function(x){return x&&x.name;});S.modelsAt=Date.now();renderModelCards();})
+ .catch(function(){}).then(function(){S.modelsLoading=false;});}
 function totals(){var w=0,l=0;S.entries.forEach(function(e){if(e.event_type==='LEAVE')l+=+e.hours||0;else w+=+e.hours||0;});return{work:w,leave:l,total:Math.round((w+l)*10)/10};}
 function insert(title,hours,kind,startTime,task){
  var s=session();var id=(crypto.randomUUID?crypto.randomUUID():'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g,function(c){var r=Math.random()*16|0;return(c==='x'?r:(r&3|8)).toString(16);}));
@@ -72,7 +83,7 @@ function fill(title,hours,kind,startTime,task){
  if(S.busy)return Promise.resolve();S.busy=true;S.syncMsg='填入中…';renderSync();
  return insert(title,hours,kind,startTime,task).then(function(){return afterFill(title,hours);})
  .catch(function(e){S.syncMsg='填入失敗：'+e.message;S.busy=false;renderSync();});}
-function firstCardName(){var pg=logPage();var a=pg&&pg.querySelector('.hw-suggestion b');return a?a.textContent.trim():'工時';}
+function firstCardName(){return S.models&&S.models.length?S.models[0].name:'工時';}
 /* 預設 ECP 月工作：優先個人預設，其次當月「管理部月工作」，再其次清單第一個。
    清單還沒載入/抓不到時也給得出預設月工作，不擋填入。 */
 function monthlyEcpTask(){
@@ -462,25 +473,58 @@ function renderSync(){if(!els.sync)return;els.sync.innerHTML='';
  els.sync.appendChild(h('button',{text:'立即同步',on:{click:function(){S.syncMsg='同步中…';renderSync();
   syncNow().then(function(m){S.syncMsg=m;renderSync();});}}}));}
 function renderDynamic(){if(!els.cal||!els.cal.isConnected)return;renderCal();renderTl();renderSync();setupCards();syncMainEntries();renderActions();}
-/* 現有建議卡：固定 1 小時，不在卡上調整（畫面整潔簡易）；出差/請假照原卡時數走原行為 */
-function cardInfo(art){var b=art.querySelector('b'),sm=art.querySelector('small');if(!b)return null;
- var name=b.textContent.trim();var m=sm?sm.textContent.match(/([\d.]+)h/):null;
- return{name:name,def:m?+m[1]:1};}
-function setupCards(){
- var pg=logPage();if(!pg)return;pg.querySelectorAll('.hw-suggestion').forEach(function(art){
-  art.querySelectorAll('.hlu-step').forEach(function(x){x.remove();});
-  var info=cardInfo(art);if(!info)return;
-  var fixed=(info.name!=='請假'&&info.name!=='出差');
-  var sm=art.querySelector('small');
-  if(sm){var nt=fixed?sm.textContent.replace(/[\d.]+h/,'1 小時'):sm.textContent.replace(/([\d.]+)h/,'$1 小時');if(nt!==sm.textContent)sm.textContent=nt;}
-  art.querySelectorAll('button:not([aria-label^="加入"])').forEach(function(x){x.style.display='none';});
-  art.childNodes.forEach(function(n){if(n.nodeType===3&&/^[\s⋮✎·]+$/.test(n.textContent))n.textContent='';});
-  if(!art.__hluCard){art.__hluCard=true;art.addEventListener('click',function(ev){
-   /* 只在航行日誌頁攔截：不讓原表單建出沒關聯任務的工時 */
+/* 工時建議卡＝管理工作模型已啟用項目，來源與顯示必須一致（2026-12-23 使用者：
+   「工時建議卡的顯示來源是根據管理工作模型中的項目而來的，裡面有是否啟用的管控」
+   「請勿自創。要接受管理」）。原 bundle 自行產生的知識庫卡一律藏起，
+   只顯示 user_work_models is_active=true 的項目；沒啟用的不出現。 */
+function modelHours(m){var mins=+m.default_duration_minutes||60;return Math.max(0.5,Math.round(mins/30)/2);}
+function renderModelCards(){
+ var pg=logPage();if(!pg)return;
+ var aside=pg.querySelector('.hw-aside');if(!aside)return;
+ /* 藏起原 bundle 自創卡（含內建請假/出差/知識庫），只留模型卡 */
+ pg.querySelectorAll('.hw-suggestion:not(.hlu-model-card)').forEach(function(art){
+  art.style.setProperty('display','none','important');});
+ var box=aside.querySelector(':scope > .hlu-models');
+ if(!box){
+  box=h('div',{cls:'hlu-models hw-desktop-suggestions'});
+  var anchor=aside.querySelector('.hw-desktop-suggestions,.hw-mobile-suggestions');
+  if(anchor&&anchor.parentNode===aside)aside.insertBefore(box,anchor);
+  else aside.appendChild(box);
+  /* 搜尋框改篩模型卡 */
+  var inp=aside.querySelector('input[type="search"],input[placeholder*="搜尋"]');
+  if(inp&&!inp.__hluSearch){inp.__hluSearch=true;
+   inp.addEventListener('input',function(){renderModelCards();});}
+ }
+ if(S.models===null){
+  if(box.__hluKey!=='loading'){box.__hluKey='loading';
+   box.innerHTML='';box.appendChild(h('p',{text:'載入工作模型中…',style:'opacity:.65;margin:0'}));}
+  return;
+ }
+ var inp2=aside.querySelector('input[type="search"],input[placeholder*="搜尋"]');
+ var q=inp2?inp2.value.trim():'';
+ var list=S.models.filter(function(m){return !q||m.name.indexOf(q)>=0;});
+ var key=list.map(function(m){return m.id+':'+m.name+':'+modelHours(m);}).join('|')+'#'+q;
+ if(box.__hluKey===key)return;box.__hluKey=key;
+ box.innerHTML='';
+ if(!list.length){
+  box.appendChild(h('p',{text:q?'沒有符合的工作模型項目。':'還沒有已啟用的工作模型項目，點「管理我的工作模型」啟用後就會出現在這裡。',style:'opacity:.65;margin:0;grid-column:1/-1'}));
+  return;
+ }
+ list.forEach(function(m){
+  var hrs=modelHours(m);
+  var kind=/^請假|^休假/.test(m.name)?'leave':'work';
+  var btn=h('button',{text:'＋'});btn.setAttribute('aria-label','加入 '+m.name);
+  var art=h('article',{cls:'hw-suggestion hlu-model-card'},
+   h('label',{},h('b',{text:m.name}),h('small',{text:'工作模型 · '+hrs+' 小時'})),btn);
+  art.addEventListener('click',function(ev){
    ev.preventDefault();ev.stopPropagation();
-   if(fixed)fill(info.name,1,'work');
-   else fill(info.name,info.def,info.name==='請假'?'leave':'work');},true);}
+   fill(m.name,hrs,kind);},true);
+  box.appendChild(art);
  });
+}
+function setupCards(){
+ renderModelCards();
+ refreshModels();
 }
 function buildShell(page){
  style();page.classList.add('hlu-on');
@@ -555,6 +599,11 @@ function mount(){
  }else{page.classList.add('hlu-on');setupCards();}
  fitHeight(page);
 }
+/* 關閉模型管理後立刻重抓已啟用清單，啟用/停用馬上反映在建議卡 */
+document.addEventListener('click',function(e){
+ var b=e.target&&e.target.closest?e.target.closest('button'):null;
+ if(b&&/關閉模型管理/.test(b.textContent||''))setTimeout(function(){refreshModels(true);},600);
+},true);
 var mo=new MutationObserver(function(){mount();});
 mo.observe(document.documentElement,{childList:true,subtree:true});
 mount();
