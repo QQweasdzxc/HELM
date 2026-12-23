@@ -163,7 +163,7 @@ function style(){if(document.getElementById('hlu-css'))return;var st=document.cr
 +'.hlu-day .a{display:flex;align-items:center;justify-content:center}'
 /* 網頁版照最早 WorkLog：一畫面看全部不上下滑，上摘要、左月曆展開、中時間軸+快速記、右建議兩欄 */
 +'@media(min-width:861px){'
-+'.hw-page.hlu-on{max-width:none;margin:0;padding:0;height:100%;min-height:0;box-sizing:border-box;align-content:stretch;'
++'.hw-page.hlu-on{max-width:none;margin:0;padding:0 !important;height:100%;min-height:0;box-sizing:border-box;align-content:stretch;'
 +'grid-template-columns:repeat(3,minmax(0,1fr));'
 +'grid-template-rows:auto minmax(0,1fr) auto;'
 +'grid-template-areas:"cal tl sug" "cal tl sug" "cal quick sug";gap:16px;align-items:stretch}'
@@ -398,7 +398,7 @@ function fitHeight(page){
     高度滿版到底只留下方 16px，不留大片空白（強制套用，蓋過外層舊樣式） */
  var par=page.parentElement,cs=par?getComputedStyle(par):null;
  var pl=cs?parseFloat(cs.paddingLeft)||0:0,pr=cs?parseFloat(cs.paddingRight)||0:0,pt=cs?parseFloat(cs.paddingTop)||0:0;
- setImp(page,'width','auto');setImp(page,'max-height','none');setImp(page,'min-height','0px');
+ setImp(page,'padding','0px');setImp(page,'width','auto');setImp(page,'max-height','none');setImp(page,'min-height','0px');
  setImp(page,'margin-left',(16-pl)+'px');setImp(page,'margin-right',(16-pr)+'px');
  setImp(page,'margin-top',(16-pt)+'px');setImp(page,'margin-bottom','0px');
  var top=page.getBoundingClientRect().top;
