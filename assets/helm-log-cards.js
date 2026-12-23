@@ -132,7 +132,7 @@ function pickTask(title,hours,kind,startTime,onOk){
  else sheet.appendChild(h('div',{cls:'hlu-cur-task',text:'請假不用關聯 ECP 任務',style:'margin-top:14px'}));
  sheet.appendChild(h('div',{cls:'btns'},h('button',{text:'取消',on:{click:close}}),ok));
  bg.appendChild(sheet);
- bg.addEventListener('click',function(ev){if(ev.target===bg)close();});
+ /* 點外側不跳開（2026-12-23 使用者）：只能按取消/填入/儲存關閉 */
  document.body.appendChild(bg);
  /* 清單還沒載入就先開窗也不擋：預選月工作可直接填，背景補齊 ECP 清單 */
  if(sel&&!S.ecpTasks.length)refreshTaskSelect(sel,'');
@@ -244,7 +244,7 @@ function style(){if(document.getElementById('hlu-css'))return;var st=document.cr
 +'.hlu-task{display:block;font-size:12px;font-weight:600;color:#0a84ff;margin-top:2px;overflow-wrap:anywhere}.hlu-task.warn{color:#ff9f0a}.hlu-task-sel{width:100%;box-sizing:border-box;font:inherit;font-size:15px;min-height:48px;padding:12px;border-radius:12px;border:1px solid color-mix(in srgb,currentColor 30%,transparent);background:color-mix(in srgb,currentColor 8%,var(--bg,Canvas));color:inherit}'
 +'.hlu-cur-task{font-size:14px;font-weight:700;color:#0a84ff;margin:2px 0 6px;overflow-wrap:anywhere}.hlu-cur-task.warn{color:#ff9f0a}'
 +'.hlu-sheet-bg{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:9998;display:flex;align-items:flex-end;justify-content:center}'
-+'.hlu-sheet{width:min(440px,100%);box-sizing:border-box;border-radius:22px 22px 0 0;padding:20px;background:var(--bg,Canvas);color:inherit;box-shadow:0 -8px 40px rgba(0,0,0,.35)}'
++'.hlu-sheet{width:min(440px,100%);box-sizing:border-box;border:2px solid color-mix(in srgb,currentColor 45%,transparent);border-radius:22px 22px 0 0;padding:20px;background:var(--bg,Canvas);color:inherit;box-shadow:0 -8px 40px rgba(0,0,0,.45),0 0 0 1px rgba(0,0,0,.25)}'
 +'@media(min-width:861px){.hlu-sheet-bg{align-items:center}.hlu-sheet{border-radius:22px}}'
 +'.hlu-sheet h3{margin:0 0 14px;font-size:17px}'
 +'.hlu-sheet label{display:block;font-size:13px;opacity:.75;margin:12px 0 5px}'
@@ -412,7 +412,7 @@ function editEntry(e){
    h('button',{cls:'del',text:'刪除',on:{click:function(){close();deleteEntry(e);}}}),
    h('button',{text:'取消',on:{click:close}}),save));
  bg.appendChild(sheet);
- bg.addEventListener('click',function(ev){if(ev.target===bg)close();});
+ /* 點外側不跳開（2026-12-23 使用者）：只能按取消/填入/儲存關閉 */
  document.body.appendChild(bg);title.focus();}
 function renderTl(){els.tl.innerHTML='';els.tl.appendChild(h('div',{cls:'hlu-tl-head'},h('h3',{text:'時間軸'}),actionsBar()));
  var scroll=h('div',{cls:'hlu-tl-scroll'});els.tl.appendChild(scroll);
