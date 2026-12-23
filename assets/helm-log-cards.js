@@ -17,6 +17,16 @@ function addDays(ds,n){var d=new Date(ds+'T12:00:00Z');d.setUTCDate(d.getUTCDate
 function sunday(ds){var d=new Date(ds+'T12:00:00Z');return addDays(ds,-d.getUTCDay());}
 var S={date:tpeToday(),view:(window.innerWidth>860?'month':'week'),entries:[],monthEntries:[],punches:{},bindings:{},msg:'',busy:false,loaded:false,syncMsg:''};
 var els={};
+/* .hw-page 是共用版面類別：同舟名錄(#helm-directory)、航行設定(#helm-settings)也用它。
+   只認真正的航行日誌頁（有工時建議卡/日曆），不可把日誌殼注入其他頁。 */
+function isLogPage(page){return !!page&&!page.closest('#helm-directory,#helm-settings')&&!!page.querySelector('.hw-aside .hw-suggestion,.hw-layout .hw-calendar');}
+function logPage(){var ps=document.querySelectorAll('.hw-page');for(var i=0;i<ps.length;i++)if(isLogPage(ps[i]))return ps[i];return null;}
+function cleanupHijacked(){document.querySelectorAll('.hw-page.hlu-on').forEach(function(page){
+ if(isLogPage(page))return;
+ var shell=page.querySelector(':scope > #helm-log-uiux');if(shell)shell.remove();
+ page.classList.remove('hlu-on');
+ ['width','height','margin-left','margin-right','margin-top','margin-bottom','padding','max-height','min-height'].forEach(function(pr){page.style.removeProperty(pr);});
+ delete page.__hluFitInit;});}
 function loadEntries(){var s=session();if(!s)return Promise.resolve();var ym=S.date.slice(0,7);
  return Promise.all([
   api('work_entries?user_uuid=eq.'+s.u+'&work_date=eq.'+S.date+'&deleted_at=is.null&select=id,title,work_date,started_at,ended_at,hours,event_type,ecp_task_name_snapshot,task_uuid,task_title_snapshot&order=started_at.asc'),
@@ -41,7 +51,7 @@ function fill(title,hours,kind,startTime){
  if(S.busy)return Promise.resolve();S.busy=true;S.syncMsg='填入中…';renderSync();
  return insert(title,hours,kind,startTime).then(function(){return afterFill(title,hours);})
  .catch(function(e){S.syncMsg='填入失敗：'+e.message;S.busy=false;renderSync();});}
-function firstCardName(){var a=document.querySelector('.hw-page .hw-suggestion b');return a?a.textContent.trim():'工時';}
+function firstCardName(){var pg=logPage();var a=pg&&pg.querySelector('.hw-suggestion b');return a?a.textContent.trim():'工時';}
 function fillTo8(){var t=totals(),diff=Math.round((8-t.total)*2)/2;
  if(diff<=0){S.syncMsg='今天已填 '+t.total+' 小時，不用補。';renderSync();return;}
  fill(firstCardName(),diff,'work');}
@@ -53,10 +63,10 @@ function copyYesterday(){if(S.busy)return;var s=session(),y=addDays(S.date,-1);S
  .then(function(n){S.busy=false;return afterFill('複製昨日 '+n+' 筆',totals().total);})
  .catch(function(e){S.syncMsg='複製失敗：'+e.message;S.busy=false;renderSync();});}
 /* --- 同步原頁日期：日曆與任務/建議卡關聯不變 --- */
-function bundleDate(){var m=(document.querySelector('.hw-page')||{textContent:''}).textContent.match(/20\d\d-\d\d-\d\d/);return m?m[0]:null;}
+function bundleDate(){var m=(logPage()||{textContent:''}).textContent.match(/20\d\d-\d\d-\d\d/);return m?m[0]:null;}
 function clickBtn(scope,text){var bs=scope.querySelectorAll('button');for(var i=0;i<bs.length;i++){if(bs[i].textContent.trim()===text&&!bs[i].closest('#helm-log-uiux')){bs[i].click();return true;}}return false;}
 function syncBundleDate(ds){
- var page=document.querySelector('.hw-page');if(!page)return;
+ var page=logPage();if(!page)return;
  try{var u=new URL(location.href);u.searchParams.set('date',ds);history.replaceState(null,'',u);}catch(e){}
  var cur=bundleDate();if(cur===ds)return;
  var diff=(+ds.slice(0,4)*12+ +ds.slice(5,7))-(cur?+cur.slice(0,4)*12+ +cur.slice(5,7):0);
@@ -314,7 +324,7 @@ function renderTl(){els.tl.innerHTML='';els.tl.appendChild(h('div',{cls:'hlu-tl-
    entryStatus(e),null,e));});
 }
 /* 填入後原「我的工時」未刷新前，先把新筆補進時間軸區塊，刷新後自動以正式列取代 */
-function syncMainEntries(){var main=document.querySelector('.hw-page .hw-main');if(!main)return;
+function syncMainEntries(){var pg=logPage();var main=pg&&pg.querySelector('.hw-main');if(!main)return;
  main.querySelectorAll('h2,h3').forEach(function(x){if(x.textContent.trim()==='工作明細')x.textContent='時間軸 · 我的工時';});
  var head=main.querySelector(':scope > .hlu-tl-head');
  if(!head){head=h('div',{cls:'hlu-tl-head'},h('h3',{text:'時間軸'}),actionsBar());
@@ -350,13 +360,13 @@ function renderSync(){if(!els.sync)return;els.sync.innerHTML='';
  if(S.syncMsg&&els.cal){var hd=els.cal.querySelector('.hlu-cal-head');if(hd)hd.appendChild(h('div',{cls:'hlu-sync-msg',text:S.syncMsg}));}
  els.sync.appendChild(h('button',{text:'立即同步',on:{click:function(){S.syncMsg='同步中…';renderSync();
   syncNow().then(function(m){S.syncMsg=m;renderSync();});}}}));}
-function renderDynamic(){if(!els.cal)return;renderCal();renderTl();renderSync();setupCards();syncMainEntries();renderActions();}
+function renderDynamic(){if(!els.cal||!els.cal.isConnected)return;renderCal();renderTl();renderSync();setupCards();syncMainEntries();renderActions();}
 /* 現有建議卡：固定 1 小時，不在卡上調整（畫面整潔簡易）；出差/請假照原卡時數走原行為 */
 function cardInfo(art){var b=art.querySelector('b'),sm=art.querySelector('small');if(!b)return null;
  var name=b.textContent.trim();var m=sm?sm.textContent.match(/([\d.]+)h/):null;
  return{name:name,def:m?+m[1]:1};}
 function setupCards(){
- document.querySelectorAll('.hw-page .hw-suggestion').forEach(function(art){
+ var pg=logPage();if(!pg)return;pg.querySelectorAll('.hw-suggestion').forEach(function(art){
   art.querySelectorAll('.hlu-step').forEach(function(x){x.remove();});
   var info=cardInfo(art);if(!info)return;
   var fixed=(info.name!=='請假'&&info.name!=='出差');
@@ -428,7 +438,7 @@ function fitHeight(page){
  /* 版面晚到變化（橫幅消失、左欄收合、字體載入）後再校正，避免間距跑掉 */
  if(!page.__hluFitTimers){page.__hluFitTimers=1;
   [120,400,1000,2500].forEach(function(ms){setTimeout(function(){if(page.isConnected)fitHeight(page);},ms);});
-  setInterval(function(){if(page.isConnected&&!document.hidden)fitHeight(page);},800);
+  setInterval(function(){if(page.isConnected&&isLogPage(page)&&!document.hidden)fitHeight(page);},800);
   if(window.ResizeObserver){var ro=new ResizeObserver(function(){fitHeight(page);});
    if(page.parentElement)ro.observe(page.parentElement);ro.observe(document.documentElement);
    var nav=document.querySelector('aside.tf-nav,.tf-nav,nav');if(nav)ro.observe(nav);}}
@@ -436,7 +446,8 @@ function fitHeight(page){
 window.addEventListener('resize',function(){var p=document.querySelector('.hw-page.hlu-on');if(p)fitHeight(p);});
 if(window.visualViewport)window.visualViewport.addEventListener('resize',function(){var p=document.querySelector('.hw-page.hlu-on');if(p)fitHeight(p);});
 function mount(){
- var page=document.querySelector('.hw-page');if(!page)return;
+ cleanupHijacked();
+ var page=logPage();if(!page)return;
  if(!document.getElementById('helm-log-uiux')){
    var bd=bundleDate();if(bd)S.date=bd;
    buildShell(page);
@@ -447,6 +458,6 @@ function mount(){
 var mo=new MutationObserver(function(){mount();});
 mo.observe(document.documentElement,{childList:true,subtree:true});
 mount();
-setInterval(function(){if(document.querySelector('.hw-page')&&!document.hidden)loadEntries().then(renderDynamic);},60000);
+setInterval(function(){if(logPage()&&!document.hidden)loadEntries().then(renderDynamic);},60000);
 window.__helmLogUiux={S:S,selectDate:selectDate,fill:fill};
 })();
