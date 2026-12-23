@@ -306,6 +306,7 @@ function style(){if(document.getElementById('hlu-css'))return;var st=document.cr
 +'.hw-page.hlu-on .hlu-tl{grid-area:tl;min-height:0;overflow:hidden}'
 +'.hw-page.hlu-on .hw-main .hw-dayhead{display:none}'
 +'.hw-page.hlu-on .hw-aside{grid-area:sug;align-self:stretch;height:auto;max-height:100%;box-sizing:border-box;min-height:0;overflow-y:auto;scrollbar-width:none;-ms-overflow-style:none}'
++'.hlu-cal,.hlu-tl,.hlu-quick{box-sizing:border-box}'
 +'.hlu-cal{display:flex;flex-direction:column;align-items:flex-start;gap:8px;padding:12px 14px;min-height:0}'
 +'.hlu-cal-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap;width:100%}.hlu-cal-head h3{white-space:nowrap}.hlu-cal-head .hlu-sync{margin-left:auto;padding:0;font-size:12px;flex-wrap:nowrap;white-space:nowrap}.hlu-cal-head .hlu-sync span{flex:none;white-space:nowrap}.hlu-cal-head .hlu-sync button{min-height:32px;padding:5px 12px;font-size:12px;white-space:nowrap}.hlu-sync-msg{flex-basis:100%;font-size:11px;opacity:.65;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}'
 +'.hlu-cal h3{flex:0 0 auto;margin:0;font-size:20px;font-weight:700;letter-spacing:-.02em}.hlu-cal .hlu-seg{flex:0 0 auto}.hlu-day{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;padding-top:14px}'
@@ -622,19 +623,15 @@ function fitHeight(page){
   setImp(page,'margin-left',Math.round((ml+dx)*10)/10+'px');
   setImp(page,'margin-top',Math.round((mt+dy)*10)/10+'px');
   setImp(page,'margin-right','0px');setImp(page,'margin-bottom','0px');
-  setImp(page,'width',Math.max(320,Math.round((r.width+dw)*10)/10)+'px');
-  setImp(page,'height',Math.max(320,Math.round((r.height+dh)*10)/10)+'px');
+  setImp(page,'width','calc(100vw - '+(leftBound+32)+'px)');
+  setImp(page,'height','calc(100dvh - '+(topBound+32)+'px)');
  }
  /* 三欄底直接校正到視窗底-16：正式站建議卡曾比日曆/快速記多出約10px
     （下方只剩5），只校正外框不夠；逐欄量底、差多少補多少。 */
- var cols=[['.hlu-cal',tB],['.hw-aside',tB],['.hlu-quick',tB]];
- cols.forEach(function(pair){var el=page.querySelector(pair[0]);if(!el)return;
-  var er=el.getBoundingClientRect();if(Math.abs(er.bottom-pair[1])>0.6)
-   setImp(el,'height',Math.max(120,Math.round((pair[1]-er.top)*10)/10)+'px');
-  setImp(el,'margin-top','0px');setImp(el,'margin-bottom','0px');});
- var tlEl=page.querySelector('.hlu-tl'),qEl=page.querySelector('.hlu-quick');
- if(tlEl&&qEl){var tr=tlEl.getBoundingClientRect(),qr=qEl.getBoundingClientRect();
-  if(Math.abs((qr.top-16)-tr.bottom)>0.6)setImp(tlEl,'height',Math.max(120,Math.round((qr.top-16-tr.top)*10)/10)+'px');}
+ ['.hlu-cal','.hw-aside'].forEach(function(sel){var el=page.querySelector(sel);if(!el)return;
+  setImp(el,'height','100%');setImp(el,'margin-top','0px');setImp(el,'margin-bottom','0px');});
+ ['.hlu-tl','.hlu-quick'].forEach(function(sel){var el=page.querySelector(sel);if(!el)return;
+  el.style.removeProperty('height');setImp(el,'margin-top','0px');setImp(el,'margin-bottom','0px');});
  }finally{page.__hluFitting=0;}
  /* 版面晚到變化（橫幅消失、左欄收合、字體載入）後再校正，避免間距跑掉 */
  if(!page.__hluFitTimers){page.__hluFitTimers=1;
