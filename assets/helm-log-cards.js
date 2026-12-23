@@ -244,8 +244,13 @@ function style(){if(document.getElementById('hlu-css'))return;var st=document.cr
 +'.hw-page.hlu-on .hw-suggestion small{font-size:12px;opacity:.65;white-space:nowrap}'
 /* 建議卡顯示完整＋下方間距 16（2026-12-23 使用者）：原 bundle 空容器藏起不佔高，
    卡片區底部留 16，捲到底最後一排完整露出；時數一行不折字 */
-+'.hw-page.hlu-on .hw-aside{box-sizing:border-box;padding:16px 16px 0 !important}'
-+'.hw-page.hlu-on .hlu-models{padding-bottom:16px;align-content:start}'
++'.hw-page.hlu-on .hw-aside{box-sizing:border-box;padding:16px 16px 0 !important;display:flex;flex-direction:column}'
+/* 卡片區填滿外框（2026-12-23 使用者：下方一大塊黑色、下方16在哪）：
+   舊 bundle 把建議容器高度卡死，卡片捲完下面留黑；改 flex 填滿、內部捲、
+   捲軸全藏，捲到底最後一排下方就是 16 */
++'.hw-page.hlu-on .hlu-models{flex:1 1 auto;min-height:0;height:auto !important;max-height:none !important;overflow-y:auto !important;scrollbar-width:none;-ms-overflow-style:none;padding-bottom:16px;align-content:start}'
++'.hw-page.hlu-on .hw-aside *{scrollbar-width:none;-ms-overflow-style:none}'
++'.hw-page.hlu-on .hw-aside *::-webkit-scrollbar{display:none;width:0;height:0}'
 +'.hw-page.hlu-on .hw-desktop-suggestions:not(.hlu-models),.hw-page.hlu-on .hw-mobile-suggestions{display:none !important}'
 +'.hw-page.hlu-on .hw-suggestion>button[aria-label^="加入"]{position:absolute;top:12px;right:12px;width:34px;height:34px;min-height:34px;border:0;border-radius:10px;font-size:17px;line-height:1;cursor:pointer;background:#0a84ff;color:#fff}'
 +'.hw-page.hlu-on .hw-suggestion{height:auto !important;overflow:visible !important}'
@@ -305,7 +310,7 @@ function style(){if(document.getElementById('hlu-css'))return;var st=document.cr
 +'.hw-page.hlu-on .hw-suggestion b{font-size:13px}'
 +'.hw-page.hlu-on .hw-suggestion>button[aria-label^="加入"]{top:10px;right:10px;width:30px;height:30px;min-height:30px}'
 +'}'
-+'@media(max-width:860px){.hlu-icon.del{display:none}.hw-page.hlu-on .hw-main{display:none}.hlu-card{padding:12px}.hlu-actions button{flex:1;padding:10px 6px;font-size:14px;white-space:nowrap}.hlu-day{padding:5px 0;min-height:58px}.hlu-day b{font-size:15px}.hlu-hrs{font-size:10px}.hlu-sync{flex-wrap:nowrap}.hw-page.hlu-on .hw-suggestion{padding:10px !important;min-height:88px}.hw-page.hlu-on .hw-suggestion label{padding-right:0}.hw-page.hlu-on .hw-suggestion b{overflow-wrap:normal}.hw-page.hlu-on .hw-suggestion>button[aria-label^="加入"]{position:static;align-self:flex-end;margin-top:auto}}';
++'@media(max-width:860px){.hw-page.hlu-on .hlu-models{flex:none;overflow:visible !important}.hlu-icon.del{display:none}.hw-page.hlu-on .hw-main{display:none}.hlu-card{padding:12px}.hlu-actions button{flex:1;padding:10px 6px;font-size:14px;white-space:nowrap}.hlu-day{padding:5px 0;min-height:58px}.hlu-day b{font-size:15px}.hlu-hrs{font-size:10px}.hlu-sync{flex-wrap:nowrap}.hw-page.hlu-on .hw-suggestion{padding:10px !important;min-height:88px}.hw-page.hlu-on .hw-suggestion label{padding-right:0}.hw-page.hlu-on .hw-suggestion b{overflow-wrap:normal}.hw-page.hlu-on .hw-suggestion>button[aria-label^="加入"]{position:static;align-self:flex-end;margin-top:auto}}';
  document.head.appendChild(st);}
 function dotsFor(ds){var n=0,ok=0,pend=0;S.monthEntries.forEach(function(e){if(e.work_date===ds){n++;var hh=+e.hrs||+e.hours||0;if(entryStatus(e).ok)ok+=hh;else pend+=hh;}});return{n:n,hrs:Math.round((ok+pend)*10)/10,ok:Math.round(ok*10)/10,pend:Math.round(pend*10)/10};}
 function hrsSpan(d){var sp=h('span',{cls:'hlu-hrs'});if(d.ok)sp.appendChild(h('span',{cls:'ok',text:d.ok+'h'}));if(d.pend)sp.appendChild(h('span',{cls:'pend',text:d.pend+'h'}));return sp;}
