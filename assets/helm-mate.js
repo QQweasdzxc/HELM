@@ -178,8 +178,10 @@
   }
   document.addEventListener('scroll', scheduleAvoid, true);
   window.addEventListener('resize', scheduleAvoid);
+  var SHOW_FAB = false; /* 2026-12-23 使用者定案:右下角大副 Icon 先隱藏,有用途再改 true 出現 */
   function injectButton(){
     var existing = document.getElementById('helm-ai-summary-btn');
+    if (!SHOW_FAB) { if (existing) existing.remove(); return; }
     if (!hasLogin() || !mateEnabled()) {
       if (existing) existing.remove();
       if (overlay && !mateEnabled()) close();
