@@ -358,22 +358,14 @@ function editEntry(e){
  var title=h('input',{type:'text',value:e.title});
  var start=h('input',{type:'time',value:e.started_at?new Date(e.started_at).toLocaleTimeString('en-GB',{timeZone:'Asia/Taipei',hour:'2-digit',minute:'2-digit',hour12:false}):'09:00'});
  var hours=h('input',{type:'number',value:e.hours});hours.step='0.5';hours.min='0.5';hours.max='24';
- var curTitle=e.ecp_task_name_snapshot||e.task_title_snapshot||'';
  var tsel=e.event_type==='LEAVE'?null:taskSelect(e.ecp_task_name_snapshot||'');
- var curLine=e.event_type==='LEAVE'
-  ?h('div',{cls:'hlu-cur-task',text:'請假不用關聯 ECP 任務'})
-  :h('div',{cls:'hlu-cur-task',
-     text:curTitle?('目前關聯：🔗 '+curTitle):('尚未關聯，已預選：🔗 '+(tsel?tsel.value:''))});
- if(tsel)tsel.addEventListener('change',function(){
-  curLine.className='hlu-cur-task'+(tsel.value?'':' warn');
-  curLine.textContent=tsel.value?('目前關聯：🔗 '+tsel.value):'⚠ 目前尚未關聯任務，請在下方選擇';});
+ if(tsel)tsel.setAttribute('aria-label','關聯 ECP 任務');
  if(tsel&&!S.ecpTasks.length)refreshTaskSelect(tsel,e.ecp_task_name_snapshot||'');
  function close(){bg.remove();}
  var save=h('button',{cls:'save',text:'儲存',on:{click:function(){
   var t=title.value.trim(),hh=parseFloat(hours.value);
   if(!t||!start.value||!(hh>0)){title.focus();return;}
-  if(tsel&&!tsel.value){curLine.className='hlu-cur-task warn';
-   curLine.textContent='⚠ 請先選擇關聯任務（只有請假不用）';tsel.focus();return;}
+  if(tsel&&!tsel.value){tsel.focus();return;}
   if(tsel)S.lastTask=tsel.value;
   var st=new Date(S.date+'T'+start.value+':00+08:00');
   save.disabled=true;
@@ -384,12 +376,15 @@ function editEntry(e){
   .then(function(){close();return loadEntries();})
   .then(function(){renderDynamic();backgroundSync('已更新');})
   .catch(function(err){save.disabled=false;S.syncMsg='更新失敗：'+err.message;renderSync();});}}});
+ /* 編輯工時維持截圖版面（2026-12-23 使用者）：第一排名稱、第二排開始時間＋小時、
+    第三排關聯 ECP 任務下拉選擇；請假不用關聯 */
  var sheet=h('div',{cls:'hlu-sheet'},h('h3',{text:'編輯工時'}),
   h('label',{text:'名稱'}),title,
-  h('label',{text:'關聯 ECP 任務（必填，只有請假不用）'}),curLine,tsel,
   h('div',{cls:'row2'},h('div',{},h('label',{text:'開始時間'}),start),
-   h('div',{},h('label',{text:'小時'}),hours)),
-  h('div',{cls:'btns'},
+   h('div',{},h('label',{text:'小時'}),hours)));
+ if(tsel){sheet.appendChild(h('label',{text:'關聯 ECP 任務'}));sheet.appendChild(tsel);}
+ else sheet.appendChild(h('div',{cls:'hlu-cur-task',text:'請假不用關聯 ECP 任務',style:'margin-top:14px'}));
+ sheet.appendChild(h('div',{cls:'btns'},
    h('button',{cls:'del',text:'刪除',on:{click:function(){close();deleteEntry(e);}}}),
    h('button',{text:'取消',on:{click:close}}),save));
  bg.appendChild(sheet);
