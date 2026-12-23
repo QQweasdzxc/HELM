@@ -273,7 +273,13 @@ function style(){if(document.getElementById('hlu-css'))return;var st=document.cr
 +'.hlu-tl-scroll>.hlu-tl-row{background:color-mix(in srgb,currentColor 13%,var(--bg,Canvas));border:1px solid color-mix(in srgb,currentColor 16%,transparent);margin:6px 0;align-items:center}'
 +'.hlu-rowwrap{position:relative;overflow:hidden;width:100%;border-radius:14px}'
 +'.hlu-rowwrap .hlu-tl-row{border:1px solid color-mix(in srgb,currentColor 16%,transparent);background:color-mix(in srgb,currentColor 13%,var(--bg,Canvas));margin:6px 0;width:100%;box-sizing:border-box;position:relative;z-index:1;transition:transform .2s;touch-action:pan-y;align-items:center}'
-+'.hlu-swipe-del{position:absolute;right:0;top:6px;bottom:6px;width:76px;border-radius:0 14px 14px 0;border:0;background:#ff453a;color:#fff;font-weight:700;cursor:pointer}'
+/* 左滑刪除照 iOS 郵件（2026-12-24 使用者）：紅色圓形垃圾桶＋下方「刪除」。
+   強選擇器＋!important：正式站外層 .hw-page button 深灰底曾蓋掉單一 class 的紅底，
+   實機只剩深灰「刪除」字（使用者截圖），不可再被外層樣式吃掉。 */
++'.hw-page.hlu-on .hlu-rowwrap .hlu-swipe-del{position:absolute;right:0;top:6px;bottom:6px;width:76px;border:0 !important;background:transparent !important;box-shadow:none !important;color:inherit !important;font:inherit;cursor:pointer;padding:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px}'
++'.hlu-trash{width:56px;height:56px;flex:0 0 auto;border-radius:50%;background:#ff3b30;color:#fff;display:flex;align-items:center;justify-content:center;box-shadow:0 4px 14px rgba(255,59,48,.4)}'
++'.hlu-trash svg{width:27px;height:27px;display:block}'
++'.hlu-swipe-del .hlu-del-label{font-size:12px;font-weight:600;line-height:1}'
 +'.hlu-icon{width:40px;height:40px;flex:0 0 auto;border:0;border-radius:50%;background:color-mix(in srgb,currentColor 14%,transparent);color:inherit;cursor:pointer;font-size:15px}'
 +'.hlu-icon.del{color:#ff453a}'
 +'.hlu-task{display:block;font-size:12px;font-weight:600;color:#0a84ff;margin-top:2px;overflow-wrap:anywhere}.hlu-task.warn{color:#ff9f0a}.hlu-task-sel{width:100%;box-sizing:border-box;font:inherit;font-size:15px;min-height:48px;padding:12px;border-radius:12px;border:1px solid color-mix(in srgb,currentColor 30%,transparent);background:color-mix(in srgb,currentColor 8%,var(--bg,Canvas));color:inherit}'
@@ -469,8 +475,10 @@ function tlRow(time,title,sub,st,dotCls,entry){
   var del=h('button',{cls:'hlu-icon del',text:'🗑',title:'刪除',on:{click:function(){deleteEntry(entry);}}});
   del.setAttribute('aria-label','刪除 '+title);
   row.appendChild(ed);row.appendChild(del);
-  var wrap=h('div',{cls:'hlu-rowwrap'},
-   h('button',{cls:'hlu-swipe-del',text:'刪除',on:{click:function(){deleteEntry(entry);}}}),row);
+  var swipeDel=h('button',{cls:'hlu-swipe-del',title:'刪除',on:{click:function(){deleteEntry(entry);}}});
+  swipeDel.setAttribute('aria-label','刪除 '+title);
+  swipeDel.innerHTML='<span class="hlu-trash" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16"/><path d="M9.5 7V4.8c0-.4.3-.8.8-.8h3.4c.5 0 .8.4.8.8V7"/><path d="M6.2 7l.9 12.2c.1 1 .8 1.8 1.8 1.8h6.2c1 0 1.7-.8 1.8-1.8L17.8 7"/><path d="M10 11v6M14 11v6"/></svg></span><span class="hlu-del-label">刪除</span>';
+  var wrap=h('div',{cls:'hlu-rowwrap'},swipeDel,row);
   bindSwipe(row);return wrap;
  }
  return row;}
