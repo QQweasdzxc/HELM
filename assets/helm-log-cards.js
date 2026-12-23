@@ -237,10 +237,16 @@ function style(){if(document.getElementById('hlu-css'))return;var st=document.cr
 +'.hw-page.hlu-on .hw-aside input[type="search"],.hw-page.hlu-on .hw-aside>input{width:100%;box-sizing:border-box;padding:10px 12px;border-radius:12px;margin:8px 0}'
 +'.hw-page.hlu-on .hw-suggestion{position:relative;display:flex;flex-direction:column;gap:2px;border:1px solid color-mix(in srgb,currentColor 14%,transparent);border-radius:16px;padding:12px !important;background:color-mix(in srgb,currentColor 8%,transparent);cursor:pointer;transition:transform .12s}'
 +'.hw-page.hlu-on .hw-suggestion:active{transform:scale(.97)}'
-+'.hw-page.hlu-on .hw-suggestion label{display:block;padding-right:40px;min-width:0;cursor:pointer}'
++'.hw-page.hlu-on .hw-suggestion label{display:block;padding-right:0;min-width:0;cursor:pointer}'
++'.hw-page.hlu-on .hw-suggestion b{padding-right:40px}'
 +'.hw-page.hlu-on .hw-suggestion label input{display:none}'
 +'.hw-page.hlu-on .hw-suggestion b{font-size:14px;overflow-wrap:anywhere}'
-+'.hw-page.hlu-on .hw-suggestion small{font-size:12px;opacity:.65}'
++'.hw-page.hlu-on .hw-suggestion small{font-size:12px;opacity:.65;white-space:nowrap}'
+/* 建議卡顯示完整＋下方間距 16（2026-12-23 使用者）：原 bundle 空容器藏起不佔高，
+   卡片區底部留 16，捲到底最後一排完整露出；時數一行不折字 */
++'.hw-page.hlu-on .hw-aside{box-sizing:border-box;padding:16px 16px 0 !important}'
++'.hw-page.hlu-on .hlu-models{padding-bottom:16px;align-content:start}'
++'.hw-page.hlu-on .hw-desktop-suggestions:not(.hlu-models),.hw-page.hlu-on .hw-mobile-suggestions{display:none !important}'
 +'.hw-page.hlu-on .hw-suggestion>button[aria-label^="加入"]{position:absolute;top:12px;right:12px;width:34px;height:34px;min-height:34px;border:0;border-radius:10px;font-size:17px;line-height:1;cursor:pointer;background:#0a84ff;color:#fff}'
 +'.hw-page.hlu-on .hw-suggestion{height:auto !important;overflow:visible !important}'
 +'.hlu-tl{display:flex;flex-direction:column;min-height:0}'
@@ -294,7 +300,8 @@ function style(){if(document.getElementById('hlu-css'))return;var st=document.cr
 +'.hlu-sync{padding:8px 12px}.hlu-sync button{min-height:38px}'
 +'.hw-page.hlu-on .hw-desktop-suggestions,.hw-page.hlu-on .hw-mobile-suggestions{grid-template-columns:repeat(3,minmax(0,1fr)) !important;gap:8px}'
 +'.hw-page.hlu-on .hw-suggestion{padding:10px !important;min-height:84px}'
-+'.hw-page.hlu-on .hw-suggestion label{padding-right:32px}'
++'.hw-page.hlu-on .hw-suggestion b{padding-right:32px}'
++'.hw-page.hlu-on .hw-suggestion small{font-size:11px}'
 +'.hw-page.hlu-on .hw-suggestion b{font-size:13px}'
 +'.hw-page.hlu-on .hw-suggestion>button[aria-label^="加入"]{top:10px;right:10px;width:30px;height:30px;min-height:30px}'
 +'}'
@@ -515,7 +522,7 @@ function renderModelCards(){
   var kind=/^請假|^休假/.test(m.name)?'leave':'work';
   var btn=h('button',{text:'＋'});btn.setAttribute('aria-label','加入 '+m.name);
   var art=h('article',{cls:'hw-suggestion hlu-model-card'},
-   h('label',{},h('b',{text:m.name}),h('small',{text:'工作模型 · '+hrs+' 小時'})),btn);
+   h('label',{},h('b',{text:m.name}),h('small',{text:hrs+' 小時'})),btn);
   art.addEventListener('click',function(ev){
    ev.preventDefault();ev.stopPropagation();
    fill(m.name,hrs,kind);},true);
@@ -590,6 +597,7 @@ function fitHeight(page){
 window.addEventListener('resize',function(){var p=document.querySelector('.hw-page.hlu-on');if(p)fitHeight(p);});
 if(window.visualViewport)window.visualViewport.addEventListener('resize',function(){var p=document.querySelector('.hw-page.hlu-on');if(p)fitHeight(p);});
 function mount(){
+ convertModelDialogs();
  cleanupHijacked();
  var page=logPage();if(!page)return;
  if(!document.getElementById('helm-log-uiux')){
@@ -598,6 +606,61 @@ function mount(){
    if(!S.loaded){S.loaded=true;loadEntries().then(renderDynamic);}
  }else{page.classList.add('hlu-on');setupCards();}
  fitHeight(page);
+}
+/* 工作模型預設時數用小時顯示、0.5 小時一單位（2026-12-23 使用者）。
+   原程式存的是分鐘：原欄位藏起，旁邊放小時欄位，改了換算回分鐘
+   並用原生 setter＋input/change 事件通知原程式，存檔邏輯不變。
+   只作用在工作模型彈窗，不影響其他箱子。 */
+function setNativeValue(inp,val){
+ var d=Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype,'value');
+ if(d&&d.set)d.set.call(inp,val);else inp.value=val;
+ inp.dispatchEvent(new Event('input',{bubbles:true}));
+ inp.dispatchEvent(new Event('change',{bubbles:true}));}
+function minsToHours(mins){return Math.max(0.5,Math.round((+mins||60)/30)/2);}
+function convertModelDialogs(){
+ document.querySelectorAll('dialog').forEach(function(dlg){
+  var t=dlg.textContent||'';
+  if(t.indexOf('工作模型')<0&&t.indexOf('預設分鐘')<0)return;
+  /* 列表「60分鐘」也改小時顯示 */
+  var walker=document.createTreeWalker(dlg,NodeFilter.SHOW_TEXT),nodes=[];
+  while(walker.nextNode())nodes.push(walker.currentNode);
+  nodes.forEach(function(n){
+   if(/\d+\s*分鐘/.test(n.nodeValue)&&!(n.parentElement&&n.parentElement.closest('label')))
+    n.nodeValue=n.nodeValue.replace(/(\d+)\s*分鐘/g,function(m,v){return minsToHours(+v)+'小時';});});
+  dlg.querySelectorAll('label').forEach(function(lab){
+   var orig=lab.querySelector('input:not(.hlu-model-hours)');
+   if(!orig)return;
+   var isMins=/預設分鐘|預設小時/.test(lab.textContent||'');
+   if(!isMins)return;
+   /* 標籤改小時 */
+   lab.childNodes.forEach(function(n){
+    if(n.nodeType===3&&/預設(分鐘|小時)/.test(n.nodeValue))
+     n.nodeValue=n.nodeValue.replace(/預設分鐘/,'預設小時');});
+   var hrs=lab.querySelector('.hlu-model-hours');
+   if(!hrs){
+    hrs=document.createElement('input');
+    hrs.type='number';hrs.className='hlu-model-hours';
+    hrs.step='0.5';hrs.min='0.5';hrs.inputMode='decimal';
+    hrs.setAttribute('aria-label','預設小時');
+    if(orig.className)hrs.className+=' '+orig.className;
+    orig.parentNode.insertBefore(hrs,orig.nextSibling);
+    hrs.addEventListener('input',function(){
+     var v=parseFloat(hrs.value);if(!(v>0))return;
+     var mins=Math.round(v*2)*30;
+     hrs.__hluMins=mins;setNativeValue(orig,String(mins));});
+    hrs.addEventListener('change',function(){
+     var v=parseFloat(hrs.value);
+     if(!(v>0)){hrs.value=minsToHours(orig.value);return;}
+     var snapped=Math.max(0.5,Math.round(v*2)/2);
+     hrs.value=snapped;hrs.__hluMins=snapped*60;
+     setNativeValue(orig,String(snapped*60));});
+   }
+   if(orig.style.display!=='none')orig.style.setProperty('display','none','important');
+   /* 切換編輯不同模型時，原欄位值變了就同步小時欄（打字中不搶） */
+   if(document.activeElement!==hrs&&hrs.__hluMins!==+orig.value){
+    hrs.__hluMins=+orig.value;hrs.value=minsToHours(orig.value);}
+  });
+ });
 }
 /* 關閉模型管理後立刻重抓已啟用清單，啟用/停用馬上反映在建議卡 */
 document.addEventListener('click',function(e){
