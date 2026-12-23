@@ -239,8 +239,9 @@ function style(){if(document.getElementById('hlu-css'))return;var st=document.cr
 +'.hw-page.hlu-on .hw-aside input[type="search"],.hw-page.hlu-on .hw-aside>input{width:100%;box-sizing:border-box;padding:10px 12px;border-radius:12px;margin:8px 0}'
 +'.hw-page.hlu-on .hw-suggestion{position:relative;display:flex;flex-direction:column;gap:2px;border:1px solid color-mix(in srgb,currentColor 14%,transparent);border-radius:16px;padding:12px !important;background:color-mix(in srgb,currentColor 8%,transparent);cursor:pointer;transition:transform .12s}'
 +'.hw-page.hlu-on .hw-suggestion:active{transform:scale(.97)}'
++'.hw-page.hlu-on .hlu-model-card:focus-visible{outline:2px solid #0a84ff;outline-offset:2px}'
 +'.hw-page.hlu-on .hw-suggestion label{display:block;padding-right:0;min-width:0;cursor:pointer}'
-+'.hw-page.hlu-on .hw-suggestion b{padding-right:40px}'
++'.hw-page.hlu-on .hw-suggestion b{padding-right:0}'
 +'.hw-page.hlu-on .hw-suggestion label input{display:none}'
 +'.hw-page.hlu-on .hw-suggestion b{font-size:14px;overflow-wrap:anywhere}'
 +'.hw-page.hlu-on .hw-suggestion small{font-size:12px;opacity:.65;white-space:nowrap}'
@@ -255,9 +256,9 @@ function style(){if(document.getElementById('hlu-css'))return;var st=document.cr
    才貼著最後一排；卡片沒填滿外框時，剩下的空高全堆在最後一排下面，看起來就不是 16。
    改列高伸展填滿：卡片少時每列等高拉滿、最後一排底距外框底永遠 16；
    卡片多到要捲時列高不低於 84，捲到底一樣是 16。 */
-+'.hw-page.hlu-on .hw-aside>.hlu-models{grid-auto-rows:minmax(84px,1fr) !important;align-content:stretch}'
++'.hw-page.hlu-on .hw-aside>.hlu-models{grid-auto-rows:minmax(56px,1fr) !important;align-content:stretch}'
 /* 卡片自帶 8px 外距會讓下方變 16+8=24（實測），模型卡外距歸零，下方才是真的 16 */
-+'.hw-page.hlu-on .hlu-model-card{margin:0 !important}'
++'.hw-page.hlu-on .hlu-model-card{margin:0 !important;box-sizing:border-box}'
 /* 管理按鈕改名「管理建議卡」、一顆放標題右邊（2026-12-23 使用者），不整排佔版面 */
 +'.hlu-sug-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 4px}'
 +'.hw-page.hlu-on .hlu-sug-head h2{margin:0 !important}'
@@ -325,8 +326,8 @@ function style(){if(document.getElementById('hlu-css'))return;var st=document.cr
 +'.hlu-quick input{padding:10px 12px}.hlu-quick button{min-height:44px}'
 +'.hlu-sync{padding:8px 12px}.hlu-sync button{min-height:38px}'
 +'.hw-page.hlu-on .hw-desktop-suggestions,.hw-page.hlu-on .hw-mobile-suggestions{grid-template-columns:repeat(3,minmax(0,1fr)) !important;gap:8px}'
-+'.hw-page.hlu-on .hw-suggestion{padding:10px !important;min-height:84px}'
-+'.hw-page.hlu-on .hw-suggestion b{padding-right:32px}'
++'.hw-page.hlu-on .hw-suggestion{padding:10px !important;min-height:56px;justify-content:center}'
++'.hw-page.hlu-on .hw-suggestion b{padding-right:0}'
 +'.hw-page.hlu-on .hw-suggestion small{font-size:11px}'
 +'.hw-page.hlu-on .hw-suggestion b{font-size:13px}'
 +'.hw-page.hlu-on .hw-suggestion>button[aria-label^="加入"]{top:10px;right:10px;width:36px;height:36px;min-height:36px}'
@@ -361,7 +362,7 @@ function style(){if(document.getElementById('hlu-css'))return;var st=document.cr
 +'.hlu-actions button{flex:1 1 0;min-width:0;min-height:44px;padding:10px 4px;font-size:13px;white-space:nowrap}'
 +'.hlu-tl-row{gap:8px;padding:12px}.hlu-tl-row time{flex-basis:40px;font-size:13px}.hlu-tl-row b{font-size:15px}.hlu-task{line-height:1.45}.hlu-icon{width:44px;height:44px}'
 +'.hw-page.hlu-on .hw-aside input[type="search"],.hw-page.hlu-on .hw-aside>input{min-height:44px;font-size:16px;background:color-mix(in srgb,currentColor 8%,transparent);color:inherit;border:1px solid color-mix(in srgb,currentColor 14%,transparent)}'
-+'.hw-page.hlu-on .hw-suggestion{padding:12px !important;min-height:76px}.hw-page.hlu-on .hw-suggestion b{font-size:14px;padding-right:40px;overflow-wrap:anywhere}'
++'.hw-page.hlu-on .hw-suggestion{padding:12px !important;min-height:56px;justify-content:center}.hw-page.hlu-on .hw-suggestion b{font-size:14px;padding-right:0;overflow-wrap:anywhere}'
 +'.hw-page.hlu-on .hw-suggestion>button[aria-label^="加入"]{position:absolute;top:12px;right:12px;width:36px;height:36px;min-height:36px;align-self:auto;margin-top:0}'
 +'.hlu-manage-btn{min-height:44px}'
 +'.hlu-quick{padding:12px}.hlu-quick input{min-height:48px;font-size:16px}.hlu-quick input::placeholder{font-size:14px}.hlu-quick button{min-height:48px;flex:0 0 auto}'
@@ -392,7 +393,7 @@ function style(){if(document.getElementById('hlu-css'))return;var st=document.cr
 +'.hlu-tl-scroll>p{text-align:center;padding:22px 14px !important;border:1px dashed color-mix(in srgb,currentColor 22%,transparent);border-radius:16px;line-height:1.6}'
 /* 建議卡：＋移右下，標題整行完整不折字；時數左下 */
 +'.hw-page.hlu-on .hw-aside>.hlu-models{grid-auto-rows:auto !important}'
-+'.hw-page.hlu-on .hw-suggestion{min-height:84px;padding:12px !important;border-radius:18px}'
++'.hw-page.hlu-on .hw-suggestion{min-height:56px;padding:12px !important;border-radius:18px;justify-content:center}'
 +'.hw-page.hlu-on .hw-suggestion b{padding-right:0;font-size:14px;line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}'
 +'.hw-page.hlu-on .hw-suggestion small{margin-top:auto;padding-top:8px;padding-right:44px;font-size:13px}'
 +'.hw-page.hlu-on .hw-suggestion>button[aria-label^="加入"]{top:auto;bottom:12px;right:12px;width:38px;height:38px;min-height:38px;border-radius:12px;box-shadow:0 3px 10px rgba(10,132,255,.35)}'
@@ -665,12 +666,16 @@ function renderModelCards(){
  list.forEach(function(m){
   var hrs=modelHours(m);
   var kind=/^請假|^休假/.test(m.name)?'leave':'work';
-  var btn=h('button',{text:'＋'});btn.setAttribute('aria-label','加入 '+m.name);
-  var art=h('article',{cls:'hw-suggestion hlu-model-card'},
-   h('label',{},h('b',{text:m.name}),h('small',{text:hrs+' 小時'})),btn);
+  /* 建議卡只留名稱（2026-12-24 使用者）：拿掉時間與＋，點整張卡加入，
+     預設時數照模型帶入填入窗（不在卡上顯示）。 */
+  var art=h('article',{cls:'hw-suggestion hlu-model-card',role:'button',tabindex:'0'},
+   h('label',{},h('b',{text:m.name})));
+  art.setAttribute('aria-label','加入 '+m.name);
   art.addEventListener('click',function(ev){
    ev.preventDefault();ev.stopPropagation();
    fill(m.name,hrs,kind);},true);
+  art.addEventListener('keydown',function(ev){
+   if(ev.key==='Enter'||ev.key===' '){ev.preventDefault();fill(m.name,hrs,kind);}});
   box.appendChild(art);
  });
 }
