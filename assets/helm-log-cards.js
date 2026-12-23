@@ -14,7 +14,7 @@ function h(tag,props){var e=document.createElement(tag);for(var k in props||{}){
 function tpeToday(){return new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Taipei',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());}
 function addDays(ds,n){var d=new Date(ds+'T12:00:00Z');d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10);}
 function monday(ds){var d=new Date(ds+'T12:00:00Z');return addDays(ds,-((d.getUTCDay()+6)%7));}
-var S={date:tpeToday(),view:'week',entries:[],monthEntries:[],punches:{},hoursPref:{},msg:'',busy:false,loaded:false,syncMsg:''};
+var S={date:tpeToday(),view:'week',entries:[],monthEntries:[],punches:{},bindings:{},hoursPref:{},msg:'',busy:false,loaded:false,syncMsg:''};
 var els={};
 function prefGet(){return api('helm_ui_prefs?pref_key=eq.log-card-hours&select=value').then(function(j){return j&&j[0]?j[0].value:{};}).catch(function(){return{};});}
 function prefSet(v){var s=session();return api('helm_ui_prefs',{method:'POST',prefer:'resolution=merge-duplicates,return=minimal',body:{user_id:s.u,pref_key:'log-card-hours',value:v,updated_at:new Date().toISOString()}}).then(prefGet).then(function(back){if(JSON.stringify(back)!==JSON.stringify(v))throw new Error('預設小時讀回不符');return back;});}
@@ -22,8 +22,10 @@ function loadEntries(){var s=session();if(!s)return Promise.resolve();var ym=S.d
  return Promise.all([
   api('work_entries?user_uuid=eq.'+s.u+'&work_date=eq.'+S.date+'&deleted_at=is.null&select=id,title,work_date,started_at,ended_at,hours,event_type,ecp_task_name_snapshot&order=started_at.asc'),
   api('work_entries?user_uuid=eq.'+s.u+'&work_date=gte.'+ym+'-01&work_date=lte.'+ym+'-31&deleted_at=is.null&select=work_date,hours,event_type'),
-  api('helm_ecp_punch_days?user_uuid=eq.'+s.u+'&work_date=gte.'+ym+'-01&work_date=lte.'+ym+'-31&select=work_date,morning_at').catch(function(){return[];})
- ]).then(function(r){S.entries=r[0]||[];S.monthEntries=r[1]||[];S.punches={};(r[2]||[]).forEach(function(x){if(x.morning_at)S.punches[x.work_date]=x.morning_at;});});}
+  api('helm_ecp_punch_days?user_uuid=eq.'+s.u+'&work_date=gte.'+ym+'-01&work_date=lte.'+ym+'-31&select=work_date,morning_at').catch(function(){return[];}),
+  api('helm_ecp_sync_bindings?user_uuid=eq.'+s.u+'&select=entry_id,status,synced_at').catch(function(){return[];})
+ ]).then(function(r){S.entries=r[0]||[];S.monthEntries=r[1]||[];S.punches={};(r[2]||[]).forEach(function(x){if(x.morning_at)S.punches[x.work_date]=x.morning_at;});
+  S.bindings={};(r[3]||[]).forEach(function(x){S.bindings[x.entry_id]=x;});});}
 function totals(){var w=0,l=0;S.entries.forEach(function(e){if(e.event_type==='LEAVE')l+=+e.hours||0;else w+=+e.hours||0;});return{work:w,leave:l,total:Math.round((w+l)*10)/10};}
 function insert(title,hours,kind,startTime){
  var s=session();var id=(crypto.randomUUID?crypto.randomUUID():'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g,function(c){var r=Math.random()*16|0;return(c==='x'?r:(r&3|8)).toString(16);}));
@@ -97,6 +99,12 @@ function style(){if(document.getElementById('hlu-css'))return;var st=document.cr
 +'.hlu-bar i{display:block;height:100%;background:linear-gradient(90deg,#30d158,#0a84ff);border-radius:99px;transition:width .4s}'
 +'.hlu-tl-row{display:flex;gap:10px;padding:8px 0;border-top:1px solid color-mix(in srgb,currentColor 10%,transparent);font-size:14px}'
 +'.hlu-tl-row time{opacity:.65;flex:0 0 46px}.hlu-tl-row b{flex:1;min-width:0;overflow-wrap:anywhere}'
++'.hlu-dot{flex:0 0 auto;width:10px;height:10px;border-radius:50%;margin-top:5px;background:#ff9f0a;box-shadow:0 0 0 3px color-mix(in srgb,currentColor 8%,transparent)}'
++'.hlu-dot.ok{background:#30d158}.hlu-dot.blue{background:#0a84ff}'
++'.hlu-st{display:block;font-size:12px;font-weight:600;margin-top:2px;color:#ff9f0a}.hlu-st.ok{color:#30d158}'
++'.hlu-tl-sub{display:block;font-size:12px;opacity:.6;font-weight:400}'
++'.hw-page.hlu-on .hw-entry .hlu-dot{display:inline-block;margin:0 8px 0 2px;vertical-align:middle}'
++'.hw-page.hlu-on .hw-entry .hlu-st{display:inline-block;margin-left:8px}'
 +'.hlu-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}'
 +'.hlu-actions button,.hlu-sync button{border:0;border-radius:999px;padding:10px 16px;min-height:44px;font:inherit;font-weight:600;cursor:pointer;background:#0a84ff;color:#fff}'
 +'.hlu-actions button.alt{background:color-mix(in srgb,currentColor 12%,transparent);color:inherit}'
@@ -183,24 +191,54 @@ function renderProg(){var t=totals();els.prog.innerHTML='';
   h('button',{text:'一鍵補滿 8 小時',on:{click:fillTo8}}),
   h('button',{cls:'alt',text:'複製昨日整天',on:{click:copyYesterday}})));
 }
+function entryStatus(e){var b=e&&S.bindings[e.id];return b&&b.status==='synced'?{ok:true,text:'已同步 ECP'}:{ok:false,text:'待同步'};}
+function tlRow(time,title,sub,st,dotCls){
+ return h('div',{cls:'hlu-tl-row'},h('time',{text:time}),
+  h('span',{cls:'hlu-dot '+(dotCls||(st.ok?'ok':''))}),
+  h('b',{},title,sub?h('span',{cls:'hlu-tl-sub',text:sub}):null,
+   h('span',{cls:'hlu-st'+(st.ok?' ok':''),text:st.text})));}
 function renderTl(){els.tl.innerHTML='';els.tl.appendChild(h('h3',{text:'時間軸'}));
- if(!S.entries.length)els.tl.appendChild(h('p',{text:'這天還沒填，點建議卡或快速記一筆。',style:'opacity:.65;margin:0'}));
+ if(S.punches[S.date])els.tl.appendChild(tlRow(S.punches[S.date],'上班打卡 ⚓','ECP 自動查到',{ok:true,text:'已同步 ECP'}));
+ if(!S.entries.length&&!S.punches[S.date])els.tl.appendChild(h('p',{text:'這天還沒填，點建議卡或快速記一筆。',style:'opacity:.65;margin:0'}));
  S.entries.forEach(function(e){
-  els.tl.appendChild(h('div',{cls:'hlu-tl-row'},
-   h('time',{text:e.started_at?new Date(e.started_at).toLocaleTimeString('zh-TW',{timeZone:'Asia/Taipei',hour:'2-digit',minute:'2-digit',hour12:false}):''}),
-   h('b',{text:e.title+(e.event_type==='LEAVE'?'（請假）':'')}),
-   h('span',{text:e.hours+' 小時'})));});
+  els.tl.appendChild(tlRow(
+   e.started_at?new Date(e.started_at).toLocaleTimeString('zh-TW',{timeZone:'Asia/Taipei',hour:'2-digit',minute:'2-digit',hour12:false}):'',
+   e.title+(e.event_type==='LEAVE'?'（請假）':''),
+   (e.ecp_task_name_snapshot?e.ecp_task_name_snapshot+' · ':'')+e.hours+' 小時',
+   entryStatus(e),e.event_type==='LEAVE'?'blue':null));});
 }
 /* 填入後原「我的工時」未刷新前，先把新筆補進時間軸區塊，刷新後自動以正式列取代 */
 function syncMainEntries(){var main=document.querySelector('.hw-page .hw-main');if(!main)return;
+ /* 桌機時間軸狀態：彩色圓點＋已同步ECP/待同步（照原型） */
+ var punch=main.querySelector('.hlu-punch-row');
+ if(S.punches[S.date]){
+   if(!punch){punch=tlRow(S.punches[S.date],'上班打卡 ⚓','ECP 自動查到',{ok:true,text:'已同步 ECP'});
+     punch.classList.add('hlu-punch-row');
+     var anchor=main.querySelector('.hw-entry,.hlu-opt');main.insertBefore(punch,anchor||null);}
+ }else if(punch)punch.remove();
+ var seen={};
+ main.querySelectorAll('.hw-entry').forEach(function(row){
+   var b=row.querySelector('b');if(!b)return;var title=b.textContent.trim();
+   var idx=seen[title]||0;seen[title]=idx+1;
+   var e=S.entries.filter(function(x){return x.title===title;})[idx];
+   var st=e?entryStatus(e):{ok:false,text:'待同步'};
+   var dot=row.querySelector(':scope > .hlu-dot');
+   if(!dot){dot=h('span',{cls:'hlu-dot'});row.insertBefore(dot,row.firstChild);}
+   var dc='hlu-dot'+(e&&e.event_type==='LEAVE'?' blue':st.ok?' ok':'');
+   if(dot.className!==dc)dot.className=dc;
+   var chip=row.querySelector(':scope > .hlu-st');
+   if(!chip){chip=h('span',{cls:'hlu-st'});row.appendChild(chip);}
+   var cc='hlu-st'+(st.ok?' ok':'');
+   if(chip.className!==cc)chip.className=cc;
+   if(chip.textContent!==st.text)chip.textContent=st.text;
+ });
  main.querySelectorAll('.hlu-opt').forEach(function(e){e.remove();});
  var counts={};S.entries.forEach(function(e){counts[e.title]=(counts[e.title]||0)+1;});
  Object.keys(counts).forEach(function(title){
   var have=0;main.querySelectorAll('.hw-entry b').forEach(function(b){if(b.textContent.trim()===title)have++;});
   for(var i=have;i<counts[title];i++){var e=S.entries.filter(function(x){return x.title===title;})[i]||{};
-   main.appendChild(h('div',{cls:'hlu-opt hlu-tl-row'},
-    h('time',{text:e.started_at?new Date(e.started_at).toLocaleTimeString('zh-TW',{timeZone:'Asia/Taipei',hour:'2-digit',minute:'2-digit',hour12:false}):''}),
-    h('b',{text:title}),h('span',{text:(e.hours||'')+' 小時'})));}});}
+   var row=tlRow(e.started_at?new Date(e.started_at).toLocaleTimeString('zh-TW',{timeZone:'Asia/Taipei',hour:'2-digit',minute:'2-digit',hour12:false}):'',
+     title,(e.hours||'')+' 小時',entryStatus(e));row.classList.add('hlu-opt');main.appendChild(row);}});}
 function renderSync(){if(!els.sync)return;els.sync.innerHTML='';
  els.sync.appendChild(h('span',{text:'ECP 同步'+(S.punches[S.date]?' · ⚓ 已打卡':'')+(S.syncMsg?' · '+S.syncMsg:'')}));
  els.sync.appendChild(h('button',{text:'立即同步',on:{click:function(){S.syncMsg='同步中…';renderSync();
