@@ -113,7 +113,7 @@ function style(){if(document.getElementById('hlu-css'))return;var st=document.cr
 +'.hlu-tl-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 8px}.hlu-tl-head h3{margin:0 !important;white-space:nowrap}.hlu-tl-head .hlu-actions{margin-left:auto;justify-content:flex-end}.hlu-tl-head .hlu-remain{flex:1 1 100%;text-align:right}'
 +'.hlu-actions button,.hlu-sync button{border:0;border-radius:999px;padding:10px 16px;min-height:44px;font:inherit;font-weight:600;cursor:pointer;background:#0a84ff;color:#fff}'
 +'.hlu-actions button.alt{background:color-mix(in srgb,currentColor 12%,transparent);color:inherit}'
-+'.hlu-sync{display:flex;align-items:center;gap:10px;font-size:13px;padding:10px 14px}'
++'.hlu-sync{display:flex;align-items:center;gap:10px;font-size:13px;padding:10px 14px}.hlu-cal-head .hlu-sync{margin-left:auto;padding:0}'
 +'.hw-page.hlu-on .hw-main h3{margin:0 0 8px;font-size:16px}'
 +'.hw-page.hlu-on .hw-entry{margin:6px 0}.hw-page.hlu-on .hw-entry>button{width:100%;text-align:left;padding:10px 12px;border-radius:12px;border:1px solid color-mix(in srgb,currentColor 12%,transparent);background:color-mix(in srgb,currentColor 4%,transparent);color:inherit;font:inherit;cursor:pointer}'
 +'.hlu-sync span{flex:1;min-width:0;overflow-wrap:anywhere}.hlu-sync button{padding:8px 14px;min-height:40px}'
@@ -346,7 +346,6 @@ function syncMainEntries(){var main=document.querySelector('.hw-page .hw-main');
    var row=tlRow(e.started_at?new Date(e.started_at).toLocaleTimeString('zh-TW',{timeZone:'Asia/Taipei',hour:'2-digit',minute:'2-digit',hour12:false}):'',
      title,(e.hours||'')+' 小時',entryStatus(e));row.classList.add('hlu-opt');main.appendChild(row);}});}
 function renderSync(){if(!els.sync)return;els.sync.innerHTML='';
- els.sync.appendChild(h('span',{text:'ECP 同步'}));
  var oldMsg=els.cal&&els.cal.querySelector('.hlu-sync-msg');if(oldMsg)oldMsg.remove();
  if(S.syncMsg&&els.cal){var hd=els.cal.querySelector('.hlu-cal-head');if(hd)hd.appendChild(h('div',{cls:'hlu-sync-msg',text:S.syncMsg}));}
  els.sync.appendChild(h('button',{text:'立即同步',on:{click:function(){S.syncMsg='同步中…';renderSync();
@@ -392,18 +391,26 @@ function buildShell(page){
  page.insertBefore(shell,page.firstChild);
  renderDynamic();
 }
+function setImp(el,prop,val){if(el.style.getPropertyValue(prop)!==val||el.style.getPropertyPriority(prop)!=='important')el.style.setProperty(prop,val,'important');}
 function fitHeight(page){
  if(window.innerWidth<=860){page.style.height='';page.style.width='';page.style.margin='';return;}
- /* 留天留地：上下左右外邊距與三區塊間距統一 16px（扣掉外層既有內距） */
+ /* 留天留地：上下左右外邊距與三區塊間距統一 16px（扣掉外層既有內距）；
+    高度滿版到底只留下方 16px，不留大片空白（強制套用，蓋過外層舊樣式） */
  var par=page.parentElement,cs=par?getComputedStyle(par):null;
  var pl=cs?parseFloat(cs.paddingLeft)||0:0,pr=cs?parseFloat(cs.paddingRight)||0:0,pt=cs?parseFloat(cs.paddingTop)||0:0;
- page.style.width='auto';
- page.style.marginLeft=(16-pl)+'px';page.style.marginRight=(16-pr)+'px';page.style.marginTop=(16-pt)+'px';page.style.marginBottom='0px';
+ setImp(page,'width','auto');setImp(page,'max-height','none');setImp(page,'min-height','0px');
+ setImp(page,'margin-left',(16-pl)+'px');setImp(page,'margin-right',(16-pr)+'px');
+ setImp(page,'margin-top',(16-pt)+'px');setImp(page,'margin-bottom','0px');
  var top=page.getBoundingClientRect().top;
  var want=Math.max(320,Math.round(window.innerHeight-top-16));
- if(Math.abs(page.getBoundingClientRect().height-want)>2)page.style.height=want+'px';
+ if(Math.abs(page.getBoundingClientRect().height-want)>1)setImp(page,'height',want+'px');
+ /* 版面晚到變化（橫幅消失、字體載入）後再校正，避免下方留白 */
+ if(!page.__hluFitTimers){page.__hluFitTimers=1;
+  [120,400,1000].forEach(function(ms){setTimeout(function(){if(page.isConnected)fitHeight(page);},ms);});
+  if(window.ResizeObserver&&par){var ro=new ResizeObserver(function(){fitHeight(page);});ro.observe(par);ro.observe(document.documentElement);}}
 }
 window.addEventListener('resize',function(){var p=document.querySelector('.hw-page.hlu-on');if(p)fitHeight(p);});
+if(window.visualViewport)window.visualViewport.addEventListener('resize',function(){var p=document.querySelector('.hw-page.hlu-on');if(p)fitHeight(p);});
 function mount(){
  var page=document.querySelector('.hw-page');if(!page)return;
  if(!document.getElementById('helm-log-uiux')){
