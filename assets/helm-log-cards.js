@@ -329,10 +329,11 @@ function style(){if(document.getElementById('hlu-css'))return;var st=document.cr
    輸入字級16防 iOS 自動放大、底部 safe-area、提示不遮擋不折字。
    只作用 <=860px，不影響桌機三欄與其他箱子。 */
 +'@media(max-width:860px){'
-/* 手機疊住修復（2026-12-23 使用者截圖）：正式站 .hw-page height:100%+overflow:auto，
-   grid 列被壓扁、時間軸 min-height:0 縮到只剩標題，建議卡蓋住內容、毛玻璃透出藍色。
-   手機改高度 auto、列高照內容，時間軸完整展開、建議卡在下面不疊。 */
-+'.hw-page.hlu-on{gap:16px;height:auto !important;max-height:none !important;min-height:0;overflow:visible;grid-template-rows:auto auto auto auto;align-content:start;padding-bottom:calc(16px + env(safe-area-inset-bottom)) !important}'
+/* 手機疊住＋滑不動修復（2026-12-23 使用者截圖）：正式站外層固定高度，
+   .hw-page 是唯一捲動容器。列高照內容不壓扁（時間軸/建議卡 overflow visible），
+   但必須保留 height:100%+overflow-y:auto，改 auto/visible 會整頁固定滑不動。 */
++'.hw-page.hlu-on{gap:16px;height:100% !important;max-height:100% !important;min-height:0;overflow-y:auto !important;overflow-x:hidden;-webkit-overflow-scrolling:touch;touch-action:pan-y;overscroll-behavior-y:contain;scrollbar-width:none;grid-template-rows:auto auto auto auto;align-content:start;padding-bottom:calc(16px + env(safe-area-inset-bottom)) !important}'
++'.hw-page.hlu-on::-webkit-scrollbar{display:none;width:0;height:0}'
 +'.hw-page.hlu-on .hlu-tl{min-height:auto;overflow:visible}'
 +'.hw-page.hlu-on .hlu-tl-scroll{overflow:visible;flex:none}'
 +'.hw-page.hlu-on .hw-aside{position:static;transform:none}'
