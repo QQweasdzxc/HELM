@@ -249,6 +249,17 @@ function style(){if(document.getElementById('hlu-css'))return;var st=document.cr
    舊 bundle 把建議容器高度卡死，卡片捲完下面留黑；改 flex 填滿、內部捲、
    捲軸全藏，捲到底最後一排下方就是 16 */
 +'.hw-page.hlu-on .hlu-models{flex:1 1 auto;min-height:0;height:auto !important;max-height:none !important;overflow-y:auto !important;scrollbar-width:none;-ms-overflow-style:none;padding-bottom:16px;align-content:start}'
+/* 下方 16 一直出不來的原因（2026-12-23 使用者）：padding-bottom 只在內容捲到底時
+   才貼著最後一排；卡片沒填滿外框時，剩下的空高全堆在最後一排下面，看起來就不是 16。
+   改列高伸展填滿：卡片少時每列等高拉滿、最後一排底距外框底永遠 16；
+   卡片多到要捲時列高不低於 84，捲到底一樣是 16。 */
++'.hw-page.hlu-on .hw-aside>.hlu-models{grid-auto-rows:minmax(84px,1fr) !important;align-content:stretch}'
+/* 卡片自帶 8px 外距會讓下方變 16+8=24（實測），模型卡外距歸零，下方才是真的 16 */
++'.hw-page.hlu-on .hlu-model-card{margin:0 !important}'
+/* 管理按鈕改名「管理建議卡」、一顆放標題右邊（2026-12-23 使用者），不整排佔版面 */
++'.hlu-sug-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 4px}'
++'.hw-page.hlu-on .hlu-sug-head h2{margin:0 !important}'
++'.hlu-manage-btn{flex:0 0 auto;border:1px solid color-mix(in srgb,currentColor 22%,transparent);background:color-mix(in srgb,currentColor 8%,transparent);color:inherit;border-radius:999px;padding:8px 14px;min-height:36px;font:inherit;font-size:13px;font-weight:600;cursor:pointer;white-space:nowrap}'
 +'.hw-page.hlu-on .hw-aside *{scrollbar-width:none;-ms-overflow-style:none}'
 +'.hw-page.hlu-on .hw-aside *::-webkit-scrollbar{display:none;width:0;height:0}'
 +'.hw-page.hlu-on .hw-desktop-suggestions:not(.hlu-models),.hw-page.hlu-on .hw-mobile-suggestions{display:none !important}'
@@ -490,9 +501,31 @@ function renderDynamic(){if(!els.cal||!els.cal.isConnected)return;renderCal();re
    「請勿自創。要接受管理」）。原 bundle 自行產生的知識庫卡一律藏起，
    只顯示 user_work_models is_active=true 的項目；沒啟用的不出現。 */
 function modelHours(m){var mins=+m.default_duration_minutes||60;return Math.max(0.5,Math.round(mins/30)/2);}
+/* 管理按鈕改名「管理建議卡」、移到「工時建議卡」標題右邊一顆（2026-12-23 使用者）。
+   只搬原按鈕（點擊行為不變），已搬好就不再動 DOM，避免 MutationObserver 迴圈。 */
+function arrangeAsideHead(aside){
+ var title=null;
+ aside.querySelectorAll('h2').forEach(function(x){if(!title&&x.textContent.trim()==='工時建議卡')title=x;});
+ var btn=null;
+ aside.querySelectorAll('button').forEach(function(b){
+  if(btn||b.closest('.hlu-models')||b.closest('dialog'))return;
+  if(/管理(我的工作模型|建議卡)/.test(b.textContent||''))btn=b;});
+ if(!title||!btn)return;
+ if(btn.textContent.trim()!=='管理建議卡')btn.textContent='管理建議卡';
+ if(!btn.classList.contains('hlu-manage-btn'))btn.classList.add('hlu-manage-btn');
+ var head=title.parentElement;
+ if(head&&head.classList.contains('hlu-sug-head')&&btn.parentElement===head)return;
+ if(!head||!head.classList.contains('hlu-sug-head')){
+  head=h('div',{cls:'hlu-sug-head'});
+  title.parentNode.insertBefore(head,title);
+  head.appendChild(title);
+ }
+ head.appendChild(btn);
+}
 function renderModelCards(){
  var pg=logPage();if(!pg)return;
  var aside=pg.querySelector('.hw-aside');if(!aside)return;
+ arrangeAsideHead(aside);
  /* 藏起原 bundle 自創卡（含內建請假/出差/知識庫），只留模型卡 */
  pg.querySelectorAll('.hw-suggestion:not(.hlu-model-card)').forEach(function(art){
   art.style.setProperty('display','none','important');});
@@ -519,7 +552,7 @@ function renderModelCards(){
  if(box.__hluKey===key)return;box.__hluKey=key;
  box.innerHTML='';
  if(!list.length){
-  box.appendChild(h('p',{text:q?'沒有符合的工作模型項目。':'還沒有已啟用的工作模型項目，點「管理我的工作模型」啟用後就會出現在這裡。',style:'opacity:.65;margin:0;grid-column:1/-1'}));
+  box.appendChild(h('p',{text:q?'沒有符合的工作模型項目。':'還沒有已啟用的工作模型項目，點「管理建議卡」啟用後就會出現在這裡。',style:'opacity:.65;margin:0;grid-column:1/-1'}));
   return;
  }
  list.forEach(function(m){
@@ -544,7 +577,7 @@ function buildShell(page){
  els.cal=h('section',{cls:'hlu-card hlu-cal'});
  els.tl=h('section',{cls:'hlu-card hlu-tl'});
  els.sync=h('div',{cls:'hlu-sync'});
- var qinp=h('input',{type:'text',placeholder:'快速記一句… 例：15:00 跟仕凱哥對扣款'});qinp.setAttribute('aria-label','快速記');
+ var qinp=h('input',{type:'text',placeholder:'快速記一句… 例：與某某某會議中'});qinp.setAttribute('aria-label','快速記');
  function quick(){var v=qinp.value.trim();if(!v)return;
   var m=v.match(/^(\d{1,2}:\d{2})\s+(.+)$/);
   fill(m?m[2]:v,1,'work',m?m[1].padStart(5,'0'):null).then(function(){qinp.value='';});}
