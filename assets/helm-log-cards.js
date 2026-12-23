@@ -393,6 +393,13 @@ function buildShell(page){
  page.insertBefore(shell,page.firstChild);
  renderDynamic();
 }
+function fitHeight(page){
+ if(window.innerWidth<=860){if(page.style.height)page.style.height='';return;}
+ var top=page.getBoundingClientRect().top;
+ var want=Math.max(320,Math.round(window.innerHeight-top-12));
+ if(Math.abs(page.getBoundingClientRect().height-want)>2)page.style.height=want+'px';
+}
+window.addEventListener('resize',function(){var p=document.querySelector('.hw-page.hlu-on');if(p)fitHeight(p);});
 function mount(){
  var page=document.querySelector('.hw-page');if(!page)return;
  if(!document.getElementById('helm-log-uiux')){
@@ -400,6 +407,7 @@ function mount(){
    buildShell(page);
    if(!S.loaded){S.loaded=true;loadEntries().then(renderDynamic);}
  }else{page.classList.add('hlu-on');setupCards();}
+ fitHeight(page);
 }
 var mo=new MutationObserver(function(){mount();});
 mo.observe(document.documentElement,{childList:true,subtree:true});
