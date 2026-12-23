@@ -68,7 +68,7 @@ function afterFill(label,hours){return loadEntries().then(function(){renderDynam
 function fill(title,hours,kind,startTime,task){
  /* 填入要能填名稱、時數（2026-12-23 使用者：剛剛有的現在都不見了）；
     全部基本都要關聯 ECP 任務，只有請假不用 */
- if(!task){pickTask(title,hours,kind,function(v){fill(v.title,v.hours,kind,startTime,v.task);});return Promise.resolve();}
+ if(!task){pickTask(title,hours,kind,startTime,function(v){fill(v.title,v.hours,kind,v.startTime,v.task);});return Promise.resolve();}
  if(S.busy)return Promise.resolve();S.busy=true;S.syncMsg='填入中…';renderSync();
  return insert(title,hours,kind,startTime,task).then(function(){return afterFill(title,hours);})
  .catch(function(e){S.syncMsg='填入失敗：'+e.message;S.busy=false;renderSync();});}
@@ -102,25 +102,34 @@ function refreshTaskSelect(sel,curName){
   sel.value=(curName&&ns.querySelector('option[value="'+CSS.escape(curName)+'"]'))?curName:(v||defaultEcpTask());
   if(!sel.value&&sel.options.length)sel.selectedIndex=0;
   sel.dispatchEvent(new Event('change'));});}
-function pickTask(title,hours,kind,onOk){
+function pickTask(title,hours,kind,startTime,onOk){
  if(document.querySelector('.hlu-sheet-bg'))return;
  var bg=h('div',{cls:'hlu-sheet-bg'});
  var nameIn=h('input',{type:'text',value:title});nameIn.setAttribute('aria-label','名稱');
- var hoursIn=h('input',{type:'number',value:hours});hoursIn.step='0.5';hoursIn.min='0.5';hoursIn.max='24';hoursIn.setAttribute('aria-label','時數');
+ /* 填入工時維持編輯版面（2026-12-23 使用者）：第一排名稱、第二排開始時間＋小時、
+    第三排關聯 ECP 任務下拉；開始時間預設接上一筆結束，沒填過 09:00 */
+ var defStart=startTime||'09:00';
+ if(!startTime){var last=null;S.entries.forEach(function(e){if(e.ended_at){var t=new Date(e.ended_at);if(!last||t>last)last=t;}});
+  if(last)defStart=last.toLocaleTimeString('en-GB',{timeZone:'Asia/Taipei',hour:'2-digit',minute:'2-digit',hour12:false});}
+ var startIn=h('input',{type:'time',value:defStart});startIn.setAttribute('aria-label','開始時間');
+ var hoursIn=h('input',{type:'number',value:hours});hoursIn.step='0.5';hoursIn.min='0.5';hoursIn.max='24';hoursIn.setAttribute('aria-label','小時');
  var sel=kind==='leave'?null:taskSelect('');
+ if(sel)sel.setAttribute('aria-label','關聯 ECP 任務');
  function close(){bg.remove();}
  var ok=h('button',{cls:'save',text:'填入',on:{click:function(){
   var t=nameIn.value.trim(),hh=parseFloat(hoursIn.value);
   if(!t){nameIn.focus();return;}
+  if(!startIn.value){startIn.focus();return;}
   if(!(hh>0)){hoursIn.focus();return;}
   if(sel&&!sel.value){sel.focus();return;}
   if(sel)S.lastTask=sel.value;
-  close();onOk({title:t,hours:hh,task:sel?{name:sel.value}:{name:''}});}}});
+  close();onOk({title:t,hours:hh,startTime:startIn.value,task:sel?{name:sel.value}:{name:''}});}}});
  var sheet=h('div',{cls:'hlu-sheet'},h('h3',{text:'填入工時'}),
   h('label',{text:'名稱'}),nameIn,
-  h('label',{text:'時數（小時）'}),hoursIn);
- if(sel){sheet.appendChild(h('label',{text:'關聯 ECP 任務（已預選月工作，只有請假不用）'}));sheet.appendChild(sel);}
- else sheet.appendChild(h('div',{cls:'hlu-cur-task',text:'請假不用關聯 ECP 任務'}));
+  h('div',{cls:'row2'},h('div',{},h('label',{text:'開始時間'}),startIn),
+   h('div',{},h('label',{text:'小時'}),hoursIn)));
+ if(sel){sheet.appendChild(h('label',{text:'關聯 ECP 任務'}));sheet.appendChild(sel);}
+ else sheet.appendChild(h('div',{cls:'hlu-cur-task',text:'請假不用關聯 ECP 任務',style:'margin-top:14px'}));
  sheet.appendChild(h('div',{cls:'btns'},h('button',{text:'取消',on:{click:close}}),ok));
  bg.appendChild(sheet);
  bg.addEventListener('click',function(ev){if(ev.target===bg)close();});
