@@ -85,8 +85,8 @@ function style(){if(document.getElementById('hlu-css'))return;var st=document.cr
 +'.hlu-seg{display:inline-flex;background:color-mix(in srgb,currentColor 10%,transparent);border-radius:999px;padding:3px;gap:2px}'
 +'.hlu-seg button{border:0;background:transparent;color:inherit;border-radius:999px;padding:8px 14px;min-height:40px;font:inherit;cursor:pointer;white-space:nowrap}'
 +'.hlu-seg button.on{background:#0a84ff;color:#fff;font-weight:700}'
-+'.hlu-week,.hlu-month{display:grid;grid-template-columns:repeat(7,1fr);gap:5px;margin-top:10px;touch-action:pan-y}'
-+'.hlu-day{border:0;background:transparent;color:inherit;border-radius:14px;padding:7px 0;cursor:pointer;font:inherit;min-height:54px}'
++'.hlu-week,.hlu-month{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;margin-top:10px;touch-action:pan-y}'
++'.hlu-day,.hlu-mday{width:100%;box-sizing:border-box}.hlu-day{border:0;background:transparent;color:inherit;border-radius:14px;padding:7px 0;cursor:pointer;font:inherit;min-height:54px}'
 +'.hlu-mday{border:0;background:color-mix(in srgb,currentColor 5%,transparent);color:inherit;border-radius:12px;padding:6px 0;cursor:pointer;font:inherit;min-height:50px}'
 +'.hlu-day small{display:block;opacity:.6;font-size:11px}.hlu-day b,.hlu-mday b{font-size:16px}'
 +'.hlu-day .a,.hlu-mday .a{display:block;height:15px;font-size:11px}'
@@ -104,13 +104,15 @@ function style(){if(document.getElementById('hlu-css'))return;var st=document.cr
 +'.hlu-quick{display:flex;gap:8px;align-items:center}'
 +'.hlu-quick input{flex:1;min-width:0;font:inherit;padding:12px;border-radius:14px;border:1px solid color-mix(in srgb,currentColor 18%,transparent);background:transparent;color:inherit}'
 +'.hlu-quick button{border:0;border-radius:14px;padding:12px 18px;min-height:48px;font:inherit;font-weight:700;cursor:pointer;background:#0a84ff;color:#fff}'
-+'.hlu-step{display:flex;align-items:center;gap:3px;margin-top:6px;flex-wrap:wrap;font-size:13px}'
-+'.hlu-step button{width:30px;height:38px;flex:0 0 30px;border-radius:10px;border:1px solid color-mix(in srgb,currentColor 18%,transparent);background:transparent;color:inherit;font-size:16px;cursor:pointer}'
-+'.hlu-step input{width:38px;text-align:center;font:inherit;padding:6px 2px;border-radius:9px;border:1px solid color-mix(in srgb,currentColor 18%,transparent);background:transparent;color:inherit}'
-+'.hw-page.hlu-on .hw-suggestion{min-width:0;overflow-wrap:anywhere}'
++'.hlu-step{position:relative;z-index:3;clear:both;display:flex;align-items:center;gap:3px;margin-top:6px;flex-wrap:nowrap;font-size:12px;white-space:nowrap}'
++'.hlu-step button{width:28px;height:36px;flex:0 0 28px;border-radius:10px;border:1px solid color-mix(in srgb,currentColor 18%,transparent);background:transparent;color:inherit;font-size:16px;cursor:pointer}'
++'.hlu-step input{width:34px;text-align:center;font:inherit;padding:6px 2px;border-radius:9px;border:1px solid color-mix(in srgb,currentColor 18%,transparent);background:transparent;color:inherit}'
++'.hw-page.hlu-on .hw-suggestion{min-width:0;overflow-wrap:anywhere;padding:10px !important}'
++'.hw-page.hlu-on .hw-suggestion b{display:block;line-height:1.3}'
++'.hw-page.hlu-on .hw-suggestion small{display:block;opacity:.65;margin:2px 0}'
 +'.hw-page.hlu-on .hw-desktop-suggestions,.hw-page.hlu-on .hw-mobile-suggestions{grid-template-columns:repeat(2,minmax(0,1fr)) !important;grid-auto-rows:auto !important}'
 +'.hw-page.hlu-on .hw-suggestion{height:auto !important;overflow:visible !important}'
-+'@media(max-width:860px){.hw-page.hlu-on{grid-template-columns:minmax(0,1fr);grid-template-areas:"cal" "prog" "tl" "sug" "sync" "quick"}}';
++'@media(max-width:860px){.hw-page.hlu-on{grid-template-columns:minmax(0,1fr);grid-template-areas:"cal" "prog" "tl" "sug" "sync" "quick"}.hlu-step button{width:24px;flex-basis:24px}.hlu-step input{width:30px}.hlu-step{font-size:11px;gap:2px}}';
  document.head.appendChild(st);}
 function dotsFor(ds){var n=0,hrs=0;S.monthEntries.forEach(function(e){if(e.work_date===ds){n++;hrs+=+e.hrs||+e.hours||0;}});return{n:n,hrs:hrs};}
 function renderCal(){
