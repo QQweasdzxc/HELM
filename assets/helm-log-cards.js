@@ -47,7 +47,22 @@ function insert(title,hours,kind,startTime,task){
  var body={id:id,user_uuid:s.u,legacy_id:'helm:'+id,work_date:S.date,started_at:start.toISOString(),ended_at:new Date(start.getTime()+hours*36e5).toISOString(),hours:hours,title:title,event_type:kind==='leave'?'LEAVE':'WORK',status:'completed',source:'manual',ecp_task_id:task?(S.ecpTaskIds[task.name]||null):null,ecp_task_name_snapshot:task?task.name:'',task_uuid:null,task_title_snapshot:''};
  return api('work_entries',{method:'POST',prefer:'return=representation',body:body}).then(function(r){
   if(!r||r.length!==1||r[0].id!==id||r[0].title!==title)throw new Error('寫入讀回不符，請先查回勿重送');return r[0];});}
-function syncNow(){return ecp({action:'sync'}).then(function(j){return j.message||'同步完成';}).catch(function(e){return '已填入航行日誌；ECP 同步未完成：'+e.message+'（背景會補同步）';});}
+/* ECP 失敗原文含整段 SQL 與參數，絕不可原樣塞進標題下擠掉日曆（2026-12-23 使用者影片）。
+   只留白話筆數：成功／跳過／失敗，失敗講明待同步會再試。 */
+function cleanSyncMsg(m){
+ m=String(m||'').replace(/\s+/g,' ').trim();
+ var ok=m.match(/成功\s*(\d+)\s*筆/),skip=m.match(/跳過(?:已同步)?\s*(\d+)\s*筆/),fail=m.match(/失敗\s*(\d+)\s*筆/);
+ if(ok||skip||fail){
+  var parts=[];
+  if(ok)parts.push('成功 '+ok[1]+' 筆');
+  if(skip)parts.push('跳過已同步 '+skip[1]+' 筆');
+  if(fail&&+fail[1]>0)parts.push('失敗 '+fail[1]+' 筆（ECP 未接受，待同步會再試）');
+  return '同步完成：'+parts.join('、');
+ }
+ if(/SQL|insert into|update\s+\w+\s+set|TcActivity|參數：/i.test(m))return 'ECP 同步未完成，待同步會再試';
+ return m.length>90?m.slice(0,90)+'…':m;
+}
+function syncNow(){return ecp({action:'sync'}).then(function(j){return cleanSyncMsg(j.message||'同步完成');}).catch(function(e){return '已填入航行日誌；ECP 同步未完成（背景會補同步）';});}
 function afterFill(label,hours){return loadEntries().then(function(){renderDynamic();S.syncMsg='已填「'+label+'」'+hours+' 小時，同步 ECP 中…';renderSync();
  return syncNow().then(function(m){S.syncMsg=m;S.busy=false;return loadEntries().then(renderDynamic);});});}
 function fill(title,hours,kind,startTime,task){
@@ -248,7 +263,7 @@ function style(){if(document.getElementById('hlu-css'))return;var st=document.cr
 +'.hw-page.hlu-on .hw-main .hw-dayhead{display:none}'
 +'.hw-page.hlu-on .hw-aside{grid-area:sug;align-self:stretch;height:100%;box-sizing:border-box;min-height:0;overflow-y:auto;scrollbar-width:none;-ms-overflow-style:none}'
 +'.hlu-cal{display:flex;flex-direction:column;align-items:flex-start;gap:8px;padding:12px 14px;min-height:0}'
-+'.hlu-cal-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap;width:100%}.hlu-cal-head h3{white-space:nowrap}.hlu-cal-head .hlu-sync{margin-left:auto;padding:0;font-size:12px;flex-wrap:nowrap;white-space:nowrap}.hlu-cal-head .hlu-sync span{flex:none;white-space:nowrap}.hlu-cal-head .hlu-sync button{min-height:32px;padding:5px 12px;font-size:12px;white-space:nowrap}.hlu-sync-msg{flex-basis:100%;font-size:11px;opacity:.65}'
++'.hlu-cal-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap;width:100%}.hlu-cal-head h3{white-space:nowrap}.hlu-cal-head .hlu-sync{margin-left:auto;padding:0;font-size:12px;flex-wrap:nowrap;white-space:nowrap}.hlu-cal-head .hlu-sync span{flex:none;white-space:nowrap}.hlu-cal-head .hlu-sync button{min-height:32px;padding:5px 12px;font-size:12px;white-space:nowrap}.hlu-sync-msg{flex-basis:100%;font-size:11px;opacity:.65;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}'
 +'.hlu-cal h3{flex:0 0 auto;margin:0;font-size:17px}.hlu-cal .hlu-seg{flex:0 0 auto}.hlu-day{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;padding-top:14px}'
 +'.hlu-cal .hlu-week,.hlu-cal .hlu-month{flex:1 1 auto;align-self:stretch;width:100%;margin-top:2px;grid-auto-rows:1fr;min-height:0}'
 +'.hlu-cal .hlu-month{grid-template-rows:auto repeat(6,minmax(0,1fr))}.hlu-cal .hlu-week{flex:0 0 auto;grid-auto-rows:104px}.hlu-cal-foot{opacity:.65;font-size:13px;padding:4px 2px}'
@@ -434,7 +449,7 @@ function syncMainEntries(){var pg=logPage();var main=pg&&pg.querySelector('.hw-m
      title,(e.hours||'')+' 小時',entryStatus(e));row.classList.add('hlu-opt');main.appendChild(row);}});}
 function renderSync(){if(!els.sync)return;els.sync.innerHTML='';
  var oldMsg=els.cal&&els.cal.querySelector('.hlu-sync-msg');if(oldMsg)oldMsg.remove();
- if(S.syncMsg&&els.cal){var hd=els.cal.querySelector('.hlu-cal-head');if(hd)hd.appendChild(h('div',{cls:'hlu-sync-msg',text:S.syncMsg}));}
+ if(S.syncMsg&&els.cal){var hd=els.cal.querySelector('.hlu-cal-head');if(hd)hd.appendChild(h('div',{cls:'hlu-sync-msg',text:cleanSyncMsg(S.syncMsg)}));}
  els.sync.appendChild(h('button',{text:'立即同步',on:{click:function(){S.syncMsg='同步中…';renderSync();
   syncNow().then(function(m){S.syncMsg=m;renderSync();});}}}));}
 function renderDynamic(){if(!els.cal||!els.cal.isConnected)return;renderCal();renderTl();renderSync();setupCards();syncMainEntries();renderActions();}
