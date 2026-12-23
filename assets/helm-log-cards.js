@@ -166,7 +166,7 @@ function style(){if(document.getElementById('hlu-css'))return;var st=document.cr
 +'.hw-page.hlu-on{max-width:none;margin:0;padding:0;height:100%;min-height:0;box-sizing:border-box;align-content:stretch;'
 +'grid-template-columns:repeat(3,minmax(0,1fr));'
 +'grid-template-rows:auto minmax(0,1fr) auto;'
-+'grid-template-areas:"cal tl sug" "cal tl sug" "cal quick sug";gap:12px;align-items:stretch}'
++'grid-template-areas:"cal tl sug" "cal tl sug" "cal quick sug";gap:16px;align-items:stretch}'
 +'html:has(.hw-page.hlu-on),body:has(.hw-page.hlu-on),#root:has(.hw-page.hlu-on){height:100%}'
 +'body *:has(>.hw-page.hlu-on){height:100%;min-height:0}'
 +'.hw-page.hlu-on .hw-main{display:none !important}'
@@ -393,9 +393,14 @@ function buildShell(page){
  renderDynamic();
 }
 function fitHeight(page){
- if(window.innerWidth<=860){if(page.style.height)page.style.height='';return;}
+ if(window.innerWidth<=860){page.style.height='';page.style.width='';page.style.margin='';return;}
+ /* 留天留地：上下左右外邊距與三區塊間距統一 16px（扣掉外層既有內距） */
+ var par=page.parentElement,cs=par?getComputedStyle(par):null;
+ var pl=cs?parseFloat(cs.paddingLeft)||0:0,pr=cs?parseFloat(cs.paddingRight)||0:0,pt=cs?parseFloat(cs.paddingTop)||0:0;
+ page.style.width='auto';
+ page.style.marginLeft=(16-pl)+'px';page.style.marginRight=(16-pr)+'px';page.style.marginTop=(16-pt)+'px';page.style.marginBottom='0px';
  var top=page.getBoundingClientRect().top;
- var want=Math.max(320,Math.round(window.innerHeight-top-12));
+ var want=Math.max(320,Math.round(window.innerHeight-top-16));
  if(Math.abs(page.getBoundingClientRect().height-want)>2)page.style.height=want+'px';
 }
 window.addEventListener('resize',function(){var p=document.querySelector('.hw-page.hlu-on');if(p)fitHeight(p);});
