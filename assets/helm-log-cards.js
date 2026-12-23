@@ -417,11 +417,14 @@ function fitHeight(page){
   setImp(page,'margin-left',(16-pl)+'px');setImp(page,'margin-right',(16-pr)+'px');
   setImp(page,'margin-top',(16-pt)+'px');setImp(page,'margin-bottom','0px');}
  var leftBound=0,topBound=0;
- document.querySelectorAll('aside.tf-nav,.tf-nav,nav,.sidebar').forEach(function(el){
+ /* 不猜 class 名稱（正式站左欄外層是 div、內層 nav 較窄，猜 nav 會少算邊框寬）：
+    直接掃外層元素形狀——貼左緣、高近滿版、寬 80~40% 視窗的是左欄，取最右緣；
+    貼上緣、寬過半、高 16~120 的是頂欄，取最下緣。含日誌頁的祖先不算。 */
+ document.querySelectorAll('body>*,body>*>*,body>*>*>*').forEach(function(el){
+  if(el.contains(page))return;
   var r=el.getBoundingClientRect();
-  if(r.width>40&&r.height>200&&r.right>0&&r.right<window.innerWidth/2&&r.right>leftBound)leftBound=r.right;});
- var tb=document.querySelector('.helm-topbar');
- if(tb){var tr=tb.getBoundingClientRect();if(tr.height>20&&tr.top<=1&&tr.bottom>topBound)topBound=tr.bottom;}
+  if(r.left<=2&&r.height>=window.innerHeight*0.5&&r.width>=80&&r.width<=window.innerWidth*0.4&&r.right>leftBound)leftBound=r.right;
+  if(r.top<=2&&r.width>=window.innerWidth*0.5&&r.height>=16&&r.height<=120&&r.bottom>topBound)topBound=r.bottom;});
  var tL=leftBound+16,tT=topBound+16,tR=window.innerWidth-16,tB=window.innerHeight-16;
  for(var i=0;i<3;i++){
   var r=page.getBoundingClientRect();
