@@ -296,6 +296,7 @@ function style(){if(document.getElementById('hlu-css'))return;var st=document.cr
 +'.hlu-day .a{display:flex;align-items:center;justify-content:center}'
 /* 網頁版照最早 WorkLog：一畫面看全部不上下滑，上摘要、左月曆展開、中時間軸+快速記、右建議兩欄 */
 +'@media(min-width:861px){'
++'.hlu-sug-toggle{display:none}'
 +'.hw-page.hlu-on{max-width:none;margin:0;padding:0 !important;height:100%;min-height:0;box-sizing:border-box;align-content:stretch;'
 +'grid-template-columns:repeat(3,minmax(0,1fr));'
 +'grid-template-rows:minmax(0,1fr) auto;'
@@ -328,7 +329,18 @@ function style(){if(document.getElementById('hlu-css'))return;var st=document.cr
    輸入字級16防 iOS 自動放大、底部 safe-area、提示不遮擋不折字。
    只作用 <=860px，不影響桌機三欄與其他箱子。 */
 +'@media(max-width:860px){'
-+'.hw-page.hlu-on{gap:16px;padding-bottom:calc(16px + env(safe-area-inset-bottom)) !important}'
+/* 手機疊住修復（2026-12-23 使用者截圖）：正式站 .hw-page height:100%+overflow:auto，
+   grid 列被壓扁、時間軸 min-height:0 縮到只剩標題，建議卡蓋住內容、毛玻璃透出藍色。
+   手機改高度 auto、列高照內容，時間軸完整展開、建議卡在下面不疊。 */
++'.hw-page.hlu-on{gap:16px;height:auto !important;max-height:none !important;min-height:0;overflow:visible;grid-template-rows:auto auto auto auto;align-content:start;padding-bottom:calc(16px + env(safe-area-inset-bottom)) !important}'
++'.hw-page.hlu-on .hlu-tl{min-height:auto;overflow:visible}'
++'.hw-page.hlu-on .hlu-tl-scroll{overflow:visible;flex:none}'
++'.hw-page.hlu-on .hw-aside{position:static;transform:none}'
+/* 手機建議卡可收合、預設收起不擋時間軸（2026-12-23 使用者建議） */
++'.hlu-sug-toggle{display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;min-height:44px;padding:8px 14px;border-radius:999px;border:1px solid color-mix(in srgb,currentColor 22%,transparent);background:color-mix(in srgb,currentColor 8%,transparent);color:inherit;font:inherit;font-size:13px;font-weight:600;cursor:pointer;white-space:nowrap}'
++'.hw-page.hlu-on .hw-aside.hlu-collapsed .hlu-models,.hw-page.hlu-on .hw-aside.hlu-collapsed input[type="search"],.hw-page.hlu-on .hw-aside.hlu-collapsed>input,.hw-page.hlu-on .hw-aside.hlu-collapsed>p{display:none !important}'
++'.hw-page.hlu-on .hw-aside.hlu-collapsed{padding-bottom:16px !important}'
++'.hlu-sug-head{gap:8px}.hlu-sug-head h2{white-space:nowrap;font-size:16px !important}.hlu-sug-head .hlu-manage-btn,.hlu-sug-head .hlu-sug-toggle{padding:8px 10px;font-size:12.5px}'
 +'.hw-page.hlu-on .hlu-models{flex:none;overflow:visible !important;grid-auto-rows:auto !important}'
 +'.hlu-icon.del{display:none}.hw-page.hlu-on .hw-main{display:none}'
 +'.hlu-card{padding:16px}.hlu-card h3,.hw-page.hlu-on .hw-aside h2{font-size:17px}'
@@ -596,6 +608,17 @@ function arrangeAsideHead(aside){
   head.appendChild(title);
  }
  head.appendChild(btn);
+ /* 手機建議卡可收合、預設收起（使用者建議）：只建一次，之後不重設狀態，
+    背景刷新/重抓模型不會自己展開擋住時間軸；桌機不收合。 */
+ if(!aside.__hluSugToggle){
+  aside.__hluSugToggle=true;
+  if(window.innerWidth<=860)aside.classList.add('hlu-collapsed');
+  var tg=h('button',{cls:'hlu-sug-toggle'});
+  function paint(){var c=aside.classList.contains('hlu-collapsed');
+   tg.textContent=c?'展開':'收合';tg.setAttribute('aria-expanded',c?'false':'true');}
+  tg.addEventListener('click',function(){aside.classList.toggle('hlu-collapsed');paint();});
+  paint();head.appendChild(tg);
+ }
 }
 function renderModelCards(){
  var pg=logPage();if(!pg)return;
