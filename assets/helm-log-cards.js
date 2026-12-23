@@ -33,11 +33,11 @@ function loadEntries(){var s=session();if(!s)return Promise.resolve();var ym=S.d
   api('work_entries?user_uuid=eq.'+s.u+'&work_date=gte.'+addDays(ym+'-01',-7)+'&work_date=lte.'+addDays(ym+'-01',38)+'&deleted_at=is.null&select=id,work_date,hours,event_type'),
   api('helm_ecp_punch_days?user_uuid=eq.'+s.u+'&work_date=gte.'+addDays(ym+'-01',-7)+'&work_date=lte.'+addDays(ym+'-01',38)+'&select=work_date,morning_at').catch(function(){return[];}),
   api('helm_ecp_sync_bindings?user_uuid=eq.'+s.u+'&select=entry_id,status,synced_at').catch(function(){return[];}),
-  api('user_tasks?user_uuid=eq.'+s.u+'&deleted_at=is.null&select=id,title,work_code&order=updated_at.desc,id.asc').catch(function(){return[];}),
+  /* 關聯的是 ECP 任務（user_ecp_tasks），不是任務卡片 user_tasks/WLTK（2026-12-23 使用者） */
   api('user_ecp_tasks?user_uuid=eq.'+s.u+'&is_active=eq.true&select=name&order=sort_order.asc,name.asc').catch(function(){return[];}),
   api('user_work_profiles?user_uuid=eq.'+s.u+'&select=default_task').catch(function(){return[];})
  ]).then(function(r){S.entries=r[0]||[];S.monthEntries=r[1]||[];S.punches={};(r[2]||[]).forEach(function(x){if(x.morning_at)S.punches[x.work_date]=x.morning_at;});
-  S.bindings={};(r[3]||[]).forEach(function(x){S.bindings[x.entry_id]=x;});S.tasks=r[4]||[];S.ecpTasks=(r[5]||[]).map(function(x){return x.name;}).filter(Boolean);S.defaultTask=(r[6]&&r[6][0]&&r[6][0].default_task)||'';});}
+  S.bindings={};(r[3]||[]).forEach(function(x){S.bindings[x.entry_id]=x;});S.ecpTasks=(r[4]||[]).map(function(x){return x.name;}).filter(Boolean);S.defaultTask=(r[5]&&r[5][0]&&r[5][0].default_task)||'';});}
 function totals(){var w=0,l=0;S.entries.forEach(function(e){if(e.event_type==='LEAVE')l+=+e.hours||0;else w+=+e.hours||0;});return{work:w,leave:l,total:Math.round((w+l)*10)/10};}
 function insert(title,hours,kind,startTime,task){
  var s=session();var id=(crypto.randomUUID?crypto.randomUUID():'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g,function(c){var r=Math.random()*16|0;return(c==='x'?r:(r&3|8)).toString(16);}));
@@ -57,15 +57,35 @@ function fill(title,hours,kind,startTime,task){
  return insert(title,hours,kind,startTime,task).then(function(){return afterFill(title,hours);})
  .catch(function(e){S.syncMsg='填入失敗：'+e.message;S.busy=false;renderSync();});}
 function firstCardName(){var pg=logPage();var a=pg&&pg.querySelector('.hw-suggestion b');return a?a.textContent.trim():'工時';}
+/* 預設 ECP 月工作：優先個人預設，其次當月「管理部月工作」，再其次清單第一個。
+   清單還沒載入/抓不到時也給得出預設月工作，不擋填入。 */
+function monthlyEcpTask(){
+ var ym=S.date.slice(0,4)+S.date.slice(5,7);
+ var hit=S.ecpTasks.filter(function(n){return n.indexOf(ym)===0&&n.indexOf('管理部月工作')>0;})[0];
+ return hit||(ym+'管理部月工作-採購及管理(含臨時交辧)');}
+function defaultEcpTask(){
+ if(S.defaultTask&&S.ecpTasks.indexOf(S.defaultTask)>=0)return S.defaultTask;
+ var m=monthlyEcpTask();
+ if(S.ecpTasks.indexOf(m)>=0)return m;
+ return S.defaultTask||S.ecpTasks[0]||m;}
 function taskSelect(curName){
  var sel=h('select',{cls:'hlu-task-sel'});
- sel.appendChild(h('option',{value:'',text:'請選關聯任務（必填）'}));
  var seen={};
  S.ecpTasks.forEach(function(n){if(seen[n])return;seen[n]=1;
   sel.appendChild(h('option',{value:n,text:n}));});
- if(curName&&!seen[curName])sel.appendChild(h('option',{value:curName,text:curName}));
- sel.value=curName||S.lastTask||S.defaultTask||'';
+ [curName,S.lastTask,S.defaultTask,monthlyEcpTask()].forEach(function(n){
+  if(n&&!seen[n]){seen[n]=1;sel.appendChild(h('option',{value:n,text:n}));}});
+ /* 一打開就預選好（目前關聯＞上次選的＞預設月工作），不用再點選單才能填 */
+ sel.value=curName||S.lastTask||defaultEcpTask();
+ if(!sel.value&&sel.options.length)sel.selectedIndex=0;
  return sel;}
+function refreshTaskSelect(sel,curName){
+ return loadEntries().then(function(){
+  var v=sel.value,ns=taskSelect(curName||v||'');
+  sel.innerHTML=ns.innerHTML;
+  sel.value=(curName&&ns.querySelector('option[value="'+CSS.escape(curName)+'"]'))?curName:(v||defaultEcpTask());
+  if(!sel.value&&sel.options.length)sel.selectedIndex=0;
+  sel.dispatchEvent(new Event('change'));});}
 function pickTask(title,onOk){
  if(document.querySelector('.hlu-sheet-bg'))return;
  var bg=h('div',{cls:'hlu-sheet-bg'});
@@ -74,12 +94,15 @@ function pickTask(title,onOk){
  var ok=h('button',{cls:'save',text:'填入',on:{click:function(){
   if(!sel.value){sel.focus();return;}
   S.lastTask=sel.value;close();onOk({name:sel.value});}}});
- var sheet=h('div',{cls:'hlu-sheet'},h('h3',{text:'「'+title+'」關聯任務'}),
-  h('label',{text:'關聯任務（只有請假不用）'}),sel,
+ var sheet=h('div',{cls:'hlu-sheet'},h('h3',{text:'「'+title+'」關聯 ECP 任務'}),
+  h('label',{text:'關聯 ECP 任務（已預選月工作，只有請假不用）'}),sel,
   h('div',{cls:'btns'},h('button',{text:'取消',on:{click:close}}),ok));
  bg.appendChild(sheet);
  bg.addEventListener('click',function(ev){if(ev.target===bg)close();});
- document.body.appendChild(bg);sel.focus();}
+ document.body.appendChild(bg);
+ /* 清單還沒載入就先開窗也不擋：預選月工作可直接填，背景補齊 ECP 清單 */
+ if(!S.ecpTasks.length)refreshTaskSelect(sel,'');
+ ok.focus();}
 function fillTo8(){var t=totals(),diff=Math.round((8-t.total)*2)/2;
  if(diff<=0){S.syncMsg='今天已填 '+t.total+' 小時，不用補。';renderSync();return;}
  fill(firstCardName(),diff,'work');}
@@ -277,9 +300,9 @@ function entryStatus(e){var b=e&&S.bindings[e.id];return b&&b.status==='synced'?
 function tlRow(time,title,sub,st,dotCls,entry){
  var grow=h('b',{},title);
  if(entry&&(entry.ecp_task_name_snapshot||entry.task_title_snapshot))
-  grow.appendChild(h('span',{cls:'hlu-task',text:'🔗 任務：'+(entry.ecp_task_name_snapshot||entry.task_title_snapshot)}));
+  grow.appendChild(h('span',{cls:'hlu-task',text:'🔗 ECP任務：'+(entry.ecp_task_name_snapshot||entry.task_title_snapshot)}));
  else if(entry&&entry.event_type!=='LEAVE')
-  grow.appendChild(h('span',{cls:'hlu-task warn',text:'⚠ 未關聯任務，點 ✎ 補上'}));
+  grow.appendChild(h('span',{cls:'hlu-task warn',text:'⚠ 未關聯 ECP 任務，點 ✎ 補上'}));
  if(sub)grow.appendChild(h('span',{cls:'hlu-tl-sub',text:sub}));
  grow.appendChild(h('span',{cls:'hlu-st'+(st.ok?' ok':''),text:st.text}));
  var row=h('div',{cls:'hlu-tl-row'},h('time',{text:time}),
@@ -328,15 +351,13 @@ function editEntry(e){
  var curTitle=e.ecp_task_name_snapshot||e.task_title_snapshot||'';
  var tsel=e.event_type==='LEAVE'?null:taskSelect(e.ecp_task_name_snapshot||'');
  var curLine=e.event_type==='LEAVE'
-  ?h('div',{cls:'hlu-cur-task',text:'請假不用關聯任務'})
-  :h('div',{cls:'hlu-cur-task'+(curTitle?'':' warn'),
-     text:curTitle?('目前關聯：🔗 '+curTitle):'⚠ 目前尚未關聯任務，請在下方選擇'});
+  ?h('div',{cls:'hlu-cur-task',text:'請假不用關聯 ECP 任務'})
+  :h('div',{cls:'hlu-cur-task',
+     text:curTitle?('目前關聯：🔗 '+curTitle):('尚未關聯，已預選：🔗 '+(tsel?tsel.value:''))});
  if(tsel)tsel.addEventListener('change',function(){
   curLine.className='hlu-cur-task'+(tsel.value?'':' warn');
   curLine.textContent=tsel.value?('目前關聯：🔗 '+tsel.value):'⚠ 目前尚未關聯任務，請在下方選擇';});
- if(tsel&&!S.ecpTasks.length)loadEntries().then(function(){
-  var v=tsel.value,ns=taskSelect(v||e.ecp_task_name_snapshot||'');
-  tsel.innerHTML=ns.innerHTML;tsel.value=v||e.ecp_task_name_snapshot||S.defaultTask||'';});
+ if(tsel&&!S.ecpTasks.length)refreshTaskSelect(tsel,e.ecp_task_name_snapshot||'');
  function close(){bg.remove();}
  var save=h('button',{cls:'save',text:'儲存',on:{click:function(){
   var t=title.value.trim(),hh=parseFloat(hours.value);
@@ -355,7 +376,7 @@ function editEntry(e){
   .catch(function(err){save.disabled=false;S.syncMsg='更新失敗：'+err.message;renderSync();});}}});
  var sheet=h('div',{cls:'hlu-sheet'},h('h3',{text:'編輯工時'}),
   h('label',{text:'名稱'}),title,
-  h('label',{text:'關聯任務（必填，只有請假不用）'}),curLine,tsel,
+  h('label',{text:'關聯 ECP 任務（必填，只有請假不用）'}),curLine,tsel,
   h('div',{cls:'row2'},h('div',{},h('label',{text:'開始時間'}),start),
    h('div',{},h('label',{text:'小時'}),hours)),
   h('div',{cls:'btns'},
