@@ -15,7 +15,7 @@ function h(tag,props){var e=document.createElement(tag);for(var k in props||{}){
 function tpeToday(){return new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Taipei',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());}
 function addDays(ds,n){var d=new Date(ds+'T12:00:00Z');d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10);}
 function sunday(ds){var d=new Date(ds+'T12:00:00Z');return addDays(ds,-d.getUTCDay());}
-var S={date:tpeToday(),view:(window.innerWidth>860?'month':'week'),entries:[],monthEntries:[],punches:{},bindings:{},tasks:[],ecpTasks:[],defaultTask:'',lastTask:'',msg:'',busy:false,loaded:false,syncMsg:''};
+var S={date:tpeToday(),view:(window.innerWidth>860?'month':'week'),entries:[],monthEntries:[],punches:{},bindings:{},tasks:[],ecpTasks:[],ecpTaskIds:{},defaultTask:'',lastTask:'',msg:'',busy:false,loaded:false,syncMsg:''};
 var els={};
 /* .hw-page 是共用版面類別：同舟名錄(#helm-directory)、航行設定(#helm-settings)也用它。
    只認真正的航行日誌頁（有工時建議卡/日曆），不可把日誌殼注入其他頁。 */
@@ -34,25 +34,26 @@ function loadEntries(){var s=session();if(!s)return Promise.resolve();var ym=S.d
   api('helm_ecp_punch_days?user_uuid=eq.'+s.u+'&work_date=gte.'+addDays(ym+'-01',-7)+'&work_date=lte.'+addDays(ym+'-01',38)+'&select=work_date,morning_at').catch(function(){return[];}),
   api('helm_ecp_sync_bindings?user_uuid=eq.'+s.u+'&select=entry_id,status,synced_at').catch(function(){return[];}),
   /* 關聯的是 ECP 任務（user_ecp_tasks），不是任務卡片 user_tasks/WLTK（2026-12-23 使用者） */
-  api('user_ecp_tasks?user_uuid=eq.'+s.u+'&is_active=eq.true&select=name&order=sort_order.asc,name.asc').catch(function(){return[];}),
+  api('user_ecp_tasks?user_uuid=eq.'+s.u+'&is_active=eq.true&select=id,name&order=sort_order.asc,name.asc').catch(function(){return[];}),
   api('user_work_profiles?user_uuid=eq.'+s.u+'&select=default_task').catch(function(){return[];})
  ]).then(function(r){S.entries=r[0]||[];S.monthEntries=r[1]||[];S.punches={};(r[2]||[]).forEach(function(x){if(x.morning_at)S.punches[x.work_date]=x.morning_at;});
-  S.bindings={};(r[3]||[]).forEach(function(x){S.bindings[x.entry_id]=x;});S.ecpTasks=(r[4]||[]).map(function(x){return x.name;}).filter(Boolean);S.defaultTask=(r[5]&&r[5][0]&&r[5][0].default_task)||'';});}
+  S.bindings={};(r[3]||[]).forEach(function(x){S.bindings[x.entry_id]=x;});S.ecpTasks=(r[4]||[]).map(function(x){return x.name;}).filter(Boolean);S.ecpTaskIds={};(r[4]||[]).forEach(function(x){if(x.name&&x.id)S.ecpTaskIds[x.name]=x.id;});S.defaultTask=(r[5]&&r[5][0]&&r[5][0].default_task)||'';});}
 function totals(){var w=0,l=0;S.entries.forEach(function(e){if(e.event_type==='LEAVE')l+=+e.hours||0;else w+=+e.hours||0;});return{work:w,leave:l,total:Math.round((w+l)*10)/10};}
 function insert(title,hours,kind,startTime,task){
  var s=session();var id=(crypto.randomUUID?crypto.randomUUID():'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g,function(c){var r=Math.random()*16|0;return(c==='x'?r:(r&3|8)).toString(16);}));
  var start;
  if(startTime)start=new Date(S.date+'T'+startTime+':00+08:00');
  else{var last=null;S.entries.forEach(function(e){if(e.ended_at){var t=new Date(e.ended_at);if(!last||t>last)last=t;}});start=last||new Date(S.date+'T09:00:00+08:00');}
- var body={id:id,user_uuid:s.u,legacy_id:'helm:'+id,work_date:S.date,started_at:start.toISOString(),ended_at:new Date(start.getTime()+hours*36e5).toISOString(),hours:hours,title:title,event_type:kind==='leave'?'LEAVE':'WORK',status:'completed',source:'manual',ecp_task_name_snapshot:task?task.name:null,task_uuid:null,task_title_snapshot:null};
+ var body={id:id,user_uuid:s.u,legacy_id:'helm:'+id,work_date:S.date,started_at:start.toISOString(),ended_at:new Date(start.getTime()+hours*36e5).toISOString(),hours:hours,title:title,event_type:kind==='leave'?'LEAVE':'WORK',status:'completed',source:'manual',ecp_task_id:task?(S.ecpTaskIds[task.name]||null):null,ecp_task_name_snapshot:task?task.name:'',task_uuid:null,task_title_snapshot:''};
  return api('work_entries',{method:'POST',prefer:'return=representation',body:body}).then(function(r){
   if(!r||r.length!==1||r[0].id!==id||r[0].title!==title)throw new Error('寫入讀回不符，請先查回勿重送');return r[0];});}
 function syncNow(){return ecp({action:'sync'}).then(function(j){return j.message||'同步完成';}).catch(function(e){return '已填入航行日誌；ECP 同步未完成：'+e.message+'（背景會補同步）';});}
 function afterFill(label,hours){return loadEntries().then(function(){renderDynamic();S.syncMsg='已填「'+label+'」'+hours+' 小時，同步 ECP 中…';renderSync();
  return syncNow().then(function(m){S.syncMsg=m;S.busy=false;return loadEntries().then(renderDynamic);});});}
 function fill(title,hours,kind,startTime,task){
- /* 全部基本都要關聯任務，只有請假不用（2026-12-23 使用者） */
- if(kind!=='leave'&&!task){pickTask(title,function(t){fill(title,hours,kind,startTime,t);});return Promise.resolve();}
+ /* 填入要能填名稱、時數（2026-12-23 使用者：剛剛有的現在都不見了）；
+    全部基本都要關聯 ECP 任務，只有請假不用 */
+ if(!task){pickTask(title,hours,kind,function(v){fill(v.title,v.hours,kind,startTime,v.task);});return Promise.resolve();}
  if(S.busy)return Promise.resolve();S.busy=true;S.syncMsg='填入中…';renderSync();
  return insert(title,hours,kind,startTime,task).then(function(){return afterFill(title,hours);})
  .catch(function(e){S.syncMsg='填入失敗：'+e.message;S.busy=false;renderSync();});}
@@ -86,23 +87,32 @@ function refreshTaskSelect(sel,curName){
   sel.value=(curName&&ns.querySelector('option[value="'+CSS.escape(curName)+'"]'))?curName:(v||defaultEcpTask());
   if(!sel.value&&sel.options.length)sel.selectedIndex=0;
   sel.dispatchEvent(new Event('change'));});}
-function pickTask(title,onOk){
+function pickTask(title,hours,kind,onOk){
  if(document.querySelector('.hlu-sheet-bg'))return;
  var bg=h('div',{cls:'hlu-sheet-bg'});
- var sel=taskSelect('');
+ var nameIn=h('input',{type:'text',value:title});nameIn.setAttribute('aria-label','名稱');
+ var hoursIn=h('input',{type:'number',value:hours});hoursIn.step='0.5';hoursIn.min='0.5';hoursIn.max='24';hoursIn.setAttribute('aria-label','時數');
+ var sel=kind==='leave'?null:taskSelect('');
  function close(){bg.remove();}
  var ok=h('button',{cls:'save',text:'填入',on:{click:function(){
-  if(!sel.value){sel.focus();return;}
-  S.lastTask=sel.value;close();onOk({name:sel.value});}}});
- var sheet=h('div',{cls:'hlu-sheet'},h('h3',{text:'「'+title+'」關聯 ECP 任務'}),
-  h('label',{text:'關聯 ECP 任務（已預選月工作，只有請假不用）'}),sel,
-  h('div',{cls:'btns'},h('button',{text:'取消',on:{click:close}}),ok));
+  var t=nameIn.value.trim(),hh=parseFloat(hoursIn.value);
+  if(!t){nameIn.focus();return;}
+  if(!(hh>0)){hoursIn.focus();return;}
+  if(sel&&!sel.value){sel.focus();return;}
+  if(sel)S.lastTask=sel.value;
+  close();onOk({title:t,hours:hh,task:sel?{name:sel.value}:{name:''}});}}});
+ var sheet=h('div',{cls:'hlu-sheet'},h('h3',{text:'填入工時'}),
+  h('label',{text:'名稱'}),nameIn,
+  h('label',{text:'時數（小時）'}),hoursIn);
+ if(sel){sheet.appendChild(h('label',{text:'關聯 ECP 任務（已預選月工作，只有請假不用）'}));sheet.appendChild(sel);}
+ else sheet.appendChild(h('div',{cls:'hlu-cur-task',text:'請假不用關聯 ECP 任務'}));
+ sheet.appendChild(h('div',{cls:'btns'},h('button',{text:'取消',on:{click:close}}),ok));
  bg.appendChild(sheet);
  bg.addEventListener('click',function(ev){if(ev.target===bg)close();});
  document.body.appendChild(bg);
  /* 清單還沒載入就先開窗也不擋：預選月工作可直接填，背景補齊 ECP 清單 */
- if(!S.ecpTasks.length)refreshTaskSelect(sel,'');
- ok.focus();}
+ if(sel&&!S.ecpTasks.length)refreshTaskSelect(sel,'');
+ nameIn.focus();nameIn.select();}
 function fillTo8(){var t=totals(),diff=Math.round((8-t.total)*2)/2;
  if(diff<=0){S.syncMsg='今天已填 '+t.total+' 小時，不用補。';renderSync();return;}
  fill(firstCardName(),diff,'work');}
@@ -369,7 +379,7 @@ function editEntry(e){
   save.disabled=true;
   var body={title:t,started_at:st.toISOString(),
    ended_at:new Date(st.getTime()+hh*36e5).toISOString(),hours:hh};
-  if(tsel)body.ecp_task_name_snapshot=tsel.value;
+  if(tsel){body.ecp_task_name_snapshot=tsel.value;body.ecp_task_id=S.ecpTaskIds[tsel.value]||null;body.task_title_snapshot='';}
   patchEntry(e,body)
   .then(function(){close();return loadEntries();})
   .then(function(){renderDynamic();backgroundSync('已更新');})
