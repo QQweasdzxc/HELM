@@ -147,7 +147,7 @@ function pickTask(title,hours,kind,startTime,onOk){
  document.body.appendChild(bg);
  /* 清單還沒載入就先開窗也不擋：預選月工作可直接填，背景補齊 ECP 清單 */
  if(sel&&!S.ecpTasks.length)refreshTaskSelect(sel,'');
- nameIn.focus();nameIn.select();}
+ if(window.innerWidth>860){nameIn.focus();nameIn.select();}}
 function fillTo8(){var t=totals(),diff=Math.round((8-t.total)*2)/2;
  if(diff<=0){S.syncMsg='今天已填 '+t.total+' 小時，不用補。';renderSync();return;}
  fill(firstCardName(),diff,'work');}
@@ -217,7 +217,7 @@ function style(){if(document.getElementById('hlu-css'))return;var st=document.cr
 +'.hw-page.hlu-on .hw-entry .hlu-dot{display:inline-block;margin:0 8px 0 2px;vertical-align:middle}'
 +'.hw-page.hlu-on .hw-entry .hlu-st{display:inline-block;margin-left:8px}'
 +'.hlu-actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center}'
-+'.hlu-remain{font-size:13px;opacity:.7}'
++'.hlu-remain{font-size:13px;opacity:.7}.hlu-progress{display:none}'
 +'.hlu-tl-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 8px}.hlu-tl-head h3{margin:0 !important;white-space:nowrap}.hlu-tl-head .hlu-actions{margin-left:auto;justify-content:flex-end}.hlu-tl-head .hlu-remain{flex:1 1 100%;text-align:right}'
 +'.hlu-actions button,.hlu-sync button{border:0;border-radius:999px;padding:10px 16px;min-height:44px;font:inherit;font-weight:600;cursor:pointer;background:#0a84ff;color:#fff}'
 +'.hlu-actions button.alt{background:color-mix(in srgb,currentColor 12%,transparent);color:inherit}'
@@ -350,6 +350,48 @@ function style(){if(document.getElementById('hlu-css'))return;var st=document.cr
 +'.hlu-sheet input,.hlu-task-sel{font-size:16px;min-height:52px}.hlu-sheet .btns button{min-height:48px}'
 +'.hlu-toast{left:16px;right:16px;transform:none;bottom:calc(16px + env(safe-area-inset-bottom));border-radius:16px;padding:12px 16px}'
 +'.hlu-toast span{flex:1;min-width:0;line-height:1.4}.hlu-toast button{flex:0 0 auto;white-space:nowrap;min-height:44px;padding:0 4px}'
+/* 手機再加強（2026-12-23 晚上使用者「不再加強一下嗎」）：展開畫面嚴格檢視後修——
+   動作按鈕文字被切、建議卡標題折字、快速記範例截斷、時間軸列太高、彈窗跳鍵盤。
+   只作用 <=860px，桌機三欄與其他箱子不動。 */
++'.hlu-card,.hw-page.hlu-on .hw-aside{box-shadow:0 6px 24px rgba(0,0,0,.18)}'
++'.hlu-seg button.on{box-shadow:0 3px 10px rgba(10,132,255,.35)}'
++'.hlu-day.on,.hlu-mday.on{box-shadow:0 4px 14px rgba(10,132,255,.35)}'
++'.hlu-day{min-height:68px;border-radius:16px}.hlu-mday{min-height:52px;border-radius:14px}'
++'.hlu-hrs{margin-top:2px}.hlu-hrs span{border-radius:999px;padding:1px 5px;background:color-mix(in srgb,currentColor 10%,transparent)}'
+/* 時間軸動作：兩顆等寬 grid，文字完整不被切；還差＋進度條一條看完（定案進度一條） */
++'.hlu-tl-head .hlu-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;width:100%;box-sizing:border-box}'
++'.hlu-actions button{width:100%;box-sizing:border-box;padding:10px 4px;font-size:12.5px;letter-spacing:-.03em;overflow:hidden}'
++'.hlu-tl-head .hlu-remain{grid-column:1/-1;font-size:13px}'
++'.hlu-progress{display:block;grid-column:1/-1;height:7px;border-radius:99px;background:color-mix(in srgb,currentColor 12%,transparent);overflow:hidden}'
++'.hlu-progress i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#30d158,#0a84ff);transition:width .4s}'
+/* 時間軸列收緊：時數與同步狀態同列，ECP 任務最多兩行，列高不再被撐爆 */
++'.hlu-tl-row{border-radius:16px;margin:8px 0 !important;gap:6px;padding:12px 10px}'
++'.hlu-tl-row time{flex-basis:34px;font-size:12px}.hlu-dot{width:8px;height:8px}'
++'.hlu-task{line-height:1.4}'
++'.hlu-tl-sub{display:inline-block;margin-top:3px;font-size:11.5px;letter-spacing:-.02em;white-space:nowrap}.hlu-st{display:inline-block;margin:3px 0 0 4px;font-size:11.5px;letter-spacing:-.02em;white-space:nowrap}'
++'.hlu-icon{background:color-mix(in srgb,currentColor 10%,transparent);font-size:16px}'
++'.hlu-tl-scroll>p{text-align:center;padding:22px 14px !important;border:1px dashed color-mix(in srgb,currentColor 22%,transparent);border-radius:16px;line-height:1.6}'
+/* 建議卡：＋移右下，標題整行完整不折字；時數左下 */
++'.hw-page.hlu-on .hw-aside>.hlu-models{grid-auto-rows:auto !important}'
++'.hw-page.hlu-on .hw-suggestion{min-height:84px;padding:12px !important;border-radius:18px}'
++'.hw-page.hlu-on .hw-suggestion b{padding-right:0;font-size:14px;line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}'
++'.hw-page.hlu-on .hw-suggestion small{margin-top:auto;padding-top:8px;padding-right:44px;font-size:13px}'
++'.hw-page.hlu-on .hw-suggestion>button[aria-label^="加入"]{top:auto;bottom:12px;right:12px;width:38px;height:38px;min-height:38px;border-radius:12px;box-shadow:0 3px 10px rgba(10,132,255,.35)}'
++'.hw-page.hlu-on .hw-aside input[type="search"],.hw-page.hlu-on .hw-aside>input{min-height:48px;border-radius:14px;padding:12px 14px;box-sizing:border-box}'
+/* 快速記：範例完整露出、按鈕不擠輸入框 */
++'.hlu-quick{gap:10px}.hlu-quick input{padding:12px 14px;border-radius:14px}.hlu-quick input::placeholder{font-size:15px;opacity:.75}'
++'.hlu-quick button{padding:12px 16px;border-radius:14px;box-shadow:0 3px 10px rgba(10,132,255,.3)}'
+/* 彈窗：把手、標題放大、刪除對比、輸入底色；手機不自動 focus 跳鍵盤（JS 已擋） */
++'.hlu-sheet{border-radius:24px 24px 0 0;padding-top:14px}'
++'.hlu-sheet::before{content:"";display:block;width:40px;height:5px;border-radius:99px;background:color-mix(in srgb,currentColor 30%,transparent);margin:0 auto 14px}'
++'.hlu-sheet h3{font-size:20px;font-weight:700;letter-spacing:-.02em}'
++'.hlu-sheet label{font-size:13px;font-weight:600;opacity:.7}'
++'.hlu-sheet input,.hlu-task-sel{border-radius:14px;background:color-mix(in srgb,currentColor 7%,transparent)}'
++'.hlu-sheet .btns button{min-height:52px;font-size:16px}'
++'.hlu-sheet .btns .del{background:rgba(255,69,58,.16);color:#ff6961}'
+/* 復原提示：深綠白字不刺眼，貼底 safe-area 上方 */
++'.hlu-swipe-del{top:8px;bottom:8px;visibility:hidden}.hlu-rowwrap:has(.hlu-tl-row[style*="translateX(-"]) .hlu-swipe-del{visibility:visible}'
++'.hlu-toast{background:#248a3d;color:#fff;box-shadow:0 10px 32px rgba(0,0,0,.4)}'
 +'}';
  document.head.appendChild(st);}
 function dotsFor(ds){var n=0,ok=0,pend=0;S.monthEntries.forEach(function(e){if(e.work_date===ds){n++;var hh=+e.hrs||+e.hours||0;if(entryStatus(e).ok)ok+=hh;else pend+=hh;}});return{n:n,hrs:Math.round((ok+pend)*10)/10,ok:Math.round(ok*10)/10,pend:Math.round(pend*10)/10};}
@@ -388,11 +430,15 @@ function renderCal(){
 }
 function sumRange(a,b,ym){var t=0;S.monthEntries.forEach(function(e){if(ym?e.work_date.startsWith(ym):(e.work_date>=a&&e.work_date<=b))t+=+e.hours||0;});return Math.round(t*10)/10;}
 function remainText(){var t=totals();return t.total>=8?'今天 8 小時滿了，確認同步就好 ⚓':'還差 '+(Math.round((8-t.total)*10)/10)+' 小時，點一張卡就補上。';}
-function actionsBar(){return h('div',{cls:'hlu-actions'},
+function actionsBar(){var pct=Math.min(100,Math.round(totals().total/8*100));
+ return h('div',{cls:'hlu-actions'},
   h('button',{cls:'alt',text:'⧉ 複製昨日整天',on:{click:copyYesterday}}),
   h('button',{text:'⚡ 一鍵補滿 8 小時',on:{click:fillTo8}}),
-  h('span',{cls:'hlu-remain',text:remainText()}));}
-function renderActions(){document.querySelectorAll('.hlu-remain').forEach(function(e){e.textContent=remainText();});}
+  h('span',{cls:'hlu-remain',text:remainText()}),
+  h('span',{cls:'hlu-progress','aria-hidden':'true'},h('i',{style:'width:'+pct+'%'})));}
+function renderActions(){document.querySelectorAll('.hlu-remain').forEach(function(e){e.textContent=remainText();});
+ var pct=Math.min(100,Math.round(totals().total/8*100));
+ document.querySelectorAll('.hlu-progress i').forEach(function(e){e.style.width=pct+'%';});}
 function entryStatus(e){var b=e&&S.bindings[e.id];return b&&b.status==='synced'?{ok:true,text:'已同步 ECP'}:{ok:false,text:'待同步'};}
 function tlRow(time,title,sub,st,dotCls,entry){
  var grow=h('b',{},title);
@@ -476,7 +522,7 @@ function editEntry(e){
    h('button',{text:'取消',on:{click:close}}),save));
  bg.appendChild(sheet);
  /* 點外側不跳開（2026-12-23 使用者）：只能按取消/填入/儲存關閉 */
- document.body.appendChild(bg);title.focus();}
+ document.body.appendChild(bg);if(window.innerWidth>860)title.focus();}
 function renderTl(){els.tl.innerHTML='';els.tl.appendChild(h('div',{cls:'hlu-tl-head'},h('h3',{text:'時間軸'}),actionsBar()));
  var scroll=h('div',{cls:'hlu-tl-scroll'});els.tl.appendChild(scroll);
  if(!S.entries.length)scroll.appendChild(h('p',{text:'這天還沒填，點建議卡或快速記一筆。',style:'opacity:.65;margin:0'}));
@@ -606,7 +652,7 @@ function buildShell(page){
  els.cal=h('section',{cls:'hlu-card hlu-cal'});
  els.tl=h('section',{cls:'hlu-card hlu-tl'});
  els.sync=h('div',{cls:'hlu-sync'});
- var qinp=h('input',{type:'text',placeholder:'快速記一句… 例：與某某某會議中'});qinp.setAttribute('aria-label','快速記');
+ var qinp=h('input',{type:'text',placeholder:(window.innerWidth<=860?'例：與某某某會議中':'快速記一句… 例：與某某某會議中')});qinp.setAttribute('aria-label','快速記');
  function quick(){var v=qinp.value.trim();if(!v)return;
   var m=v.match(/^(\d{1,2}:\d{2})\s+(.+)$/);
   fill(m?m[2]:v,1,'work',m?m[1].padStart(5,'0'):null).then(function(){qinp.value='';});}
