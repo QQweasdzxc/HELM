@@ -157,10 +157,14 @@ function style(){if(document.getElementById('hlu-css'))return;var st=document.cr
 +'.hlu-sheet .btns .save{background:#0a84ff;color:#fff}.hlu-sheet .btns .del{color:#ff453a}'
 +'.hlu-toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:9999;background:#30d158;color:#000;font-weight:700;padding:11px 16px;border-radius:999px;display:flex;gap:14px;align-items:center;box-shadow:0 8px 30px rgba(0,0,0,.3)}'
 +'.hlu-toast button{border:0;background:transparent;font:inherit;font-weight:800;cursor:pointer;text-decoration:underline}'
++/* Icon 絕對置中：編輯/刪除/＋/分段/動作按鈕一律 flex 雙向置中 */
++'.hlu-icon,.hw-page.hlu-on .hw-suggestion>button[aria-label^="加入"],.hlu-seg button,.hlu-actions button,.hlu-sync button,.hlu-quick button,.hlu-swipe-del,.hlu-sheet .btns button{display:inline-flex;align-items:center;justify-content:center;text-align:center;line-height:1}'
++'.hlu-icon,.hw-page.hlu-on .hw-suggestion>button[aria-label^="加入"]{padding:0}'
++'.hlu-day .a{display:flex;align-items:center;justify-content:center}'
 /* 網頁版照最早 WorkLog：一畫面看全部不上下滑，上摘要、左月曆展開、中時間軸+快速記、右建議兩欄 */
 +'@media(min-width:861px){'
 +'.hw-page.hlu-on{max-width:none;margin:0;height:calc(100dvh - 52px);min-height:560px;'
-+'grid-template-columns:minmax(320px,.95fr) minmax(320px,.95fr) minmax(430px,1.25fr);'
++'grid-template-columns:repeat(3,minmax(0,1fr));'
 +'grid-template-rows:auto minmax(0,1fr) auto;'
 +'grid-template-areas:"cal tl sync" "cal tl sug" "cal quick sug";gap:12px;align-items:stretch}'
 +'.hw-page.hlu-on .hw-main{display:none !important}'
