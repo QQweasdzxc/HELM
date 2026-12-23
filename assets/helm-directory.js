@@ -70,6 +70,24 @@
       '#helm-directory .dir-import{position:relative;flex:none;}' +
       '#helm-directory .dir-search-toggle,#helm-directory .dir-import button{display:grid;place-items:center;width:44px;height:44px;padding:0;border:1px solid var(--border,#d2d2d7);border-radius:10px;background:var(--surface-muted,#f5f5f7);color:var(--text-primary,#1d1d1f);touch-action:manipulation;flex:0 0 44px;cursor:pointer;}' +
       '#helm-directory .dir-search-toggle:focus-visible,#helm-directory .dir-import button:focus-visible{outline:2px solid currentColor;outline-offset:2px;}' +
+      /* 網頁版小卡片（2026-12-24 使用者：同舟改跟千帆一樣小卡片，手機不動）：
+         >680px 隱藏表格，改千帆式 auto-fill 340px 小卡；<=680px 維持原手機卡。 */
+      '@media (min-width:681px){' +
+      '#helm-directory .dir-table{display:none;}' +
+      '#helm-directory .dir-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(340px,100%),1fr));gap:10px;align-items:start;padding-bottom:16px;}' +
+      '#helm-directory .dir-person{box-sizing:border-box;display:flex;align-items:center;gap:12px;min-width:0;min-height:68px;padding:12px 14px;border:1px solid var(--border,#e1e1e1);border-radius:16px;background:var(--surface,#fff);color:var(--text-primary,#1d1d1f);}' +
+      '#helm-directory .dir-avatar{flex:0 0 44px;width:44px;height:44px;border-radius:50%;display:grid;place-items:center;color:#fff;font-size:18px;font-weight:700;line-height:1;}' +
+      '#helm-directory .dir-main{flex:1 1 auto;min-width:0;}' +
+      '#helm-directory .dir-name-row{display:flex;align-items:baseline;gap:8px;min-width:0;}' +
+      '#helm-directory .dir-person h2{flex:0 0 auto;margin:0;font-size:1.0625rem;line-height:1.3;font-weight:700;white-space:nowrap;}' +
+      '#helm-directory .dir-person .dir-title{flex:0 100 auto;min-width:0;margin:0;color:var(--text-secondary,#555);font-size:.8125rem;line-height:1.35;font-weight:400;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}' +
+      '#helm-directory .dir-sub{display:flex;align-items:center;gap:8px;min-width:0;margin-top:2px;color:var(--text-secondary,#555);font-size:.8125rem;line-height:1.35;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}' +
+      '#helm-directory .dir-ext,#helm-directory .dir-mobile{flex:none;white-space:nowrap;font-variant-numeric:tabular-nums;}' +
+      '#helm-directory .dir-en{flex:0 1 auto;min-width:0;color:var(--text-secondary,#555);font-size:.8125rem;line-height:1.35;font-weight:400;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}' +
+      '#helm-directory .dir-call{flex:0 0 44px;width:44px;height:44px;margin-left:auto;display:grid;place-items:center;border-radius:50%;background:rgba(48,209,88,.16);color:#30d158;text-decoration:none;}' +
+      '#helm-directory .dir-call:focus-visible{outline:2px solid currentColor;outline-offset:2px;}' +
+      '#helm-directory .dir-call svg{display:block;}' +
+      '}' +
       '@media (max-width:680px){' +
       '#helm-directory{overflow:auto;min-width:0;background:var(--bg,#f5f5f7);}' +
       '#helm-directory .hw-page{box-sizing:border-box;width:100%;min-width:0;padding:16px 16px max(24px,env(safe-area-inset-bottom));}' +
@@ -86,6 +104,7 @@
       '#helm-directory .dir-person .dir-title{flex:0 100 auto;min-width:0;margin:0;color:var(--text-secondary,#555);font-size:.8125rem;line-height:1.35;font-weight:400;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}' +
       '#helm-directory .dir-sub{display:flex;align-items:center;gap:8px;min-width:0;margin-top:2px;color:var(--text-secondary,#555);font-size:.8125rem;line-height:1.35;}' +
       '#helm-directory .dir-ext{flex:none;white-space:nowrap;font-variant-numeric:tabular-nums;}' +
+      '#helm-directory .dir-mobile{display:none;}' +
       '#helm-directory .dir-en{flex:0 1 auto;min-width:0;color:var(--text-secondary,#555);font-size:.8125rem;line-height:1.35;font-weight:400;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}' +
       '#helm-directory .dir-call{flex:0 0 44px;width:44px;height:44px;margin-left:auto;display:grid;place-items:center;border-radius:50%;background:rgba(48,209,88,.16);color:#30d158;text-decoration:none;touch-action:manipulation;}' +
       '#helm-directory .dir-call:focus-visible{outline:2px solid currentColor;outline-offset:2px;}' +
@@ -284,6 +303,7 @@
       var main = el('div', { class: 'dir-main' }, [nameRow]);
       var sub = el('div', { class: 'dir-sub' });
       if (parts[0]) sub.appendChild(el('span', { class: 'dir-ext', text: '\u260e 分機 ' + parts[0] }));
+      if (parts[1]) sub.appendChild(el('span', { class: 'dir-mobile', text: parts[1] }));
       if (sub.childNodes.length) main.appendChild(sub);
       var card = el('li', { class: 'dir-person' }, [avatar, main]);
       var dial = String(parts[1] || '').replace(/[()\s.-]/g, '');
