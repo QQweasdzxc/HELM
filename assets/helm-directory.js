@@ -74,8 +74,8 @@
          >680px 隱藏表格，改千帆式 auto-fill 340px 小卡；<=680px 維持原手機卡。 */
       '@media (min-width:681px){' +
       '#helm-directory .dir-table{display:none;}' +
-      '#helm-directory .dir-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(340px,100%),1fr));gap:10px;align-items:start;padding-bottom:16px;}' +
-      '#helm-directory .dir-person{box-sizing:border-box;display:flex;align-items:center;gap:12px;min-width:0;min-height:68px;padding:12px 14px;border:1px solid var(--border,#e1e1e1);border-radius:16px;background:var(--surface,#fff);color:var(--text-primary,#1d1d1f);}' +
+      '#helm-directory .dir-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(340px,100%),1fr));gap:12px;align-items:start;padding-bottom:16px;}' +
+      '#helm-directory .dir-person{box-sizing:border-box;display:flex;align-items:center;gap:12px;min-width:0;min-height:68px;padding:12px;border:1px solid var(--border,#e1e1e1);border-radius:16px;background:var(--surface,#fff);color:var(--text-primary,#1d1d1f);}' +
       '#helm-directory .dir-avatar{flex:0 0 44px;width:44px;height:44px;border-radius:50%;display:grid;place-items:center;color:#fff;font-size:18px;font-weight:700;line-height:1;}' +
       '#helm-directory .dir-main{flex:1 1 auto;min-width:0;}' +
       '#helm-directory .dir-name-row{display:flex;align-items:baseline;gap:8px;min-width:0;}' +
