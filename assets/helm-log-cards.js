@@ -16,8 +16,46 @@ function tpeToday(){return new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Taipe
 function addDays(ds,n){var d=new Date(ds+'T12:00:00Z');d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10);}
 function sunday(ds){var d=new Date(ds+'T12:00:00Z');return addDays(ds,-d.getUTCDay());}
 function fmtTime(v){return v?new Date(v).toLocaleTimeString('en-GB',{timeZone:'Asia/Taipei',hour:'2-digit',minute:'2-digit',hour12:false}):'';}
-/* 下一筆開始＝上一筆結束，沒填過 09:00 */
-function nextStart(){var last=null;S.entries.forEach(function(e){if(e.ended_at){var t=new Date(e.ended_at);if(!last||t>last)last=t;}});return last?fmtTime(last):'09:00';}
+/* 工時規則（諸葛定案，2026-12-24 使用者確認照此填入）：
+   每日 09:00–18:00、午休 12:00–13:00、每日 8 小時、0.5 小時一單位；
+   午休被工作占用就順延 1 小時（09–13 會議→下一筆 14:00；09–15→下一筆 16:00），
+   當日滿 8 小時午休取消（出差 8 小時不用午休）；時間不重疊；
+   單筆不超過 8 小時、同日不超過 12 小時，加班可填不擋（超過 18:00 可填）。 */
+function hmMins(t){var m=String(t||'').match(/^(\d{1,2}):(\d{2})/);return m?(+m[1])*60+(+m[2]):null;}
+function minsHm(v){v=((Math.round(v)%1440)+1440)%1440;return String(Math.floor(v/60)).padStart(2,'0')+':'+String(v%60).padStart(2,'0');}
+function entryIvs(entries){return (entries||[]).filter(function(e){return e.started_at&&e.ended_at;}).map(function(e){
+ return{id:e.id,title:e.title||'',s:hmMins(fmtTime(e.started_at)),e:hmMins(fmtTime(e.ended_at)),h:+e.hours||0};})
+ .filter(function(x){return x.s!=null&&x.e!=null;}).sort(function(a,b){return a.s-b.s;});}
+function lunchTaken(ivs){
+ if(!ivs.length)return false;
+ if(ivs[0].s>=780)return true; /* 下午才開始，午休已過 */
+ for(var i=1;i<ivs.length;i++){var gs=ivs[i-1].e,ge=ivs[i].s;
+  if(ge-gs>=60&&gs>=660&&ge>720)return true;} /* 有 1 小時空檔跨午休時段＝午休已休 */
+ return false;}
+function nextStartMins(entries){
+ var ivs=entryIvs(entries);if(!ivs.length)return 540; /* 09:00 */
+ var total=ivs.reduce(function(t,x){return t+x.h;},0);
+ var last=Math.max.apply(null,ivs.map(function(x){return x.e;}));
+ if(total>=8)return last; /* 滿 8 小時午休取消 */
+ if(last<720)return last;
+ if(last===720)return 780; /* 12:00 結束→午休 12–13→下一筆 13:00 */
+ if(lunchTaken(ivs))return last;
+ return last+60;} /* 午休被占用，順延 1 小時 */
+function nextStart(){return minsHm(nextStartMins(S.entries));}
+function validateSlot(entries,startTime,hours,excludeId){
+ var hh=+hours;
+ if(!(hh>=0.5))return '小時至少 0.5 小時';
+ if(Math.round(hh*2)!==hh*2)return '小時以 0.5 小時為一單位';
+ if(hh>8)return '單筆最多 8 小時';
+ var s=hmMins(startTime);if(s==null)return '請填開始時間';
+ var ivs=entryIvs(entries).filter(function(x){return x.id!==excludeId;});
+ var total=ivs.reduce(function(t,x){return t+x.h;},0);
+ if(total+hh>12)return '同一天最多 12 小時（目前已填 '+total+' 小時）';
+ var end=s+hh*60;
+ for(var i=0;i<ivs.length;i++){if(s<ivs[i].e&&ivs[i].s<end)
+  return '這段時間跟「'+ivs[i].title+'」（'+minsHm(ivs[i].s)+'–'+minsHm(ivs[i].e)+'）重疊，換個開始時間';}
+ return '';}
+window.__helmLogRules={nextStartMins:nextStartMins,validateSlot:validateSlot,minsHm:minsHm};
 var S={date:tpeToday(),view:(window.innerWidth>860?'month':'week'),entries:[],monthEntries:[],punches:{},bindings:{},gBindings:{},ecpKnown:false,gKnown:false,tasks:[],ecpTasks:[],ecpTaskIds:{},defaultTask:'',lastTask:'',msg:'',busy:false,loaded:false,syncMsg:'',models:null,modelsAt:0,modelsLoading:false};
 var els={};
 /* .hw-page 是共用版面類別：同舟名錄(#helm-directory)、航行設定(#helm-settings)也用它。
@@ -60,6 +98,8 @@ function refreshModels(force){
  .catch(function(){}).then(function(){S.modelsLoading=false;});}
 function totals(){var w=0,l=0;S.entries.forEach(function(e){if(e.event_type==='LEAVE')l+=+e.hours||0;else w+=+e.hours||0;});return{work:w,leave:l,total:Math.round((w+l)*10)/10};}
 function insert(title,hours,kind,startTime,task){
+ var bad=validateSlot(S.entries,startTime||nextStart(),hours,null);
+ if(bad)return Promise.reject(new Error(bad));
  var s=session();var id=(crypto.randomUUID?crypto.randomUUID():'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g,function(c){var r=Math.random()*16|0;return(c==='x'?r:(r&3|8)).toString(16);}));
  var start=new Date(S.date+'T'+(startTime||nextStart())+':00+08:00');
  var body={id:id,user_uuid:s.u,legacy_id:'helm:'+id,work_date:S.date,started_at:start.toISOString(),ended_at:new Date(start.getTime()+hours*36e5).toISOString(),hours:hours,title:title,event_type:kind==='leave'?'LEAVE':'WORK',status:'completed',source:'manual',ecp_task_id:task?(S.ecpTaskIds[task.name]||null):null,ecp_task_name_snapshot:task?task.name:'',task_uuid:null,task_title_snapshot:''};
@@ -128,7 +168,7 @@ function entrySheet(o){
  var bg=h('div',{cls:'hlu-sheet-bg'});
  var nameIn=h('input',{type:'text',value:o.name});nameIn.setAttribute('aria-label','名稱');
  var startIn=h('input',{type:'time',value:o.start});startIn.setAttribute('aria-label','開始時間');
- var hoursIn=h('input',{type:'number',value:o.hours});hoursIn.step='0.5';hoursIn.min='0.5';hoursIn.max='24';hoursIn.setAttribute('aria-label','小時');
+ var hoursIn=h('input',{type:'number',value:o.hours});hoursIn.step='0.5';hoursIn.min='0.5';hoursIn.max='8';hoursIn.setAttribute('aria-label','小時');
  var sel=o.leave?null:taskSelect(o.curTask||'');
  if(sel){sel.setAttribute('aria-label','關聯 ECP 任務');
   if(!S.ecpTasks.length)refreshTaskSelect(sel,o.curTask||'');}
@@ -139,6 +179,9 @@ function entrySheet(o){
   if(!startIn.value){startIn.focus();return;}
   if(!(hh>0)){hoursIn.focus();return;}
   if(sel&&!sel.value){sel.focus();return;}
+  if(o.validate){var bad=o.validate({title:t,hours:hh,startTime:startIn.value});
+   if(bad){err.textContent=bad;startIn.focus();return;}}
+  err.textContent='';
   if(sel)S.lastTask=sel.value;
   o.onSave({title:t,hours:hh,startTime:startIn.value,taskName:sel?sel.value:'',close:close,saveBtn:save});}}});
  var sheet=h('div',{cls:'hlu-sheet'},h('h3',{text:o.title}),
@@ -147,6 +190,8 @@ function entrySheet(o){
    h('div',{},h('label',{text:'小時'}),hoursIn)));
  if(sel){sheet.appendChild(h('label',{text:'關聯 ECP 任務'}));sheet.appendChild(sel);}
  else sheet.appendChild(h('div',{cls:'hlu-cur-task',text:'請假不用關聯 ECP 任務'}));
+ var err=h('div',{cls:'hlu-sheet-err','aria-live':'polite'});
+ sheet.appendChild(err);
  var btns=h('div',{cls:'btns'});
  if(o.onDelete)btns.appendChild(h('button',{cls:'del',text:'刪除',on:{click:function(){close();o.onDelete();}}}));
  btns.appendChild(h('button',{text:'取消',on:{click:close}}));
@@ -156,6 +201,7 @@ function entrySheet(o){
 function pickTask(title,hours,kind,startTime,onOk){
  entrySheet({title:'填入工時',name:title,start:startTime||nextStart(),hours:hours,
   leave:kind==='leave',saveText:'填入',selectName:true,
+  validate:function(v){return validateSlot(S.entries,v.startTime,v.hours,null);},
   onSave:function(v){v.close();onOk({title:v.title,hours:v.hours,startTime:v.startTime,task:{name:v.taskName}});}});}
 function fillTo8(){var t=totals(),diff=Math.round((8-t.total)*2)/2;
  if(diff<=0){S.syncMsg='今天已填 '+t.total+' 小時，不用補。';renderSync();return;}
@@ -329,6 +375,7 @@ function style(){if(document.getElementById('hlu-css'))return;var st=document.cr
 .hlu-sheet .btns button{flex:1;border:0;border-radius:999px;padding:12px;font:inherit;font-weight:700;cursor:pointer;background:color-mix(in srgb,currentColor 12%,transparent);color:inherit}
 .hlu-sheet .btns .save{background:var(--hlu-blue);color:#fff}
 .hlu-sheet .btns .del{color:#ff453a}
+.hlu-sheet-err{color:#ff6961;font-size:13px;line-height:1.45;min-height:18px;margin-top:8px}
 .hlu-toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:9999;background:var(--hlu-green);color:#000;font-weight:700;padding:11px 16px;border-radius:999px;display:flex;gap:14px;align-items:center;box-shadow:0 8px 30px rgba(0,0,0,.3)}
 .hlu-toast button{border:0;background:transparent;font:inherit;font-weight:800;cursor:pointer;text-decoration:underline}
 /* ===== 桌機：一畫面看全部不上下滑，三欄等寬等高、間距全 16、高度 100% ===== */
@@ -547,6 +594,7 @@ function deleteEntry(e){if(S.busy)return;S.busy=true;
 function editEntry(e){
  entrySheet({title:'編輯工時',name:e.title,start:fmtTime(e.started_at)||'09:00',hours:e.hours,
   leave:e.event_type==='LEAVE',curTask:e.ecp_task_name_snapshot||'',saveText:'儲存',
+  validate:function(v){return validateSlot(S.entries,v.startTime,v.hours,e.id);},
   onDelete:function(){deleteEntry(e);},
   onSave:function(v){
    var st=new Date(S.date+'T'+v.startTime+':00+08:00');
