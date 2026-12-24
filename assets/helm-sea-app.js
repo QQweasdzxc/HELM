@@ -793,17 +793,38 @@
   var IV = {pos:[], quotes:{}, err:'', quoteErr:''};
   var STOCK_ORIGIN = 'https://stock-dashboard.qq1025.workers.dev';
   var STOCK_URL = STOCK_ORIGIN + '/';
-  /* SSO 傳送端:把 HELM 已登入的 Supabase access token 交給內嵌股票網站,免二次登入。
-     只用 postMessage 送到精確 origin,絕不用 '*',不寫 URL/localStorage/log。 */
+  /* SSO 傳送端:把 HELM 已登入的 token 交給內嵌股票網站,免二次登入。
+     只用 postMessage 送到精確 origin(targetOrigin=STOCK_ORIGIN),絕不用 '*',
+     不寫 URL/localStorage/log。雙送兩種訊息相容股票站兩個版本:
+     helm-auth+id_token(舊接收端 signInWithIdToken)與
+     helm-stock-sso+access_token(現行接收端 getUser 驗證後掛 Authorization)。
+     id_token 優先用登入 session 裡存的 Google id_token;沒有時用 HELM 的
+     Supabase access token(accessToken 會自動續期)。 */
   var stockFrame = null;
   var stockSsoListening = false;
+  function storedIdToken(){
+    try {
+      var s = JSON.parse(localStorage.getItem('zhuge_ai_os_google_auth_session_v1') || 'null');
+      return (s && typeof s.id_token === 'string' && s.id_token) || '';
+    } catch (e) { return ''; }
+  }
   async function sendStockSso(frame){
     if (!frame || frame !== stockFrame || !frame.isConnected || !frame.contentWindow) return;
     var tok = await accessToken();
     if (!tok) return;
+    var idTok = storedIdToken() || tok;
     /* 取 token 期間 iframe 可能已被換掉/移除,送出前再驗一次 */
     if (frame !== stockFrame || !frame.isConnected || !frame.contentWindow) return;
+    frame.contentWindow.postMessage({type:'helm-auth', id_token:idTok}, STOCK_ORIGIN);
     frame.contentWindow.postMessage({type:'helm-stock-sso', access_token:tok}, STOCK_ORIGIN);
+  }
+  /* iframe load 時股票站的 message 監聽可能還沒掛好(要先抓 config),
+     補送幾次確保收到;接收端已登入會自己忽略重複訊息。 */
+  function sendStockSsoSoon(frame){
+    void sendStockSso(frame);
+    [600, 1800, 4000].forEach(function(ms){
+      setTimeout(function(){ void sendStockSso(frame); }, ms);
+    });
   }
   function ensureStockSsoListener(){
     if (stockSsoListening) return;
@@ -811,7 +832,8 @@
     window.addEventListener('message', function(event){
       if (event.origin !== STOCK_ORIGIN) return;
       if (!stockFrame || !stockFrame.contentWindow || event.source !== stockFrame.contentWindow) return;
-      if (!event.data || event.data.type !== 'helm-stock-sso-request') return;
+      if (!event.data || (event.data.type !== 'helm-stock-sso-request' &&
+          event.data.type !== 'helm-auth-request')) return;
       void sendStockSso(stockFrame);
     });
   }
@@ -822,12 +844,12 @@
     status.textContent = '股票網站';
     ensureStockSsoListener();
     var existing = main.querySelector('iframe[data-stock-embed]');
-    if (existing) { stockFrame = existing; void sendStockSso(existing); return; }
+    if (existing) { stockFrame = existing; sendStockSsoSoon(existing); return; }
     main.innerHTML = '<iframe data-stock-embed title="股票監測" src="' + STOCK_URL + '" ' +
       'style="width:100%;height:calc(100dvh - 190px);min-height:520px;border:0;border-radius:14px;background:#fff" ' +
       'allow="clipboard-write" referrerpolicy="no-referrer"></iframe>';
     var frame = stockFrame = main.querySelector('iframe[data-stock-embed]');
-    frame.addEventListener('load', function(){ void sendStockSso(frame); });
+    frame.addEventListener('load', function(){ sendStockSsoSoon(frame); });
   }
   function paintInvest(root){
     if (hiDefer('invest', function(){ paintInvest(root); })) return;
