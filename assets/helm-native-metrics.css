@@ -965,3 +965,15 @@ html body aside.tf-nav .helm-projects > summary{
   }
 }
 /* nav-count v14 */
+
+/* 全站底部間距統一 16（2026-12-24 使用者：千帆有、同舟沒有、專案有、日誌沒有、
+   投資算有、應收有、發票沒有，要統一）。
+   只加在最外層內容容器（看板/日誌/同舟等在 main.workspace，功能頁 overlay 在 app-shell），
+   不疊加內層捲動區，避免 16+16；航行日誌桌機 fitHeight 實量校正到視窗底-16 不受影響。 */
+html body .app-shell > main.workspace,
+html body .app-shell > [id$="-overlay"]{
+  padding-bottom:calc(16px + env(safe-area-inset-bottom)) !important;
+  scroll-padding-bottom:16px !important;
+  box-sizing:border-box !important;
+}
+/* nav-count v14 */
