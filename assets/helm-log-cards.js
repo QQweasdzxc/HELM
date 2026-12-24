@@ -15,7 +15,7 @@ function h(tag,props){var e=document.createElement(tag);for(var k in props||{}){
 function tpeToday(){return new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Taipei',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());}
 function addDays(ds,n){var d=new Date(ds+'T12:00:00Z');d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10);}
 function sunday(ds){var d=new Date(ds+'T12:00:00Z');return addDays(ds,-d.getUTCDay());}
-function fmtTime(v){return v?new Date(v).toLocaleTimeString('en-GB',{timeZone:'Asia/Taipei',hour:'2-digit',minute:'2-digit',hour12:false}):'';}
+function fmtTime(v){if(!v)return '';var m=String(v).match(/^(\d{1,2}):(\d{2})/);if(m)return ('0'+m[1]).slice(-2)+':'+m[2];var d=new Date(v);return isNaN(d)?'':d.toLocaleTimeString('en-GB',{timeZone:'Asia/Taipei',hour:'2-digit',minute:'2-digit',hour12:false});}
 /* 工時規則（諸葛定案，2026-12-24 使用者確認照此填入）：
    每日 09:00–18:00、午休 12:00–13:00、每日 8 小時、0.5 小時一單位；
    午休被工作占用就順延 1 小時（09–13 會議→下一筆 14:00；09–15→下一筆 16:00），
@@ -418,6 +418,10 @@ function style(){if(document.getElementById('hlu-css'))return;var st=document.cr
 .hlu-dot{flex:0 0 auto;width:11px;height:11px;margin-top:5px;border-radius:50%;background:var(--hlu-orange);position:relative;z-index:1;box-shadow:0 0 0 3px color-mix(in srgb,currentColor 5%,var(--bg,Canvas))}
 .hlu-dot.ok{background:var(--hlu-green)}
 .hlu-tl-meta{display:block;margin-top:2px;font-size:12.5px;font-weight:400;white-space:nowrap}
+/* 上班打卡照原型時間軸第一筆：說明與已同步分行，不可編輯刪除、不算工時 */
+.hlu-punch-row .hlu-tl-sub{display:block}
+.hlu-punch-row .hlu-st{display:block;margin-top:1px}
+.hlu-punch-row .hlu-st::before{content:""}
 .hlu-st{display:inline;font-weight:600;color:var(--hlu-orange)}
 .hlu-st::before{content:" · ";opacity:.55;font-weight:400}
 .hlu-st.ok{color:var(--hlu-green)}
@@ -699,7 +703,7 @@ function tlRow(time,title,sub,st,dotCls,entry){
   var wrap=h('div',{cls:'hlu-rowwrap'},swipeDel,row);
   bindSwipe(row);return wrap;
  }
- return row;}
+ row.classList.add('hlu-punch-row');return h('div',{cls:'hlu-rowwrap'},row);}
 function bindSwipe(el){var x0=null;
  el.addEventListener('touchstart',function(e){x0=e.touches[0].clientX;},{passive:true});
  el.addEventListener('touchmove',function(e){if(x0===null)return;
@@ -742,6 +746,8 @@ function editEntry(e){
    .catch(function(err){v.saveBtn.disabled=false;S.syncMsg='更新失敗：'+err.message;renderSync();});}});}
 function renderTl(){els.tl.innerHTML='';els.tl.appendChild(h('div',{cls:'hlu-tl-head'},h('h3',{text:'時間軸'}),actionsBar()));
  var scroll=h('div',{cls:'hlu-tl-scroll'});els.tl.appendChild(scroll);
+ /* 上班打卡照原型放時間軸第一筆（唯讀顯示，不算工時、不同步） */
+ if(S.punches[S.date])scroll.appendChild(tlRow(fmtTime(S.punches[S.date]),'上班打卡 ⚓','ECP 自動查到',{ok:true,text:'已同步 ECP'},'ok',null));
  if(!S.entries.length)scroll.appendChild(h('p',{text:'這天還沒填，點建議卡或快速記一筆。',style:'opacity:.65;margin:0'}));
  S.entries.forEach(function(e){
   scroll.appendChild(tlRow(
