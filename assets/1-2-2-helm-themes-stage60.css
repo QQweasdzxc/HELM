@@ -1,5 +1,5 @@
 /* HELM theme system + readability fixes (stage60).
-   Themes: tron (default, original skin from helm-tron-stage48a), harbor, night, bridge.
+   Themes: native, hig-dark, christmas (seasonal).
    Selected theme rides on <html data-helm-theme="...">, stored per device in localStorage "helm.theme".
    References: Impeccable craft floor (contrast 4.5:1 body, 3:1 large; hit areas), Apple HIG (44pt controls, min type sizes, WCAG AA). */
 
@@ -31,76 +31,8 @@
 .board-column.status-done { --column-status-color: var(--status-done); }
 .board-column.status-canceled { --column-status-color: var(--status-canceled); }
 
-/* TRON theme: lift tertiary text (column counts, meta text) past 4.5:1 on the near-black surface */
-html[data-helm-theme="tron"] {
-  --text-tertiary: #9dc9d4 !important;
-  --text-quaternary: #9dc9d4 !important;
-}
-
-/* ============ Theme: 晨霧港灣 Mist Harbor ============
-   Light, low-stimulation neutral with alternating column tints for wayfinding on a dense board. */
-html[data-helm-theme="harbor"] {
-  color-scheme: light;
-  --bg: #f2f4f1; --header-bg: #f2f4f1; --sidebar-bg: #e9ede7;
-  --surface: #ffffff; --surface-raised: #ffffff; --surface-muted: #eef1ec;
-  --surface-hover: #e6eae3; --surface-active: #dde3da;
-  --column-header: #eef1ec;
-  --text-primary: #22292f; --text-secondary: #46525a; --text-tertiary: #5f6c74; --text-quaternary: #5f6c74;
-  --border: #d6dcd2; --border-strong: #c2cabd;
-  --accent: #0e7490; --accent-hover: #155e75; --accent-soft: #0e74901c;
-  --danger: #c81e1e; --danger-soft: #c81e1e14; --warning: #a34c08; --success: #15803d;
-  --status-backlog: #546274; --status-todo: #7c3aed; --status-progress: #a34c08;
-  --status-review: #137238; --status-blocked: #c81e1e; --status-done: #4f46e5; --status-canceled: #546274;
-  --scrollbar-thumb: #22292f2e; --scrollbar-thumb-hover: #22292f66;
-  --card-shadow: 0 2px 8px #1d2a1f14, 0 1px 2px #1d2a1f0f;
-  --dialog-shadow: 0 24px 60px #1d2a1f33, 0 4px 16px #1d2a1f1a;
-}
-html[data-helm-theme="harbor"] .board-column:nth-of-type(odd) .column-list { background: #f7f9f5; }
-html[data-helm-theme="harbor"] .board-column:nth-of-type(even) .column-list { background: #ecf1ea; }
-html[data-helm-theme="harbor"] .task-card { box-shadow: var(--card-shadow); }
-
-/* ============ Theme: 夜航艙 Night Cockpit ============
-   Warm charcoal + amber on aviation night-lighting principles: no glow, no blue cast, preserves dark adaptation. */
-html[data-helm-theme="night"] {
-  color-scheme: dark;
-  --bg: #1a1611; --header-bg: #1a1611; --sidebar-bg: #161310;
-  --surface: #241e17; --surface-raised: #2b241b; --surface-muted: #2b241b;
-  --surface-hover: #352c21; --surface-active: #3f3527;
-  --column-header: #1f1a14;
-  --text-primary: #f0e6d4; --text-secondary: #c9b795; --text-tertiary: #a8946f; --text-quaternary: #a8946f;
-  --border: #4a3f2f; --border-strong: #6b5a40;
-  --accent: #e8a33d; --accent-hover: #f4bc63; --accent-soft: #e8a33d22;
-  --danger: #ef6355; --danger-soft: #ef63551f; --warning: #f2b45c; --success: #8fbf6f;
-  --status-backlog: #a8946f; --status-todo: #c4a1e8; --status-progress: #f2b45c;
-  --status-review: #8fbf6f; --status-blocked: #ef6355; --status-done: #9fafe0; --status-canceled: #a8946f;
-  --scrollbar-thumb: #e8a33d33; --scrollbar-thumb-hover: #e8a33d77;
-  --card-shadow: 0 2px 10px #00000059;
-  --dialog-shadow: 0 24px 64px #000000cc, 0 4px 16px #00000080;
-}
-html[data-helm-theme="night"] body,
-html[data-helm-theme="night"] #root { background: #1a1611; }
-
-/* ============ Theme: 艦橋白 Bridge White ============
-   Daylight bridge: maximum contrast for bright rooms and aging eyes, Okabe-Ito colorblind-safe status hues. */
-html[data-helm-theme="bridge"] {
-  color-scheme: light;
-  --bg: #ffffff; --header-bg: #ffffff; --sidebar-bg: #f3f5f7;
-  --surface: #ffffff; --surface-raised: #ffffff; --surface-muted: #eff3f5;
-  --surface-hover: #e7edf0; --surface-active: #dce5ea;
-  --column-header: #f3f5f7;
-  --text-primary: #101418; --text-secondary: #39424b; --text-tertiary: #57626c; --text-quaternary: #57626c;
-  --border: #c9d2d8; --border-strong: #aeb9c1;
-  --accent: #1d4ed8; --accent-hover: #1e40af; --accent-soft: #1d4ed814;
-  --danger: #c81e1e; --danger-soft: #c81e1e12; --warning: #9a6200; --success: #007a5a;
-  --status-backlog: #57626c; --status-todo: #5b3ec4; --status-progress: #9a6200;
-  --status-review: #007a5a; --status-blocked: #c81e1e; --status-done: #0072b2; --status-canceled: #57626c;
-  --scrollbar-thumb: #1014182e; --scrollbar-thumb-hover: #1014185c;
-  --card-shadow: 0 1px 3px #1014181f, 0 1px 1px #10141814;
-  --dialog-shadow: 0 24px 60px #10141833, 0 4px 16px #1014181f;
-}
-html[data-helm-theme="bridge"] .task-card { box-shadow: var(--card-shadow); }
-html[data-helm-theme="bridge"] .board-column .column-heading h2#column-in_progress { color: #935e00; }
-html[data-helm-theme="bridge"] .board-column .column-heading h2#column-done { color: #006aa6; }
+/* 融合（2026-12-24 設計審視）：主題值域已收斂為 native/hig-dark/christmas，
+   tron/harbor/night/bridge 死規則移除，行為不變。 */
 
 /* ============ Theme: 聖誕雪夜 Christmas (December seasonal) ============
    Deep evergreen night with candlelight gold and cranberry, festive but still readable for daily board work. */
