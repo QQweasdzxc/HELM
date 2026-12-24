@@ -854,7 +854,14 @@
       if (ADMIN_ONLY.indexOf(t) !== -1) bs[i].style.display = 'none';
     }
   }
-  new MutationObserver(function () { ensureEntry(); ensureLoginHint(); applyAdminOnly(); applyFeatureGate(); }).observe(document.documentElement, { childList: true, subtree: true });
+  var gateFrame = null;
+  new MutationObserver(function () {
+    if (gateFrame !== null) return;
+    gateFrame = requestAnimationFrame(function () {
+      gateFrame = null;
+      ensureEntry(); ensureLoginHint(); applyAdminOnly(); applyFeatureGate();
+    });
+  }).observe(document.documentElement, { childList: true, subtree: true });
 
   async function checkAdmin(token) {
     try { var c = await rpc('resolve_creator_capability', {}, token); isAdmin = !!(c && c.is_creator); } catch (e) { isAdmin = false; }
