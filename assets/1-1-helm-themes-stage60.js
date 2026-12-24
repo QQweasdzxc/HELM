@@ -95,6 +95,40 @@
   var html = document.documentElement;
   html.setAttribute('data-helm-theme', theme);
 
+  /* ---- Icon follows theme (2026-12-24) ----
+     Browser-tab favicon (SVG) + theme-color swap with the theme, applied in
+     <head> before first paint; theme switching already reloads the page.
+     Deliberately NOT swapped: apple-touch-icon and the web app manifest.
+     iOS/Android home-screen icons are snapshotted at install/Add-to-Home-
+     Screen time and cannot be changed live by the page (no web API; native
+     alternate-icon APIs do not exist for a PWA), and swapping the manifest
+     URL would break Chrome's installed-app update chain. The installed icon
+     stays the stable brand icon; only the tab follows the appearance. */
+  var THEME_ICONS = {
+    'native':    { icon: './assets/helm-icon-native.svg?v=1',    color: '#f5f5f7' },
+    'hig-dark':  { icon: './assets/helm-icon-dark.svg?v=1',      color: '#000000' },
+    'christmas': { icon: './assets/helm-icon-christmas.svg?v=1', color: '#123524' }
+  };
+  (function applyThemeIcon() {
+    var spec = THEME_ICONS[theme] || THEME_ICONS.native;
+    try {
+      var svgIcon = document.querySelector('link[rel~="icon"][type="image/svg+xml"]');
+      if (!svgIcon) {
+        svgIcon = document.createElement('link');
+        svgIcon.rel = 'icon'; svgIcon.type = 'image/svg+xml';
+        document.head.appendChild(svgIcon);
+      }
+      svgIcon.href = spec.icon;
+      /* Drop the static PNG favicon: browsers may prefer it over the SVG and
+         the tab would keep the old seasonal icon. It stays in the static HTML
+         as the no-JS / old-browser fallback. */
+      var pngIcons = document.querySelectorAll('link[rel~="icon"][type="image/png"]');
+      for (var i = 0; i < pngIcons.length; i++) pngIcons[i].parentNode.removeChild(pngIcons[i]);
+      var meta = document.querySelector('meta[name="theme-color"]');
+      if (meta) meta.setAttribute('content', spec.color);
+    } catch (e) {}
+  })();
+
   if (theme !== 'tron') {
     /* Pre-set the guard so the TRON skin script exits without patching anything. */
     window.__helmTron = 1;
