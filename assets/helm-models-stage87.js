@@ -9,7 +9,7 @@
     /* 模型管理面板 */
     'dialog.helm-models-87[open]{display:flex!important;flex-direction:column;gap:10px;padding:0 14px 18px!important;box-sizing:border-box}' +
     'dialog.helm-models-87>*{order:10;margin:0!important;flex:none}' +
-    'dialog.helm-models-87>.helm-close-top-87{order:-3;position:sticky;top:0;z-index:5;width:100%;min-height:44px;margin:0 -14px!important;width:calc(100% + 28px);border-radius:0!important;background:#16231e;border-bottom:1px solid rgba(255,255,255,.14)!important;font-weight:700}' +
+    'dialog.helm-models-87>.helm-close-top-87{order:-3;position:sticky;top:0;z-index:5;width:100%;min-height:44px;margin:0 -14px!important;width:calc(100% + 28px);border-radius:0!important;background:var(--helm-log-models-close);border-bottom:1px solid rgba(255,255,255,.14)!important;font-weight:700}' +
     'dialog.helm-models-87>h2{order:-2;font-size:20px;padding-top:14px}' +
     'dialog.helm-models-87>.helm-new-87{order:-1;width:100%;min-height:44px}' +
     'dialog.helm-models-87>p{order:0;font-size:13px;opacity:.75;line-height:1.5}' +
@@ -68,6 +68,13 @@
   }
   var pending = 0;
   function schedule() { if (pending) return; pending = setTimeout(function () { pending = 0; run(); }, 20); }
-  new MutationObserver(schedule).observe(document.documentElement, { subtree: true, childList: true, attributes: true, attributeFilter: ['open'] });
+  /* 融合第5批:監看登記 HelmCore 註冊表(同key先卸載、rAF合併),core缺席退回原生。 */
+  function observeBox(key, targets, cb, opts) {
+    if (window.HelmCore) return window.HelmCore.observe(key, targets, cb, opts);
+    var mo = new MutationObserver(cb);
+    (Array.isArray(targets) ? targets : [targets]).forEach(function (t) { if (t) mo.observe(t, opts || { childList: true, subtree: true }); });
+    return function () { mo.disconnect(); };
+  }
+  observeBox('log-models', document.documentElement, schedule, { subtree: true, childList: true, attributes: true, attributeFilter: ['open'] });
   document.addEventListener('click', schedule, true);
 })();
