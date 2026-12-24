@@ -58,7 +58,7 @@
       '#helm-directory .dir-search[hidden]{display:none;}' +
       '#helm-directory .dir-search input{box-sizing:border-box;display:block;width:100%;max-width:none;min-height:44px;padding:8px 14px;font-size:16px;border:1px solid var(--border,#e1e1e1);border-radius:12px;background:var(--surface-muted,#f3f3f4);color:inherit;}' +
       '#helm-directory .dir-footer{display:flex;justify-content:flex-end;margin-top:12px;}' +
-      '@media (max-width:680px), (hover:none) and (pointer:coarse) and (max-width:950px){#helm-directory .dir-footer{display:none;}}' +
+      '@media (max-width:680px){#helm-directory .dir-footer{justify-content:center;}}' +
       '#helm-directory .dir-meta{display:flex;flex-direction:column;align-items:center;gap:3px;}' +
       '#helm-directory .dir-date.dir-note{margin:0;font-size:12px;line-height:1.25;white-space:nowrap;font-variant-numeric:tabular-nums;}' +
       '#helm-directory .dir-table{width:100%;border-collapse:separate;border-spacing:0;background:var(--surface,#fff);border:1px solid var(--border,#e1e1e1);border-radius:14px;overflow:hidden;}' +
@@ -74,7 +74,7 @@
          >680px 隱藏表格，改千帆式 auto-fill 340px 小卡；<=680px 維持原手機卡。 */
       '@media (min-width:681px){' +
       '#helm-directory .dir-table{display:none;}' +
-      '#helm-directory .dir-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(340px,100%),1fr));gap:12px;align-items:start;padding-bottom:16px;}' +
+      '#helm-directory .dir-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(340px,100%),1fr));gap:12px;align-items:start;padding-bottom:0;}' +
       '#helm-directory .dir-person{box-sizing:border-box;display:flex;align-items:center;gap:12px;min-width:0;min-height:68px;padding:12px;border:1px solid var(--border,#e1e1e1);border-radius:16px;background:var(--surface,#fff);color:var(--text-primary,#1d1d1f);}' +
       '#helm-directory .dir-avatar{flex:0 0 44px;width:44px;height:44px;border-radius:50%;display:grid;place-items:center;color:#fff;font-size:18px;font-weight:700;line-height:1;}' +
       '#helm-directory .dir-main{flex:1 1 auto;min-width:0;}' +
@@ -90,13 +90,13 @@
       '}' +
       '@media (max-width:680px){' +
       '#helm-directory{overflow:auto;min-width:0;background:var(--bg,#f5f5f7);}' +
-      '#helm-directory .hw-page{box-sizing:border-box;width:100%;min-width:0;padding:16px 16px max(24px,env(safe-area-inset-bottom));}' +
+      '#helm-directory .hw-page{box-sizing:border-box;width:100%;min-width:0;padding:16px 16px 0;}' +
       '#helm-directory .dir-search{width:calc(100% - 12px);max-width:160px;}' +
       '#helm-directory .dir-heading h1{font-size:clamp(20px,6.5vw,28px);line-height:1.2;}' +
       '#helm-directory .dir-search input{padding-inline:8px;}' +
       '#helm-directory .dir-table{display:none;}' +
-      '#helm-directory .dir-list{display:grid;gap:10px;}' +
-      '#helm-directory .dir-person{box-sizing:border-box;display:flex;align-items:center;gap:12px;min-width:0;padding:12px 14px;border:1px solid var(--border,#e1e1e1);border-radius:16px;background:var(--surface,#fff);color:var(--text-primary,#1d1d1f);}' +
+      '#helm-directory .dir-list{display:grid;gap:12px;}' +
+      '#helm-directory .dir-person{box-sizing:border-box;display:flex;align-items:center;gap:12px;min-width:0;padding:12px 16px;border:1px solid var(--border,#e1e1e1);border-radius:16px;background:var(--surface,#fff);color:var(--text-primary,#1d1d1f);}' +
       '#helm-directory .dir-avatar{flex:0 0 44px;width:44px;height:44px;border-radius:50%;display:grid;place-items:center;color:#fff;font-size:18px;font-weight:700;line-height:1;}' +
       '#helm-directory .dir-main{flex:1 1 auto;min-width:0;}' +
       '#helm-directory .dir-name-row{display:flex;align-items:baseline;gap:8px;min-width:0;}' +
