@@ -989,3 +989,16 @@ html body aside.tf-nav .helm-project-search input{
   height:44px !important;min-height:44px !important;max-height:44px !important;line-height:44px !important;gap:8px !important}
 html body aside.tf-nav .helm-project-grip{width:44px !important;min-width:44px !important;height:44px !important;min-height:44px !important}
 html body aside.tf-nav .helm-voyage-chevron{height:44px !important;top:0 !important;bottom:auto !important}
+
+/* usability v17:全站可用性(2026-12-24)
+   鍵盤焦點看得見、減少動態、手機輸入16防放大;不改版面數值。 */
+html body :is(button,a,input,select,textarea,[tabindex]):focus-visible{
+  outline:2px solid var(--accent,#0a84ff) !important;outline-offset:2px !important}
+@media (max-width:768px),(pointer:coarse){
+  html body :is(input,select,textarea){font-size:16px !important}
+}
+@media (prefers-reduced-motion:reduce){
+  html body *,html body *::before,html body *::after{
+    animation-duration:.01ms !important;animation-iteration-count:1 !important;
+    transition-duration:.01ms !important;scroll-behavior:auto !important}
+}
