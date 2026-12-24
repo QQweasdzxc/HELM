@@ -924,3 +924,44 @@ html body aside.tf-nav .helm-sub-wrap > .helm-nav-settings:not(:last-child)::aft
   pointer-events:none !important;
   box-sizing:border-box !important;
 }
+
+/* ===== 左欄卡片數字不重疊 v14（2026-12-24 使用者回報）=====
+   根因:上方 :is(...) 的 padding:3px 7px 特異性(0,2,4)高於
+   .helm-project-link 的 padding-right:82px(0,2,3),右側預留被蓋掉,
+   桌機專案子項數字被推到最右壓住拖曳把手(量測 x≈170、把手 155–183)。
+   修法:本段用更高特異性重申右側預留,數字固定一欄在把手/chevron 左邊,
+   名稱 flex:1 + 省略,數字不與文字/圖示/把手重疊;左欄只留名稱與卡片數,
+   百分比仍只在舵台輿圖(星✦展開)。圖文間距 8、第二層階層線不變。 */
+html body aside.tf-nav .helm-projects .helm-project-link{
+  padding-right:44px !important;
+}
+html body aside.tf-nav .helm-projects .helm-project-link > span{
+  flex:1 1 auto !important;
+  min-width:0 !important;
+  overflow:hidden !important;
+  text-overflow:ellipsis !important;
+  white-space:nowrap !important;
+}
+html body aside.tf-nav .helm-projects :is(summary,.helm-project-link) > small{
+  position:static !important;
+  flex:0 0 auto !important;
+  min-width:22px !important;
+  margin-left:auto !important;
+  text-align:right !important;
+  font-variant-numeric:tabular-nums !important;
+  transform:none !important;
+}
+/* 第一層專案 summary:數字欄右緣對齊子項數字欄左側一階,
+   chevron(right:40)與拖曳把手在數字右邊,不重疊 */
+html body aside.tf-nav .helm-projects > summary{
+  padding-right:64px !important;
+}
+@media (max-width:768px),(pointer:coarse){
+  html body aside.tf-nav .helm-projects .helm-project-link{
+    padding-right:52px !important;
+  }
+  html body aside.tf-nav .helm-projects > summary{
+    padding-right:72px !important;
+  }
+}
+/* nav-count v14 */
