@@ -2,20 +2,26 @@
   "id": "./",
   "name": "TRQN HELM 舵台",
   "short_name": "HELM",
-  "start_url": "./?v=icons-0917",
+  "start_url": "./?v=icons-xmas1224",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#09232e",
-  "theme_color": "#f5bd62",
+  "background_color": "#0d2619",
+  "theme_color": "#123524",
   "icons": [
     {
-      "src": "4-helm-app-icon-192.png",
+      "src": "1-helm-app-icon.svg?v=xmas1224",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "4-helm-app-icon-192.png?v=xmas1224",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "5-helm-app-icon-512.png",
+      "src": "5-helm-app-icon-512.png?v=xmas1224",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any"
