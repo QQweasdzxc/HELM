@@ -724,7 +724,8 @@ Deno.serve(async (req) => {
       const auth = (req.headers.get("Authorization") || "").replace("Bearer ", "");
       const cronSecret = req.headers.get("x-cron-secret") || "";
       if (auth !== SERVICE && auth !== Deno.env.get("ECP_CRON_SECRET") && cronSecret !== Deno.env.get("ECP_CRON_SECRET")) return json({ error: "unauthorized" }, 401);
-      const conns = await db("helm_ecp_connections?enabled=eq.true&select=*") || [];
+      // 唯讀打卡查詢不受工時同步開關影響:使用者停同步後打卡提醒仍要查(2026-12-24)
+      const conns = await db("helm_ecp_connections?password_cipher=not.is.null&select=*") || [];
       const results: any[] = [];
       for (const conn of conns) {
         const diag: string[] = [];
