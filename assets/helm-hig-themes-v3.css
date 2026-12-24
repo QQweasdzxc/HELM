@@ -160,3 +160,78 @@
   background:linear-gradient(90deg,rgba(13,26,19,.94),rgba(22,38,29,.92));
   border-bottom:1px solid rgba(227,179,65,.35)}
 :root[data-helm-theme="christmas"] aside.tf-nav :is(.helm-brand small,.helm-eyebrow){color:var(--accent)}
+
+/* 聖誕元素加量+聖誕老人麋鹿+積雪雪地(2026-12-24 使用者:多一點聖誕元素/加聖誕老人麋鹿/積雪雪地)
+   只在 christmas 主題,淺/深完全不受影響;收斂本檔單一來源,SVG 內嵌不外連。
+   既有 stage60 已有:頂欄/欄位雪帽、卡片小飾、禮物新增鈕、蔓越莓分頁、燈串/落雪 fx。本段補全站一致層。 */
+/* 背景微雪點(輕微漂移,fx 關閉或減少動態時停) */
+:root[data-helm-theme="christmas"] body::before{
+  content:"";position:fixed;inset:-40px 0 0;z-index:45;pointer-events:none;opacity:.5;
+  background-image:
+    radial-gradient(circle,rgba(255,255,255,.9) 1.2px,transparent 1.8px),
+    radial-gradient(circle,rgba(255,246,224,.8) 1px,transparent 1.6px),
+    radial-gradient(circle,rgba(255,255,255,.65) .8px,transparent 1.3px);
+  background-size:180px 180px,260px 260px,340px 340px;
+  background-position:0 0,70px 40px,140px 110px;
+  animation:helm-xmas-snowdrift 26s linear infinite}
+@keyframes helm-xmas-snowdrift{to{background-position:24px 180px,94px 300px,164px 450px}}
+:root[data-helm-theme="christmas"][data-helm-fx="off"] body::before{display:none}
+/* 積雪雪地:全站底部柔和雪丘(不擋點擊、不遮內容,實雪只在最底緣) */
+:root[data-helm-theme="christmas"] body::after{
+  content:"";position:fixed;left:0;right:0;bottom:0;height:26px;z-index:44;pointer-events:none;
+  background:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='240' height='26' viewBox='0 0 240 26'><path d='M0 26 V18 Q40 6 84 15 Q124 23 164 13 Q206 4 240 15 V26Z' fill='%23f6f2e4' fill-opacity='.92'/><path d='M0 26 V21 Q60 13 120 19 Q180 25 240 19 V26Z' fill='%23ffffff' fill-opacity='.95'/><circle cx='52' cy='17' r='1.3' fill='%23ffffff'/><circle cx='150' cy='15' r='1.1' fill='%23ffffff'/><circle cx='212' cy='18' r='1.2' fill='%23e8f0f6'/></svg>") repeat-x left bottom/240px 26px;
+  filter:drop-shadow(0 -2px 6px rgba(246,242,228,.18))}
+/* 左欄:頂部燈串光點(紅金綠)+底部雪地 */
+:root[data-helm-theme="christmas"] aside.tf-nav::before{
+  content:"";position:absolute;left:10px;right:10px;top:4px;height:14px;z-index:2;pointer-events:none;
+  background-image:
+    radial-gradient(circle at 6px 8px,#e8627a 2.6px,rgba(232,98,122,.25) 5px,transparent 7px),
+    radial-gradient(circle at 6px 8px,#f0c96a 2.6px,rgba(240,201,106,.25) 5px,transparent 7px),
+    radial-gradient(circle at 6px 8px,#5fe3a1 2.6px,rgba(95,227,161,.22) 5px,transparent 7px);
+  background-size:54px 14px;background-position:0 0,18px 2px,36px 0;background-repeat:repeat-x}
+:root[data-helm-theme="christmas"] aside.tf-nav::after{
+  content:"";position:absolute;left:0;right:0;bottom:0;height:20px;z-index:1;pointer-events:none;
+  background:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='20' viewBox='0 0 180 20'><path d='M0 20 V13 Q34 4 72 11 Q110 18 144 9 Q166 4 180 10 V20Z' fill='%23f6f2e4' fill-opacity='.9'/><path d='M0 20 V16 Q50 10 96 15 Q140 19 180 14 V20Z' fill='%23ffffff' fill-opacity='.95'/></svg>") repeat-x left bottom/180px 20px}
+/* 左欄品牌區:聖誕老人+麋鹿雪橇站在雪地上(成景,輕微浮動) */
+:root[data-helm-theme="christmas"] aside.tf-nav .helm-brand::after{
+  content:"";display:block;width:168px;max-width:100%;height:62px;margin-top:8px;pointer-events:none;
+  background:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 168 62'><path d='M2 62 V54 Q34 46 70 52 Q108 58 138 50 Q156 46 166 51 V62Z' fill='%23f6f2e4'/><path d='M2 62 V57 Q52 51 104 56 Q140 59 166 55 V62Z' fill='%23ffffff'/><g stroke='%23c89b5a' stroke-width='2.4' stroke-linecap='round' fill='none'><path d='M24 16 Q18 6 12 4 M20 11 Q14 10 11 6 M27 15 Q27 6 32 2 M26 10 Q32 8 34 4'/></g><ellipse cx='46' cy='38' rx='17' ry='10' fill='%23a9744f'/><circle cx='28' cy='27' r='9' fill='%23b9835c'/><ellipse cx='20' cy='31' rx='6' ry='4.6' fill='%23d9b48c'/><circle cx='15' cy='30' r='3.2' fill='%23d4465e'/><circle cx='29' cy='25' r='1.6' fill='%23222'/><path d='M34 20 Q40 14 43 19 Q38 23 34 20Z' fill='%23a9744f'/><path d='M36 46 L34 55 M52 46 L54 55' stroke='%238a5a3b' stroke-width='3.4' stroke-linecap='round'/><path d='M62 34 Q68 30 66 25' stroke='%23a9744f' stroke-width='4' fill='none' stroke-linecap='round'/><rect x='33' y='31' width='7' height='10' rx='3' transform='rotate(18 36 36)' fill='%23b3263e'/><circle cx='38' cy='41' r='2.4' fill='%23f0c96a'/><path d='M40 36 Q76 30 104 36' stroke='%23e3b341' stroke-width='1.6' fill='none'/><path d='M96 44 H146 L140 54 H104 Q96 52 96 44Z' fill='%23b3263e'/><path d='M96 44 H146' stroke='%23f0c96a' stroke-width='3' stroke-linecap='round'/><path d='M92 57 Q120 62 150 55' stroke='%23e3b341' stroke-width='2.6' fill='none' stroke-linecap='round'/><rect x='112' y='28' width='24' height='18' rx='7' fill='%23c22e47'/><circle cx='124' cy='22' r='8' fill='%23f2c49b'/><path d='M115 24 Q124 40 133 24 Q132 36 124 37 Q116 36 115 24Z' fill='%23ffffff'/><path d='M115 18 Q118 6 132 8 Q140 9 138 16 Q128 12 115 18Z' fill='%23d4465e'/><rect x='114' y='16' width='22' height='5' rx='2.5' fill='%23ffffff'/><circle cx='139' cy='15' r='3.4' fill='%23ffffff'/><path d='M134 32 Q144 26 146 18' stroke='%23c22e47' stroke-width='6' fill='none' stroke-linecap='round'/><circle cx='146' cy='17' r='3.4' fill='%23f2c49b'/><circle cx='124' cy='21' r='1.3' fill='%23222'/></svg>") left center/contain no-repeat;
+  animation:helm-xmas-sleigh 3.6s ease-in-out infinite}
+@keyframes helm-xmas-sleigh{0%,100%{transform:translateY(0)}50%{transform:translateY(-2px)}}
+/* 頂欄:底部燈串光點(雪帽已有 stage60) */
+:root[data-helm-theme="christmas"] .helm-topbar::after{
+  content:"";position:absolute;left:12px;right:12px;bottom:-7px;height:12px;z-index:2;pointer-events:none;
+  background-image:
+    radial-gradient(circle at 5px 6px,#f0c96a 2.4px,rgba(240,201,106,.28) 5px,transparent 7px),
+    radial-gradient(circle at 5px 6px,#e8627a 2.4px,rgba(232,98,122,.28) 5px,transparent 7px),
+    radial-gradient(circle at 5px 6px,#5fe3a1 2.4px,rgba(95,227,161,.24) 5px,transparent 7px);
+  background-size:66px 12px;background-position:0 0,22px 2px,44px 0;background-repeat:repeat-x}
+/* 標題小雪花(全站 h1/艦長標題/欄位標題已有) */
+:root[data-helm-theme="christmas"] :is(h1,.hc-title)::after{content:" ❄";color:var(--accent);font-size:.62em;vertical-align:.18em}
+:root[data-helm-theme="christmas"] :is(#helm-settings,#helm-erpnext,#helm-captain-page) h2::after{content:" ❄";color:var(--accent);font-size:.66em}
+/* 選中列燭金小星 */
+:root[data-helm-theme="christmas"] aside.tf-nav :is([aria-current="page"],[data-helm-invest-current],[data-helm-vendor-current],.active){position:relative}
+:root[data-helm-theme="christmas"] aside.tf-nav :is([aria-current="page"],[data-helm-invest-current],[data-helm-vendor-current],.active)::after{
+  content:"✦";position:absolute;right:12px;top:50%;transform:translateY(-50%);color:var(--accent);font-size:12px;pointer-events:none}
+/* 卡片/欄位頂部積雪邊(全站一致,厚度克制不擋字) */
+:root[data-helm-theme="christmas"] :is(.task-card,[class*="-card"],[class*="Card"]){
+  box-shadow:inset 0 3px 0 rgba(246,242,228,.88),inset 0 7px 7px -5px rgba(255,255,255,.55),var(--card-shadow,0 2px 8px rgba(0,0,0,.35))}
+/* 主按鈕聖誕紅+燭金邊(全站一致) */
+:root[data-helm-theme="christmas"] :is(button[class*="primary"],.btn-primary,[class*="primary-btn"],button[type="submit"]){
+  background:linear-gradient(180deg,#c22e47,#a51f38);color:#fff6e0;border:1px solid rgba(227,179,65,.65);
+  box-shadow:inset 0 2px 0 rgba(255,255,255,.85),0 2px 10px rgba(179,38,62,.35)}
+/* 空狀態:聖誕老人+麋鹿雪橇主圖站在雪地上 */
+:root[data-helm-theme="christmas"] :is(div,section,p)[class*="empty" i]::before{
+  content:"";display:block;width:196px;max-width:80%;height:74px;margin:10px auto 6px;pointer-events:none;
+  background:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 168 62'><path d='M2 62 V54 Q34 46 70 52 Q108 58 138 50 Q156 46 166 51 V62Z' fill='%23f6f2e4'/><path d='M2 62 V57 Q52 51 104 56 Q140 59 166 55 V62Z' fill='%23ffffff'/><g stroke='%23c89b5a' stroke-width='2.4' stroke-linecap='round' fill='none'><path d='M24 16 Q18 6 12 4 M20 11 Q14 10 11 6 M27 15 Q27 6 32 2 M26 10 Q32 8 34 4'/></g><ellipse cx='46' cy='38' rx='17' ry='10' fill='%23a9744f'/><circle cx='28' cy='27' r='9' fill='%23b9835c'/><ellipse cx='20' cy='31' rx='6' ry='4.6' fill='%23d9b48c'/><circle cx='15' cy='30' r='3.2' fill='%23d4465e'/><circle cx='29' cy='25' r='1.6' fill='%23222'/><path d='M34 20 Q40 14 43 19 Q38 23 34 20Z' fill='%23a9744f'/><path d='M36 46 L34 55 M52 46 L54 55' stroke='%238a5a3b' stroke-width='3.4' stroke-linecap='round'/><path d='M62 34 Q68 30 66 25' stroke='%23a9744f' stroke-width='4' fill='none' stroke-linecap='round'/><rect x='33' y='31' width='7' height='10' rx='3' transform='rotate(18 36 36)' fill='%23b3263e'/><circle cx='38' cy='41' r='2.4' fill='%23f0c96a'/><path d='M40 36 Q76 30 104 36' stroke='%23e3b341' stroke-width='1.6' fill='none'/><path d='M96 44 H146 L140 54 H104 Q96 52 96 44Z' fill='%23b3263e'/><path d='M96 44 H146' stroke='%23f0c96a' stroke-width='3' stroke-linecap='round'/><path d='M92 57 Q120 62 150 55' stroke='%23e3b341' stroke-width='2.6' fill='none' stroke-linecap='round'/><rect x='112' y='28' width='24' height='18' rx='7' fill='%23c22e47'/><circle cx='124' cy='22' r='8' fill='%23f2c49b'/><path d='M115 24 Q124 40 133 24 Q132 36 124 37 Q116 36 115 24Z' fill='%23ffffff'/><path d='M115 18 Q118 6 132 8 Q140 9 138 16 Q128 12 115 18Z' fill='%23d4465e'/><rect x='114' y='16' width='22' height='5' rx='2.5' fill='%23ffffff'/><circle cx='139' cy='15' r='3.4' fill='%23ffffff'/><path d='M134 32 Q144 26 146 18' stroke='%23c22e47' stroke-width='6' fill='none' stroke-linecap='round'/><circle cx='146' cy='17' r='3.4' fill='%23f2c49b'/><circle cx='124' cy='21' r='1.3' fill='%23222'/></svg>") center/contain no-repeat;
+  animation:helm-xmas-sleigh 3.6s ease-in-out infinite}
+/* 分隔線燭金微光+捲軸 */
+:root[data-helm-theme="christmas"] hr{border:0;height:1px;background:linear-gradient(90deg,transparent,rgba(227,179,65,.55),transparent)}
+:root[data-helm-theme="christmas"] ::-webkit-scrollbar-thumb{background:rgba(227,179,65,.4);border-radius:8px}
+:root[data-helm-theme="christmas"] ::-webkit-scrollbar-thumb:hover{background:rgba(227,179,65,.65)}
+/* 減少動態:停雪漂與雪橇浮動 */
+@media (prefers-reduced-motion:reduce){
+  :root[data-helm-theme="christmas"] body::before{animation:none}
+  :root[data-helm-theme="christmas"] aside.tf-nav .helm-brand::after,
+  :root[data-helm-theme="christmas"] :is(div,section,p)[class*="empty" i]::before{animation:none}
+}
