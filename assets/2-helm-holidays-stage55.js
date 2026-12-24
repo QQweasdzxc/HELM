@@ -70,10 +70,10 @@
   // 樣式
   var st = document.createElement('style');
   st.textContent =
-    '.hw-monthgrid button.hw-holiday b{color:#ff7a7a}' +
-    '.hw-monthgrid button.hw-holiday{color:#ff9d9d;font-size:9px;white-space:normal;line-height:1.1}' +
-    '.hw-monthgrid button.hw-makeup b{color:#5eb2ff}' +
-    '.hw-monthgrid button.hw-makeup{color:#8ecbff;font-size:9px;white-space:normal;line-height:1.1}';
+    '.hw-monthgrid button.hw-holiday b{color:var(--helm-log-holiday-strong)}' +
+    '.hw-monthgrid button.hw-holiday{color:var(--helm-log-holiday);font-size:9px;white-space:normal;line-height:1.1}' +
+    '.hw-monthgrid button.hw-makeup b{color:var(--helm-log-makeup-strong)}' +
+    '.hw-monthgrid button.hw-makeup{color:var(--helm-log-makeup);font-size:9px;white-space:normal;line-height:1.1}';
   (document.head || document.documentElement).appendChild(st);
 
   // 預抓今年（台灣時間）
