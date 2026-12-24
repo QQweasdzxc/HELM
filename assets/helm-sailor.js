@@ -169,7 +169,8 @@
       + '<div class="hs-fstatus" data-hsf-status></div>'
       + '<div class="hs-fbar"><button type="button" data-hsf-cancel>取消</button><button type="button" class="hs-save" data-hsf-save>儲存</button></div>'
       + '</div>';
-    document.body.appendChild(wrap);
+    var sailorRoot = document.getElementById('helm-sailor-overlay');
+    if (sailorRoot && sailorRoot.isConnected) { sailorRoot.appendChild(wrap); sailorRoot.scrollTop = 0; } else document.body.appendChild(wrap);
     var medBox = wrap.querySelector('[data-hsf-med]');
     var check = wrap.querySelector('[data-hsf="antipyretic"]');
     function syncMed(){ medBox.style.opacity = check.checked ? '1' : '.55'; }
@@ -246,7 +247,7 @@
       + '.hs-dot{width:12px;height:12px;border-radius:50%;flex:0 0 12px}'
       + '.hs-row-main{flex:1;min-width:0;overflow-wrap:anywhere}'
       + '.hs-row .hs-del{color:#ff453a}'
-      + '#hs-form-wrap{position:fixed;inset:0;z-index:90001;background:rgba(0,0,0,.45);display:flex;align-items:flex-end;justify-content:center;padding:0}'
+      + '#hs-form-wrap{position:fixed;inset:0;z-index:90001;'+'#helm-sailor-overlay > #hs-form-wrap{position:absolute;z-index:20}'+'#hs-form-wrap{background:rgba(0,0,0,.45);display:flex;align-items:flex-end;justify-content:center;padding:0}'
       + '.hs-form{background:var(--surface,#fff);color:var(--text-primary,#1b1b1b);width:min(520px,100%);max-height:92vh;overflow-y:auto;border-radius:20px 20px 0 0;padding:20px;font-family:inherit;box-sizing:border-box}'
       + '@media(min-width:640px){#hs-form-wrap{align-items:center;padding:16px}.hs-form{border-radius:20px}}'
       + '.hs-form h3{margin:0 0 14px;font-size:19px}'

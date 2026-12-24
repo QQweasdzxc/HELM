@@ -17,7 +17,8 @@
 .sk-cam video{width:100%;max-height:320px;border-radius:12px;background:#000}
 .sk-msg{color:var(--sk-accent)}.sk-warn{color:var(--warning,#b45309)}
 .sk-tag{float:right;color:var(--sk-muted);font-size:13px}
-@media(prefers-color-scheme:dark){.erp-app{--sk-bg:#111;--sk-card:#1c1c1e;--sk-text:#f5f5f7;--sk-border:#333}}
+html[data-helm-theme="hig-dark"] .erp-app{--sk-bg:#111;--sk-card:#1c1c1e;--sk-text:#f5f5f7;--sk-border:#333}
+html[data-helm-theme="christmas"] .erp-app{--sk-bg:#10231a;--sk-card:#1b3527;--sk-text:#f7f3e8;--sk-border:#3d5c48}
 .sk-big{min-height:64px;font-size:20px;font-weight:700}
 .sk-table{width:100%;border-collapse:collapse}.sk-table th,.sk-table td{text-align:left;padding:8px;border-bottom:1px solid var(--sk-border)}
 @media(max-width:760px){.erp-app{padding:12px}.sk-head h1{font-size:24px}.sk-primary,.sk-ghost{width:100%}.sk-seats{grid-template-columns:repeat(auto-fill,minmax(104px,1fr))}.sk-seat{min-height:64px}}

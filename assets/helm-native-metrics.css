@@ -977,3 +977,15 @@ html body .app-shell > [id$="-overlay"]{
   box-sizing:border-box !important;
 }
 /* nav-count v14 */
+
+/* design-struct v16:左欄44(2026-12-24使用者裁決,取代nav-tight桌機28/手機40)
+   列高統一44、gap4(4倍數)、把手44;等距等高、置中、數字不壓六點不變。 */
+html body aside.tf-nav{gap:4px !important}
+html body aside.tf-nav .helm-project-list{gap:4px !important;margin-top:4px !important}
+html body aside.tf-nav .helm-nav-footer{gap:4px !important}
+html body aside.tf-nav :is(.helm-fn,.helm-project-link,.helm-nav-settings,.helm-erpnext-entry,.helm-nav-footer a,.helm-nav-footer button,.helm-projects summary,.helm-project-item),
+html body aside.tf-nav .helm-nav-footer > :not(a):not(button),
+html body aside.tf-nav .helm-project-search input{
+  height:44px !important;min-height:44px !important;max-height:44px !important;line-height:44px !important;gap:8px !important}
+html body aside.tf-nav .helm-project-grip{width:44px !important;min-width:44px !important;height:44px !important;min-height:44px !important}
+html body aside.tf-nav .helm-voyage-chevron{height:44px !important;top:0 !important;bottom:auto !important}
