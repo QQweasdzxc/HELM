@@ -110,7 +110,7 @@
     built = Promise.resolve().then(function () {
       var root=frame.host.attachShadow({mode:'open'});
       var statusSlot=document.createElement('slot');root.appendChild(statusSlot);
-      var link=document.createElement('link');link.rel='stylesheet';link.href=BASE+'skyeye-app.css?v=4';
+      var link=document.createElement('link');link.rel='stylesheet';link.href=BASE+'skyeye-app.css?v=5';
       var app=document.createElement('div');app.className='erp-app helm-erp-embedded';app.style.display='none';
       app.innerHTML='<main id="skyeyeApp" aria-label="天眼鑑庫"></main><footer class="skyeye-version"><time data-skyeye-version>版本：確認上線時間中</time></footer><div id="toast" role="status" aria-live="polite"></div>';
       frame.host.__erpApp=app;window.__erpR=root;
