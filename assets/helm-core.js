@@ -1,4 +1,4 @@
-/* HELM 共用骨架（融合第 1 批，2026-12-24）
+/* HELM 共用骨架（融合第 1 批建立、第 3 批監看支援多 target，2026-12-25）
    功能清單單一來源＋監看/掛載註冊表。行為不變：本檔不改權限、同步、資料邏輯，
    只提供唯一清單與註冊規矩；各箱融合時改登記到這裡並刪自己的監看/定時重跑。
    規矩：每箱只登記「畫面出現時掛載、離開時卸載」；監看回呼以 rAF 合併，
@@ -40,7 +40,9 @@
         try { callback(batch); } catch (e) { /* 單箱錯誤不拖垮其他箱 */ }
       });
     });
-    mo.observe(target, options || { childList: true, subtree: true });
+    (Array.isArray(target) ? target : [target]).forEach(function (t) {
+      if (t) mo.observe(t, options || { childList: true, subtree: true });
+    });
     observers.set(key, mo);
     return function () { unobserve(key); };
   }
