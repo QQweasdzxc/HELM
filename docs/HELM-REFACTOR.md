@@ -1,20 +1,20 @@
 # HELM 重構守則（第 4 批：bundle 副本對齊＋歷代 stage 封存）
 
-> 盤點基準：main `6769491`（PR #143 合併後，2026-12-19）。
+> 盤點基準：main `d2e9c27`（PR #240 合併後，2026-12-24）。全站盤點與融合順序見 `docs/HELM-FUSION-INVENTORY-20261224.md`；融合第 0、1 批（盤點凍結＋共用骨架 helm-core）已落地，之後照第 2-7 批一箱一箱融合，融合完成前不新增「今日甲板」。
 > 本文件是「怎麼改才不會再疊出新一代 stage」的守則，不是功能規格；
 > 與 `docs/HELM-PRINCIPLES.md` 衝突時，以原則文件為準並先回報。
 
-## 1. 現在的載入鏈（事實，2026-12-19 盤點）
+## 1. 現在的載入鏈（事實，2026-12-24 盤點）
 
-`index.html` 直接載入 48 個檔案（assets 40＋erp-native 3＋根目錄圖示/manifest/CSS 5），
+`index.html` 直接載入 49 支 JS/CSS（36 JS＋13 CSS，另有 icon/manifest；融合第 1 批起最前面加共用骨架 `helm-core.js`／`helm-core.css`），
 順序即行為，**改順序＝改行為**，任何批次不得順手重排：
 
-1. **同步前置（無 defer，依序執行）**：`helm-ui-extras.js` → `1-1-helm-themes-stage60.js`
-   → `1-helm-tron-stage48a.js` → `helm-access-stage45.js`。
+1. **同步前置（無 defer，依序執行）**：`helm-core.js` → `helm-ui-extras.js` → `1-1-helm-themes-stage60.js`
+   → `1-helm-tron-stage48a.js` → `helm-access.js`。
    主題必須在 TRON 之前、門禁（access）在 bundle 之前，順序有語意。
 2. **defer 補丁層**：thread-link、board-cols、refresh-controller、sync-stage72、
    review-unread、erp-native session/盤點、project-summary、nav-order、codex-handoff、
-   codex-panel、vendor-member、invest-stage57、shortcuts、holidays、ai-summary、
+   codex-panel、vendor、sea-app、shortcuts、holidays、mate、sailor、punch-mark、
    metric-clean、models、hig、voyage-gcal、sitemap、nav-autohide、order-sync、
    erp-native entry。這些是歷代 stage 補丁收斂後的**現行**檔案，檔名帶 stage 號
    不代表可刪——它們就是現在的功能本體。
