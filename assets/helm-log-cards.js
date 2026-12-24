@@ -379,6 +379,11 @@ function style(){if(document.getElementById('hlu-css'))return;var st=document.cr
 .hlu-day b,.hlu-mday b{font-size:16px}
 .hlu-day .a,.hlu-mday .a{display:flex;align-items:center;justify-content:center;height:15px;font-size:11px}
 .hlu-day.on,.hlu-mday.on{background:var(--hlu-blue);color:#fff}
+/* 台灣節日小字：只顯示、不同步 Google/ECP（資料來自既有 tw-holidays hook） */
+.hlu-hol{display:block;font-size:9.5px;letter-spacing:-.02em;line-height:1.15;font-weight:600;color:#ff9d9d;white-space:normal;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.hlu-hol.makeup{color:#8ecbff}
+.on .hlu-hol{color:#fff;opacity:.92}
+.hlu-mday .hlu-hol{margin-top:1px}.hlu-day .hlu-hol{text-align:center;padding:0 2px}
 .hlu-mday.dim{opacity:.3}
 /* 已同步綠、待同步橘（日曆與時間軸同一套） */
 .hlu-hrs{display:flex;gap:4px;flex-wrap:wrap;font-size:11px;font-weight:700}
@@ -589,6 +594,20 @@ body *:has(>.hw-page.hlu-on){height:100%;min-height:0}
  document.head.appendChild(st);}
 function dotsFor(ds){var n=0,ok=0,pend=0,unk=0;S.monthEntries.forEach(function(e){if(e.work_date===ds){n++;var hh=+e.hrs||+e.hours||0;var st=entryStatus(e);if(st.ok)ok+=hh;else if(st.unknown)unk+=hh;else pend+=hh;}});return{n:n,hrs:Math.round((ok+pend+unk)*10)/10,ok:Math.round(ok*10)/10,pend:Math.round(pend*10)/10,unk:Math.round(unk*10)/10};}
 function hrsSpan(d){var sp=h('span',{cls:'hlu-hrs'});if(d.ok)sp.appendChild(h('span',{cls:'ok',text:d.ok+'h'}));if(d.pend)sp.appendChild(h('span',{cls:'pend',text:d.pend+'h'}));if(d.unk)sp.appendChild(h('span',{cls:'unk',text:d.unk+'h'}));return sp;}
+function holidayNote(ds){try{return window.__helmHolidayNote?String(window.__helmHolidayNote(ds)||'').trim():'';}catch(e){return '';}}
+function holidayCls(ds){try{return window.__helmHolidayClass?String(window.__helmHolidayClass(ds)||''):'';}catch(e){return '';}}
+function holidaySpan(ds){var n=holidayNote(ds);if(!n)return h('span',{cls:'hlu-hol',text:''});
+ return h('span',{cls:'hlu-hol'+(/makeup/.test(holidayCls(ds))?' makeup':''),text:n,title:n});}
+function holidaySig(dates){return dates.map(function(ds){return ds+':'+holidayNote(ds);}).join('|');}
+function scheduleHolidayRefresh(dates){
+ /* 節日資料非同步載入：載好後只重畫日曆顯示，不寫入工時、不同步 */
+ if(S.__holPending||!window.__helmHolidayNote)return;
+ if((S.__holTries||0)>=12)return;
+ S.__holPending=1;S.__holTries=(S.__holTries||0)+1;
+ setTimeout(function(){S.__holPending=0;
+  if(!els.cal||!els.cal.isConnected)return;
+  if(holidaySig(dates)!==S.__holSig){S.__holTries=0;renderCal();}
+  else scheduleHolidayRefresh(dates);},800);}
 function renderCal(){
  var c=els.cal;c.innerHTML='';
  var desktop=window.innerWidth>860;if(desktop)S.view='month';
@@ -608,15 +627,19 @@ function renderCal(){
  if(S.view==='week'){var sun=sunday(S.date);
   ['日','一','二','三','四','五','六'].forEach(function(w,i){var ds=addDays(sun,i),d=dotsFor(ds);
    grid.appendChild(h('button',{cls:'hlu-day'+(ds===S.date?' on':''),on:{click:function(){selectDate(ds);}}},
-    h('small',{text:'週'+w}),h('b',{text:String(+ds.slice(8))}),
+    h('small',{text:'週'+w}),h('b',{text:String(+ds.slice(8))}),holidaySpan(ds),
     h('span',{cls:'a',text:S.punches[ds]?'⚓':''}),
     hrsSpan(d)));});
+  var wdates=[];for(var wi=0;wi<7;wi++)wdates.push(addDays(sun,wi));
+  S.__holSig=holidaySig(wdates);scheduleHolidayRefresh(wdates);
  }else{var ym=S.date.slice(0,7),start=sunday(ym+'-01');
   ['日','一','二','三','四','五','六'].forEach(function(w){grid.appendChild(h('div',{text:w,style:'text-align:center;opacity:.6;font-size:12px'}));});
   for(var i=0;i<42;i++){(function(ds){var d=dotsFor(ds);
    grid.appendChild(h('button',{cls:'hlu-mday'+(ds===S.date?' on':'')+(ds.slice(0,7)!==ym?' dim':''),on:{click:function(){selectDate(ds);}}},
-    h('b',{text:String(+ds.slice(8))}),h('span',{cls:'a',text:S.punches[ds]?'⚓':''}),
+    h('b',{text:String(+ds.slice(8))}),holidaySpan(ds),h('span',{cls:'a',text:S.punches[ds]?'⚓':''}),
     hrsSpan(d)));})(addDays(start,i));}
+  var mdates=[];for(var mi=0;mi<42;mi++)mdates.push(addDays(start,mi));
+  S.__holSig=holidaySig(mdates);scheduleHolidayRefresh(mdates);
  }
  c.appendChild(grid);
  if(S.view==='week')c.appendChild(h('div',{cls:'hlu-cal-foot',text:'本月已填 '+sumRange(null,null,S.date.slice(0,7))+' 小時 · 點「月」看整月'}));
@@ -856,12 +879,16 @@ function fitHeight(page){
     不猜外層樣式：直接量三區塊外框實際位置（左界=左欄右緣、上界=頂欄下緣、
     右/下界=視窗邊），差多少補多少，祖先幾層 padding/margin 都修正到齊。 */
  var par=page.parentElement,cs=par?getComputedStyle(par):null;
+ /* 正式站外層 main.workspace 是直欄 flex、.hw-page 是 flex 子項：
+    改 height 會被 flex 撐回、底邊不動（下方16一直少約4px根因）；
+    flex 時改用 margin-bottom 補差額，底邊才真的往上推。 */
  var pl=cs?parseFloat(cs.paddingLeft)||0:0,pr=cs?parseFloat(cs.paddingRight)||0:0,pt=cs?parseFloat(cs.paddingTop)||0:0;
  setImp(page,'padding','0px');setImp(page,'max-height','none');setImp(page,'min-height','0px');setImp(page,'box-sizing','border-box');
  if(!page.__hluFitInit){page.__hluFitInit=1;
   setImp(page,'width','auto');
   setImp(page,'margin-left',(16-pl)+'px');setImp(page,'margin-right',(16-pr)+'px');
   setImp(page,'margin-top',(16-pt)+'px');setImp(page,'margin-bottom','0px');}
+ var parFlex=!!(cs&&/flex/.test(cs.display)&&String(cs.flexDirection).indexOf('column')===0);
  var leftBound=0,topBound=0;
  /* 不猜 class 名稱（正式站左欄外層是 div、內層 nav 較窄，猜 nav 會少算邊框寬）：
     直接掃外層元素形狀——貼左緣、高近滿版、寬 80~40% 視窗的是左欄，取最右緣；
@@ -875,11 +902,13 @@ function fitHeight(page){
  for(var i=0;i<3;i++){
   var r=page.getBoundingClientRect();
   var dx=tL-r.left,dy=tT-r.top,dw=(tR-tL)-r.width,dh=(tB-tT)-r.height;
-  if(Math.abs(dx)<0.6&&Math.abs(dy)<0.6&&Math.abs(dw)<0.6&&Math.abs(dh)<0.6)break;
+  var db=tB-r.bottom;
+  if(Math.abs(dx)<0.6&&Math.abs(dy)<0.6&&Math.abs(dw)<0.6&&(parFlex?Math.abs(db)<0.6:Math.abs(dh)<0.6))break;
   var ml=parseFloat(page.style.marginLeft)||0,mt=parseFloat(page.style.marginTop)||0;
   setImp(page,'margin-left',Math.round((ml+dx)*10)/10+'px');
   setImp(page,'margin-top',Math.round((mt+dy)*10)/10+'px');
-  setImp(page,'margin-right','0px');setImp(page,'margin-bottom','0px');
+  setImp(page,'margin-right','0px');
+  if(!parFlex)setImp(page,'margin-bottom','0px');
   setImp(page,'width','calc(100vw - '+(leftBound+32)+'px)');
   setImp(page,'height','calc(100dvh - '+(topBound+32)+'px)');
  }
@@ -896,7 +925,11 @@ function fitHeight(page){
  ['.hlu-cal','.hw-aside','.hlu-quick'].forEach(function(sel){var el=page.querySelector(sel);if(!el)return;
   var rr=el.getBoundingClientRect();if(rr.bottom>colB)colB=rr.bottom;if(rr.right>colR)colR=rr.right;});
  var dB=colB-(window.innerHeight-16),dR=colR-(window.innerWidth-16);
- if(Math.abs(dB)>0.6){var ph=parseFloat(getComputedStyle(page).height)||0;
+ if(Math.abs(dB)>0.6&&parFlex){
+  var mb=parseFloat(page.style.marginBottom)||0;
+  var nmb=Math.max(-32,Math.min(64,mb+dB));
+  setImp(page,'margin-bottom',Math.round(nmb*10)/10+'px');}
+ else if(Math.abs(dB)>0.6){var ph=parseFloat(getComputedStyle(page).height)||0;
   if(ph>0)setImp(page,'height',Math.round((ph-dB)*10)/10+'px');}
  if(Math.abs(dR)>0.6){var pw=parseFloat(getComputedStyle(page).width)||0;
   if(pw>0)setImp(page,'width',Math.round((pw-dR)*10)/10+'px');}
