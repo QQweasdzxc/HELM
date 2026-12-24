@@ -211,7 +211,6 @@
     styleEl.id = 'helm-sailor-css';
     styleEl.textContent =
       '#helm-sailor-overlay{background:var(--bg,#f5f5f7);color:var(--text-primary,#1b1b1b);overflow-y:auto;overflow-x:hidden;font-family:inherit;box-sizing:border-box}'
-      + 'body > #helm-sailor-overlay{position:fixed;inset:0;z-index:90000}'
       + '.app-shell[data-helm-sailor-open] > main.workspace{display:none}'
       + '.app-shell > #helm-sailor-overlay{position:relative;flex:1;min-width:0;min-height:0;max-width:100%}'
       + '#helm-sailor-overlay *{box-sizing:border-box;max-width:100%}'
@@ -265,6 +264,7 @@
   }
   function close(){
     closeForm();
+    if (mountObserver) { mountObserver.disconnect(); mountObserver = null; }
     document.querySelectorAll('.app-shell[data-helm-sailor-open]').forEach(function(s){ s.removeAttribute('data-helm-sailor-open'); });
     if (root) { root.remove(); root = null; }
     document.removeEventListener('click', closeOnNav, true);
@@ -272,6 +272,34 @@
   function closeOnNav(e){
     var item = e.target.closest && e.target.closest('aside.tf-nav :is(button, a)');
     if (item && item.id !== 'helm-sailor-nav') close();
+  }
+  /* 內建頁面掛載:一律進 .app-shell 內容區、左欄與頂欄保留。
+     主內容區還沒掛載或 shell 重掛時先掛 shell 並等它出現再搬正,
+     絕不退回 body 全屏覆蓋(2026-12-24 小水手沒導航欄根因,同空橋 2026-12-22)。 */
+  var mountObserver = null, mountFrame = null;
+  function mountOverlay(){
+    if (!root) return false;
+    var main = document.querySelector('.app-shell > main.workspace');
+    var shell = main ? main.parentElement : document.querySelector('.app-shell');
+    if (!shell) return false;
+    if (main) { if (root.parentElement !== shell || root.previousElementSibling !== main) main.after(root); }
+    else if (root.parentElement !== shell) shell.appendChild(root);
+    shell.setAttribute('data-helm-sailor-open','');
+    return true;
+  }
+  function watchMount(){
+    if (mountObserver || typeof MutationObserver === 'undefined') return;
+    mountObserver = new MutationObserver(function(){
+      if (!root || mountFrame !== null) return;
+      mountFrame = requestAnimationFrame(function(){
+        mountFrame = null;
+        if (!root) return;
+        var main = document.querySelector('.app-shell > main.workspace');
+        if (!root.isConnected || root.parentElement === document.body ||
+            (main && root.previousElementSibling !== main)) mountOverlay();
+      });
+    });
+    mountObserver.observe(document.documentElement, { childList: true, subtree: true });
   }
   function open(){
     if (!enabled()) return;
@@ -284,9 +312,11 @@
     root.innerHTML = '<div class="hs-head"><h2>小水手</h2><span data-hs-status></span>'
       + '<button type="button" data-hs-refresh>↻ 重新整理</button></div>'
       + '<div data-hs-main></div>';
-    var main = document.querySelector('.app-shell > main.workspace');
-    if (main) { main.after(root); main.parentElement.setAttribute('data-helm-sailor-open',''); }
-    else document.body.appendChild(root);
+    if (!mountOverlay()) { root.remove(); root = null; return; }
+    watchMount();
+    /* 桌機左欄被自動收合時,開小水手先展開,導航欄看得到(手機抽屜不動) */
+    var toggle = document.querySelector('button.tf-nav-toggle');
+    if (window.innerWidth > 980 && toggle && toggle.getAttribute('aria-expanded') === 'false') toggle.click();
     document.addEventListener('click', closeOnNav, true);
     root.addEventListener('click', async function(e){
       var add = e.target.closest && e.target.closest('[data-hs-add]');
@@ -332,7 +362,11 @@
     btn.style.display = enabled() ? '' : 'none';
     if (!enabled() && root) close();
   }
-  new MutationObserver(ensureNav).observe(document.documentElement, { childList: true, subtree: true });
+  var navFrame = null;
+  new MutationObserver(function(){
+    if (navFrame !== null) return;
+    navFrame = requestAnimationFrame(function(){ navFrame = null; ensureNav(); });
+  }).observe(document.documentElement, { childList: true, subtree: true });
   window.addEventListener('helm-explicit-feature-gate', ensureNav);
   window.__helmSailorOpen = open;
   window.__helmSailor = { ensureNav: ensureNav, close: close, open: open };
