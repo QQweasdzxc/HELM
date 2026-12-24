@@ -1,0 +1,63 @@
+/* HELM 共用骨架（融合第 1 批，2026-12-24）
+   單一 design token 來源：顏色別名指向三主題既有變數（native/hig-dark/christmas
+   由 helm-hig-themes-v3.css 與 1-2-2-helm-themes-stage60.css 定義，第 2 批再收斂），
+   間距 4/8 尺度、圓角、點擊 44、底部 16 在此定版。
+   共用元件一律 .helm- 前綴、只作用用到的頁面；不強制覆蓋、不蓋各箱既有樣式。
+   各箱融合時改吃這裡的 token/元件並刪自己的重複定義（第 3-6 批）。 */
+:root{
+  --helm-bg:var(--bg,#f5f5f7);
+  --helm-surface:var(--surface,#fff);
+  --helm-surface-raised:var(--surface-raised,#fff);
+  --helm-surface-muted:var(--surface-muted,#f5f5f7);
+  --helm-surface-hover:var(--surface-hover,#ececf0);
+  --helm-text:var(--text-primary,#1d1d1f);
+  --helm-text-2:var(--text-secondary,#424245);
+  --helm-text-3:var(--text-tertiary,#6e6e73);
+  --helm-border:var(--border,#d2d2d7);
+  --helm-border-strong:var(--border-strong,#aeaeb2);
+  --helm-accent:var(--accent,#0071e3);
+  --helm-accent-hover:var(--accent-hover,#0077ed);
+  --helm-accent-soft:var(--accent-soft,rgba(0,113,227,.12));
+  --helm-danger:var(--danger,#d70015);
+  --helm-warning:var(--warning,#b25000);
+  --helm-success:var(--success,#248a3d);
+  --helm-space-1:4px;--helm-space-2:8px;--helm-space-3:12px;--helm-space-4:16px;
+  --helm-space-5:20px;--helm-space-6:24px;--helm-space-8:32px;
+  --helm-radius-s:8px;--helm-radius-m:12px;--helm-radius-l:16px;--helm-radius-xl:20px;
+  --helm-tap:44px;
+  --helm-nav-row:44px;
+  --helm-bottom:16px;
+  --helm-icon-col:18px;
+  --helm-icon-text-gap:8px;
+  --helm-card-shadow:var(--card-shadow,0 1px 4px rgba(0,0,0,.08));
+  --helm-font:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang TC","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+}
+.helm-card{background:var(--helm-surface);color:var(--helm-text);border:1px solid var(--helm-border);
+  border-radius:var(--helm-radius-l);box-shadow:var(--helm-card-shadow);padding:var(--helm-space-4);
+  font-family:var(--helm-font);box-sizing:border-box}
+.helm-btn{display:inline-flex;align-items:center;justify-content:center;gap:var(--helm-space-2);
+  min-height:var(--helm-tap);padding:0 var(--helm-space-4);border-radius:var(--helm-radius-m);
+  border:1px solid var(--helm-border);background:var(--helm-surface-raised);color:var(--helm-text);
+  font:inherit;font-family:var(--helm-font);cursor:pointer;box-sizing:border-box}
+.helm-btn:hover{background:var(--helm-surface-hover)}
+.helm-btn-primary{background:var(--helm-accent);border-color:transparent;color:#fff}
+.helm-btn-primary:hover{background:var(--helm-accent-hover)}
+.helm-btn-danger{color:var(--helm-danger)}
+.helm-input{min-height:var(--helm-tap);padding:0 var(--helm-space-3);border-radius:var(--helm-radius-m);
+  border:1px solid var(--helm-border);background:var(--helm-surface);color:var(--helm-text);
+  font:inherit;font-family:var(--helm-font);box-sizing:border-box;width:100%}
+@media (pointer:coarse){.helm-input{font-size:16px}}
+.helm-table{width:100%;border-collapse:collapse;font-family:var(--helm-font);color:var(--helm-text)}
+.helm-table th,.helm-table td{padding:var(--helm-space-2) var(--helm-space-3);text-align:left;
+  border-bottom:1px solid var(--helm-border)}
+.helm-segmented{display:inline-flex;gap:2px;padding:2px;border-radius:var(--helm-radius-m);
+  background:var(--helm-surface-muted);box-sizing:border-box}
+.helm-segmented>button{min-height:var(--helm-tap);padding:0 var(--helm-space-4);border:0;cursor:pointer;
+  border-radius:calc(var(--helm-radius-m) - 2px);background:transparent;color:var(--helm-text-2);font:inherit}
+.helm-segmented>button[aria-selected="true"]{background:var(--helm-surface-raised);color:var(--helm-text);
+  box-shadow:var(--helm-card-shadow)}
+.helm-empty{padding:var(--helm-space-8) var(--helm-space-4);text-align:center;color:var(--helm-text-3);
+  font-family:var(--helm-font)}
+.helm-error{padding:var(--helm-space-3) var(--helm-space-4);border-radius:var(--helm-radius-m);
+  background:var(--danger-soft,rgba(215,0,21,.1));color:var(--helm-danger);font-family:var(--helm-font)}
+@media (prefers-reduced-motion:reduce){.helm-btn,.helm-segmented>button{transition:none}}
