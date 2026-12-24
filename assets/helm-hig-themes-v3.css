@@ -1,4 +1,4 @@
-/* HELM Apple HIG themes (stage: hig-light / hig-dark)
+/* HELM Apple HIG themes (stage: native / hig-dark)
    Light = existing palette refined to HIG; Dark = pure black Apple HIG dark. */
 :root[data-helm-theme="hig-dark"]{
   color-scheme:dark;
@@ -35,7 +35,7 @@
 }
 :root[data-helm-theme="hig-dark"] body{background:#000;color:var(--text-primary);}
 :root[data-helm-theme="hig-dark"] .hw-heading h1,
-:root[data-helm-theme="hig-light"] .hw-heading h1{font-weight:700;letter-spacing:-.01em;}
+:root[data-helm-theme="native"] .hw-heading h1{font-weight:700;letter-spacing:-.01em;}
 :root[data-helm-theme="hig-dark"] aside.tf-nav,
 :root[data-helm-theme="hig-dark"] .helm-topbar{backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);}
 
@@ -59,7 +59,7 @@
   --error:#ff9a94;
   color-scheme:dark;
 }
-:root:is([data-helm-theme="hig-light"],[data-helm-theme="hig-dark"]) #helm-captain-page.hc-settings :is(.hc-top,.hc-footer){
+:root:is([data-helm-theme="native"],[data-helm-theme="hig-dark"]) #helm-captain-page.hc-settings :is(.hc-top,.hc-footer){
   background:var(--surface);
   background:color-mix(in srgb,var(--surface) 85%,transparent);
   border-color:var(--line);
@@ -67,15 +67,15 @@
   -webkit-backdrop-filter:blur(16px);
   box-shadow:none;
 }
-:root:is([data-helm-theme="hig-light"],[data-helm-theme="hig-dark"]) #helm-captain-page.hc-settings .hc-title{color:var(--label);text-shadow:none;}
-:root:is([data-helm-theme="hig-light"],[data-helm-theme="hig-dark"]) #helm-captain-page.hc-settings .hc-brand{color:var(--muted);}
-:root:is([data-helm-theme="hig-light"],[data-helm-theme="hig-dark"]) #helm-captain-page.hc-settings :is(.hc-btn,.hc-tab[aria-current="true"]){
+:root:is([data-helm-theme="native"],[data-helm-theme="hig-dark"]) #helm-captain-page.hc-settings .hc-title{color:var(--label);text-shadow:none;}
+:root:is([data-helm-theme="native"],[data-helm-theme="hig-dark"]) #helm-captain-page.hc-settings .hc-brand{color:var(--muted);}
+:root:is([data-helm-theme="native"],[data-helm-theme="hig-dark"]) #helm-captain-page.hc-settings :is(.hc-btn,.hc-tab[aria-current="true"]){
   background:color-mix(in srgb,var(--accent) 17%,var(--surface));
   color:var(--label);
   border:1px solid var(--line);
   box-shadow:none;
 }
-:root:is([data-helm-theme="hig-light"],[data-helm-theme="hig-dark"]) #helm-captain-page.hc-settings .hc-inp{box-shadow:none;}
+:root:is([data-helm-theme="native"],[data-helm-theme="hig-dark"]) #helm-captain-page.hc-settings .hc-inp{box-shadow:none;}
 
 #helm-captain-page.hc-settings .hc-feat-icon{color:inherit;}
 
@@ -99,3 +99,29 @@
   --accent-hover:inherit;
   --accent-soft:inherit;
 }
+
+/* appearance v4:淺/深/節慶同一套 token,不漏套(2026-12-24) */
+:root[data-helm-theme="native"]{
+  color-scheme:light;
+  --bg:#f5f5f7;--header-bg:rgba(251,251,253,.82);--sidebar-bg:rgba(245,245,247,.86);
+  --surface:#ffffff;--surface-raised:#ffffff;--surface-muted:#f5f5f7;
+  --surface-hover:#ececf0;--surface-active:#e2e2e8;--column-header:#f5f5f7;
+  --text-primary:#1d1d1f;--text-secondary:#424245;--text-tertiary:#6e6e73;--text-quaternary:#86868b;
+  --border:#d2d2d7;--border-strong:#b8b8bf;--accent:#0066cc;--accent-hover:#0077ed;--accent-soft:#0066cc22;
+  --danger:#d70015;--danger-soft:#d7001520;--warning:#b25000;--success:#248a3d;
+}
+:root[data-helm-theme="christmas"]{
+  color-scheme:dark;
+  --bg:#101f17;--header-bg:rgba(16,31,23,.88);--sidebar-bg:rgba(13,26,19,.9);
+  --surface:#1a2b21;--surface-raised:#203327;--surface-muted:#16261d;
+  --surface-hover:#284031;--surface-active:#314b3a;--column-header:#16261d;
+  --text-primary:#f2ecdc;--text-secondary:#e3dcc6;--text-tertiary:#c8bfa5;--text-quaternary:#9aa78f;
+  --border:#355040;--border-strong:#476653;--accent:#e3b341;--accent-hover:#f0c35c;--accent-soft:#e3b3412e;
+  --danger:#ff8f88;--danger-soft:#b3263e33;--warning:#ffd60a;--success:#5fe3a1;
+}
+:root:is([data-helm-theme="native"],[data-helm-theme="christmas"]) body{background:var(--bg);color:var(--text-primary)}
+:root:is([data-helm-theme="native"],[data-helm-theme="christmas"]) :is(aside.tf-nav,.helm-topbar){
+  backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px)}
+:root:is([data-helm-theme="native"],[data-helm-theme="christmas"]) #helm-settings{background:var(--bg)}
+:root:is([data-helm-theme="native"],[data-helm-theme="christmas"]) #helm-erpnext{
+  --bg:var(--bg);--surface:var(--surface);--text-primary:var(--text-primary);background:var(--bg)}
