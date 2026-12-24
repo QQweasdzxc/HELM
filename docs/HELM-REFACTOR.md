@@ -1,17 +1,19 @@
 # HELM 重構守則（第 4 批：bundle 副本對齊＋歷代 stage 封存）
 
-> 盤點基準：main `d2e9c27`（PR #240 合併後，2026-12-24）。全站盤點與融合順序見 `docs/HELM-FUSION-INVENTORY-20261224.md`；融合第 0、1 批（盤點凍結＋共用骨架 helm-core）已落地，之後照第 2-7 批一箱一箱融合，融合完成前不新增「今日甲板」。
+> 盤點基準：main `d2e9c27`（PR #240 合併後，2026-12-24）。全站盤點與融合順序見 `docs/HELM-FUSION-INVENTORY-20261224.md`；融合第 0、1、2 批（盤點凍結＋共用骨架 helm-core＋主題/CSS 層收斂）已落地，之後照第 3-7 批一箱一箱融合，融合完成前不新增「今日甲板」。
 > 本文件是「怎麼改才不會再疊出新一代 stage」的守則，不是功能規格；
 > 與 `docs/HELM-PRINCIPLES.md` 衝突時，以原則文件為準並先回報。
 
 ## 1. 現在的載入鏈（事實，2026-12-24 盤點）
 
-`index.html` 直接載入 49 支 JS/CSS（36 JS＋13 CSS，另有 icon/manifest；融合第 1 批起最前面加共用骨架 `helm-core.js`／`helm-core.css`），
+`index.html` 直接載入 42 支 JS/CSS（35 JS＋8 CSS，另有 icon/manifest；融合第 1 批起最前面加共用骨架 `helm-core.js`／`helm-core.css`，第 2 批移除 TRON 載入並把 CSS 14 層收斂為 8 層），
 順序即行為，**改順序＝改行為**，任何批次不得順手重排：
 
 1. **同步前置（無 defer，依序執行）**：`helm-core.js` → `helm-ui-extras.js` → `1-1-helm-themes-stage60.js`
-   → `1-helm-tron-stage48a.js` → `helm-access.js`。
-   主題必須在 TRON 之前、門禁（access）在 bundle 之前，順序有語意。
+   → `helm-access.js`。門禁（access）在 bundle 之前，順序有語意。
+   TRON 舊層（`1-helm-tron-stage48a.js`）已於融合第 2 批移除載入：主題只剩
+   native／hig-dark／christmas，舊 tron 設定對應 hig-dark，主題程式永遠預設
+   `__helmTron` 使其退出，證明無畫面依賴；檔案保留待第 7 批封存。
 2. **defer 補丁層**：thread-link、board-cols、refresh-controller、sync-stage72、
    review-unread、erp-native session/盤點、project-summary、nav-order、codex-handoff、
    codex-panel、vendor、sea-app、shortcuts、holidays、mate、sailor、punch-mark、
@@ -25,9 +27,11 @@
 4. **bundle 動態依賴**：bundle 內 `__vite__mapDeps` 列 26 個 chunk
    （mermaid.core、purify、GanttView 等），這些 chunk 再引用約 62 個二層 chunk
    （各 diagram 類型）。**這約 88 個 hashed chunk 是活的，禁止以「沒被 index 載入」為由刪除。**
-5. **CSS 層**：index css 之後依序疊 mobile-focus、dark/inline attachment、
-   hig-themes-v3、themes-stage60、kbcards、issue-amount、voyage、visual-stage97、
-   detail-amount、native-metrics。後載入者覆蓋先載入者；刪任一層或調序都要逐主題驗證。
+5. **CSS 層（融合第 2 批收斂為 8 層）**：bundle css → helm-core（三主題 token
+   單一來源＋共用元件）→ mobile-focus（含 dark-attachment）→ hig-themes-v3
+   （含原 themes-stage60）→ inline-attachment → kbcards-v2（含 order／issue-amount）
+   → visual-stage97（含原 voyage）→ native-metrics（含原 detail-amount）。
+   合併皆保持原相對順序；後載入者覆蓋先載入者，刪任一層或調序都要逐主題驗證。
 6. **ERP 獨立殼**：`ERP/index.html` 只載 session＋盤點模組＋standalone CSS，
    不載主 bundle（smoke 有檢查）。erp-native 其餘檔案由 entry 動態載入，
    盤點分類 B 者皆為活引用。

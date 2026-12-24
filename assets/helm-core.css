@@ -1,6 +1,6 @@
 /* HELM 共用骨架（融合第 1 批，2026-12-24）
    單一 design token 來源：顏色別名指向三主題既有變數（native/hig-dark/christmas
-   由 helm-hig-themes-v3.css 與 1-2-2-helm-themes-stage60.css 定義，第 2 批再收斂），
+   由 helm-hig-themes-v3.css 與 1-2-2-helm-themes-stage60.css 定義，第 2 批已收斂至本檔），
    間距 4/8 尺度、圓角、點擊 44、底部 16 在此定版。
    共用元件一律 .helm- 前綴、只作用用到的頁面；不強制覆蓋、不蓋各箱既有樣式。
    各箱融合時改吃這裡的 token/元件並刪自己的重複定義（第 3-6 批）。 */
@@ -61,3 +61,47 @@
 .helm-error{padding:var(--helm-space-3) var(--helm-space-4);border-radius:var(--helm-radius-m);
   background:var(--danger-soft,rgba(215,0,21,.1));color:var(--helm-danger);font-family:var(--helm-font)}
 @media (prefers-reduced-motion:reduce){.helm-btn,.helm-segmented>button{transition:none}}
+
+/* ===== 三主題 token 單一來源（融合第 2 批，2026-12-24）=====
+   原散在 helm-hig-themes-v3.css 與 1-2-2-helm-themes-stage60.css；
+   聖誕以 hig 版為準（權重較高、原本就生效），stage60 獨有變數保留。
+   選擇器加 html 提高權重，確保搬到較前載入仍蓋得過主包與注入樣式的同名變數。 */
+html:root[data-helm-theme="native"]{color-scheme:light;
+  --bg:#f5f5f7;--header-bg:rgba(251,251,253,.82);--sidebar-bg:rgba(245,245,247,.86);
+  --surface:#ffffff;--surface-raised:#ffffff;--surface-muted:#f5f5f7;
+  --surface-hover:#ececf0;--surface-active:#e2e2e8;--column-header:#f5f5f7;
+  --text-primary:#1d1d1f;--text-secondary:#424245;--text-tertiary:#6e6e73;--text-quaternary:#86868b;
+  --border:#d2d2d7;--border-strong:#b8b8bf;--accent:#0066cc;--accent-hover:#0077ed;--accent-soft:#0066cc22;
+  --danger:#d70015;--danger-soft:#d7001520;--warning:#b25000;--success:#248a3d;}
+html:root[data-helm-theme="hig-dark"]{color-scheme:dark;
+  --bg:#000000;
+  --header-bg:rgba(22,22,23,.82);
+  --sidebar-bg:rgba(28,28,30,.82);
+  --surface:#1c1c1e;
+  --surface-raised:#2c2c2e;
+  --surface-muted:#1c1c1e;
+  --surface-hover:#2c2c2e;
+  --surface-active:#3a3a3c;
+  --column-header:#1c1c1e;
+  --text-primary:#f5f5f7;
+  --text-secondary:#ebebf5;
+  --text-tertiary:#98989d;
+  --text-quaternary:#636366;
+  --border:#38383a;
+  --border-strong:#48484a;
+  --accent:#0a84ff;
+  --accent-hover:#409cff;
+  --accent-soft:#0a84ff33;
+  --danger:#ff453a;
+  --danger-soft:#ff453a26;
+  --warning:#ffd60a;
+  --success:#30d158;
+  --priority-urgent:#ff9f0a;
+  --priority-high:#ff9f0a;
+  --priority-low:var(--text-tertiary);
+  --priority-none:var(--text-tertiary);
+  --scrollbar-thumb:#f5f5f726;
+  --scrollbar-thumb-hover:#f5f5f775;
+  --card-shadow:0 3px 6px -2px rgba(0,0,0,.6),0 1px 1px rgba(0,0,0,.4);
+  --dialog-shadow:0 20px 50px rgba(0,0,0,.62),0 2px 10px rgba(0,0,0,.4);}
+html:root[data-helm-theme="christmas"]{color-scheme:dark;--bg:#101f17;--header-bg:rgba(16,31,23,.88);--sidebar-bg:rgba(13,26,19,.9);--surface:#1a2b21;--surface-raised:#203327;--surface-muted:#16261d;--surface-hover:#284031;--surface-active:#314b3a;--column-header:#16261d;--text-primary:#f2ecdc;--text-secondary:#e3dcc6;--text-tertiary:#c8bfa5;--text-quaternary:#9aa78f;--border:#355040;--border-strong:#476653;--accent:#e3b341;--accent-hover:#f0c35c;--accent-soft:#e3b3412e;--danger:#ff8f88;--danger-soft:#b3263e33;--warning:#ffd60a;--success:#5fe3a1;--status-backlog:#a89f83;--status-todo:#8fc1e8;--status-progress:#e3b341;--status-review:#7fc98a;--status-blocked:#e06060;--status-done:#b9a7e0;--status-canceled:#a89f83;--scrollbar-thumb:#e3b34133;--scrollbar-thumb-hover:#e3b34177;--card-shadow:0 2px 10px #00000059;--dialog-shadow:0 24px 64px #000000cc, 0 4px 16px #00000080;--cranberry:#b3263e;--cranberry-hi:#d4465e;--cranberry-soft:#b3263e30;--candle:#e3b341;}
