@@ -244,27 +244,37 @@ function style(){if(document.getElementById('hlu-css'))return;var st=document.cr
 .hlu-progress{display:none}
 .hlu-tl-scroll{overflow-y:auto;flex:1;min-height:0;width:100%;min-width:0;scrollbar-width:none;-ms-overflow-style:none}
 .hlu-tl-scroll::-webkit-scrollbar{display:none;width:0;height:0}
-.hlu-rowwrap{position:relative;overflow:hidden;width:100%;border-radius:14px}
-.hlu-tl-row{display:flex;gap:10px;padding:11px 12px;font-size:14px;border-radius:14px;align-items:center;
- border:1px solid color-mix(in srgb,currentColor 16%,transparent);
- background:color-mix(in srgb,currentColor 13%,var(--bg,Canvas));margin:6px 0;width:100%;box-sizing:border-box;position:relative;z-index:1;transition:transform .2s;touch-action:pan-y}
-.hlu-tl-row time{opacity:.55;flex:0 0 44px;font-variant-numeric:tabular-nums;font-weight:600}
-.hlu-tl-row b{flex:1;min-width:0;overflow-wrap:anywhere;font-size:15px;line-height:1.35}
-.hlu-dot{flex:0 0 auto;width:10px;height:10px;border-radius:50%;background:var(--hlu-orange);box-shadow:0 0 0 3px color-mix(in srgb,currentColor 8%,transparent)}
+/* 原型漂亮版（log-prototype/log-prototype2）：無卡片邊框，髮絲分隔＋圓點脊線，
+   時間右對齊貼脊線、名稱粗體、任務藍字、時數·同步狀態同一列。 */
+.hlu-rowwrap{position:relative;overflow:hidden;width:100%;border-bottom:1px solid color-mix(in srgb,currentColor 10%,transparent)}
+.hlu-rowwrap:last-child{border-bottom:0}
+.hlu-rowwrap::before{content:"";position:absolute;left:60px;top:0;bottom:0;width:2px;border-radius:2px;background:color-mix(in srgb,currentColor 14%,transparent)}
+.hlu-rowwrap:first-child::before{top:22px}
+.hlu-rowwrap:last-child::before{bottom:auto;height:22px}
+.hlu-tl-row{display:flex;gap:12px;padding:12px 2px;font-size:14px;border-radius:12px;align-items:flex-start;
+ margin:0;width:100%;box-sizing:border-box;position:relative;z-index:1;transition:transform .2s,background .15s;touch-action:pan-y}
+@media(hover:hover){.hlu-tl-row:hover{background:color-mix(in srgb,currentColor 5%,transparent)}}
+.hlu-tl-row time{opacity:.6;flex:0 0 42px;text-align:right;padding-top:3px;font-size:13px;font-variant-numeric:tabular-nums;font-weight:600}
+.hlu-tl-row b{flex:1;min-width:0;overflow-wrap:anywhere;font-size:15px;font-weight:650;line-height:1.35;letter-spacing:.01em}
+.hlu-dot{flex:0 0 auto;width:11px;height:11px;margin-top:5px;border-radius:50%;background:var(--hlu-orange);position:relative;z-index:1;box-shadow:0 0 0 3px color-mix(in srgb,currentColor 5%,var(--bg,Canvas))}
 .hlu-dot.ok{background:var(--hlu-green)}
-.hlu-st{display:block;font-size:12px;font-weight:600;margin-top:2px;color:var(--hlu-orange)}
+.hlu-tl-meta{display:block;margin-top:2px;font-size:12.5px;font-weight:400;white-space:nowrap}
+.hlu-st{display:inline;font-weight:600;color:var(--hlu-orange)}
+.hlu-st::before{content:" · ";opacity:.55;font-weight:400}
 .hlu-st.ok{color:var(--hlu-green)}
-.hlu-tl-sub{display:block;font-size:12px;opacity:.6;font-weight:400}
+.hlu-tl-sub{display:inline;opacity:.6}
 .hlu-task{display:block;font-size:12px;font-weight:600;color:var(--hlu-blue);margin-top:2px;overflow-wrap:anywhere}
 .hlu-task.warn{color:var(--hlu-orange)}
-.hlu-icon{width:40px;height:40px;flex:0 0 auto;border:0;border-radius:50%;padding:0;background:color-mix(in srgb,currentColor 14%,transparent);color:inherit;cursor:pointer;font-size:15px}
+.hlu-icon{width:40px;height:40px;flex:0 0 auto;align-self:center;border:0;border-radius:50%;padding:0;background:color-mix(in srgb,currentColor 10%,transparent);color:inherit;cursor:pointer;font-size:15px}
+@media(hover:hover){.hlu-icon:hover{background:color-mix(in srgb,currentColor 17%,transparent)}}
 .hlu-icon.del{color:#ff453a}
 /* 左滑刪除照 iOS 郵件：紅色圓形垃圾桶＋下方「刪除」。
    強選擇器＋!important，正式站外層 .hw-page button 深灰底吃不掉。 */
-.hw-page.hlu-on .hlu-rowwrap .hlu-swipe-del{position:absolute;right:0;top:6px;bottom:6px;width:76px;border:0 !important;background:transparent !important;box-shadow:none !important;color:inherit !important;font:inherit;cursor:pointer;padding:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px}
+.hw-page.hlu-on .hlu-rowwrap .hlu-swipe-del{position:absolute;right:0;top:0;bottom:0;width:76px;visibility:hidden;border:0 !important;background:transparent !important;box-shadow:none !important;color:inherit !important;font:inherit;cursor:pointer;padding:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px}
 .hlu-trash{width:56px;height:56px;flex:0 0 auto;border-radius:50%;background:var(--hlu-red);color:#fff;display:flex;align-items:center;justify-content:center;box-shadow:0 4px 14px rgba(255,59,48,.4)}
 .hlu-trash svg{width:27px;height:27px;display:block}
 .hlu-swipe-del .hlu-del-label{font-size:12px;font-weight:600;line-height:1}
+.hlu-rowwrap:has(.hlu-tl-row[style*="translateX(-"]) .hlu-swipe-del{visibility:visible}
 /* --- 同步（標題旁，只留立即同步按鈕） --- */
 .hlu-sync{display:flex;align-items:center;gap:10px;font-size:13px}
 .hlu-sync button{padding:8px 14px;min-height:40px}
@@ -370,17 +380,14 @@ body *:has(>.hw-page.hlu-on){height:100%;min-height:0}
 .hlu-tl-head .hlu-remain{grid-column:1/-1;text-align:left;font-size:13px}
 .hlu-progress{display:block;grid-column:1/-1;height:7px;border-radius:99px;background:color-mix(in srgb,currentColor 12%,transparent);overflow:hidden}
 .hlu-progress i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,var(--hlu-green),var(--hlu-blue));transition:width .4s}
-/* 時間軸列收緊：時數與同步狀態同列 */
-.hlu-tl-row{border-radius:16px;margin:8px 0;gap:6px;padding:12px 10px}
-.hlu-tl-row time{flex-basis:34px;font-size:12px}
-.hlu-dot{width:8px;height:8px}
+/* 時間軸原型漂亮版手機：脊線左移對齊圓點，時數·同步狀態同列 */
+.hlu-rowwrap::before{left:58px}
+.hlu-tl-row{gap:10px;padding:12px 2px}
+.hlu-tl-row time{font-size:12.5px}
 .hlu-task{line-height:1.4}
-.hlu-tl-sub{display:inline-block;margin-top:3px;font-size:11.5px;letter-spacing:-.02em;white-space:nowrap}
-.hlu-st{display:inline-block;margin:3px 0 0 4px;font-size:11.5px;letter-spacing:-.02em;white-space:nowrap}
-.hlu-icon{width:44px;height:44px;background:color-mix(in srgb,currentColor 10%,transparent);font-size:16px}
+.hlu-tl-meta{font-size:12px;letter-spacing:-.02em}
+.hlu-icon{width:44px;height:44px;font-size:16px}
 .hlu-icon.del{display:none}
-.hlu-swipe-del{top:8px;bottom:8px;visibility:hidden}
-.hlu-rowwrap:has(.hlu-tl-row[style*="translateX(-"]) .hlu-swipe-del{visibility:visible}
 .hlu-tl-scroll>p{text-align:center;padding:22px 14px !important;border:1px dashed color-mix(in srgb,currentColor 22%,transparent);border-radius:16px;line-height:1.6}
 /* 建議卡可收合、預設收起不擋時間軸 */
 .hlu-sug-head{gap:8px}
@@ -462,8 +469,10 @@ function tlRow(time,title,sub,st,dotCls,entry){
   grow.appendChild(h('span',{cls:'hlu-task',text:'🔗 ECP任務：'+(entry.ecp_task_name_snapshot||entry.task_title_snapshot)}));
  else if(entry&&entry.event_type!=='LEAVE')
   grow.appendChild(h('span',{cls:'hlu-task warn',text:'⚠ 未關聯 ECP 任務，點 ✎ 補上'}));
- if(sub)grow.appendChild(h('span',{cls:'hlu-tl-sub',text:sub}));
- grow.appendChild(h('span',{cls:'hlu-st'+(st.ok?' ok':''),text:st.text}));
+ var meta=h('span',{cls:'hlu-tl-meta'});
+ if(sub)meta.appendChild(h('span',{cls:'hlu-tl-sub',text:sub}));
+ meta.appendChild(h('span',{cls:'hlu-st'+(st.ok?' ok':''),text:st.text}));
+ grow.appendChild(meta);
  var row=h('div',{cls:'hlu-tl-row'},h('time',{text:time}),
   h('span',{cls:'hlu-dot '+(dotCls||(st.ok?'ok':''))}),grow);
  if(entry){
