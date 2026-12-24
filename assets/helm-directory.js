@@ -1,4 +1,4 @@
-/* HELM 同舟名錄(獨立模組,2026-12-21 自 helm-access.js 收斂搬出,畫面不動)。
+/* HELM 同舟名錄(獨立模組,2026-12-21 收斂搬出;2026-12-25 融合第3批改吃 helm-core token,畫面不動)。
    全艦共用通訊錄:唯一來源是艦長匯入的原始分機表 xls,整批取代不混舊資料。
    權限:入口與資料都照功能開關,伺服器端 helm_directory_* 函式再擋一次。
    與權限模組的介面只有 window.__helmAccessBridge(rpc/isAdmin/featureEnabled)。 */
@@ -49,68 +49,68 @@
       'html.helm-directory-open section.tf-board:not(#helm-directory){display:none !important;}' +
       '#helm-directory{display:none;}' +
       'html.helm-directory-open #helm-directory{display:block;}' +
-      '#helm-directory .dir-msg{color:var(--text-secondary,#5d5d5f);min-height:20px;margin:8px 0;}' +
+      '#helm-directory .dir-msg{color:var(--helm-text-2);min-height:20px;margin:8px 0;}' +
       '#helm-directory .dir-msg:empty{display:none;}' +
       '#helm-directory .dir-heading{display:grid;grid-template-columns:auto minmax(0,1fr) 44px;align-items:center;column-gap:8px;margin:0 0 12px;}' +
       '#helm-directory .dir-heading h1{grid-area:1/1;margin:0;white-space:nowrap;}' +
       '#helm-directory .dir-search{grid-area:1/2;justify-self:end;width:100%;min-width:0;max-width:260px;margin:0;}' +
       '#helm-directory .dir-search-toggle{grid-area:1/3;}' +
       '#helm-directory .dir-search[hidden]{display:none;}' +
-      '#helm-directory .dir-search input{box-sizing:border-box;display:block;width:100%;max-width:none;min-height:44px;padding:8px 14px;font-size:16px;border:1px solid var(--border,#e1e1e1);border-radius:12px;background:var(--surface-muted,#f3f3f4);color:inherit;}' +
+      '#helm-directory .dir-search input{box-sizing:border-box;display:block;width:100%;max-width:none;min-height:44px;padding:8px 14px;font-size:16px;border:1px solid var(--helm-border);border-radius:12px;background:var(--helm-surface-muted);color:inherit;}' +
       '#helm-directory .dir-footer{display:flex;justify-content:flex-end;margin-top:12px;}' +
       '@media (max-width:680px){#helm-directory .dir-footer{justify-content:center;}}' +
       '#helm-directory .dir-meta{display:flex;flex-direction:column;align-items:center;gap:3px;}' +
       '#helm-directory .dir-date.dir-note{margin:0;font-size:12px;line-height:1.25;white-space:nowrap;font-variant-numeric:tabular-nums;}' +
-      '#helm-directory .dir-table{width:100%;border-collapse:separate;border-spacing:0;background:var(--surface,#fff);border:1px solid var(--border,#e1e1e1);border-radius:14px;overflow:hidden;}' +
-      '#helm-directory .dir-table th{background:var(--surface-muted,#f3f3f4);color:var(--text-primary,#1b1b1b);font-weight:600;padding:12px 14px;text-align:left;border-bottom:1px solid var(--border,#e1e1e1);}' +
-      '#helm-directory .dir-table td{padding:12px 14px;text-align:left;border-bottom:1px solid var(--border,#e1e1e1);}' +
+      '#helm-directory .dir-table{width:100%;border-collapse:separate;border-spacing:0;background:var(--helm-surface);border:1px solid var(--helm-border);border-radius:14px;overflow:hidden;}' +
+      '#helm-directory .dir-table th{background:var(--helm-surface-muted);color:var(--helm-text);font-weight:600;padding:12px 14px;text-align:left;border-bottom:1px solid var(--helm-border);}' +
+      '#helm-directory .dir-table td{padding:12px 14px;text-align:left;border-bottom:1px solid var(--helm-border);}' +
       '#helm-directory .dir-table tr:last-child td{border-bottom:none;}' +
-      '#helm-directory .dir-table tr:nth-child(even) td{background:var(--surface-muted,#f3f3f4);}' +
+      '#helm-directory .dir-table tr:nth-child(even) td{background:var(--helm-surface-muted);}' +
       '#helm-directory .dir-list{display:none;list-style:none;padding:0;margin:0;}' +
       '#helm-directory .dir-import{position:relative;flex:none;}' +
-      '#helm-directory .dir-search-toggle,#helm-directory .dir-import button{display:grid;place-items:center;width:44px;height:44px;padding:0;border:1px solid var(--border,#d2d2d7);border-radius:10px;background:var(--surface-muted,#f5f5f7);color:var(--text-primary,#1d1d1f);touch-action:manipulation;flex:0 0 44px;cursor:pointer;}' +
+      '#helm-directory .dir-search-toggle,#helm-directory .dir-import button{display:grid;place-items:center;width:44px;height:44px;padding:0;border:1px solid var(--helm-border);border-radius:10px;background:var(--helm-surface-muted);color:var(--helm-text);touch-action:manipulation;flex:0 0 44px;cursor:pointer;}' +
       '#helm-directory .dir-search-toggle:focus-visible,#helm-directory .dir-import button:focus-visible{outline:2px solid currentColor;outline-offset:2px;}' +
       /* 網頁版小卡片（2026-12-24 使用者：同舟改跟千帆一樣小卡片，手機不動）：
          >680px 隱藏表格，改千帆式 auto-fill 340px 小卡；<=680px 維持原手機卡。 */
       '@media (min-width:681px){' +
       '#helm-directory .dir-table{display:none;}' +
       '#helm-directory .dir-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(340px,100%),1fr));gap:12px;align-items:start;padding-bottom:0;}' +
-      '#helm-directory .dir-person{box-sizing:border-box;display:flex;align-items:center;gap:12px;min-width:0;min-height:68px;padding:12px;border:1px solid var(--border,#e1e1e1);border-radius:16px;background:var(--surface,#fff);color:var(--text-primary,#1d1d1f);}' +
+      '#helm-directory .dir-person{box-sizing:border-box;display:flex;align-items:center;gap:12px;min-width:0;min-height:68px;padding:12px;border:1px solid var(--helm-border);border-radius:16px;background:var(--helm-surface);color:var(--helm-text);}' +
       '#helm-directory .dir-avatar{flex:0 0 44px;width:44px;height:44px;border-radius:50%;display:grid;place-items:center;color:#fff;font-size:18px;font-weight:700;line-height:1;}' +
       '#helm-directory .dir-main{flex:1 1 auto;min-width:0;}' +
       '#helm-directory .dir-name-row{display:flex;align-items:baseline;gap:8px;min-width:0;}' +
       '#helm-directory .dir-person h2{flex:0 0 auto;margin:0;font-size:1.0625rem;line-height:1.3;font-weight:700;white-space:nowrap;}' +
-      '#helm-directory .dir-person .dir-title{flex:0 100 auto;min-width:0;margin:0;color:var(--text-secondary,#555);font-size:.8125rem;line-height:1.35;font-weight:400;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}' +
-      '#helm-directory .dir-sub{display:flex;align-items:center;gap:8px;min-width:0;margin-top:2px;color:var(--text-secondary,#555);font-size:.8125rem;line-height:1.35;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}' +
+      '#helm-directory .dir-person .dir-title{flex:0 100 auto;min-width:0;margin:0;color:var(--helm-text-2);font-size:.8125rem;line-height:1.35;font-weight:400;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}' +
+      '#helm-directory .dir-sub{display:flex;align-items:center;gap:8px;min-width:0;margin-top:2px;color:var(--helm-text-2);font-size:.8125rem;line-height:1.35;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}' +
       '#helm-directory .dir-ext,#helm-directory .dir-mobile{flex:none;white-space:nowrap;font-variant-numeric:tabular-nums;}' +
-      '#helm-directory .dir-en{flex:0 1 auto;min-width:0;color:var(--text-secondary,#555);font-size:.8125rem;line-height:1.35;font-weight:400;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}' +
-      '#helm-directory .dir-call{flex:0 0 44px;width:44px;height:44px;margin-left:auto;display:grid;place-items:center;border-radius:50%;background:rgba(48,209,88,.16);color:#30d158;text-decoration:none;}' +
+      '#helm-directory .dir-en{flex:0 1 auto;min-width:0;color:var(--helm-text-2);font-size:.8125rem;line-height:1.35;font-weight:400;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}' +
+      '#helm-directory .dir-call{flex:0 0 44px;width:44px;height:44px;margin-left:auto;display:grid;place-items:center;border-radius:50%;background:rgba(48,209,88,.16);color:var(--helm-call);text-decoration:none;}' +
       '#helm-directory .dir-call:focus-visible{outline:2px solid currentColor;outline-offset:2px;}' +
       '#helm-directory .dir-call svg{display:block;}' +
       '}' +
       '@media (max-width:680px){' +
-      '#helm-directory{overflow:auto;min-width:0;background:var(--bg,#f5f5f7);}' +
+      '#helm-directory{overflow:auto;min-width:0;background:var(--helm-bg);}' +
       '#helm-directory .hw-page{box-sizing:border-box;width:100%;min-width:0;padding:16px 16px 0;}' +
       '#helm-directory .dir-search{width:calc(100% - 12px);max-width:160px;}' +
       '#helm-directory .dir-heading h1{font-size:clamp(20px,6.5vw,28px);line-height:1.2;}' +
       '#helm-directory .dir-search input{padding-inline:8px;}' +
       '#helm-directory .dir-table{display:none;}' +
       '#helm-directory .dir-list{display:grid;gap:12px;}' +
-      '#helm-directory .dir-person{box-sizing:border-box;display:flex;align-items:center;gap:12px;min-width:0;padding:12px 16px;border:1px solid var(--border,#e1e1e1);border-radius:16px;background:var(--surface,#fff);color:var(--text-primary,#1d1d1f);}' +
+      '#helm-directory .dir-person{box-sizing:border-box;display:flex;align-items:center;gap:12px;min-width:0;padding:12px 16px;border:1px solid var(--helm-border);border-radius:16px;background:var(--helm-surface);color:var(--helm-text);}' +
       '#helm-directory .dir-avatar{flex:0 0 44px;width:44px;height:44px;border-radius:50%;display:grid;place-items:center;color:#fff;font-size:18px;font-weight:700;line-height:1;}' +
       '#helm-directory .dir-main{flex:1 1 auto;min-width:0;}' +
       '#helm-directory .dir-name-row{display:flex;align-items:baseline;gap:8px;min-width:0;}' +
       '#helm-directory .dir-person h2{flex:0 0 auto;margin:0;font-size:1.0625rem;line-height:1.3;font-weight:700;white-space:nowrap;}' +
-      '#helm-directory .dir-person .dir-title{flex:0 100 auto;min-width:0;margin:0;color:var(--text-secondary,#555);font-size:.8125rem;line-height:1.35;font-weight:400;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}' +
-      '#helm-directory .dir-sub{display:flex;align-items:center;gap:8px;min-width:0;margin-top:2px;color:var(--text-secondary,#555);font-size:.8125rem;line-height:1.35;}' +
+      '#helm-directory .dir-person .dir-title{flex:0 100 auto;min-width:0;margin:0;color:var(--helm-text-2);font-size:.8125rem;line-height:1.35;font-weight:400;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}' +
+      '#helm-directory .dir-sub{display:flex;align-items:center;gap:8px;min-width:0;margin-top:2px;color:var(--helm-text-2);font-size:.8125rem;line-height:1.35;}' +
       '#helm-directory .dir-ext{flex:none;white-space:nowrap;font-variant-numeric:tabular-nums;}' +
       '#helm-directory .dir-mobile{display:none;}' +
-      '#helm-directory .dir-en{flex:0 1 auto;min-width:0;color:var(--text-secondary,#555);font-size:.8125rem;line-height:1.35;font-weight:400;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}' +
-      '#helm-directory .dir-call{flex:0 0 44px;width:44px;height:44px;margin-left:auto;display:grid;place-items:center;border-radius:50%;background:rgba(48,209,88,.16);color:#30d158;text-decoration:none;touch-action:manipulation;}' +
+      '#helm-directory .dir-en{flex:0 1 auto;min-width:0;color:var(--helm-text-2);font-size:.8125rem;line-height:1.35;font-weight:400;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}' +
+      '#helm-directory .dir-call{flex:0 0 44px;width:44px;height:44px;margin-left:auto;display:grid;place-items:center;border-radius:50%;background:rgba(48,209,88,.16);color:var(--helm-call);text-decoration:none;touch-action:manipulation;}' +
       '#helm-directory .dir-call:focus-visible{outline:2px solid currentColor;outline-offset:2px;}' +
       '#helm-directory .dir-call svg{display:block;}' +
       '}' +
-      '#helm-directory .dir-note{color:var(--text-secondary,#5d5d5f);font-size:13px;}';
+      '#helm-directory .dir-note{color:var(--helm-text-2);font-size:13px;}';
     (document.head || document.documentElement).appendChild(dirStyleEl);
   }
   function dirClean(v, max) { return String(v == null ? '' : v).replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, max || 200); }
