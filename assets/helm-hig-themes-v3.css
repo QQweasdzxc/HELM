@@ -124,4 +124,4 @@
   backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px)}
 :root:is([data-helm-theme="native"],[data-helm-theme="christmas"]) #helm-settings{background:var(--bg)}
 :root:is([data-helm-theme="native"],[data-helm-theme="christmas"]) #helm-erpnext{
-  --bg:var(--bg);--surface:var(--surface);--text-primary:var(--text-primary);background:var(--bg)}
+  background:var(--bg)}
