@@ -5658,7 +5658,7 @@ await test('harbor 權限後端拒絕錨點(天眼+空橋同一套)', async () =
   assert.match(sailorMig, /'sailor','小水手','sailor',12/);
   assert.match(sailorMig, /NOT IN \('month_close','sailor'\)/);
   assert.match(index, /helm-shortcuts\.js\?v=4/);
-  assert.match(index, /helm-mate\.js\?v=2/);
+  assert.match(index, /helm-mate\.js\?v=3/);
   assert.ok(!index.includes('2-helm-shortcuts-stage52') && !index.includes('2-helm-ai-summary-stage59'), 'old stage files archived');
   const mateMig = await readFile(resolve(repo, 'supabase/migrations/20261221_mate_gate.sql'), 'utf8');
   assert.match(mateMig, /helm_feature_allowed_v1\('mate'\)/);
@@ -6288,8 +6288,8 @@ await test('p1-project:手機工具列兩列不遮頁籤+搜尋空狀態+點擊�
     assert.ok(!source.includes('附件與身份契約未完成'), '契約文案不可外洩');
     assert.ok(source.includes('附件清單讀取失敗，請按重試再試一次'));
   }
-  assert.match(index, /helm-native-metrics\.css\?v=13/);
-  assert.match(index, /helm-mate\.js\?v=2/);
+  assert.match(index, /helm-native-metrics\.css\?v=18/);
+  assert.match(index, /helm-mate\.js\?v=3/);
   {
     const { page, errors } = await open(390, { locale: 'zh-TW', tourDone: true });
     try {
