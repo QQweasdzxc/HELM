@@ -125,3 +125,38 @@
 :root:is([data-helm-theme="native"],[data-helm-theme="christmas"]) #helm-settings{background:var(--bg)}
 :root:is([data-helm-theme="native"],[data-helm-theme="christmas"]) #helm-erpnext{
   background:var(--bg)}
+
+/* 導航欄套外觀(2026-12-24 使用者截圖:聖誕版左欄/頂欄仍深藍)
+   根因:bundle :root[data-theme=dark] .tf-nav 本地 token(深藍青色)權重高於
+   stage60 html[data-helm-theme=christmas] .tf-nav,且 .helm-topbar 寫死 #0a202c,
+   只有 native skin 蓋得過。三主題同一套:導航/頂欄一律吃主題 token,不寫死色。 */
+:root:is([data-helm-theme="native"],[data-helm-theme="hig-dark"],[data-helm-theme="christmas"]) aside.tf-nav{
+  --bg:inherit;--surface:inherit;--surface-raised:inherit;--surface-muted:inherit;
+  --surface-hover:inherit;--surface-active:inherit;--column-header:inherit;
+  --text-primary:inherit;--text-secondary:inherit;--text-tertiary:inherit;
+  --border:inherit;--border-strong:inherit;--sidebar-bg:inherit;--header-bg:inherit;
+  --accent:inherit;--accent-hover:inherit;--accent-soft:inherit;
+  background:var(--sidebar-bg);color:var(--text-primary);
+  border-right:1px solid var(--border);
+  backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);
+}
+:root:is([data-helm-theme="native"],[data-helm-theme="hig-dark"],[data-helm-theme="christmas"]) .helm-topbar{
+  background:var(--header-bg);color:var(--text-primary);
+  border-bottom:1px solid var(--border);
+  backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);
+}
+:root:is([data-helm-theme="native"],[data-helm-theme="hig-dark"],[data-helm-theme="christmas"]) aside.tf-nav :is(.helm-brand,.helm-brand h1,.helm-brand strong){color:var(--text-primary);-webkit-text-stroke:0;text-shadow:none}
+:root:is([data-helm-theme="native"],[data-helm-theme="hig-dark"],[data-helm-theme="christmas"]) aside.tf-nav :is(.helm-brand small,.helm-eyebrow){color:var(--text-tertiary)}
+:root:is([data-helm-theme="native"],[data-helm-theme="hig-dark"],[data-helm-theme="christmas"]) aside.tf-nav :is(button,a,summary){color:var(--text-primary)}
+:root:is([data-helm-theme="native"],[data-helm-theme="hig-dark"],[data-helm-theme="christmas"]) aside.tf-nav :is(button,a,summary):hover{background:var(--surface-hover)}
+:root:is([data-helm-theme="native"],[data-helm-theme="hig-dark"],[data-helm-theme="christmas"]) aside.tf-nav :is([aria-current="page"],[data-helm-invest-current],[data-helm-vendor-current],.active){
+  background:var(--accent-soft);color:var(--accent);font-weight:650}
+:root:is([data-helm-theme="native"],[data-helm-theme="hig-dark"],[data-helm-theme="christmas"]) .helm-topbar :is(.tf-nav-toggle,span,small){color:inherit}
+/* 聖誕:常青綠漸層+燭金邊,選中燭金(與主區同一套) */
+:root[data-helm-theme="christmas"] aside.tf-nav{
+  background:linear-gradient(180deg,rgba(22,38,29,.94),rgba(13,26,19,.96));
+  border-right:1px solid rgba(227,179,65,.35)}
+:root[data-helm-theme="christmas"] .helm-topbar{
+  background:linear-gradient(90deg,rgba(13,26,19,.94),rgba(22,38,29,.92));
+  border-bottom:1px solid rgba(227,179,65,.35)}
+:root[data-helm-theme="christmas"] aside.tf-nav :is(.helm-brand small,.helm-eyebrow){color:var(--accent)}
