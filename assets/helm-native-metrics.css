@@ -1,3 +1,51 @@
+/* 原 helm-detail-amount.css（融合第 2 批併入本檔最前，載入順序不變）*/
+.helm-detail-amount-row input,
+.helm-detail-amount-row select {
+  box-sizing: border-box;
+  min-height: 32px;
+  padding: 0 8px;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  background: var(--surface);
+  color: var(--text-primary);
+}
+
+.helm-detail-amount-row select {
+  appearance: auto;
+}
+
+.helm-detail-amount-row :is(input, select):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.helm-detail-amount-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 4px 7px;
+  color: var(--text-secondary);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 720px), (pointer: coarse) {
+  .helm-detail-amount-row :is(input, select),
+  .helm-detail-amount-actions button {
+    min-height: 44px;
+  }
+
+  .helm-detail-amount-actions button {
+    min-width: 44px;
+  }
+
+  .helm-detail-amount-row :is(input, select) {
+    font-size: 16px;
+  }
+}
+
+/* ===== 原 helm-native-metrics.css ===== */
 /* HELM 原生數值層（2026-12-18 使用者指示）。
    整個看板介面尺寸調回上游 chuspeeism/dashi-taskboard v1.1.27 原生值，
    只改尺寸／字級／間距，不改配色，也不動後來開發的功能與欄位
@@ -205,8 +253,6 @@ html body aside.tf-nav {
   min-width: 188px !important;
   max-width: 188px !important;
   flex: 0 0 188px !important;
-  padding: 5px !important;
-  gap: 2px !important;
   font-size: 11px !important;
   line-height: 1.5 !important;
 }
@@ -227,11 +273,7 @@ html body aside.tf-nav :is(.helm-fn, .helm-project-link, .helm-nav-settings,
 html body aside.tf-nav > button.helm-fn,
 html body aside.tf-nav > a.helm-erpnext-entry {
   padding-right: 40px !important;
-}
-html body aside.tf-nav .helm-project-link {
-  padding-right: 34px !important;
-}
-html body aside.tf-nav .helm-projects summary {
+}html body aside.tf-nav .helm-projects summary {
   min-height: 32px !important;
   padding: 3px 34px 3px 7px !important;
   border-radius: 5px !important;
@@ -249,20 +291,7 @@ html body aside.tf-nav .helm-project-link > span {
 html body aside.tf-nav :is(.helm-projects summary > small, .helm-project-link > small) {
   font-size: 11px !important;
   line-height: 16.5px !important;
-}
-html body aside.tf-nav .helm-ic {
-  width: 16px !important;
-  flex: 0 0 16px !important;
-}
-html body aside.tf-nav .helm-ic > svg {
-  width: 16px !important;
-  height: 16px !important;
-}
-html body aside.tf-nav .helm-project-grip {
-  width: 28px !important;
-  min-width: 28px !important;
-  height: 28px !important;
-  min-height: 28px !important;
+}html body aside.tf-nav .helm-project-grip {
   /* 桌機把手常駐可見（底層 CSS 是 opacity:0 只在 hover 出現，使用者以為功能不見了） */
   opacity: .45 !important;
   z-index: 2;
@@ -274,7 +303,6 @@ html body aside.tf-nav .helm-project-grip:focus-visible {
   opacity: .9 !important;
 }
 html body aside.tf-nav .helm-project-search input {
-  min-height: 32px !important;
   padding: 3px 7px !important;
   border-radius: 5px !important;
   font-size: 11px !important;
@@ -301,15 +329,9 @@ html body .header-project-menu .project-avatar {
 @media (max-width: 768px), (pointer: coarse) {
   html body .board-toolbar {
     flex: 0 0 auto !important;
-    height: auto !important;
-    min-height: 46px !important;
-    padding: 0 10px !important;
   }
   html body .board-toolbar .view-tabs {
-    flex: 1 1 auto !important;
     min-width: 0 !important;
-    height: auto !important;
-    min-height: 46px !important;
     overflow-x: auto !important;
     overflow-y: hidden !important;
     scrollbar-width: none !important;
@@ -427,8 +449,6 @@ html body .issue-board-layout::after { content: none !important; background: non
    chevron 展開收合。左欄不增刪改名。 */
 html body aside.tf-nav {
   justify-content: flex-start !important;
-  gap: 2px !important;
-  padding: 5px !important;
 }
 html body aside.tf-nav > * {
   margin-top: 0 !important;
@@ -437,7 +457,6 @@ html body aside.tf-nav > * {
 }
 html body aside.tf-nav > .helm-brand {
   margin: 0 !important;
-  padding: 6px 10px !important;
 }
 html body aside.tf-nav > .helm-nav-footer {
   margin-top: auto !important;
@@ -468,8 +487,6 @@ html body aside.tf-nav :is(.helm-fn, .helm-project-link, .helm-nav-settings,
 }
 /* 圖示 20 固定欄（原則），文字起始全列對齊：10 + 20 + 8 = 38 */
 html body aside.tf-nav .helm-ic {
-  width: 20px !important;
-  flex: 0 0 20px !important;
   display: inline-grid !important;
   place-items: center !important;
 }
@@ -477,12 +494,7 @@ html body aside.tf-nav :is(.helm-fn, .helm-erpnext-entry,
   .helm-nav-footer a, .helm-nav-footer button) {
   padding-left: 10px !important;
   padding-right: 56px !important;
-}
-html body aside.tf-nav .helm-projects .helm-project-link,
-html body aside.tf-nav details.helm-projects > summary {
-  padding-left: 38px !important;
-}
-html body aside.tf-nav .helm-project-link {
+}html body aside.tf-nav .helm-project-link {
   flex: 1 1 auto !important;
   min-width: 0 !important;
   padding-right: 82px !important;
@@ -503,16 +515,12 @@ html body aside.tf-nav .helm-sub-wrap {
 }
 html body aside.tf-nav .helm-nav-settings {
   width: 100% !important;
-  padding-left: 58px !important;
   padding-right: 56px !important;
   text-align: left !important;
 }
 /* footer 標籤列同高同節奏，文字與其他列對齊 */
 html body aside.tf-nav .helm-nav-footer > :not(a):not(button) {
   box-sizing: border-box !important;
-  height: 32px !important;
-  min-height: 32px !important;
-  max-height: 32px !important;
   margin: 0 !important;
   padding: 0 10px 0 38px !important;
   display: flex !important;
@@ -524,14 +532,9 @@ html body aside.tf-nav .helm-projects {
 html body aside.tf-nav .helm-project-list {
   display: flex !important;
   flex-direction: column !important;
-  gap: 2px !important;
-  margin-top: 2px !important;
 }
 html body aside.tf-nav .helm-project-search input {
   box-sizing: border-box !important;
-  height: 32px !important;
-  min-height: 32px !important;
-  max-height: 32px !important;
 }
 /* 列尾 chevron ›（HIG disclosure）：專案與航行日誌統一 */
 html body aside.tf-nav .helm-projects summary::before {
@@ -540,7 +543,6 @@ html body aside.tf-nav .helm-projects summary::before {
 html body aside.tf-nav .helm-projects summary::after {
   content: "›" !important;
   position: absolute !important;
-  right: 56px !important;
   top: 50% !important;
   transform: translateY(-50%) !important;
   font-size: 16px !important;
@@ -557,16 +559,10 @@ html body aside.tf-nav .helm-projects summary {
 }
 html body aside.tf-nav button.helm-fn[aria-expanded] {
   position: relative !important;
-  padding-left: 10px !important;
-  padding-right: 100px !important;
 }
 html body aside.tf-nav .helm-voyage-chevron {
   position: absolute !important;
-  top: 0 !important;
-  bottom: 0 !important;
-  right: 52px !important;
   left: auto !important;
-  width: 44px !important;
   min-height: 0 !important;
   display: grid !important;
   place-items: center !important;
@@ -655,39 +651,18 @@ html body aside.tf-nav :is(.helm-fn, .helm-project-link, .helm-nav-settings,
 }
 html body aside.tf-nav .helm-ic {
   align-self: center !important;
-  height: 20px !important;
-  line-height: 20px !important;
 }
 html body aside.tf-nav .helm-ic > svg {
   display: block !important;
   margin: auto !important;
-}
-html body aside.tf-nav .helm-nav-footer > :not(a):not(button) {
-  line-height: 32px !important;
-}
-@media (max-width: 768px), (pointer: coarse) {
+}@media (max-width: 768px), (pointer: coarse) {
   html body aside.tf-nav :is(.helm-fn, .helm-project-link, .helm-nav-settings,
     .helm-erpnext-entry, .helm-nav-footer a, .helm-nav-footer button,
     .helm-projects summary, .helm-project-item):not([hidden]):not([style*="display: none"]):not([style*="display:none"]),
   html body aside.tf-nav .helm-nav-footer > :not(a):not(button) {
     line-height: 44px !important;
   }
-}
-/* nav-center v6 */
-
-/* ===== 導航層級 v7:第一層有圖示、子階層無圖示縮排一階 =====
-   「專案」補圖示後 padding-left 回 10 與其他第一層齊(文字 38);
-   專案子項與航行設定文字縮排至 58(38+20),不放圖示。 */
-html body aside.tf-nav details.helm-projects > summary {
-  padding-left: 10px !important;
-}
-html body aside.tf-nav .helm-projects .helm-project-link {
-  padding-left: 58px !important;
-}
-html body aside.tf-nav .helm-sub-wrap button.helm-nav-settings {
-  padding-left: 58px !important;
-}
-html body aside.tf-nav .helm-nav-settings > .helm-ic {
+}html body aside.tf-nav .helm-nav-settings > .helm-ic {
   display: none !important;
 }
 /* nav-hierarchy v7 */
@@ -702,7 +677,7 @@ html body aside.tf-nav .helm-voyage-chevron{right:34px !important;width:28px !im
 html body aside.tf-nav button.helm-fn[aria-expanded]{padding-right:66px !important}
 html body aside.tf-nav .helm-projects summary::after{right:40px !important}
 @media (max-width:768px),(pointer:coarse){
-  html body aside.tf-nav .helm-voyage-chevron{right:40px !important;width:44px !important;height:44px !important;pointer-events:none !important}
+  html body aside.tf-nav .helm-voyage-chevron{right:40px !important;width:44px !important;pointer-events:none !important}
   html body aside.tf-nav .helm-voyage-chevron::after{pointer-events:auto !important;padding:14px 10px !important;margin:-14px -10px !important}
   html body aside.tf-nav .helm-projects summary::after{right:46px !important}
 }
@@ -714,15 +689,8 @@ html body aside.tf-nav .helm-brand{padding:6px 4px !important;gap:6px !important
 /* nav-tight v11:導航間距階層收緊(2026-12-22使用者:間距階層離得有點遠)
    桌機列32->28、手機44->40、gap2->1、圖示欄20->18、文字起始38->32、
    子階層縮排58->44。等距等高、置中、chevron、拖曳把手不變。 */
-html body aside.tf-nav{gap:1px !important;padding:4px !important}
-html body aside.tf-nav > .helm-brand{padding:4px 4px 2px !important}
-html body aside.tf-nav .helm-project-list{gap:1px !important;margin-top:1px !important}
-html body aside.tf-nav .helm-nav-footer{gap:1px !important}
-html body aside.tf-nav :is(.helm-fn,.helm-project-link,.helm-nav-settings,.helm-erpnext-entry,.helm-nav-footer a,.helm-nav-footer button,.helm-projects summary,.helm-project-item),
-html body aside.tf-nav .helm-nav-footer > :not(a):not(button),
-html body aside.tf-nav .helm-project-search input{
-  height:28px !important;min-height:28px !important;max-height:28px !important;line-height:28px !important;gap:6px !important}
-html body aside.tf-nav .helm-ic{width:18px !important;flex:0 0 18px !important;height:18px !important;line-height:18px !important}
+html body aside.tf-nav{padding:4px !important}
+html body aside.tf-nav > .helm-brand{padding:4px 4px 2px !important}html body aside.tf-nav .helm-ic{height:18px !important;line-height:18px !important}
 html body aside.tf-nav .helm-ic > svg{width:16px !important;height:16px !important}
 html body aside.tf-nav :is(.helm-fn,.helm-erpnext-entry,.helm-nav-footer a,.helm-nav-footer button),
 html body aside.tf-nav details.helm-projects > summary,
