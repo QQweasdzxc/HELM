@@ -589,9 +589,9 @@
   // ---------- UI（內建頁面：內容區、左欄保留） ----------
   const css=`
 .app-shell[data-helm-sikuo-open] > main.workspace{display:none}
-#${ROOT}{--bg:var(--surface,#fff);--page:var(--bg,#f5f5f7);--ink:var(--text-primary,#1d2939);--edge:var(--border,#d6dee9);--accent:#164a80;--quiet:#506077;--soft:#edf5ff;--alert:#9b352c;flex:1;min-width:0;min-height:0;overflow-y:auto;overflow-x:hidden;background:var(--page);color:var(--ink);font:15px/1.55 system-ui,sans-serif;box-sizing:border-box}
-html[data-helm-theme="hig-dark"] #${ROOT},html[data-theme="dark"] #${ROOT}{--accent:#b5daff;--quiet:#c2cad7;--soft:#28384e;--alert:#ffc0af}
-html[data-helm-theme="christmas"] #${ROOT}{--accent:#e3b341;--quiet:#c8bfa5;--soft:#203327}
+#${ROOT}{--bg:var(--helm-surface);--page:var(--helm-surface);--ink:var(--helm-text);--edge:var(--helm-border);--accent:var(--helm-sikuo-accent);--quiet:var(--helm-sikuo-quiet);--soft:var(--helm-sikuo-soft);--alert:var(--helm-sikuo-alert);flex:1;min-width:0;min-height:0;overflow-y:auto;overflow-x:hidden;background:var(--page);color:var(--ink);font:15px/1.55 system-ui,sans-serif;box-sizing:border-box}
+html[data-theme="dark"] #${ROOT}{--accent:#b5daff;--quiet:#c2cad7;--soft:#28384e;--alert:#ffc0af}
+html[data-helm-theme="christmas"] #${ROOT}{--accent:var(--helm-sikuo-accent);--quiet:var(--helm-sikuo-quiet);--soft:var(--helm-sikuo-soft)}
 #${ROOT} *{box-sizing:border-box}
 #${ROOT} .hmt-wrap{max-width:980px;margin:0 auto;padding:16px 16px 48px}
 #${ROOT} h1{font-size:26px;margin:0}#${ROOT} h2{font-size:18px;margin:24px 0 8px}#${ROOT} h3{font-size:15px;margin:0}#${ROOT} p{margin:0}
@@ -869,7 +869,14 @@ html[data-helm-theme="christmas"] #${ROOT}{--accent:#e3b341;--quiet:#c8bfa5;--so
     if(new URL(location.href).searchParams.get('guide')===QUERY)show();
     window.__helmSikuoEngine={Book,processBooks,exceptionBook};
   }
+  /* 融合第4批:監看登記 HelmCore 註冊表,core缺席退回原生。 */
+  const observeBox=(key,targets,cb,opts)=>{
+    if(window.HelmCore)return window.HelmCore.observe(key,targets,cb,opts);
+    const mo=new MutationObserver(cb);
+    (Array.isArray(targets)?targets:[targets]).forEach(t=>{if(t)mo.observe(t,opts||{childList:true,subtree:true});});
+    return ()=>mo.disconnect();
+  };
   window.addEventListener('helm-explicit-feature-gate',sync);
-  new MutationObserver(sync).observe(document.body,{childList:true,subtree:true});
+  observeBox('sikuo-entry',document.body,sync,{childList:true,subtree:true});
   sync();
 })();
