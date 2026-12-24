@@ -1,4 +1,4 @@
-/* HELM 共用骨架（融合第 1 批，2026-12-24）
+/* HELM 共用骨架（融合第 1 批建立、第 4 批收四箱 token，2026-12-25）
    單一 design token 來源：顏色別名指向三主題既有變數（native/hig-dark/christmas
    由 helm-hig-themes-v3.css 與 1-2-2-helm-themes-stage60.css 定義，第 2 批已收斂至本檔），
    間距 4/8 尺度、圓角、點擊 44、底部 16 在此定版。
@@ -31,6 +31,17 @@
   --helm-icon-text-gap:8px;
   --helm-card-shadow:var(--card-shadow,0 1px 4px rgba(0,0,0,.08));
   --helm-on-accent:#fff;--helm-call:#30d158;--helm-fever:#ff453a;--helm-info:#0a84ff;
+  --helm-urgent:var(--priority-urgent,#ff7236);
+  --helm-sea-overdue:#dc2626;--helm-sea-invest:#8b5cf6;--helm-sea-recv:#d97706;--helm-sea-subs:#16a34a;--helm-sea-sub:#3f7d8c;
+  --helm-sea-red:#ff5f56;--helm-sea-red-soft:#ff8f88;--helm-sea-amber:#f5bd62;--helm-sea-green:#3ddc84;--helm-sea-green-soft:#5fe3a1;
+  --helm-seg-thumb:var(--helm-surface);
+  --helm-sikuo-accent:#164a80;--helm-sikuo-quiet:#506077;--helm-sikuo-soft:#edf5ff;--helm-sikuo-alert:#9b352c;
+  --helm-harbor-bg:#f2f4f8;--helm-harbor-surface:#fff;--helm-harbor-label:#171b25;--helm-harbor-muted:#4b566a;
+  --helm-harbor-line:#d6dbe3;--helm-harbor-accent:#165eab;--helm-harbor-on:#16643f;--helm-harbor-off:#535d6c;--helm-harbor-error:#a02636;
+  --helm-harbor-mini-on-bg:#e6f4ec;--helm-harbor-mini-on-line:#a5d2bb;--helm-harbor-mini-on-ink:#145b3b;--helm-harbor-mini-off-bg:#f2f3f5;--helm-harbor-mini-off-ink:#515966;--helm-harbor-mini-dot:#217d53;--helm-harbor-mini-gold:#78540a;--helm-harbor-mini-gold-bg:#f5e9cb;
+  --helm-sky-bg:var(--bg,#f6f7f9);--helm-sky-card:var(--surface,#fff);
+  --helm-sky-text:var(--text-primary,var(--text,#1c1c1e));--helm-sky-muted:var(--text-tertiary,var(--muted,#6b7280));
+  --helm-sky-accent:var(--accent,#2876f0);--helm-sky-border:var(--border,#e5e7eb);
   --helm-font:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang TC","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
 }
 .helm-card{background:var(--helm-surface);color:var(--helm-text);border:1px solid var(--helm-border);
@@ -104,5 +115,16 @@ html:root[data-helm-theme="hig-dark"]{color-scheme:dark;
   --scrollbar-thumb:#f5f5f726;
   --scrollbar-thumb-hover:#f5f5f775;
   --card-shadow:0 3px 6px -2px rgba(0,0,0,.6),0 1px 1px rgba(0,0,0,.4);
+  --helm-seg-thumb:#48484a;
+  --helm-sikuo-accent:#b5daff;--helm-sikuo-quiet:#c2cad7;--helm-sikuo-soft:#28384e;--helm-sikuo-alert:#ffc0af;
+  --helm-harbor-bg:#161a22;--helm-harbor-surface:#232833;--helm-harbor-label:#f2f4f8;--helm-harbor-muted:#bec8d8;
+  --helm-harbor-line:#4b5565;--helm-harbor-accent:#9ccaff;--helm-harbor-on:#0e6943;--helm-harbor-off:#596579;--helm-harbor-error:#ffb0af;
+  --helm-harbor-mini-on-bg:#193128;--helm-harbor-mini-on-line:#35584a;--helm-harbor-mini-on-ink:#a5e6c2;--helm-harbor-mini-off-bg:#26272b;--helm-harbor-mini-off-ink:#aeb2bc;--helm-harbor-mini-dot:#68d79a;--helm-harbor-mini-gold:#f8d98e;--helm-harbor-mini-gold-bg:#46371c;
+  --helm-sky-bg:#111;--helm-sky-card:#1c1c1e;--helm-sky-text:#f5f5f7;--helm-sky-border:#333;
   --dialog-shadow:0 20px 50px rgba(0,0,0,.62),0 2px 10px rgba(0,0,0,.4);}
-html:root[data-helm-theme="christmas"]{color-scheme:dark;--bg:#101f17;--header-bg:rgba(16,31,23,.88);--sidebar-bg:rgba(13,26,19,.9);--surface:#1a2b21;--surface-raised:#203327;--surface-muted:#16261d;--surface-hover:#284031;--surface-active:#314b3a;--column-header:#16261d;--text-primary:#f2ecdc;--text-secondary:#e3dcc6;--text-tertiary:#c8bfa5;--text-quaternary:#9aa78f;--border:#355040;--border-strong:#476653;--accent:#e3b341;--accent-hover:#f0c35c;--accent-soft:#e3b3412e;--danger:#ff8f88;--danger-soft:#b3263e33;--warning:#ffd60a;--success:#5fe3a1;--status-backlog:#a89f83;--status-todo:#8fc1e8;--status-progress:#e3b341;--status-review:#7fc98a;--status-blocked:#e06060;--status-done:#b9a7e0;--status-canceled:#a89f83;--scrollbar-thumb:#e3b34133;--scrollbar-thumb-hover:#e3b34177;--card-shadow:0 2px 10px #00000059;--dialog-shadow:0 24px 64px #000000cc, 0 4px 16px #00000080;--cranberry:#b3263e;--cranberry-hi:#d4465e;--cranberry-soft:#b3263e30;--candle:#e3b341;}
+html:root[data-helm-theme="christmas"]{color-scheme:dark;--bg:#101f17;--header-bg:rgba(16,31,23,.88);--sidebar-bg:rgba(13,26,19,.9);--surface:#1a2b21;--surface-raised:#203327;--surface-muted:#16261d;--surface-hover:#284031;--surface-active:#314b3a;--column-header:#16261d;--text-primary:#f2ecdc;--text-secondary:#e3dcc6;--text-tertiary:#c8bfa5;--text-quaternary:#9aa78f;--border:#355040;--border-strong:#476653;--accent:#e3b341;--accent-hover:#f0c35c;--accent-soft:#e3b3412e;--danger:#ff8f88;--danger-soft:#b3263e33;--warning:#ffd60a;--success:#5fe3a1;--status-backlog:#a89f83;--status-todo:#8fc1e8;--status-progress:#e3b341;--status-review:#7fc98a;--status-blocked:#e06060;--status-done:#b9a7e0;--status-canceled:#a89f83;--scrollbar-thumb:#e3b34133;--scrollbar-thumb-hover:#e3b34177;--card-shadow:0 2px 10px #00000059;--dialog-shadow:0 24px 64px #000000cc, 0 4px 16px #00000080;--cranberry:#b3263e;--cranberry-hi:#d4465e;--cranberry-soft:#b3263e30;--candle:#e3b341;
+  --helm-seg-thumb:#314b3a;
+  --helm-sikuo-accent:#e3b341;--helm-sikuo-quiet:#c8bfa5;--helm-sikuo-soft:#203327;
+  --helm-harbor-bg:#10231a;--helm-harbor-surface:#1b3527;--helm-harbor-label:#f7f3e8;--helm-harbor-muted:#c9d6c5;
+  --helm-harbor-line:#3d5c48;--helm-harbor-accent:#e3b341;--helm-harbor-on:#1e7a4f;--helm-harbor-off:#5c6f60;--helm-harbor-error:#ffb0a8;
+  --helm-sky-bg:#10231a;--helm-sky-card:#1b3527;--helm-sky-text:#f7f3e8;--helm-sky-border:#3d5c48;}

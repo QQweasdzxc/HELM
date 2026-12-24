@@ -110,7 +110,7 @@
     built = Promise.resolve().then(function () {
       var root=frame.host.attachShadow({mode:'open'});
       var statusSlot=document.createElement('slot');root.appendChild(statusSlot);
-      var link=document.createElement('link');link.rel='stylesheet';link.href=BASE+'skyeye-app.css?v=5';
+      var link=document.createElement('link');link.rel='stylesheet';link.href=BASE+'skyeye-app.css?v=6';
       var app=document.createElement('div');app.className='erp-app helm-erp-embedded';app.style.display='none';
       app.innerHTML='<main id="skyeyeApp" aria-label="天眼鑑庫"></main><footer class="skyeye-version"><time data-skyeye-version>版本：確認上線時間中</time></footer><div id="toast" role="status" aria-live="polite"></div>';
       frame.host.__erpApp=app;window.__erpR=root;
@@ -292,6 +292,13 @@
       if ((entry && open(entry)) || ++tries>=40) clearInterval(timer);
     },250);
   }
+  /* 融合第4批:監看登記 HelmCore 註冊表(同key先卸載、rAF合併),core缺席退回原生。 */
+  function observeBox(key, targets, cb, opts) {
+    if (window.HelmCore) return window.HelmCore.observe(key, targets, cb, opts);
+    var mo = new MutationObserver(cb);
+    (Array.isArray(targets) ? targets : [targets]).forEach(function (t) { if (t) mo.observe(t, opts || { childList: true, subtree: true }); });
+    return function () { mo.disconnect(); };
+  }
   function boot() {
     var seenBoard=false;
     function verifyNewBoard(){
@@ -301,7 +308,7 @@
       else if(gateAllowed&&!document.querySelector('.helm-erpnext-entry'))ensure();
     }
     verifyNewBoard();
-    new MutationObserver(function(){if(mount&&!mount.isConnected)clean();verifyNewBoard();}).observe(document.body,{childList:true,subtree:true});
+    observeBox('skyeye-entry',document.body,function(){if(mount&&!mount.isConnected)clean();verifyNewBoard();},{childList:true,subtree:true});
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
 })();
