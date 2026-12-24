@@ -591,18 +591,18 @@
 .app-shell[data-helm-sikuo-open] > main.workspace{display:none}
 #${ROOT}{--bg:var(--surface,#fff);--page:var(--bg,#f5f5f7);--ink:var(--text-primary,#1d2939);--edge:var(--border,#d6dee9);--accent:#164a80;--quiet:#506077;--soft:#edf5ff;--alert:#9b352c;flex:1;min-width:0;min-height:0;overflow-y:auto;overflow-x:hidden;background:var(--page);color:var(--ink);font:15px/1.55 system-ui,sans-serif;box-sizing:border-box}
 html[data-helm-theme="hig-dark"] #${ROOT},html[data-theme="dark"] #${ROOT}{--accent:#b5daff;--quiet:#c2cad7;--soft:#28384e;--alert:#ffc0af}
-html[data-helm-theme="christmas"] #${ROOT}{--accent:#195845;--quiet:#435851;--soft:#eaf4ee}
+html[data-helm-theme="christmas"] #${ROOT}{--accent:#e3b341;--quiet:#c8bfa5;--soft:#203327}
 #${ROOT} *{box-sizing:border-box}
-#${ROOT} .hmt-wrap{max-width:980px;margin:0 auto;padding:18px 18px 48px}
-#${ROOT} h1{font-size:26px;margin:0}#${ROOT} h2{font-size:18px;margin:22px 0 8px}#${ROOT} h3{font-size:15px;margin:0}#${ROOT} p{margin:0}
+#${ROOT} .hmt-wrap{max-width:980px;margin:0 auto;padding:16px 16px 48px}
+#${ROOT} h1{font-size:26px;margin:0}#${ROOT} h2{font-size:18px;margin:24px 0 8px}#${ROOT} h3{font-size:15px;margin:0}#${ROOT} p{margin:0}
 #${ROOT} .hmt-sub{color:var(--quiet);margin-top:4px}
 #${ROOT} .hmt-steps{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0 4px}
 #${ROOT} .hmt-steps span{background:var(--soft);color:var(--accent);border-radius:999px;padding:4px 12px;font-weight:650;font-size:13px}
 #${ROOT} button{font:inherit;color:var(--accent);background:var(--bg);border:1px solid var(--edge);border-radius:10px;min-height:44px;padding:6px 14px;cursor:pointer}
 #${ROOT} button.hmt-main{background:var(--accent);color:var(--page);border-color:var(--accent);font-weight:700;font-size:17px;min-height:52px;padding:10px 26px}
 #${ROOT} button:disabled{opacity:.55;cursor:default}
-#${ROOT} .hmt-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
-#${ROOT} .hmt-box{background:var(--bg);border:1px solid var(--edge);border-radius:14px;padding:14px;min-width:0}
+#${ROOT} .hmt-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:12px}
+#${ROOT} .hmt-box{background:var(--bg);border:1px solid var(--edge);border-radius:16px;padding:16px;min-width:0}
 #${ROOT} .hmt-box.done{border-color:var(--accent)}
 #${ROOT} .hmt-box p,#${ROOT} .hmt-note{color:var(--quiet);font-size:13px;margin:4px 0 8px;overflow-wrap:anywhere}
 #${ROOT} .hmt-file{margin-top:6px;font-size:13px;font-weight:650;color:var(--accent);overflow-wrap:anywhere}
@@ -767,7 +767,7 @@ html[data-helm-theme="christmas"] #${ROOT}{--accent:#195845;--quiet:#435851;--so
     CS 小計 ${Math.round(r.report.cs_total).toLocaleString()}（終端 ${r.report.terminal.CS.toLocaleString()}）；
     清冊合計 ${r.report.rTotal} 人。</p>
     <ul>${r.report.exceptions.map((e,i)=>'<li>'+esc(e[0])+'<br><b>怎麼辦：</b>'+esc(e[1])
-      +'<br><label style="display:inline-block;margin-top:4px">核定：<select data-appr="'+i+'" style="width:auto;min-height:36px">'
+      +'<br><label style="display:inline-block;margin-top:4px">核定：<select data-appr="'+i+'" style="width:auto;min-height:44px">'
       +['未處理','改輸入重跑','核定接受','待窗口確認'].map(o=>'<option '+((state.approvals[i]||'未處理')===o?'selected':'')+'>'+o+'</option>').join('')
       +'</select></label></li>').join('')}</ul>
     <p class="hmt-note">例外核定選項會寫進例外報告（下載時即時產生），一筆一決定。</p>

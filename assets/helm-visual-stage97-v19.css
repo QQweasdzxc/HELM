@@ -727,12 +727,12 @@ html body #helm-settings summary:focus-visible {
   font-size: 12px !important;
 }
 
-:root:not([data-theme="dark"], [data-helm-theme="night"], [data-helm-theme="christmas"], [data-helm-theme="tron"]) .app-shell:not(.embedded) .workspace:has(.view-tabs > .view-tab:nth-child(4):last-child) .gantt-toolbar-controls :is(.gantt-hide-completed, .gantt-today-button) {
+:root:not([data-theme="dark"], [data-helm-theme="hig-dark"], [data-helm-theme="christmas"]) .app-shell:not(.embedded) .workspace:has(.view-tabs > .view-tab:nth-child(4):last-child) .gantt-toolbar-controls :is(.gantt-hide-completed, .gantt-today-button) {
   color: #1b1b1b !important;
 }
 
 :root[data-theme="dark"] .app-shell:not(.embedded) .workspace:has(.view-tabs > .view-tab:nth-child(4):last-child) .gantt-toolbar-controls :is(.gantt-hide-completed, .gantt-today-button),
-:root[data-helm-theme="night"] .app-shell:not(.embedded) .workspace:has(.view-tabs > .view-tab:nth-child(4):last-child) .gantt-toolbar-controls :is(.gantt-hide-completed, .gantt-today-button),
+:root[data-helm-theme="hig-dark"] .app-shell:not(.embedded) .workspace:has(.view-tabs > .view-tab:nth-child(4):last-child) .gantt-toolbar-controls :is(.gantt-hide-completed, .gantt-today-button),
 :root[data-helm-theme="christmas"] .app-shell:not(.embedded) .workspace:has(.view-tabs > .view-tab:nth-child(4):last-child) .gantt-toolbar-controls :is(.gantt-hide-completed, .gantt-today-button),
 :root[data-helm-theme="tron"] .app-shell:not(.embedded) .workspace:has(.view-tabs > .view-tab:nth-child(4):last-child) .gantt-toolbar-controls :is(.gantt-hide-completed, .gantt-today-button) {
   color: #fcfcfd !important;
@@ -744,21 +744,21 @@ html body #helm-settings summary:focus-visible {
 
 /* 欄標題字 11、chip 字 10 照原生，見 helm-native-metrics.css */
 
-:root:not([data-theme="dark"], [data-helm-theme="night"], [data-helm-theme="christmas"], [data-helm-theme="tron"]) .app-shell:not(.embedded) .workspace:has(.view-tabs > .view-tab:nth-child(4):last-child) .board .priority-chip-high,
-:root:not([data-theme="dark"], [data-helm-theme="night"], [data-helm-theme="christmas"], [data-helm-theme="tron"]) .app-shell:not(.embedded) .workspace:has(.view-tabs > .view-tab:nth-child(4):last-child) .board .priority-chip-high .task-property-trigger-label {
+:root:not([data-theme="dark"], [data-helm-theme="hig-dark"], [data-helm-theme="christmas"]) .app-shell:not(.embedded) .workspace:has(.view-tabs > .view-tab:nth-child(4):last-child) .board .priority-chip-high,
+:root:not([data-theme="dark"], [data-helm-theme="hig-dark"], [data-helm-theme="christmas"]) .app-shell:not(.embedded) .workspace:has(.view-tabs > .view-tab:nth-child(4):last-child) .board .priority-chip-high .task-property-trigger-label {
   color: #8a2c0d !important;
 }
 
-:root:not([data-theme="dark"], [data-helm-theme="night"], [data-helm-theme="christmas"], [data-helm-theme="tron"]) .app-shell:not(.embedded) .workspace:has(.view-tabs > .view-tab:nth-child(4):last-child) .board .due-date-chip {
+:root:not([data-theme="dark"], [data-helm-theme="hig-dark"], [data-helm-theme="christmas"]) .app-shell:not(.embedded) .workspace:has(.view-tabs > .view-tab:nth-child(4):last-child) .board .due-date-chip {
   color: #1b1b1b !important;
 }
 
-:root:is([data-theme="dark"], [data-helm-theme="night"], [data-helm-theme="christmas"], [data-helm-theme="tron"]) .app-shell:not(.embedded) .workspace:has(.view-tabs > .view-tab:nth-child(4):last-child) .board .priority-chip-high,
-:root:is([data-theme="dark"], [data-helm-theme="night"], [data-helm-theme="christmas"], [data-helm-theme="tron"]) .app-shell:not(.embedded) .workspace:has(.view-tabs > .view-tab:nth-child(4):last-child) .board .priority-chip-high .task-property-trigger-label {
+:root:is([data-theme="dark"], [data-helm-theme="hig-dark"], [data-helm-theme="christmas"]) .app-shell:not(.embedded) .workspace:has(.view-tabs > .view-tab:nth-child(4):last-child) .board .priority-chip-high,
+:root:is([data-theme="dark"], [data-helm-theme="hig-dark"], [data-helm-theme="christmas"]) .app-shell:not(.embedded) .workspace:has(.view-tabs > .view-tab:nth-child(4):last-child) .board .priority-chip-high .task-property-trigger-label {
   color: #ffb088 !important;
 }
 
-:root:is([data-theme="dark"], [data-helm-theme="night"], [data-helm-theme="christmas"], [data-helm-theme="tron"]) .app-shell:not(.embedded) .workspace:has(.view-tabs > .view-tab:nth-child(4):last-child) .board .due-date-chip {
+:root:is([data-theme="dark"], [data-helm-theme="hig-dark"], [data-helm-theme="christmas"]) .app-shell:not(.embedded) .workspace:has(.view-tabs > .view-tab:nth-child(4):last-child) .board .due-date-chip {
   color: #e5e7eb !important;
 }
 

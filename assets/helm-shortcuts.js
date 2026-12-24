@@ -147,7 +147,7 @@
     + '.app-shell > #helm-shortcuts-overlay{position:relative;flex:1;min-width:0;min-height:0;overflow-y:auto;overflow-x:hidden;background:var(--bg,#f5f5f7)}'
     + 'body > #helm-shortcuts-overlay{display:none}'
     + '.helm-shortcuts-empty{color:var(--text-secondary,#5d5d5f);font-size:14px;margin:0 0 14px;overflow-wrap:anywhere}'
-    + '.helm-shortcut-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:12px;margin-bottom:14px}'
+    + '.helm-shortcut-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:12px;margin-bottom:12px}'
     + '.helm-shortcut-tile{position:relative;display:flex;flex-direction:column;align-items:center;gap:8px;padding:14px 6px 10px;border-radius:12px;min-width:0}'
     + '.helm-shortcut-tile:hover{background:var(--surface-hover,rgba(127,127,127,.12))}'
     + '.helm-shortcut-tile a{display:flex;flex-direction:column;align-items:center;gap:8px;text-decoration:none;color:inherit;width:100%;min-height:44px}'
@@ -155,15 +155,15 @@
     + '.helm-shortcut-icon img{width:24px;height:24px}'
     + '.helm-shortcut-name{font-size:13px;text-align:center;line-height:1.3;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}'
     + '.helm-shortcut-add{cursor:pointer;background:none;border:none;color:inherit;font:inherit}'
-    + '.helm-shortcut-ops{display:flex;flex-wrap:wrap;gap:6px;justify-content:center}'
+    + '.helm-shortcut-ops{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}'
     + '.helm-shortcut-ops button{min-height:44px;min-width:44px;padding:6px 10px;border-radius:8px;border:1px solid var(--border,rgba(0,0,0,.18));background:var(--surface-raised,#fff);color:var(--text-secondary,#5d5d5f);font-size:13px;cursor:pointer}'
-    + '.helm-shortcut-form{display:flex;flex-direction:column;gap:8px;margin-bottom:14px}'
-    + '.helm-shortcut-form input{min-height:44px;background:var(--bg,#fff);border:1px solid var(--border,rgba(0,0,0,.2));border-radius:8px;color:inherit;padding:8px 12px;font-size:15px;box-sizing:border-box;width:100%}'
+    + '.helm-shortcut-form{display:flex;flex-direction:column;gap:8px;margin-bottom:12px}'
+    + '.helm-shortcut-form input{min-height:44px;background:var(--bg,#fff);border:1px solid var(--border,rgba(0,0,0,.2));border-radius:8px;color:inherit;padding:8px 12px;font-size:16px;box-sizing:border-box;width:100%}'
     + '.helm-shortcut-form .row{display:flex;gap:8px}'
     + '.helm-shortcut-form button{min-height:44px;border-radius:8px;font-size:14px;font-weight:600;padding:8px 18px;cursor:pointer;border:1px solid var(--border,rgba(0,0,0,.18));background:var(--surface-raised,#fff);color:inherit}'
     + '.helm-shortcut-form button.primary{background:var(--accent,#317cff);border:none;color:#fff}'
     + '.helm-shortcuts-note{color:var(--text-tertiary,#747477);font-size:12px;border-top:1px solid var(--border,rgba(0,0,0,.1));padding-top:10px}'
-    + '.helm-shortcuts-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}'
+    + '.helm-shortcuts-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}'
     + '.helm-shortcuts-head button{min-height:44px;min-width:44px;border-radius:8px;border:1px solid var(--border,rgba(0,0,0,.18));background:var(--surface-raised,#fff);color:inherit;font-size:14px;cursor:pointer;padding:6px 12px}';
 
   function tile(item, rerender){
