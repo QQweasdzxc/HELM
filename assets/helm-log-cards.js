@@ -284,14 +284,16 @@ function style(){if(document.getElementById('hlu-css'))return;var st=document.cr
 .hw-page.hlu-on .hw-desktop-suggestions:not(.hlu-models),.hw-page.hlu-on .hw-mobile-suggestions,.hw-page.hlu-on .hw-batch,.hw-page.hlu-on .hw-suggestion input[type="checkbox"]{display:none !important}
 /* 卡片區填滿外框、內部捲、捲軸藏；列高伸展，最後一排下方永遠 16
    （不捲也 16：空高不堆在最後一排下面；卡片外距歸零，不變 24） */
-.hw-page.hlu-on .hlu-models{flex:1 1 auto;min-height:0;height:auto !important;max-height:none !important;overflow-y:auto !important;scrollbar-width:none;-ms-overflow-style:none;padding-bottom:16px;
- display:grid;grid-template-columns:repeat(2,minmax(0,1fr)) !important;grid-auto-rows:minmax(56px,1fr) !important;align-content:stretch;gap:10px}
-.hw-page.hlu-on .hlu-model-card{margin:0 !important;box-sizing:border-box;position:relative;display:flex;flex-direction:column;justify-content:center;gap:2px;
+.hw-page.hlu-on .hlu-models{flex:1 1 auto;min-height:0;height:auto !important;max-height:none !important;overflow-y:auto !important;scrollbar-width:none;-ms-overflow-style:none;padding-bottom:16px;box-sizing:border-box;margin:0 !important;width:100%;
+ display:grid;grid-template-columns:repeat(2,minmax(0,1fr)) !important;grid-auto-rows:minmax(64px,1fr) !important;align-content:stretch;gap:12px}
+/* 建議卡外框裡只留標題列/搜尋/卡片區：bundle 殘留空元素會吃掉下方空間，讓最後一排底距外框底不是16 */
+.hw-page.hlu-on .hw-aside>:not(.hlu-sug-head):not(.hlu-models):not(input):not(dialog){display:none !important}
+.hw-page.hlu-on .hlu-model-card{margin:0 !important;box-sizing:border-box;position:relative;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;gap:2px;
  border:1px solid color-mix(in srgb,currentColor 14%,transparent);border-radius:16px;padding:12px !important;
  background:color-mix(in srgb,currentColor 8%,transparent);cursor:pointer;transition:transform .12s;min-width:0;overflow-wrap:anywhere;height:auto !important;overflow:visible !important}
 .hw-page.hlu-on .hlu-model-card:active{transform:scale(.97)}
-.hw-page.hlu-on .hlu-model-card label{display:block;min-width:0;cursor:pointer}
-.hw-page.hlu-on .hlu-model-card b{display:block;font-size:14px;line-height:1.3;overflow-wrap:anywhere}
+.hw-page.hlu-on .hlu-model-card label{display:block;min-width:0;width:100%;cursor:pointer;text-align:center}
+.hw-page.hlu-on .hlu-model-card b{display:block;font-size:15px;font-weight:600;line-height:1.35;text-align:center;overflow-wrap:anywhere}
 /* --- 填入/編輯彈窗：三排、外框明顯、點外側不跳開 --- */
 .hlu-task-sel{width:100%;box-sizing:border-box;font:inherit;font-size:15px;min-height:48px;padding:12px;border-radius:12px;border:1px solid color-mix(in srgb,currentColor 30%,transparent);background:color-mix(in srgb,currentColor 8%,var(--bg,Canvas));color:inherit}
 .hlu-cur-task{font-size:14px;font-weight:700;color:var(--hlu-blue);margin-top:14px;overflow-wrap:anywhere}
@@ -317,7 +319,7 @@ function style(){if(document.getElementById('hlu-css'))return;var st=document.cr
 html:has(.hw-page.hlu-on),body:has(.hw-page.hlu-on),#root:has(.hw-page.hlu-on){height:100%}
 body *:has(>.hw-page.hlu-on){height:100%;min-height:0}
 .hw-page.hlu-on .hlu-tl{min-height:0;overflow:hidden}
-.hw-page.hlu-on .hw-aside{align-self:stretch;height:auto;max-height:100%;min-height:0;overflow-y:auto;scrollbar-width:none;-ms-overflow-style:none}
+.hw-page.hlu-on .hw-aside{align-self:stretch;height:auto;max-height:100%;min-height:0;overflow:hidden;scrollbar-width:none;-ms-overflow-style:none}
 .hlu-cal{display:flex;flex-direction:column;align-items:flex-start;gap:8px;padding:12px 14px;min-height:0}
 .hlu-cal-head{width:100%}
 .hlu-cal-head h3{flex:0 0 auto;font-size:20px;font-weight:700;letter-spacing:-.02em}
@@ -333,9 +335,9 @@ body *:has(>.hw-page.hlu-on){height:100%;min-height:0}
 .hlu-mday{min-height:0;height:100%;text-align:left;padding:8px}
 .hlu-actions button{min-height:40px;padding:7px 10px;font-size:12px;white-space:nowrap}
 .hlu-quick{padding:10px 12px}.hlu-quick input{padding:10px 12px}.hlu-quick button{min-height:44px}
-.hw-page.hlu-on .hlu-models{grid-template-columns:repeat(3,minmax(0,1fr)) !important;gap:8px}
-.hw-page.hlu-on .hlu-model-card{padding:10px !important;min-height:56px}
-.hw-page.hlu-on .hlu-model-card b{font-size:13px}
+.hw-page.hlu-on .hlu-models{grid-template-columns:repeat(3,minmax(0,1fr)) !important;gap:12px}
+.hw-page.hlu-on .hlu-model-card{padding:12px !important;min-height:64px}
+.hw-page.hlu-on .hlu-model-card b{font-size:16px;letter-spacing:.01em}
 }
 /* ===== 手機：單欄 日曆->時間軸->建議(預設收起)->快速記；HIG 大標題/44/輸入16/safe-area ===== */
 @media(max-width:860px){
@@ -680,6 +682,17 @@ function fitHeight(page){
   setImp(el,'height','100%');setImp(el,'margin-top','0px');setImp(el,'margin-bottom','0px');});
  ['.hlu-tl','.hlu-quick'].forEach(function(sel){var el=page.querySelector(sel);if(!el)return;
   el.style.removeProperty('height');setImp(el,'margin-top','0px');setImp(el,'margin-bottom','0px');});
+ /* 下方/右方16用實量校正（2026-12-24 使用者桌機截圖下方只剩約12）：
+    dvh 與 innerHeight 差、外層 padding、邊框都會讓 calc 少幾px；
+    直接量三欄實際底/右緣，差多少把頁高/頁寬扣多少，不靠公式猜。 */
+ var colB=0,colR=0;
+ ['.hlu-cal','.hw-aside','.hlu-quick'].forEach(function(sel){var el=page.querySelector(sel);if(!el)return;
+  var rr=el.getBoundingClientRect();if(rr.bottom>colB)colB=rr.bottom;if(rr.right>colR)colR=rr.right;});
+ var dB=colB-(window.innerHeight-16),dR=colR-(window.innerWidth-16);
+ if(Math.abs(dB)>0.6){var ph=parseFloat(getComputedStyle(page).height)||0;
+  if(ph>0)setImp(page,'height',Math.round((ph-dB)*10)/10+'px');}
+ if(Math.abs(dR)>0.6){var pw=parseFloat(getComputedStyle(page).width)||0;
+  if(pw>0)setImp(page,'width',Math.round((pw-dR)*10)/10+'px');}
  }finally{page.__hluFitting=0;}
  /* 版面晚到變化（橫幅消失、左欄收合、字體載入）後再校正，避免間距跑掉 */
  if(!page.__hluFitTimers){page.__hluFitTimers=1;
