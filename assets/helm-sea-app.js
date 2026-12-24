@@ -683,9 +683,10 @@
   function mountInvest(root, closeAll){
     var workspaceSelector = '.app-shell > main.workspace';
     var workspace = document.querySelector(workspaceSelector);
+    var undock = null;
     if (!workspace) {
       document.body.appendChild(root);
-      return dockInvest(root);
+      undock = dockInvest(root);
     }
 
     var openAttr = 'data-helm-invest-open';
@@ -701,6 +702,8 @@
     var shell;
     var frame = null;
     function mount(main){
+      if (!main) return;
+      if (undock) { undock(); undock = null; root.style.removeProperty('top'); root.style.removeProperty('left'); }
       var currentShell = main.parentElement;
       if (shell && shell !== currentShell) shell.removeAttribute(openAttr);
       shell = currentShell;
@@ -728,7 +731,8 @@
       observer.disconnect();
       content.removeEventListener('scroll', rememberScroll);
       if (frame !== null) cancelAnimationFrame(frame);
-      shell.removeAttribute(openAttr);
+      if (undock) undock();
+      if (shell) shell.removeAttribute(openAttr);
       document.querySelectorAll('.app-shell[' + openAttr + ']').forEach(function(currentShell){
         currentShell.removeAttribute(openAttr);
       });
