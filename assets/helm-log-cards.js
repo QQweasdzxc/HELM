@@ -18,7 +18,7 @@ function sunday(ds){var d=new Date(ds+'T12:00:00Z');return addDays(ds,-d.getUTCD
 function fmtTime(v){return v?new Date(v).toLocaleTimeString('en-GB',{timeZone:'Asia/Taipei',hour:'2-digit',minute:'2-digit',hour12:false}):'';}
 /* 下一筆開始＝上一筆結束，沒填過 09:00 */
 function nextStart(){var last=null;S.entries.forEach(function(e){if(e.ended_at){var t=new Date(e.ended_at);if(!last||t>last)last=t;}});return last?fmtTime(last):'09:00';}
-var S={date:tpeToday(),view:(window.innerWidth>860?'month':'week'),entries:[],monthEntries:[],punches:{},bindings:{},tasks:[],ecpTasks:[],ecpTaskIds:{},defaultTask:'',lastTask:'',msg:'',busy:false,loaded:false,syncMsg:'',models:null,modelsAt:0,modelsLoading:false};
+var S={date:tpeToday(),view:(window.innerWidth>860?'month':'week'),entries:[],monthEntries:[],punches:{},bindings:{},gBindings:{},ecpKnown:false,gKnown:false,tasks:[],ecpTasks:[],ecpTaskIds:{},defaultTask:'',lastTask:'',msg:'',busy:false,loaded:false,syncMsg:'',models:null,modelsAt:0,modelsLoading:false};
 var els={};
 /* .hw-page 是共用版面類別：同舟名錄(#helm-directory)、航行設定(#helm-settings)也用它。
    只認真正的航行日誌頁（有工時建議卡/日曆），不可把日誌殼注入其他頁。 */
@@ -35,7 +35,12 @@ function loadEntries(){var s=session();if(!s)return Promise.resolve();var ym=S.d
   api('work_entries?user_uuid=eq.'+s.u+'&work_date=eq.'+S.date+'&deleted_at=is.null&select=id,title,work_date,started_at,ended_at,hours,event_type,ecp_task_name_snapshot,task_uuid,task_title_snapshot&order=started_at.asc'),
   api('work_entries?user_uuid=eq.'+s.u+'&work_date=gte.'+addDays(ym+'-01',-7)+'&work_date=lte.'+addDays(ym+'-01',38)+'&deleted_at=is.null&select=id,work_date,hours,event_type'),
   api('helm_ecp_punch_days?user_uuid=eq.'+s.u+'&work_date=gte.'+addDays(ym+'-01',-7)+'&work_date=lte.'+addDays(ym+'-01',38)+'&select=work_date,morning_at').catch(function(){return[];}),
-  api('helm_ecp_sync_bindings?user_uuid=eq.'+s.u+'&select=entry_id,status,synced_at').catch(function(){return[];}),
+  /* 同步狀態來源（2026-12-24 對齊後端）：ECP=helm_ecp_sync_bindings.status='synced'（helm-ecp-sync 寫入），
+     Google=worklog_google_bindings 有綁定列（worklog-google-sync 寫入，無 status 欄）。
+     兩表原 RLS 無本人唯讀政策，前端永遠讀到空清單→全橘；政策見 migration 20261224_log_sync_bindings_read。
+     讀不到回 null=未知，不可當 0 筆待同步。 */
+  api('helm_ecp_sync_bindings?user_uuid=eq.'+s.u+'&select=entry_id,status').catch(function(){return null;}),
+  api('worklog_google_bindings?user_uuid=eq.'+s.u+'&select=entry_id').catch(function(){return null;}),
   /* 關聯的是 ECP 任務（user_ecp_tasks），不是任務卡片 user_tasks/WLTK（2026-12-23 使用者） */
   api('user_ecp_tasks?user_uuid=eq.'+s.u+'&is_active=eq.true&select=id,name&order=sort_order.asc,name.asc').catch(function(){return[];}),
   api('user_work_profiles?user_uuid=eq.'+s.u+'&select=default_task').catch(function(){return[];}),
@@ -43,8 +48,9 @@ function loadEntries(){var s=session();if(!s)return Promise.resolve();var ym=S.d
      之後 ECP 歷史也要先入管理、啟用才顯示）。只抓 is_active=true。 */
   api('user_work_models?user_uuid=eq.'+s.u+'&is_active=eq.true&select=id,name,default_duration_minutes,sort_order&order=sort_order.asc,name.asc').catch(function(){return null;})
  ]).then(function(r){S.entries=r[0]||[];S.monthEntries=r[1]||[];S.punches={};(r[2]||[]).forEach(function(x){if(x.morning_at)S.punches[x.work_date]=x.morning_at;});
-  S.bindings={};(r[3]||[]).forEach(function(x){S.bindings[x.entry_id]=x;});S.ecpTasks=(r[4]||[]).map(function(x){return x.name;}).filter(Boolean);S.ecpTaskIds={};(r[4]||[]).forEach(function(x){if(x.name&&x.id)S.ecpTaskIds[x.name]=x.id;});S.defaultTask=(r[5]&&r[5][0]&&r[5][0].default_task)||'';
-  if(r[6]){S.models=r[6].filter(function(x){return x&&x.name;});S.modelsAt=Date.now();}});}
+  S.ecpKnown=!!r[3];S.bindings={};(r[3]||[]).forEach(function(x){S.bindings[x.entry_id]=x;});
+  S.gKnown=!!r[4];S.gBindings={};(r[4]||[]).forEach(function(x){S.gBindings[x.entry_id]=x;});S.ecpTasks=(r[5]||[]).map(function(x){return x.name;}).filter(Boolean);S.ecpTaskIds={};(r[5]||[]).forEach(function(x){if(x.name&&x.id)S.ecpTaskIds[x.name]=x.id;});S.defaultTask=(r[6]&&r[6][0]&&r[6][0].default_task)||'';
+  if(r[7]){S.models=r[7].filter(function(x){return x&&x.name;});S.modelsAt=Date.now();}});}
 /* 管理模型啟用/停用後要即時反映：節流重抓已啟用清單（正式資料，不自創） */
 function refreshModels(force){
  if(S.modelsLoading||(!force&&Date.now()-S.modelsAt<8000))return;
@@ -275,9 +281,15 @@ function style(){if(document.getElementById('hlu-css'))return;var st=document.cr
 .hlu-trash svg{width:27px;height:27px;display:block}
 .hlu-swipe-del .hlu-del-label{font-size:12px;font-weight:600;line-height:1}
 .hlu-rowwrap:has(.hlu-tl-row[style*="translateX(-"]) .hlu-swipe-del{visibility:visible}
-/* --- 同步（標題旁，只留立即同步按鈕） --- */
-.hlu-sync{display:flex;align-items:center;gap:10px;font-size:13px}
-.hlu-sync button{padding:8px 14px;min-height:40px}
+/* --- 同步小條：標題下一整條常駐，Google/ECP 本月已同步/總筆數＋%，右邊立即同步 --- */
+.hlu-sync{display:flex;align-items:center;gap:8px;font-size:13px;flex-basis:100%;width:100%;box-sizing:border-box}
+.hlu-sync button{padding:8px 14px;min-height:40px;margin-left:auto;flex:0 0 auto}
+.hlu-pct{display:inline-flex;align-items:center;gap:6px;padding:6px 10px;border-radius:999px;background:color-mix(in srgb,currentColor 8%,transparent);font-size:12px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+.hlu-pct i{width:7px;height:7px;border-radius:50%;background:currentColor;flex:0 0 auto}
+.hlu-pct.ok{color:var(--hlu-green)}.hlu-pct.pend{color:var(--hlu-orange)}.hlu-pct.unk{opacity:.55}
+.hlu-dot.unk{background:color-mix(in srgb,currentColor 35%,transparent)}
+.hlu-st.unk{color:inherit;opacity:.55}
+.hlu-hrs .unk{color:inherit;opacity:.55}
 /* --- 快速記 --- */
 .hlu-quick{display:flex;gap:8px;align-items:center}
 .hlu-quick input{flex:1;min-width:0;font:inherit;padding:12px;border-radius:14px;border:1px solid color-mix(in srgb,currentColor 18%,transparent);background:transparent;color:inherit}
@@ -334,7 +346,7 @@ body *:has(>.hw-page.hlu-on){height:100%;min-height:0}
 .hlu-cal-head{width:100%}
 .hlu-cal-head h3{flex:0 0 auto;font-size:20px;font-weight:700;letter-spacing:-.02em}
 .hlu-cal-head .hlu-sync{font-size:12px;flex-wrap:nowrap;white-space:nowrap}
-.hlu-cal-head .hlu-sync button{min-height:32px;padding:5px 12px;font-size:12px;white-space:nowrap}
+.hlu-cal-head .hlu-sync button{min-height:36px;padding:6px 12px;font-size:12px;white-space:nowrap}
 .hlu-sync-msg{font-size:11px}
 .hlu-cal .hlu-seg{flex:0 0 auto}
 .hlu-cal .hlu-week,.hlu-cal .hlu-month{flex:1 1 auto;align-self:stretch;width:100%;margin-top:2px;grid-auto-rows:1fr;min-height:0}
@@ -361,8 +373,9 @@ body *:has(>.hw-page.hlu-on){height:100%;min-height:0}
 .hlu-card{padding:16px;box-shadow:0 6px 24px rgba(0,0,0,.18)}
 .hlu-card h3,.hw-page.hlu-on .hw-aside h2{font-size:17px}
 .hlu-cal-head h3{font-size:20px;font-weight:700;letter-spacing:-.02em}
-.hlu-cal-head .hlu-sync span{display:none}
-.hlu-cal-head .hlu-sync button{min-height:40px;padding:8px 14px;font-size:13px;background:color-mix(in srgb,currentColor 12%,transparent);color:inherit}
+.hlu-cal-head .hlu-sync{gap:6px;flex-wrap:wrap}
+.hlu-cal-head .hlu-sync .hlu-pct{font-size:11px;padding:4px 6px;gap:4px}
+.hlu-cal-head .hlu-sync button{min-height:40px;padding:8px 9px;font-size:12px;background:color-mix(in srgb,currentColor 12%,transparent);color:inherit}
 .hlu-sync-msg{font-size:12px;line-height:1.45}
 .hlu-cal .hlu-seg{display:flex;width:100%;box-sizing:border-box;margin-top:12px}
 .hlu-cal .hlu-seg button{flex:1;min-height:44px;padding:10px 8px;font-size:15px}
@@ -417,8 +430,8 @@ body *:has(>.hw-page.hlu-on){height:100%;min-height:0}
 }
 `;
  document.head.appendChild(st);}
-function dotsFor(ds){var n=0,ok=0,pend=0;S.monthEntries.forEach(function(e){if(e.work_date===ds){n++;var hh=+e.hrs||+e.hours||0;if(entryStatus(e).ok)ok+=hh;else pend+=hh;}});return{n:n,hrs:Math.round((ok+pend)*10)/10,ok:Math.round(ok*10)/10,pend:Math.round(pend*10)/10};}
-function hrsSpan(d){var sp=h('span',{cls:'hlu-hrs'});if(d.ok)sp.appendChild(h('span',{cls:'ok',text:d.ok+'h'}));if(d.pend)sp.appendChild(h('span',{cls:'pend',text:d.pend+'h'}));return sp;}
+function dotsFor(ds){var n=0,ok=0,pend=0,unk=0;S.monthEntries.forEach(function(e){if(e.work_date===ds){n++;var hh=+e.hrs||+e.hours||0;var st=entryStatus(e);if(st.ok)ok+=hh;else if(st.unknown)unk+=hh;else pend+=hh;}});return{n:n,hrs:Math.round((ok+pend+unk)*10)/10,ok:Math.round(ok*10)/10,pend:Math.round(pend*10)/10,unk:Math.round(unk*10)/10};}
+function hrsSpan(d){var sp=h('span',{cls:'hlu-hrs'});if(d.ok)sp.appendChild(h('span',{cls:'ok',text:d.ok+'h'}));if(d.pend)sp.appendChild(h('span',{cls:'pend',text:d.pend+'h'}));if(d.unk)sp.appendChild(h('span',{cls:'unk',text:d.unk+'h'}));return sp;}
 function renderCal(){
  var c=els.cal;c.innerHTML='';
  var desktop=window.innerWidth>860;if(desktop)S.view='month';
@@ -462,7 +475,25 @@ function actionsBar(){var pct=Math.min(100,Math.round(totals().total/8*100));
 function renderActions(){document.querySelectorAll('.hlu-remain').forEach(function(e){e.textContent=remainText();});
  var pct=Math.min(100,Math.round(totals().total/8*100));
  document.querySelectorAll('.hlu-progress i').forEach(function(e){e.style.width=pct+'%';});}
-function entryStatus(e){var b=e&&S.bindings[e.id];return b&&b.status==='synced'?{ok:true,text:'已同步 ECP'}:{ok:false,text:'待同步'};}
+function ecpSynced(e){var b=e&&S.bindings[e.id];return !!(b&&String(b.status||'').toLowerCase()==='synced');}
+function gSynced(e){return !!(e&&S.gBindings[e.id]);}
+function entryStatus(e){
+ if(!S.ecpKnown&&!S.gKnown)return{ok:false,unknown:true,text:'同步狀態讀不到'};
+ var pend=[];if(S.gKnown&&!gSynced(e))pend.push('Google');if(S.ecpKnown&&!ecpSynced(e))pend.push('ECP');
+ if(pend.length)return{ok:false,text:'待同步 '+pend.join('、')};
+ if(S.gKnown&&S.ecpKnown)return{ok:true,text:'已同步'};
+ return{ok:true,text:'已同步 '+(S.ecpKnown?'ECP':'Google')};}
+/* 本月同步百分比：已同步筆數/總筆數（總=本月工時筆數），兩邊各自算 */
+function syncStats(){var ym=S.date.slice(0,7),total=0,g=0,ec=0;
+ S.monthEntries.forEach(function(e){if(!e.work_date||e.work_date.slice(0,7)!==ym)return;total++;if(gSynced(e))g++;if(ecpSynced(e))ec++;});
+ return{total:total,google:g,ecp:ec};}
+function pctChip(label,known,done,total){
+ var pct=total?Math.round(done/total*100):null;
+ var cls=!known||pct===null?'unk':(pct>=100?'ok':'pend');
+ var text=!known?label+' —':(pct===null?label+' 0/0':label+' '+pct+'% '+done+'/'+total);
+ var chip=h('span',{cls:'hlu-pct '+cls},h('i',{'aria-hidden':'true'}),text);
+ chip.title=known?('本月 '+label+' 已同步 '+done+'/'+total+' 筆'):(label+' 同步狀態讀不到');
+ chip.setAttribute('aria-label',chip.title);return chip;}
 function tlRow(time,title,sub,st,dotCls,entry){
  var grow=h('b',{},title);
  if(entry&&(entry.ecp_task_name_snapshot||entry.task_title_snapshot))
@@ -471,10 +502,10 @@ function tlRow(time,title,sub,st,dotCls,entry){
   grow.appendChild(h('span',{cls:'hlu-task warn',text:'⚠ 未關聯 ECP 任務，點 ✎ 補上'}));
  var meta=h('span',{cls:'hlu-tl-meta'});
  if(sub)meta.appendChild(h('span',{cls:'hlu-tl-sub',text:sub}));
- meta.appendChild(h('span',{cls:'hlu-st'+(st.ok?' ok':''),text:st.text}));
+ meta.appendChild(h('span',{cls:'hlu-st'+(st.ok?' ok':st.unknown?' unk':''),text:st.text}));
  grow.appendChild(meta);
  var row=h('div',{cls:'hlu-tl-row'},h('time',{text:time}),
-  h('span',{cls:'hlu-dot '+(dotCls||(st.ok?'ok':''))}),grow);
+  h('span',{cls:'hlu-dot '+(dotCls||(st.ok?'ok':st.unknown?'unk':''))}),grow);
  if(entry){
   var ed=h('button',{cls:'hlu-icon',text:'✎',title:'編輯',on:{click:function(){editEntry(entry);}}});
   ed.setAttribute('aria-label','編輯 '+title);
@@ -540,8 +571,12 @@ function renderTl(){els.tl.innerHTML='';els.tl.appendChild(h('div',{cls:'hlu-tl-
 function renderSync(){if(!els.sync)return;els.sync.innerHTML='';
  var oldMsg=els.cal&&els.cal.querySelector('.hlu-sync-msg');if(oldMsg)oldMsg.remove();
  if(S.syncMsg&&els.cal){var hd=els.cal.querySelector('.hlu-cal-head');if(hd)hd.appendChild(h('div',{cls:'hlu-sync-msg',text:cleanSyncMsg(S.syncMsg)}));}
+ var st=syncStats();
+ els.sync.appendChild(pctChip('Google',S.gKnown,st.google,st.total));
+ els.sync.appendChild(pctChip('ECP',S.ecpKnown,st.ecp,st.total));
  els.sync.appendChild(h('button',{text:'立即同步',on:{click:function(){S.syncMsg='同步中…';renderSync();
-  syncNow().then(function(m){S.syncMsg=m;renderSync();});}}}));}
+  syncNow().then(function(m){S.syncMsg=m;return loadEntries();}).then(renderDynamic)
+  .catch(function(){renderSync();});}}}));}
 function renderDynamic(){if(!els.cal||!els.cal.isConnected)return;renderCal();renderTl();renderSync();setupCards();renderActions();}
 /* 工時建議卡＝管理工作模型已啟用項目，來源與顯示必須一致（2026-12-23 使用者：
    「工時建議卡的顯示來源是根據管理工作模型中的項目而來的，裡面有是否啟用的管控」
