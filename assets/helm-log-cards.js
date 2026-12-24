@@ -501,7 +501,7 @@ function style(){if(document.getElementById('hlu-css'))return;var st=document.cr
  grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:minmax(0,1fr) auto;
  grid-template-areas:"cal tl sug" "cal quick sug";gap:var(--hlu-gap);align-items:stretch}
 html:has(.hw-page.hlu-on),body:has(.hw-page.hlu-on),#root:has(.hw-page.hlu-on){height:100%}
-body *:has(>.hw-page.hlu-on){height:100%;min-height:0}
+.app-shell *:has(>.hw-page.hlu-on){height:100%;min-height:0}
 .hw-page.hlu-on .hlu-tl{min-height:0;overflow:hidden}
 .hw-page.hlu-on .hw-aside{align-self:stretch;height:auto;max-height:100%;min-height:0;overflow:hidden;scrollbar-width:none;-ms-overflow-style:none}
 .hlu-cal{display:flex;flex-direction:column;align-items:flex-start;gap:8px;padding:12px 14px;min-height:0}

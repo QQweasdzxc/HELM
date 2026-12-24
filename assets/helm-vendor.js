@@ -111,9 +111,8 @@
       return '<label class="hv-fl">'+esc(f.label)+(f.req?'＊':'')+ctl+'</label>';
     }).join('');
     wrap.innerHTML = '<div class="hv-form"><h3>'+(mode==='edit'?('編輯廠商'+(row&&row.vendorId?'（'+esc(row.vendorId)+'）':'')):'新增廠商')+'</h3><div class="hv-grid">'+inputs+'</div><div class="hv-fbar"><span class="hv-fstatus" data-hvf-status></span><button type="button" data-hvf-save>儲存</button><button type="button" data-hvf-cancel>取消</button></div><div class="hv-fnote">'+(memberVendor() ? '儲存後只會記在你帳號的廠商名錄。' : '儲存後會寫回艦長使用的 Google Sheet 名冊。')+'</div></div>';
-    document.body.appendChild(wrap);
-    /* Escape 一致(與海門同一套):表單開著只關表單,不離開千帆。表單是全屏覆蓋且掛在
-       body,焦點可能在表單外(背景刷新後落到 body),所以在 document 層接,關閉時移除。 */
+    if (root && root.isConnected) { root.appendChild(wrap); root.scrollTop = 0; } else document.body.appendChild(wrap);
+    /* Escape 一致(與海門同一套):表單開著只關表單,不離開千帆。表單掛在千帆頁內,焦點可能在表單外(背景刷新後落到 body),所以在 document 層接,關閉時移除。 */
     function closeForm(){
       document.removeEventListener('keydown', formEscape, true);
       wrap.remove();
@@ -369,7 +368,7 @@
       + '#helm-vendor-overlay .hv-edit,#helm-vendor-overlay .hv-del{background:var(--surface-muted,#2c2c2e);border:1px solid rgba(63,217,255,.5);color:var(--text-primary,#1b1b1b);border-radius:10px;padding:8px 18px;cursor:pointer;font-size:13px;min-height:44px}'
       + '#helm-vendor-overlay .hv-del{border-color:rgba(255,69,58,.6);color:#ff453a}'
       + '#helm-vendor-overlay .hv-empty{grid-column:1/-1;padding:28px 12px;text-align:center;opacity:.65;font-size:14px}'
-      + '#hv-form-wrap{position:fixed;inset:0;z-index:90010;background:rgba(2,10,14,.7);display:flex;align-items:flex-start;justify-content:center;padding:4vh 12px;overflow:auto}'
+      + '#hv-form-wrap{position:fixed;inset:0;z-index:90010;'+'#helm-vendor-overlay > #hv-form-wrap{position:absolute;z-index:20}'+'#hv-form-wrap{background:rgba(2,10,14,.7);display:flex;align-items:flex-start;justify-content:center;padding:4vh 12px;overflow:auto}'
       + '#hv-form-wrap .hv-form{background:var(--bg,#000000);border:1px solid rgba(63,217,255,.45);border-radius:10px;padding:16px 20px;width:min(860px,96vw);box-shadow:0 12px 40px rgba(0,0,0,.6)}'
       + '#hv-form-wrap h3{margin:0 0 12px;color:var(--accent,#317cff);font-size:16px}'
       + '#hv-form-wrap .hv-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px}'
