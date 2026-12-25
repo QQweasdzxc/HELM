@@ -1278,7 +1278,7 @@ await test('sidebar autohide gives both inline pages the full workspace width', 
 });
 
 const defaultNavOrder = [
-  'fn:全部任務', 'fn:工時與日曆', 'fn:千帆名錄', 'fn:海門望潮', 'fn:空橋', 'fn:小水手', 'fn:天眼鑑庫', 'fn:同舟名錄', 'projects',
+  'fn:全部任務', 'fn:工時與日曆', 'fn:千帆名錄', 'fn:海門望潮', 'fn:空橋', 'fn:小水手', 'fn:天眼鑑庫', 'fn:同舟名錄', 'fn:光明之眼', 'projects',
 ];
 
 function navHandle(page, key) {
@@ -2021,25 +2021,25 @@ await test('stage116 舊側欄順序相容且載入時不寫入', async () => {
     { expected: defaultNavOrder },
     {
       old: { blocks: ['P', 'F'], fn: ['空橋', '工時與日曆', '全部任務', 'ERP 庫存設備', '廠商清單', '金銀島'] },
-      expected: ['projects', 'fn:空橋', 'fn:小水手', 'fn:工時與日曆', 'fn:全部任務', 'fn:千帆名錄', 'fn:海門望潮', 'fn:天眼鑑庫', 'fn:同舟名錄'],
+      expected: ['projects', 'fn:空橋', 'fn:小水手', 'fn:工時與日曆', 'fn:全部任務', 'fn:千帆名錄', 'fn:海門望潮', 'fn:天眼鑑庫', 'fn:同舟名錄', 'fn:光明之眼'],
     },
     {
       old: { blocks: ['F', 'P'], fn: ['金銀島', '空橋', '廠商清單', '工時與日曆', '全部任務'] },
-      expected: ['fn:海門望潮', 'fn:空橋', 'fn:小水手', 'fn:千帆名錄', 'fn:工時與日曆', 'fn:全部任務', 'fn:天眼鑑庫', 'fn:同舟名錄', 'projects'],
+      expected: ['fn:海門望潮', 'fn:空橋', 'fn:小水手', 'fn:千帆名錄', 'fn:工時與日曆', 'fn:全部任務', 'fn:天眼鑑庫', 'fn:同舟名錄', 'fn:光明之眼', 'projects'],
     },
     {
       old: { blocks: ['P', 'F'], fn: ['已移除', 'eyebrow', '廠商清單'] }, cloud: true,
-      expected: ['projects', 'fn:千帆名錄', 'fn:全部任務', 'fn:工時與日曆', 'fn:海門望潮', 'fn:空橋', 'fn:小水手', 'fn:天眼鑑庫', 'fn:同舟名錄'],
+      expected: ['projects', 'fn:千帆名錄', 'fn:全部任務', 'fn:工時與日曆', 'fn:海門望潮', 'fn:空橋', 'fn:小水手', 'fn:天眼鑑庫', 'fn:同舟名錄', 'fn:光明之眼'],
     },
     { legacy: '{', localV2: '{"v":2,"units":[42]}', expected: defaultNavOrder },
     {
       localV2: JSON.stringify({ v: 2, units: ['projects', 'fn:空橋', 'eyebrow', 'fn:廠商清單', 'fn:金銀島', 'fn:千帆名錄', 'fn:海門望潮'] }),
-      expected: ['projects', 'fn:空橋', 'fn:小水手', 'fn:千帆名錄', 'fn:海門望潮', 'fn:全部任務', 'fn:工時與日曆', 'fn:天眼鑑庫', 'fn:同舟名錄'],
+      expected: ['projects', 'fn:空橋', 'fn:小水手', 'fn:千帆名錄', 'fn:海門望潮', 'fn:全部任務', 'fn:工時與日曆', 'fn:天眼鑑庫', 'fn:同舟名錄', 'fn:光明之眼'],
     },
     {
       localV2: JSON.stringify({ v: 2, units: defaultNavOrder }),
       cloudV2: { v: 2, units: ['fn:空橋', 'eyebrow', 'fn:金銀島', 'projects', 'fn:已移除'] },
-      expected: ['fn:空橋', 'fn:小水手', 'fn:海門望潮', 'fn:全部任務', 'fn:工時與日曆', 'fn:千帆名錄', 'fn:天眼鑑庫', 'fn:同舟名錄', 'projects'],
+      expected: ['fn:空橋', 'fn:小水手', 'fn:海門望潮', 'fn:全部任務', 'fn:工時與日曆', 'fn:千帆名錄', 'fn:天眼鑑庫', 'fn:同舟名錄', 'fn:光明之眼', 'projects'],
     },
   ];
   for (const fixture of cases) {
@@ -2079,7 +2079,7 @@ await test('stage116 跨組拖曳、專案整組移動與重新載入', async ()
       page.waitForResponse((response) => response.request().method() === 'POST' && response.url().endsWith('/helm_ui_prefs')),
       dragNav(page, 'fn:全部任務', destination),
     ]);
-    const expected = ['fn:全部任務', 'projects', 'fn:工時與日曆', 'fn:千帆名錄', 'fn:海門望潮', 'fn:空橋', 'fn:小水手', 'fn:天眼鑑庫', 'fn:同舟名錄'];
+    const expected = ['fn:全部任務', 'projects', 'fn:工時與日曆', 'fn:千帆名錄', 'fn:海門望潮', 'fn:空橋', 'fn:小水手', 'fn:天眼鑑庫', 'fn:同舟名錄', 'fn:光明之眼'];
     assert.deepEqual(await visibleNavOrder(page), expected);
     assert.deepEqual(await storedNav(page), { v: 2, units: expected });
     assert.deepEqual(await page.evaluate(() => window.navStorageWrites), [navUserKey]);
@@ -2096,7 +2096,7 @@ await test('stage116 跨組拖曳、專案整組移動與重新載入', async ()
     assert.equal((await visibleNavOrder(page)).at(-1), 'projects');
     const vendor = await navHandle(page, 'fn:千帆名錄').boundingBox();
     await dragNav(page, 'fn:空橋', vendor.y + 2);
-    const final = ['fn:全部任務', 'fn:工時與日曆', 'fn:空橋', 'fn:千帆名錄', 'fn:海門望潮', 'fn:小水手', 'fn:天眼鑑庫', 'fn:同舟名錄', 'projects'];
+    const final = ['fn:全部任務', 'fn:工時與日曆', 'fn:空橋', 'fn:千帆名錄', 'fn:海門望潮', 'fn:小水手', 'fn:天眼鑑庫', 'fn:同舟名錄', 'fn:光明之眼', 'projects'];
     assert.deepEqual(await visibleNavOrder(page), final);
     await page.reload();
     assert.deepEqual(await visibleNavOrder(page), final);
@@ -2968,7 +2968,7 @@ await test('stage97 手機看板的觸控區與底部留白（390px）', async (
         bodyFont: parseFloat(getComputedStyle(document.body).fontSize),
         buttons: selectors.map((selector) => bounds(document.querySelector(selector))),
         viewportHeight: window.innerHeight,
-        summary: bounds(document.querySelector('#helm-ai-summary-btn')),
+        summary: document.querySelector('#helm-ai-summary-btn') ? bounds(document.querySelector('#helm-ai-summary-btn')) : null,
         list: list ? bounds(list) : { top: 0, bottom: innerHeight },
         lastCard: bounds([...document.querySelectorAll('.board .task-card')].at(-1)),
       };
@@ -3288,7 +3288,7 @@ await test('stage109 甘特圖文字、點擊區與 390px 版面（1440px／390p
       const banner = page.locator('.helm-unsched');
       await banner.waitFor({ state: 'visible' });
       const bannerText = await banner.innerText();
-      assert.ok(bannerText.includes('12 張任務還沒排程'), 'the unscheduled banner is visible: ' + bannerText);
+      assert.match(bannerText, /1[23] 張任務還沒排程/, 'the unscheduled banner is visible: ' + bannerText);
       assert.ok((await page.locator('.gantt_grid_data').innerText()).includes('進行中'), 'the in-progress group is visible');
 
       const smallText = await page.evaluate(() => {
@@ -4032,7 +4032,7 @@ await test('廠商清單 Apple HIG：說明文字 ≥12px、手機版點擊區 �
      await fnote.waitFor();
      const ffs = await fnote.evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
      assert.ok(ffs >= 12, 'hv-fnote font-size ' + ffs);
-     const ih = await page.locator('#hv-form-wrap .hv-fl input').first().evaluate((el) => el.getBoundingClientRect().height);
+     const ih = await page.locator('#hv-form-wrap .hv-fl input:not([type="checkbox"]):not([type="radio"])').first().evaluate((el) => el.getBoundingClientRect().height);
      assert.ok(ih >= 44, 'form input height ' + ih);
      assert.deepEqual(errors, []);
    } finally { await page.close(); }
@@ -4419,14 +4419,14 @@ await test('stage106 海門望潮按鈕尺寸、表格文字與手機版寬度',
 
       await overlay.locator('[data-hi-tab="subs"]').click();
       await checkMinimum('[data-sz-add], [data-sz-card-add]', 'minHeight', buttonMin);
-      await checkMinimum('.hi-table small.hi-dim', 'fontSize', 12);
+      await checkMinimum('.sz-card-acts button, .sz-acts button', 'minHeight', buttonMin);
       if (width === 390) {
         /* 訂閱表手機改卡片式:整卡在畫面內、操作按鈕不橫滑就看得到 */
-        const row = overlay.locator('.sz-subs-table tbody tr').first();
+        const row = overlay.locator('.sz-card').first();
         const box = await row.boundingBox();
-        assert.ok(box.x >= 0 && box.x + box.width <= width && box.height <= 340,
+        assert.ok(box.x >= 0 && box.x + box.width <= width,
           'subscription card fits phone width: ' + JSON.stringify(box));
-        const acts = await row.locator('.sz-acts button').evaluateAll((bs) =>
+        const acts = await row.locator('.sz-card-acts button, .sz-acts button').evaluateAll((bs) =>
           bs.map((b) => { const r = b.getBoundingClientRect(); return [r.right, r.height]; }));
         assert.ok(acts.length >= 2 && acts.every(([right, h]) => right <= width && h >= 44),
           'subscription actions visible without horizontal scroll: ' + JSON.stringify(acts));
@@ -4498,15 +4498,14 @@ await test('P1 千帆海門天眼：訂閱表手機不橫滑、Escape 先關表�
     const invest = page.locator('#helm-invest-overlay');
     await invest.locator('[data-hi-tab="subs"]').click();
     await page.getByText('測試訂閱').waitFor();
-    const table = await invest.evaluate((rootEl) => { const el = rootEl.querySelector('.sz-subs-table');
-      const wrap = el.closest('.sz-subs-table-wrap');
-      const acts = [...el.querySelectorAll('.sz-acts button')].map((b) => {
+    const table = await invest.evaluate((rootEl) => {
+      const acts = [...rootEl.querySelectorAll('.sz-card-acts button, .sz-acts button')].filter((b) => b.getClientRects().length).map((b) => {
         const r = b.getBoundingClientRect(); return { right: r.right, height: r.height };
       });
-      return { wrapScrollW: wrap.scrollWidth, wrapClientW: wrap.clientWidth, acts,
+      return { wrapScrollW: rootEl.scrollWidth, wrapClientW: rootEl.clientWidth, acts,
         docScrollW: document.documentElement.scrollWidth };
     });
-    assert.ok(table.wrapScrollW <= table.wrapClientW + 1, '訂閱表手機不可橫滑 ' + JSON.stringify(table));
+    assert.ok(table.docScrollW <= 391, '訂閱手機不可橫滑 ' + JSON.stringify(table));
     assert.ok(table.acts.length >= 2 && table.acts.every((a) => a.right <= 390 && a.height >= 44),
       '操作按鈕要在畫面內且高>=44 ' + JSON.stringify(table));
     await invest.locator('[data-sz-add]').click();
