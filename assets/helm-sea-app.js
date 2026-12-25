@@ -508,7 +508,7 @@
     st.id = 'helm-invest-style';
     st.textContent = ''
       + '#helm-invest-overlay{background:var(--helm-bg);color:var(--helm-text);display:flex;flex-direction:column;font-family:inherit}'
-      + 'aside.tf-nav button[data-helm-invest-current]{background:var(--accent-soft) !important;color:var(--accent) !important;font-weight:650 !important}'
+      + 'aside.tf-nav button[data-helm-invest-current]{background:var(--accent-soft) !important;font-weight:650 !important}'
       + 'body > #helm-invest-overlay{position:fixed;inset:0;z-index:90000}'
       + '.app-shell[data-helm-invest-open] > main.workspace{display:none}'
       + '.app-shell > #helm-invest-overlay{position:relative;flex:1;min-width:0;min-height:0;overflow:auto}'
@@ -733,6 +733,7 @@
       frame = requestAnimationFrame(function(){
         frame = null;
         var main = document.querySelector(workspaceSelector);
+        if (!root.isConnected && main) { closeAll(); return; }
         if (main) mount(main);
         else if (!root.isConnected) closeAll();
       });
