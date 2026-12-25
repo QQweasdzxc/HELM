@@ -35,8 +35,8 @@
 
   var css = ''
     + '.helm-review-badge{display:inline-block;min-width:18px;height:18px;line-height:18px;text-align:center;'
-    + 'font-size:11px;font-weight:700;border-radius:9px;background:#e5484d;color:#fff;padding:0 5px;margin-left:6px;vertical-align:2px;}'
-    + '.helm-review-dot{position:absolute;top:6px;right:6px;width:9px;height:9px;border-radius:50%;background:#e5484d;'
+    + 'font-size:11px;font-weight:700;border-radius:9px;background:var(--helm-board-err);color:var(--helm-on-accent);padding:0 5px;margin-left:6px;vertical-align:2px;}'
+    + '.helm-review-dot{position:absolute;top:6px;right:6px;width:9px;height:9px;border-radius:50%;background:var(--helm-board-err);'
     + 'box-shadow:0 0 0 2px rgba(229,72,77,.25);z-index:5;pointer-events:none;}';
   var st = document.createElement('style'); st.textContent = css; (document.head || document.documentElement).appendChild(st);
 
@@ -154,7 +154,14 @@
       try { paint(); markOpenCardSeen(); } catch (e) {}
     }, 300);
   }
-  new MutationObserver(sweep).observe(document.documentElement, { childList: true, subtree: true });
+  /* 融合第6批:監看登記 HelmCore 註冊表(同key先卸載、rAF合併),core缺席退回原生。 */
+  function observeBox(key, targets, cb, opts) {
+    if (window.HelmCore) return window.HelmCore.observe(key, targets, cb, opts);
+    var mo = new MutationObserver(cb);
+    (Array.isArray(targets) ? targets : [targets]).forEach(function (t) { if (t) mo.observe(t, opts || { childList: true, subtree: true }); });
+    return function () { mo.disconnect(); };
+  }
+  observeBox('review-unread', document.documentElement, sweep, { childList: true, subtree: true });
 
   var lastPollAt = 0;
   function pollThrottled() {
