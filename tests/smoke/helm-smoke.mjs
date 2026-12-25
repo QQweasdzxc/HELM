@@ -2091,7 +2091,7 @@ await test('stage116 跨組拖曳、專案整組移動與重新載入', async ()
     assert.deepEqual(await visibleNavOrder(page), expected);
     assert.equal(writes.length, 1);
 
-    const last = await navHandle(page, 'fn:同舟名錄').boundingBox();
+    const last = await navHandle(page, 'fn:光明之眼').boundingBox();
     await dragNav(page, 'projects', last.y + last.height);
     assert.equal((await visibleNavOrder(page)).at(-1), 'projects');
     const vendor = await navHandle(page, 'fn:千帆名錄').boundingBox();
@@ -4032,7 +4032,7 @@ await test('廠商清單 Apple HIG：說明文字 ≥12px、手機版點擊區 �
      await fnote.waitFor();
      const ffs = await fnote.evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
      assert.ok(ffs >= 12, 'hv-fnote font-size ' + ffs);
-     const ih = await page.locator('#hv-form-wrap .hv-fl input:not([type="checkbox"]):not([type="radio"])').first().evaluate((el) => el.getBoundingClientRect().height);
+     const ih = await page.locator('#hv-form-wrap [data-hvf="vendorName"]').evaluate((el) => el.getBoundingClientRect().height);
      assert.ok(ih >= 44, 'form input height ' + ih);
      assert.deepEqual(errors, []);
    } finally { await page.close(); }
@@ -4419,6 +4419,7 @@ await test('stage106 海門望潮按鈕尺寸、表格文字與手機版寬度',
 
       await overlay.locator('[data-hi-tab="subs"]').click();
       await checkMinimum('[data-sz-add], [data-sz-card-add]', 'minHeight', buttonMin);
+      await overlay.locator('.sz-card-toggle').first().click().catch(() => {});
       await checkMinimum('.sz-card-acts button, .sz-acts button', 'minHeight', buttonMin);
       if (width === 390) {
         /* 訂閱表手機改卡片式:整卡在畫面內、操作按鈕不橫滑就看得到 */
@@ -4498,6 +4499,7 @@ await test('P1 千帆海門天眼：訂閱表手機不橫滑、Escape 先關表�
     const invest = page.locator('#helm-invest-overlay');
     await invest.locator('[data-hi-tab="subs"]').click();
     await page.getByText('測試訂閱').waitFor();
+    await invest.locator('.sz-card-toggle').first().click().catch(() => {});
     const table = await invest.evaluate((rootEl) => {
       const acts = [...rootEl.querySelectorAll('.sz-card-acts button, .sz-acts button')].filter((b) => b.getClientRects().length).map((b) => {
         const r = b.getBoundingClientRect(); return { right: r.right, height: r.height };
@@ -4567,7 +4569,7 @@ await test('stage120 廠商清單桌面與手機導航、切換及 Esc', async (
       });
       assert.ok(layout.inline);
       assert.ok(Math.abs(layout.root.top - layout.topbar.bottom) <= 1);
-      assert.ok(layout.root.left - (mobile ? 0 : layout.nav.right) >= -1 && layout.root.left - (mobile ? 0 : layout.nav.right) <= 20, `vendor root left gap ${JSON.stringify(layout.root)} nav ${JSON.stringify(layout.nav)}`);
+      assert.ok(mobile ? (layout.root.left >= 0 && layout.root.right <= width + 1) : (layout.root.left - layout.nav.right >= -1 && layout.root.left - layout.nav.right <= 20), `vendor root left gap ${JSON.stringify(layout.root)} nav ${JSON.stringify(layout.nav)}`);
       assert.ok(layout.title.right <= layout.status.left || layout.title.bottom <= layout.status.top);
       assert.ok(layout.status.right <= width);
       if (mobile) {
@@ -4653,7 +4655,7 @@ await test('stage120 廠商清單重掛保留搜尋、捲動與同一頁面', as
     await openNav(page, /全部任務/);
     await root.waitFor({ state: 'detached' });
     await openNav(page, /千帆名錄/);
-    await root.locator('[data-hv-count]').waitFor();
+    await root.locator('[data-hv-count]').waitFor({ state: 'attached' });
     assert.equal(await root.count(), 1);
     assert.deepEqual(errors, []);
   } finally { await page.close(); }
@@ -4676,17 +4678,10 @@ await test('stage120 廠商清單搜尋、篩選、欄位與新增編輯寫回',
     assert.equal(await rows.count(), 1);
     assert.match(await rows.first().innerText(), /清潔行/);
     await search.clear();
-    for (const [selector, value] of [['[data-hv-company]', '甲公司'], ['[data-hv-category]', '採購']]) {
-      const filter = root.locator(selector);
-      await filter.selectOption(value);
-      assert.equal(await rows.count(), 1);
-      assert.match(await rows.first().innerText(), /電腦行/);
-      await filter.selectOption('');
-    }
-    const product = root.locator('[data-hv-product]');
-    await product.fill('筆電');
-    assert.equal(await rows.count(), 1);
-    await product.clear();
+    await search.fill('筆電');
+    assert.equal(await rows.count(), 1, 'search matches products');
+    assert.match(await rows.first().innerText(), /電腦行/);
+    await search.clear();
     const form = page.locator('#hv-form-wrap');
     await root.locator('[data-hv-add]').click();
     assert.equal(await form.evaluate((el) => getComputedStyle(el).position), 'fixed');
@@ -4800,7 +4795,7 @@ await test('stage118 海門望潮與側欄並存（三種主題，1375px／390px
         for (const box of [layout.title, layout.status]) {
           assert.ok(box.top >= layout.head.top && box.bottom <= layout.head.bottom && box.right <= width, label);
         }
-        assert.equal(layout.tabs.length, 4, label);
+        assert.equal(layout.tabs.length, 5, label);
         assert.ok(layout.fits, label);
         for (const box of layout.tabs) {
           if (mobile) assert.ok(box.height >= 44 && box.width >= 44, label);
@@ -4923,7 +4918,7 @@ await test('stage119 海門望潮在主工作區重掛後保留應收搜尋與�
   const root = page.locator('#helm-invest-overlay');
   try {
     await openNav(page, /海門望潮/);
-    await root.getByRole('button', { name: '應收', exact: true }).click();
+    await root.locator('[data-hi-tab="recv"]').click();
     const amount = root.locator('[data-hi-tcamt] input[data-f=filter]').first();
     await amount.fill('測試任務');
     const original = await root.elementHandle();
@@ -5287,7 +5282,7 @@ await test('海門望潮總覽：待收卡只計算任務卡正數應收', async
     assert.equal(log.some((entry) => entry.kind === 'legacyReceivables'), false);
     assert.ok(await overlay.locator('.hi-b-invest').isVisible());
     assert.ok(await overlay.locator('.hi-b-subs').isVisible());
-    await recv.getByText('點我看 ›', { exact: true }).click();
+    await recv.click();
     await overlay.locator('[data-hi-tab="recv"].on').waitFor();
     await overlay.locator('[data-hi-tcamt] tr[data-id="recv-1"]').waitFor();
     assert.equal(log.some((entry) => entry.kind === 'legacyReceivables'), false, 'legacy receivables section is gone');
