@@ -332,6 +332,9 @@
     var st = document.createElement('style');
     st.id = 'helm-vendor-style';
     st.textContent = ''
+      + 'aside.tf-nav button[data-helm-vendor-current]{background:rgba(0,102,204,.133) !important;color:rgb(15,104,119) !important;font-weight:650 !important}'
+      + 'html[data-helm-theme=hig-dark] aside.tf-nav button[data-helm-vendor-current]{background:rgba(10,132,255,.2) !important;color:rgb(10,132,255) !important}'
+      + 'html[data-helm-theme=christmas] aside.tf-nav button[data-helm-vendor-current]{background:rgba(227,179,65,.18) !important;color:rgb(227,179,65) !important}'
       + '#helm-vendor-overlay{background:var(--helm-bg);color:var(--helm-text);display:flex;flex-direction:column;font-family:inherit;max-width:100%;overflow-x:hidden;box-sizing:border-box}'
       + 'body > #helm-vendor-overlay{position:fixed;inset:0;z-index:90000}'
       + '.app-shell[data-helm-vendor-open] > main.workspace{display:none}'
@@ -424,7 +427,7 @@
 
   var vendorNavStyle = null;
   function markVendorCurrent(button){
-    if (!vendorNavStyle || vendorNavStyle.background === 'rgba(0, 0, 0, 0)') {
+    if (false) {
       var selected = Array.prototype.find.call(document.querySelectorAll('aside.tf-nav button[aria-current="page"], aside.tf-nav button.active'), function(b){ return b !== button && b.textContent.indexOf('千帆名錄') < 0; });
       if (selected) { var cs = getComputedStyle(selected); if (cs.backgroundColor !== 'rgba(0, 0, 0, 0)') vendorNavStyle = {background:cs.backgroundColor, color:cs.color, weight:cs.fontWeight}; }
     }
@@ -434,7 +437,7 @@
         : theme === 'christmas' ? {background:'rgba(227, 179, 65, 0.18)', color:'rgb(227, 179, 65)', weight:'650'}
         : {background:'rgba(0, 102, 204, 0.133)', color:'rgb(15, 104, 119)', weight:'650'};
     }
-    button.setAttribute(currentAttr, ''); button.setAttribute('aria-current', 'page');
+    if (!button.hasAttribute(currentAttr)) button.setAttribute(currentAttr, ''); if (button.getAttribute('aria-current') !== 'page') button.setAttribute('aria-current', 'page');
     button.style.setProperty('background-color', vendorNavStyle.background, 'important');
     button.style.setProperty('color', vendorNavStyle.color, 'important');
     button.style.setProperty('font-weight', vendorNavStyle.weight, 'important');
