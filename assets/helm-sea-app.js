@@ -6,6 +6,21 @@
   if (window.__helmInvest) return; window.__helmInvest = 1;
   var SB = 'https://lenpbbhwxyyfwgvjcozf.supabase.co';
   var ANON = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImxlbnBiYmh3eHl5Zndndmpjb3pmIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODAyOTM1ODksImV4cCI6MjA5NTg2OTU4OX0.TAFfLoMC8Tqr4r7nlAtsOke3YcjBIBmr5fN1a6iwSFQ';
+  var seaNavStyle = null;
+  function markSeaCurrent(button){
+    if (!seaNavStyle) {
+      var selected = Array.prototype.find.call(document.querySelectorAll('aside.tf-nav button[aria-current="page"]'), function(b){ return b !== button && b.textContent.indexOf('海門望潮') < 0; });
+      if (selected) { var cs = getComputedStyle(selected); seaNavStyle = {background:cs.backgroundColor, image:cs.backgroundImage, color:cs.color, shadow:cs.boxShadow, weight:cs.fontWeight}; }
+    }
+    button.setAttribute('data-helm-invest-current', ''); button.setAttribute('aria-current', 'page');
+    if (seaNavStyle) {
+      button.style.setProperty('background-color', seaNavStyle.background, 'important');
+      button.style.setProperty('background-image', seaNavStyle.image, 'important');
+      button.style.setProperty('color', seaNavStyle.color, 'important');
+      button.style.setProperty('box-shadow', seaNavStyle.shadow, 'important');
+      button.style.setProperty('font-weight', seaNavStyle.weight, 'important');
+    }
+  }
   function esc(v){ return String(v==null?'':v).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
   function fmt(n, d){ if (n==null || n==='' || isNaN(Number(n))) return '—'; return Number(n).toLocaleString('zh-TW', {maximumFractionDigits: d==null?2:d}); }
   async function accessToken() {
@@ -722,7 +737,7 @@
       }
       if (!shell.hasAttribute(openAttr)) shell.setAttribute(openAttr, '');
       Array.prototype.forEach.call(document.querySelectorAll('aside.tf-nav button'), function(b){
-        if (b.textContent.indexOf('海門望潮') >= 0 && !b.hasAttribute('data-helm-invest-current')) { b.setAttribute('data-helm-invest-current', ''); b.setAttribute('aria-current', 'page'); b.style.background='var(--accent-soft)'; b.style.fontWeight='650'; }
+        if (b.textContent.indexOf('海門望潮') >= 0 && !b.hasAttribute('data-helm-invest-current')) { markSeaCurrent(b); }
       });
       if (needsMount) content.scrollTo(scrollLeft, scrollTop);
     }
@@ -1211,7 +1226,7 @@
       return button.textContent.indexOf('海門望潮') >= 0;
     });
     Array.prototype.forEach.call(document.querySelectorAll('aside.tf-nav button'), function(button){
-      if (button.textContent.indexOf('海門望潮') >= 0) { button.setAttribute('data-helm-invest-current', ''); button.setAttribute('aria-current', 'page'); button.style.background='var(--accent-soft)'; button.style.fontWeight='650'; }
+      if (button.textContent.indexOf('海門望潮') >= 0) { markSeaCurrent(button); }
     });
     var root = investRoot = document.createElement('div');
     root.id = 'helm-invest-overlay';
@@ -1229,7 +1244,7 @@
       window.removeEventListener('resize', onSegResize);
       unmount();
       document.querySelectorAll('[data-helm-invest-open]').forEach(function(s){ s.removeAttribute('data-helm-invest-open'); });
-      Array.prototype.forEach.call(document.querySelectorAll('[data-helm-invest-current]'), function(b){ b.removeAttribute('data-helm-invest-current'); b.removeAttribute('aria-current'); b.style.removeProperty('background'); b.style.removeProperty('font-weight'); });
+      Array.prototype.forEach.call(document.querySelectorAll('[data-helm-invest-current]'), function(b){ b.removeAttribute('data-helm-invest-current'); b.removeAttribute('aria-current'); b.style.removeProperty('background-color'); b.style.removeProperty('background-image'); b.style.removeProperty('color'); b.style.removeProperty('box-shadow'); b.style.removeProperty('font-weight'); });
       root.remove();
       closeInvest = null;
       investRoot = null;

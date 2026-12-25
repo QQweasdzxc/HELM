@@ -4555,7 +4555,7 @@ await test('stage120 廠商清單桌面與手機導航、切換及 Esc', async (
       });
 
       if (mobile) await toggle.tap();
-      await tasks.evaluate((el) => Promise.all(el.getAnimations().map((animation) => animation.finished)));
+      await tasks.evaluate((el) => Promise.allSettled(el.getAnimations().map((animation) => animation.finished)));
       const selectedStyle = await navStyle(tasks);
       await vendorButton.click();
       await root.locator('[data-hv-count]').waitFor();
@@ -4593,7 +4593,7 @@ await test('stage120 廠商清單桌面與手機導航、切換及 Esc', async (
         await page.mouse.move(width - 20, 80);
       }
       assert.equal(await vendorButton.getAttribute('data-helm-vendor-current'), '');
-      await vendorButton.evaluate((el) => Promise.all(el.getAnimations().map((animation) => animation.finished)));
+      await vendorButton.evaluate((el) => Promise.allSettled(el.getAnimations().map((animation) => animation.finished)));
       assert.deepEqual(await navStyle(vendorButton), selectedStyle);
       assert.notDeepEqual(await navStyle(tasks), selectedStyle);
       const original = await root.elementHandle();
@@ -4753,7 +4753,7 @@ await test('stage118 海門望潮與側欄並存（三種主題，1375px／390px
         const choose = (button) => mobile ? button.tap() : button.click();
 
         if (mobile) await toggle.tap();
-        await tasks.evaluate((el) => Promise.all(el.getAnimations().map((animation) => animation.finished)));
+        await tasks.evaluate((el) => Promise.allSettled(el.getAnimations().map((animation) => animation.finished)));
         const selectedStyle = await navStyle(tasks);
         await choose(invest);
         await overlay.locator('[data-hi-status]').filter({ hasText: /已更新/ }).waitFor();
@@ -4818,7 +4818,7 @@ await test('stage118 海門望潮與側欄並存（三種主題，1375px／390px
         }
         assert.equal(await invest.getAttribute('data-helm-invest-current'), '', label);
         if (!mobile) await page.mouse.move(width - 20, 80);
-        await invest.evaluate((el) => Promise.all(el.getAnimations().map((animation) => animation.finished)));
+        await invest.evaluate((el) => Promise.allSettled(el.getAnimations().map((animation) => animation.finished)));
         assert.deepEqual(await navStyle(invest), selectedStyle, label + ' ' + await invest.evaluate((el) => el.outerHTML.slice(0,300)));
         assert.notDeepEqual(await navStyle(tasks), selectedStyle, label);
 
@@ -4839,7 +4839,7 @@ await test('stage118 海門望潮與側欄並存（三種主題，1375px／390px
         }
         if (!mobile) await page.mouse.move(width - 20, 80);
         assert.equal(await tasks.getAttribute('aria-current'), 'page', label);
-        await tasks.evaluate((el) => Promise.all(el.getAnimations().map((animation) => animation.finished)));
+        await tasks.evaluate((el) => Promise.allSettled(el.getAnimations().map((animation) => animation.finished)));
         assert.deepEqual(await navStyle(tasks), selectedStyle, label);
         if (mobile) {
           await toggle.tap();
