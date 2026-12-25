@@ -209,6 +209,9 @@ async function open(width, opts = {}) {
       opts.sailorWrites?.push(body);
       return route.fulfill({ json: { ok: true, id: 'sailor-test-1' }, headers: cors });
     }
+    if (p.endsWith('/rpc/helm_feature_my_switches_v1') && opts.skyeyesEnabled === false) {
+      return route.fulfill({ json: [{ feature_id: 'skyeyes', label: '光明之眼', icon: 'skyeyes', enabled: false, revision: 1 }], headers: cors });
+    }
     if (p.endsWith('/rpc/helm_feature_my_switches_v1') && opts.sailorEnabled === false) {
       return route.fulfill({ json: [{ feature_id: 'sailor', label: '小水手', icon: 'sailor', enabled: false, revision: 1 }], headers: cors });
     }
@@ -606,7 +609,7 @@ async function openNav(page, name) {
 
 async function goVoyage(page) {
   await openNav(page, /航行日誌/);
-  await page.locator('.hw-heading h1', { hasText: '航行日誌' }).waitFor();
+  await page.locator('.hlu-cal, .hw-heading h1').first().waitFor();
 }
 
 async function remountWorkspace(page, section) {
@@ -2103,7 +2106,7 @@ await test('stage116 跨組拖曳、專案整組移動與重新載入', async ()
     assert.equal(writes.length, 3);
     const voyage = await navHandle(page, 'fn:工時與日曆').boundingBox();
     await dragNav(page, 'fn:工時與日曆', voyage.y + voyage.height / 2 + 2);
-    await page.locator('.hw-heading h1', { hasText: '航行日誌' }).waitFor();
+    await page.locator('.hlu-cal').waitFor();
     assert.equal(writes.length, 3, 'a movement under the drag threshold remains a click');
 
     const { page: freshPage } = await open(1375, { tourDone: true, nav: { writes, cloudV2: writes.at(-1).value } });
@@ -4419,15 +4422,15 @@ await test('stage106 海門望潮按鈕尺寸、表格文字與手機版寬度',
 
       await overlay.locator('[data-hi-tab="subs"]').click();
       await checkMinimum('[data-sz-add], [data-sz-card-add]', 'minHeight', buttonMin);
-      await overlay.locator('.sz-card-toggle').first().click().catch(() => {});
-      await checkMinimum('.sz-card-acts button, .sz-acts button', 'minHeight', buttonMin);
+      await overlay.locator('[data-sz-toggle]').first().click().catch(() => {});
+      await checkMinimum('[data-sz-edit], [data-sz-pay], [data-sz-deact]', 'minHeight', buttonMin);
       if (width === 390) {
         /* 訂閱表手機改卡片式:整卡在畫面內、操作按鈕不橫滑就看得到 */
         const row = overlay.locator('.sz-card').first();
         const box = await row.boundingBox();
         assert.ok(box.x >= 0 && box.x + box.width <= width,
           'subscription card fits phone width: ' + JSON.stringify(box));
-        const acts = await row.locator('.sz-card-acts button, .sz-acts button').evaluateAll((bs) =>
+        const acts = await row.locator('[data-sz-edit], [data-sz-pay], [data-sz-deact]').evaluateAll((bs) =>
           bs.map((b) => { const r = b.getBoundingClientRect(); return [r.right, r.height]; }));
         assert.ok(acts.length >= 2 && acts.every(([right, h]) => right <= width && h >= 44),
           'subscription actions visible without horizontal scroll: ' + JSON.stringify(acts));
@@ -4499,9 +4502,9 @@ await test('P1 千帆海門天眼：訂閱表手機不橫滑、Escape 先關表�
     const invest = page.locator('#helm-invest-overlay');
     await invest.locator('[data-hi-tab="subs"]').click();
     await page.getByText('測試訂閱').waitFor();
-    await invest.locator('.sz-card-toggle').first().click().catch(() => {});
+    await invest.locator('[data-sz-toggle]').first().click().catch(() => {});
     const table = await invest.evaluate((rootEl) => {
-      const acts = [...rootEl.querySelectorAll('.sz-card-acts button, .sz-acts button')].filter((b) => b.getClientRects().length).map((b) => {
+      const acts = [...rootEl.querySelectorAll('[data-sz-edit], [data-sz-pay], [data-sz-deact]')].filter((b) => b.getClientRects().length).map((b) => {
         const r = b.getBoundingClientRect(); return { right: r.right, height: r.height };
       });
       return { wrapScrollW: rootEl.scrollWidth, wrapClientW: rootEl.clientWidth, acts,
@@ -4900,7 +4903,7 @@ await test('stage119 海門望潮內建頁復原、捲動與切換', async () =>
         await root.waitFor({ state: 'detached' });
         assert.equal(await page.locator('.app-shell[data-helm-invest-open]').count(), 0);
         if (destination === '航行日誌') {
-          await page.locator('.hw-heading h1', { hasText: '航行日誌' }).waitFor({ timeout: 20000 });
+          await page.locator('.hlu-cal').waitFor({ timeout: 20000 });
           await choose('全部任務');
         }
         await main.waitFor();
@@ -4945,6 +4948,7 @@ await test('stage119 海門望潮在主工作區重掛後保留應收搜尋與�
 
     await openNav(page, /全部任務/);
     await root.waitFor({ state: 'detached' });
+    await main.waitFor({ state: 'visible', timeout: 15000 });
     await main.locator('.board .task-card').first().waitFor();
 
     await remountWorkspace(page, 'invest');
@@ -5295,7 +5299,7 @@ await test('海門望潮總覽：任務卡應收讀取失敗時大字與合計�
     await openNav(page, /海門望潮/);
     const recv = page.locator('#helm-invest-overlay .hi-b-recv');
     assert.equal(await recv.locator('b').innerText(), '暫時無法取得');
-    assert.equal(await recv.locator('span').innerText(), '');
+    assert.equal(await recv.locator('span:not(.hi-ico):not(.hi-chev)').innerText(), '');
     assert.doesNotMatch(await recv.innerText(), /既有登記|0 筆待收/);
     assert.match(await page.locator('[data-hi-status]').innerText(), /任務卡金額.*HTTP 500/);
     assert.ok(await page.locator('#helm-invest-overlay .hi-b-invest').isVisible());
@@ -5839,7 +5843,7 @@ await test('舵台輿圖:Ai Board 專案頁完成度總覽、點卡前往功能'
     assert.ok(fade.content === 'none' || fade.backgroundImage === 'none', JSON.stringify(fade));
     await page.locator('.hsm-card[data-sitemap-name="航行日誌"] .hsm-head').click();
     await page.locator('#helm-sitemap .hsm-detail-box .hsm-go').click();
-    await page.locator('.hw-heading h1', { hasText: '航行日誌' }).waitFor();
+    await page.locator('.hlu-cal').waitFor();
     assert.equal(await page.locator('#helm-sitemap').count(), 0, '舵台輿圖總覽不外洩到其他頁面');
     assert.deepEqual(errors, []);
   } finally { await page.close(); }
@@ -6136,6 +6140,33 @@ await test('p1-project:手機工具列兩列不遮頁籤+搜尋空狀態+點擊�
       assert.deepEqual(errors, []);
     } finally { await page.close(); }
   }
+});
+
+await test('光明之眼：左欄可排序單位、內建頁面、三主題、開關關閉隱藏', async () => {
+  for (const theme of ['native', 'hig-dark', 'christmas']) {
+    const { page, errors } = await open(390, { theme, tourDone: true, hasTouch: true });
+    try {
+      const nav = page.locator('#helm-skyeyes-nav');
+      await nav.waitFor({ state: 'attached', timeout: 20000 });
+      assert.ok(await page.locator('aside.tf-nav .helm-nav-handle[data-nav-unit="fn:光明之眼"]').count() >= 1, 'skyeyes is a draggable nav unit');
+      await openNav(page, /光明之眼/);
+      const root = page.locator('#helm-skyeyes-page');
+      await root.waitFor();
+      assert.ok(await page.evaluate(() => !!document.querySelector('.app-shell > #helm-skyeyes-page')), 'embedded page, sidebar kept');
+      assert.ok(await page.locator('aside.tf-nav').count() >= 1, 'left nav remains');
+      const bg = await root.evaluate((el) => getComputedStyle(el).backgroundColor);
+      assert.notEqual(bg, 'rgba(0, 0, 0, 0)', theme + ' skyeyes themed background ' + bg);
+      await openNav(page, /全部任務/);
+      await root.waitFor({ state: 'detached' });
+      assert.deepEqual(errors, []);
+    } finally { await page.close(); }
+  }
+  const { page } = await open(390, { tourDone: true, skyeyesEnabled: false });
+  try {
+    await page.waitForTimeout(3000);
+    const nav = page.locator('#helm-skyeyes-nav');
+    assert.ok(await nav.count() === 0 || !(await nav.first().isVisible()), 'skyeyes off hides nav');
+  } finally { await page.close(); }
 });
 
 await browser.close();
