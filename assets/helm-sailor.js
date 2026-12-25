@@ -8,6 +8,7 @@
     { id: 'kaka', name: '卡卡', sub: '國小 · 三年級', color: '#ff6482' }
   ];
   var records = [], root = null, styleEl = null;
+  var expanded = {}, showAll = {}, addOpen = false;
 
   function esc(v){ return String(v==null?'':v).replace(/[&<>"]/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
   function bridge(){ return window.__helmAccessBridge || null; }
@@ -26,6 +27,77 @@
       if (records[i].child === child && records[i][key] != null) return records[i];
     }
     return null;
+  }
+  function tempOf(r){
+    if (!r) return null;
+    if (r.temp_left_c != null || r.temp_right_c != null)
+      return { left: r.temp_left_c, right: r.temp_right_c, legacy: null,
+        max: Math.max(r.temp_left_c != null ? Number(r.temp_left_c) : -99, r.temp_right_c != null ? Number(r.temp_right_c) : -99) };
+    if (r.temp_c != null) return { left: null, right: null, legacy: r.temp_c, max: Number(r.temp_c) };
+    return null;
+  }
+  function tempText(r){
+    var t = tempOf(r); if (!t) return '';
+    if (t.legacy != null) return esc(t.legacy) + '°C';
+    var bits = [];
+    if (t.left != null) bits.push('左 ' + esc(t.left) + '°');
+    if (t.right != null) bits.push('右 ' + esc(t.right) + '°');
+    return bits.join(' ');
+  }
+  function latestTemp(child){
+    for (var i = 0; i < records.length; i++)
+      if (records[i].child === child && tempOf(records[i])) return records[i];
+    return null;
+  }
+  function isToday(iso){
+    var d = new Date(iso), n = new Date();
+    return d.getFullYear() === n.getFullYear() && d.getMonth() === n.getMonth() && d.getDate() === n.getDate();
+  }
+  function chartTemp(child){
+    var pts = records.filter(function(r){ return r.child === child && tempOf(r); }).slice(0, 40).reverse();
+    if (!pts.length) return '<div class="hs-empty hs-chart-empty">尚無體溫資料，記一筆後曲線會出現在這裡</div>';
+    var W = 340, H = 168, padL = 36, padR = 14, top = 18, bottom = 42;
+    var vals = [];
+    pts.forEach(function(r){ var t = tempOf(r);
+      if (t.left != null) vals.push(Number(t.left));
+      if (t.right != null) vals.push(Number(t.right));
+      if (t.legacy != null) vals.push(Number(t.legacy)); });
+    var min = Math.min(Math.min.apply(null, vals), 36), max = Math.max(Math.max.apply(null, vals), 39);
+    var span = max - min; max += span * 0.12; min -= span * 0.12;
+    function X(i){ return pts.length === 1 ? (padL+W-padR)/2 : padL + (W - padL - padR) * i / (pts.length - 1); }
+    function Y(v){ return top + (H - top - bottom) * (1 - (v - min) / (max - min)); }
+    function dlabel(iso){ var d=new Date(iso); return (d.getFullYear()%100)+'/'+(d.getMonth()+1)+'/'+d.getDate(); }
+    var grid = '';
+    for (var g = 0; g <= 4; g++) {
+      var gv = min + (max - min) * g / 4, gy = Y(gv);
+      grid += '<line x1="'+padL+'" x2="'+(W-padR)+'" y1="'+gy.toFixed(1)+'" y2="'+gy.toFixed(1)+'" stroke="currentColor" opacity=".14"/>'
+        + '<text x="'+(padL-4)+'" y="'+(gy+3).toFixed(1)+'" text-anchor="end" font-size="9" fill="currentColor" opacity=".55">'+gv.toFixed(1)+'</text>';
+    }
+    function series(key, color){
+      var seg = [];
+      pts.forEach(function(r,i){ var t = tempOf(r);
+        if (t[key] != null) seg.push(X(i).toFixed(1)+','+Y(Number(t[key])).toFixed(1)); });
+      return seg.length > 1 ? '<polyline points="'+seg.join(' ')+'" fill="none" stroke="'+color+'" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>' : '';
+    }
+    var dateStep = Math.max(1, Math.ceil(pts.length / 6));
+    var dots = pts.map(function(r,i){
+      var t = tempOf(r), out = '';
+      [['left','#0a84ff'],['right','#ff375f'],['legacy','#ff9f0a']].forEach(function(pair){
+        if (t[pair[0]] == null) return;
+        var med = r.antipyretic;
+        out += '<circle cx="'+X(i).toFixed(1)+'" cy="'+Y(Number(t[pair[0]])).toFixed(1)+'" r="'+(med?5:3.5)+'" fill="'+(med?'#ff9f0a':pair[1])+'"><title>'+esc(fmtTime(r.recorded_at))+' '+esc(tempText(r))+(med?' · 已吃退燒藥':'')+'</title></circle>';
+        if (i === pts.length - 1)
+          out += '<text x="'+X(i).toFixed(1)+'" y="'+(Y(Number(t[pair[0]]))-8).toFixed(1)+'" text-anchor="middle" font-size="10" font-weight="700" fill="'+pair[1]+'">'+esc(t[pair[0]])+'</text>';
+      });
+      if (r.antipyretic) out += '<text x="'+X(i).toFixed(1)+'" y="'+(Y(t.max)-20).toFixed(1)+'" text-anchor="middle" font-size="10" fill="#ff9f0a" font-weight="700">藥</text>';
+      if (i === 0 || i === pts.length - 1 || i % dateStep === 0)
+        out += '<text x="'+X(i).toFixed(1)+'" y="'+(H-22)+'" text-anchor="end" font-size="8.5" fill="currentColor" opacity=".6" transform="rotate(-38 '+X(i).toFixed(1)+' '+(H-22)+')">'+dlabel(r.recorded_at)+'</text>';
+      return out;
+    }).join('');
+    var fever = '<line x1="'+padL+'" x2="'+(W-padR)+'" y1="'+Y(38).toFixed(1)+'" y2="'+Y(38).toFixed(1)+'" stroke="#ff453a" stroke-dasharray="4 4" opacity=".7"/><text x="'+(W-padR)+'" y="'+(Y(38)-4).toFixed(1)+'" text-anchor="end" font-size="10" fill="#ff453a">38°</text>';
+    return '<svg class="hs-chart" viewBox="0 0 '+W+' '+H+'" role="img" aria-label="體溫曲線圖（藍左耳、紅右耳）">'
+      + grid + fever + series('left','#0a84ff') + series('right','#ff375f') + dots + '</svg>'
+      + '<div class="hs-sub">藍 左耳 · 紅 右耳 · 橘 舊紀錄（未分左右）</div>';
   }
   function chart(child, key, unit, color, feverLine){
     var pts = records.filter(function(r){ return r.child === child && r[key] != null; })
@@ -83,21 +155,70 @@
       + chart(kid.id, key, unit, color, feverLine)
       + '</div>';
   }
-  function kidCard(kid){
-    return '<section class="hs-card" data-hs-kid="'+kid.id+'">'
+  function tempMetricRow(kid){
+    var cur = latestTemp(kid.id);
+    var t = cur && tempOf(cur);
+    var fever = t && t.max >= 38;
+    return '<div class="hs-metric">'
+      + '<div class="hs-metric-head"><span>體溫</span>'
+      + '<b class="'+(fever?'hs-fever-b':'')+'">'+(cur?tempText(cur):'—')+'</b>'
+      + '<small>'+(cur?esc(fmtTime(cur.recorded_at))+(cur.antipyretic?' · 已吃退燒藥':''):'尚無紀錄')+'</small></div>'
+      + chartTemp(kid.id)
+      + '</div>';
+  }
+  function statusCard(kid){
+    var last = null;
+    for (var i = 0; i < records.length; i++) if (records[i].child === kid.id) { last = records[i]; break; }
+    var h = latest(kid.id,'height_cm'), w = latest(kid.id,'weight_kg');
+    var t = latestTemp(kid.id);
+    var showTemp = t && isToday(t.recorded_at);
+    var fever = showTemp && tempOf(t).max >= 38;
+    return '<section class="hs-card hs-status" data-hs-status-card="'+kid.id+'">'
       + '<div class="hs-kid-head"><span class="hs-avatar" style="background:'+kid.color+'">'+esc(kid.name.charAt(0))+'</span>'
-      + '<div><h3>'+esc(kid.name)+'</h3><div class="hs-sub">'+esc(kid.sub)+'</div></div></div>'
-      + '<div class="hs-actions">'
-      + '<button type="button" data-hs-add="'+kid.id+'" data-hs-kind="growth">＋ 記體重身高</button>'
-      + '<button type="button" data-hs-add="'+kid.id+'" data-hs-kind="temp">記體溫</button>'
-      + '<button type="button" data-hs-add="'+kid.id+'" data-hs-kind="med">記退燒藥</button>'
-      + '</div>'
+      + '<div><h3>'+esc(kid.name)+' · 現況</h3><div class="hs-sub">'+esc(kid.sub)+'</div></div></div>'
+      + '<div class="hs-sub hs-last">最後記錄 '+(last?esc(fmtTime(last.recorded_at)):'尚無')+'</div>'
+      + (showTemp ? '<div class="hs-status-temp'+(fever?' hs-fever-b':'')+'">'+tempText(t)+'</div><div class="hs-sub">體溫 '+esc(fmtTime(t.recorded_at))+(t.antipyretic?' · 已吃退燒藥':'')+'</div>' : '')
+      + '<div class="hs-status-growth">'+(h?esc(h.height_cm)+' cm':'身高 —')+' · '+(w?esc(w.weight_kg)+' kg':'體重 —')+'</div>'
+      + '<div class="hs-sub">身高體重最新一筆</div>'
+      + '</section>';
+  }
+  function latestSummary(kid){
+    var last = null;
+    for (var i = 0; i < records.length; i++) if (records[i].child === kid.id) { last = records[i]; break; }
+    if (!last) return '尚無紀錄';
+    var bits = [];
+    if (last.weight_kg != null) bits.push('體重 '+esc(last.weight_kg)+' kg');
+    if (last.height_cm != null) bits.push('身高 '+esc(last.height_cm)+' cm');
+    if (tempOf(last)) bits.push('體溫 '+tempText(last));
+    if (last.antipyretic) bits.push('退燒藥');
+    return esc(fmtTime(last.recorded_at)) + (bits.length ? ' · ' + bits.join(' · ') : '');
+  }
+  function kidSection(kid){
+    var open = !!expanded[kid.id];
+    var mine = records.filter(function(r){ return r.child === kid.id; });
+    var shown = showAll[kid.id] ? mine : mine.slice(0, 10);
+    return '<section class="hs-card hs-section" data-hs-kid="'+kid.id+'">'
+      + '<button type="button" class="hs-section-head" data-hs-toggle="'+kid.id+'" aria-expanded="'+open+'">'
+      + '<span class="hs-dot" style="background:'+kid.color+'"></span>'
+      + '<span class="hs-section-main"><b>'+esc(kid.name)+'</b> · 最新一筆<span class="hs-sub hs-section-sub">'+latestSummary(kid)+'</span></span>'
+      + '<span class="hs-chevron" aria-hidden="true">'+(open?'⌄':'›')+'</span></button>'
+      + (open
+        ? '<div class="hs-history">' + kidCard(kid)
+          + '<h4 class="hs-list-title">'+esc(kid.name)+'歷史紀錄</h4>'
+          + (mine.length ? shown.map(recordRow).join('') : '<div class="hs-empty">還沒有紀錄。點右上角「＋」記下第一筆。</div>')
+          + (mine.length > 10 ? '<button type="button" class="hs-more" data-hs-more="'+kid.id+'">'+(showAll[kid.id]?'收起，只看最近 10 筆':'顯示所有資料（共 '+mine.length+' 筆）')+'</button>' : '')
+          + '</div>'
+        : '')
+      + '</section>';
+  }
+  function kidCard(kid){
+    return '<div class="hs-metrics">'
       + metricRow(kid,'height_cm','身高','cm','#0a84ff',false)
       + metricRow(kid,'weight_kg','體重','kg',kid.color,false)
       + metricRow(kid,'muscle_kg','骨骼肌重','kg','#30d158',false)
       + metricRow(kid,'body_fat_pct','體脂肪率','%','#bf5af2',false)
-      + metricRow(kid,'temp_c','體溫','°C','#ff9f0a',true)
-      + '</section>';
+      + tempMetricRow(kid)
+      + '</div>';
   }
   function recordRow(r){
     var kid = KIDS.filter(function(k){ return k.id === r.child; })[0];
@@ -106,7 +227,7 @@
     if (r.height_cm != null) bits.push('身高 '+esc(r.height_cm)+' cm');
     if (r.muscle_kg != null) bits.push('骨骼肌 '+esc(r.muscle_kg)+' kg');
     if (r.body_fat_pct != null) bits.push('體脂 '+esc(r.body_fat_pct)+'%');
-    if (r.temp_c != null) bits.push('體溫 '+esc(r.temp_c)+'°C');
+    if (tempOf(r)) bits.push('體溫 '+tempText(r));
     if (r.antipyretic) bits.push('退燒藥'+(r.med_name?' '+esc(r.med_name):'')+(r.med_dose?' '+esc(r.med_dose):''));
     if (r.note) bits.push(esc(r.note));
     return '<div class="hs-row"><span class="hs-dot" style="background:'+(kid?kid.color:'#888')+'"></span>'
@@ -118,9 +239,15 @@
   function render(){
     if (!root) return;
     root.querySelector('[data-hs-main]').innerHTML =
-      '<div class="hs-cards">' + KIDS.map(kidCard).join('') + '</div>'
-      + '<h3 class="hs-list-title">最近紀錄</h3>'
-      + (records.length ? records.slice(0, 50).map(recordRow).join('') : '<div class="hs-empty">還沒有紀錄。點上方「記體重身高」或「記體溫」，記下安安、卡卡的第一筆。</div>');
+      (addOpen ? '<div class="hs-card hs-add-menu"><h3>新增記錄</h3><div class="hs-add-grid">'
+        + KIDS.map(function(k){
+            return '<button type="button" data-hs-add="'+k.id+'" data-hs-kind="temp">'+esc(k.name)+' · 記體溫（左耳／右耳）</button>'
+              + '<button type="button" data-hs-add="'+k.id+'" data-hs-kind="med">'+esc(k.name)+' · 記退燒藥</button>'
+              + '<button type="button" data-hs-add="'+k.id+'" data-hs-kind="growth">'+esc(k.name)+' · 記身高體重</button>';
+          }).join('')
+        + '</div></div>' : '')
+      + '<div class="hs-cards hs-status-cards">' + KIDS.map(statusCard).join('') + '</div>'
+      + KIDS.map(kidSection).join('');
   }
   function setStatus(msg, err){
     if (!root) return;
@@ -158,7 +285,10 @@
       + '<label>身高 cm<input type="number" step="0.1" min="0" inputmode="decimal" data-hsf="height_cm" value="'+esc(rec&&rec.height_cm!=null?rec.height_cm:'')+'" placeholder="選填"></label>'
       + '<label>骨骼肌重 kg<input type="number" step="0.1" min="0" inputmode="decimal" data-hsf="muscle_kg" value="'+esc(rec&&rec.muscle_kg!=null?rec.muscle_kg:'')+'" placeholder="選填"></label>'
       + '<label>體脂肪率 %<input type="number" step="0.1" min="0" max="100" inputmode="decimal" data-hsf="body_fat_pct" value="'+esc(rec&&rec.body_fat_pct!=null?rec.body_fat_pct:'')+'" placeholder="選填"></label>'
-      + '<label class="hs-wide">體溫 °C<input type="number" step="0.1" min="30" max="45" inputmode="decimal" data-hsf="temp_c" value="'+esc(rec&&rec.temp_c!=null?rec.temp_c:'')+'" placeholder="例如 38.2"></label>'
+      + '<label>左耳體溫 °C<input type="number" step="0.1" min="30" max="45" inputmode="decimal" data-hsf="temp_left_c" value="'+esc(rec&&rec.temp_left_c!=null?rec.temp_left_c:'')+'" placeholder="可只填一邊"></label>'
+      + '<label>右耳體溫 °C<input type="number" step="0.1" min="30" max="45" inputmode="decimal" data-hsf="temp_right_c" value="'+esc(rec&&rec.temp_right_c!=null?rec.temp_right_c:'')+'" placeholder="可只填一邊"></label>'
+      + (rec && rec.temp_c != null && rec.temp_left_c == null && rec.temp_right_c == null
+          ? '<div class="hs-wide hs-sub">舊紀錄體溫 '+esc(rec.temp_c)+'°C（未分左右）；填左耳或右耳後改以左右耳為準，不填則保留舊值。</div>' : '')
       + '</div>'
       + '<label class="hs-check"><input type="checkbox" data-hsf="antipyretic" '+((rec&&rec.antipyretic)||kind==='med'?'checked':'')+'> 已吃退燒藥</label>'
       + '<div class="hs-form-grid" data-hsf-med>'
@@ -177,7 +307,7 @@
     check.addEventListener('change', syncMed); syncMed();
     wrap.querySelector('[data-hsf-cancel]').addEventListener('click', closeForm);
     wrap.addEventListener('click', function(e){ if (e.target === wrap) closeForm(); });
-    var focusKey = kind === 'temp' ? 'temp_c' : kind === 'growth' ? 'weight_kg' : null;
+    var focusKey = kind === 'temp' ? 'temp_left_c' : kind === 'growth' ? 'weight_kg' : null;
     if (focusKey) wrap.querySelector('[data-hsf="'+focusKey+'"]').focus();
     wrap.querySelector('[data-hsf-save]').addEventListener('click', async function(){
       var st = wrap.querySelector('[data-hsf-status]');
@@ -185,11 +315,15 @@
       var payload = {
         child: kid.id,
         recorded_at: new Date(val('recorded_at')).toISOString(),
-        weight_kg: val('weight_kg'), height_cm: val('height_cm'), muscle_kg: val('muscle_kg'), body_fat_pct: val('body_fat_pct'), temp_c: val('temp_c'),
+        weight_kg: val('weight_kg'), height_cm: val('height_cm'), muscle_kg: val('muscle_kg'), body_fat_pct: val('body_fat_pct'),
+        temp_left_c: val('temp_left_c'), temp_right_c: val('temp_right_c'),
+        temp_c: (val('temp_left_c') || val('temp_right_c'))
+          ? String(Math.max(val('temp_left_c') ? Number(val('temp_left_c')) : -99, val('temp_right_c') ? Number(val('temp_right_c')) : -99))
+          : (rec && rec.temp_c != null ? String(rec.temp_c) : ''),
         antipyretic: check.checked,
         med_name: check.checked ? val('med_name') : '', med_dose: check.checked ? val('med_dose') : '', note: val('note')
       };
-      if (!payload.weight_kg && !payload.height_cm && !payload.muscle_kg && !payload.body_fat_pct && !payload.temp_c && !payload.antipyretic) {
+      if (!payload.weight_kg && !payload.height_cm && !payload.muscle_kg && !payload.body_fat_pct && !payload.temp_left_c && !payload.temp_right_c && !payload.temp_c && !payload.antipyretic) {
         st.textContent = '至少填一項：體重、身高、骨骼肌、體脂、體溫，或勾退燒藥。'; return;
       }
       this.disabled = true; st.textContent = '儲存中…';
@@ -243,6 +377,24 @@
       + '.hs-empty{padding:18px;text-align:center;opacity:.65;font-size:14px;line-height:1.6}'
       + '.hs-chart-empty{padding:10px;font-size:13px;border:1px dashed var(--helm-border);border-radius:12px;margin:4px 0 8px}'
       + '.hs-list-title{margin:22px 0 8px}'
+      + '.hs-title{flex:1;min-width:0}.hs-head h2{font-size:26px}'
+      + '.hs-plus{width:44px;height:44px;border-radius:50%!important;background:var(--helm-info)!important;color:var(--helm-on-accent)!important;border-color:var(--helm-info)!important;font-size:24px;font-weight:700;line-height:1}'
+      + '.hs-status-cards{grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px}'
+      + '@media(max-width:380px){.hs-status-cards{gap:8px}.hs-status{padding:12px}}'
+      + '.hs-status h3{font-size:17px}.hs-status .hs-avatar{width:40px;height:40px;flex-basis:40px;font-size:17px}'
+      + '.hs-last{margin:10px 0 6px}'
+      + '.hs-status-temp{font-size:21px;font-weight:800;margin:4px 0 2px}'
+      + '.hs-status-growth{font-size:17px;font-weight:700;margin-top:8px}'
+      + '.hs-section{margin-bottom:12px;padding:6px 16px}'
+      + '.hs-section-head{display:flex;align-items:center;gap:10px;width:100%;min-height:56px;background:none;border:0;color:inherit;font:inherit;text-align:left;cursor:pointer;padding:8px 0}'
+      + '.hs-section-main{flex:1;min-width:0}.hs-section-sub{display:block;margin-top:2px;overflow-wrap:anywhere}'
+      + '.hs-chevron{font-size:24px;opacity:.55;flex:0 0 auto}'
+      + '.hs-history{border-top:1px solid var(--helm-border);padding-bottom:8px}'
+      + '.hs-add-menu{margin-bottom:12px}.hs-add-menu h3{margin:0 0 10px}'
+      + '.hs-add-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}'
+      + '@media(max-width:520px){.hs-add-grid{grid-template-columns:1fr}}'
+      + '.hs-add-grid button,.hs-more{min-height:44px;border:1px solid var(--helm-border);background:var(--helm-surface-muted);color:inherit;border-radius:12px;padding:10px 14px;cursor:pointer;font:inherit;text-align:left}'
+      + '.hs-more{width:100%;text-align:center}'
       + '.hs-row{display:flex;align-items:center;gap:10px;background:var(--helm-surface);border:1px solid var(--helm-border);border-radius:14px;padding:10px 14px;margin-bottom:8px;min-width:0}'
       + '.hs-dot{width:12px;height:12px;border-radius:50%;flex:0 0 12px}'
       + '.hs-row-main{flex:1;min-width:0;overflow-wrap:anywhere}'
@@ -316,8 +468,9 @@
     if (root && root.isConnected) return;
     root = document.createElement('div');
     root.id = 'helm-sailor-overlay';
-    root.innerHTML = '<div class="hs-head"><h2>小水手</h2><span data-hs-status></span>'
-      + '<button type="button" data-hs-refresh>↻ 重新整理</button></div>'
+    root.innerHTML = '<div class="hs-head"><div class="hs-title"><div class="hs-sub">摘要</div><h2>小水手</h2></div><span data-hs-status></span>'
+      + '<button type="button" data-hs-refresh aria-label="重新整理">↻</button>'
+      + '<button type="button" class="hs-plus" data-hs-addmenu aria-label="新增記錄" aria-expanded="false">＋</button></div>'
       + '<div data-hs-main></div>';
     if (!mountOverlay()) { root.remove(); root = null; return; }
     watchMount();
@@ -327,7 +480,17 @@
     document.addEventListener('click', closeOnNav, true);
     root.addEventListener('click', async function(e){
       var add = e.target.closest && e.target.closest('[data-hs-add]');
-      if (add) { openForm(add.getAttribute('data-hs-add'), add.getAttribute('data-hs-kind'), null); return; }
+      if (add) { addOpen = false; render(); openForm(add.getAttribute('data-hs-add'), add.getAttribute('data-hs-kind'), null); return; }
+      if (e.target.closest && e.target.closest('[data-hs-addmenu]')) {
+        addOpen = !addOpen;
+        var plus = root.querySelector('[data-hs-addmenu]');
+        if (plus) plus.setAttribute('aria-expanded', String(addOpen));
+        render(); return;
+      }
+      var tog = e.target.closest && e.target.closest('[data-hs-toggle]');
+      if (tog) { var tid = tog.getAttribute('data-hs-toggle'); expanded[tid] = !expanded[tid]; render(); return; }
+      var more = e.target.closest && e.target.closest('[data-hs-more]');
+      if (more) { var mid = more.getAttribute('data-hs-more'); showAll[mid] = !showAll[mid]; render(); return; }
       if (e.target.closest && e.target.closest('[data-hs-close]')) { close(); return; }
       if (e.target.closest && e.target.closest('[data-hs-refresh]')) { load(); return; }
       var edit = e.target.closest && e.target.closest('[data-hs-edit]');
