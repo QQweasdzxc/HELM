@@ -1,5 +1,5 @@
-/* HELM 上帝之眼(2026-12-25):手機定位看周邊路況/天氣/地震/飛機等公開資料。
-   名稱暫用「上帝之眼」,待使用者定古風四字後改名。
+/* HELM 光明之眼(2026-12-25):手機定位看周邊路況/天氣/地震/飛機等公開資料。
+   使用者 2026-12-25 定名「光明之眼」,icon 三角形中間一隻眼。
    內建頁面:進 .app-shell 內容區、左欄保留、點其他功能離開(原則第12條)。
    資料全是公開 API(經 skyeye-nearby Worker),不碰 HELM 私人資料;
    入口照功能開關 skyeyes(艦長大小事),關閉入口隱藏。 */
@@ -71,9 +71,9 @@
     if (root && root.isConnected) return;
     root = document.createElement('div');
     root.id = 'helm-skyeyes-page';
-    root.innerHTML = '<div class="hse-head"><div><div class="hse-sub">周邊即時</div><h2>上帝之眼</h2></div>'
+    root.innerHTML = '<div class="hse-head"><div><div class="hse-sub">周邊即時</div><h2><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" style="vertical-align:-3px;margin-right:6px"><path d="M10 2.5 17.5 16.5H2.5ZM6 12.5C7.5 10.8 8.7 10 10 10s2.5.8 4 2.5c-1.5 1.7-2.7 2.5-4 2.5s-2.5-.8-4-2.5ZM10 11.3a1.2 1.2 0 1 0 0 2.4 1.2 1.2 0 0 0 0-2.4Z" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linejoin="round" stroke-linecap="round"/></svg>光明之眼</h2></div>'
       + '<button type="button" data-hse-refresh aria-label="重新整理">↻</button></div>'
-      + '<iframe title="上帝之眼" src="https://skyeye-nearby.qq1025.workers.dev/" allow="geolocation"></iframe>';
+      + '<iframe title="光明之眼" src="https://skyeye-nearby.qq1025.workers.dev/" allow="geolocation"></iframe>';
     if (!mountPage()) { root.remove(); root = null; return; }
     watchMount();
     var toggle = document.querySelector('button.tf-nav-toggle');
@@ -93,7 +93,7 @@
       btn.className = 'helm-fn';
       btn.type = 'button';
       btn.setAttribute('data-helm-feature', 'skyeyes');
-      btn.textContent = '上帝之眼'; btn.dataset.helmNavKey = 'skyeyes';
+      btn.innerHTML = '<svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" style="vertical-align:-3px;margin-right:6px"><path d="M10 2.5 17.5 16.5H2.5ZM6 12.5C7.5 10.8 8.7 10 10 10s2.5.8 4 2.5c-1.5 1.7-2.7 2.5-4 2.5s-2.5-.8-4-2.5ZM10 11.3a1.2 1.2 0 1 0 0 2.4 1.2 1.2 0 0 0 0-2.4Z" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linejoin="round" stroke-linecap="round"/></svg>光明之眼'; btn.dataset.helmNavKey = 'skyeyes';
       btn.addEventListener('click', function(e){
         if (!enabled()) return;
         e.preventDefault(); e.stopPropagation();
