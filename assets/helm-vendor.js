@@ -107,7 +107,7 @@
       var v = row ? String(row[f.key]==null?'':row[f.key]) : '';
       var ctl = f.sel
         ? '<select data-hvf="'+f.key+'"><option value="">（請選擇）</option>'+f.sel.map(function(o){ return '<option value="'+esc(o)+'"'+(v===o?' selected':'')+'>'+esc(o)+'</option>'; }).join('')+'</select>'
-        : '<input type="text" data-hvf="'+f.key+'" value="'+esc(v)+'">';
+        : '<input type="text" style="min-height:44px" data-hvf="'+f.key+'" value="'+esc(v)+'">';
       return '<label class="hv-fl">'+esc(f.label)+(f.req?'＊':'')+ctl+'</label>';
     }).join('');
     wrap.innerHTML = '<div class="hv-form"><h3>'+(mode==='edit'?('編輯廠商'+(row&&row.vendorId?'（'+esc(row.vendorId)+'）':'')):'新增廠商')+'</h3><div class="hv-grid">'+inputs+'</div><div class="hv-fbar"><span class="hv-fstatus" data-hvf-status></span><button type="button" data-hvf-save>儲存</button><button type="button" data-hvf-cancel>取消</button></div><div class="hv-fnote">'+(memberVendor() ? '儲存後只會記在你帳號的廠商名錄。' : '儲存後會寫回艦長使用的 Google Sheet 名冊。')+'</div></div>';

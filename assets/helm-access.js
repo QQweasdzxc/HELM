@@ -533,7 +533,7 @@
       try { var ns = await rpc('list_app_user_nicknames', {}); nickMap = {}; (ns || []).forEach(function (n) { nickMap[n.subject_user_id] = n.nickname; }); }
       catch (e) { nickMap = nickMap || {}; }
       if (keep !== true) setMsg('');
-      var scroller = root.closest('.hc-main'); var keepScroll = scroller ? scroller.scrollTop : 0;
+      var scroller = root.querySelector('.hc-main') || root.closest('.hc-main'); var keepScroll = scroller ? scroller.scrollTop : 0;
       list.textContent = '';
       count.textContent = rows.length + ' 位艦員 · ' + rows.filter(effectiveOn).length + ' 位已登艦';
       // Keep same-state source order; put active members first as in the reviewed prototype.
