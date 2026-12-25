@@ -57,17 +57,13 @@ hashed chunk 727 檔約為 9 代 build 的 chunk 疊加（同 stem 平均 9 份�
 完整逐檔分類、大小、blob SHA、引用者：見隨批清單 `assets-inventory.csv`；
 封存候選：`archive-candidates.csv`；測試頁與其引用：`test-pages.csv`。
 
-## 2. bundle 與 readable 副本對齊（現況有落差，先修文件再修流程）
+## 2. bundle 與 readable 副本對齊（融合第 6 批文件對齊）
 
-現況三方不一致，改 bundle 前必須知道：
-
-- **上線 bundle**：`assets/4-helm-board-native-start-name-v11.js`（index 實際載入）。
-- **readable 副本**：`src/readable/helm-bundle.js`（Prettier 還原，約 72k 行），
-  其 README 寫來源是 `assets/1-1-8-helm-docs-cards-order.js`——
-  那是**上一代、未被 index 載入**的 bundle（分類 D）。
-- **smoke 同步檢查**（`tests/smoke/helm-smoke.mjs`「stage140…主 bundle 與可讀副本同步」）
-  驗的也是 `1-1-8-…` 與 readable 的兩句文案，**不驗上線的 v11**。
-  也就是說：v11 與 readable 脫節時，smoke 照樣綠燈。
+- **上線 bundle**：`assets/4-helm-board-native-start-name-v11.js`（index 實際載入，融合第 6 批不重寫本體）。
+- **readable 副本**：`src/readable/helm-bundle.js`，其 README 已寫明來源為上線 v11
+  （2026-12-25 融合第 6 批查證；舊文案稱來源為上一代 bundle 已過時移除）。
+- **smoke 同步檢查**是否已指向 v11 待查（搜尋索引未見 tests 引用 v11）；
+  查證前不宣稱 smoke 驗到上線 bundle，smoke 既有紅燈另案處理。
 
 對齊流程（每批只要動到 bundle 或 readable，整套做完才算完成）：
 

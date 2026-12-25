@@ -35,6 +35,11 @@
   --helm-log-holiday:#ff9d9d;--helm-log-holiday-strong:#ff7a7a;--helm-log-makeup:#8ecbff;--helm-log-makeup-strong:#5eb2ff;
   --helm-log-punch:#b45309;--helm-log-models-close:#16231e;--helm-log-toast-ink:#000;--helm-log-toast-bg:#248a3d;
   --helm-voyage-gold:#f5bd62;--helm-voyage-err:#e5736b;--helm-voyage-ok:#4fb98a;
+  --helm-board-raised:#12232c;--helm-board-ink:#d9eef4;--helm-board-accent-fb:#5ee7ff;
+  --helm-board-surface:#0d1d26;--helm-board-err:#e5484d;--helm-board-dot:#888;
+  --helm-board-submit:#168b9d;--helm-board-kb-gold:#f5bd62;--helm-board-ghost:#222;
+  --helm-board-amount:#3182ce;--helm-board-fill:#30a46c;--helm-board-star:#f5a524;
+  --helm-board-empty:#b7dbe4;
   --helm-urgent:var(--priority-urgent,#ff7236);
   --helm-sea-overdue:#dc2626;--helm-sea-invest:#8b5cf6;--helm-sea-recv:#d97706;--helm-sea-subs:#16a34a;--helm-sea-sub:#3f7d8c;
   --helm-sea-red:#ff5f56;--helm-sea-red-soft:#ff8f88;--helm-sea-amber:#f5bd62;--helm-sea-green:#3ddc84;--helm-sea-green-soft:#5fe3a1;

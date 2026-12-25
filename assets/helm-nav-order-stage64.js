@@ -18,7 +18,7 @@
     + 'details.helm-projects[data-project-group=ai]{display:none !important;}'
     + '.tf-nav .helm-project-link span,.tf-nav .helm-project-link{white-space:nowrap;}'
     + '.tf-nav .helm-project-link span{overflow:hidden;text-overflow:ellipsis;min-width:0;}'
-    + '.board-column .column-empty{flex:0 0 auto !important;align-self:stretch !important;height:auto !important;min-height:0 !important;margin:10px 6px;padding:22px 12px;border:1px dashed rgba(157,201,212,.35);border-radius:10px;text-align:center;font-size:13px !important;color:#b7dbe4 !important;opacity:.85;}'
+    + '.board-column .column-empty{flex:0 0 auto !important;align-self:stretch !important;height:auto !important;min-height:0 !important;margin:10px 6px;padding:22px 12px;border:1px dashed rgba(157,201,212,.35);border-radius:10px;text-align:center;font-size:13px !important;color:var(--helm-board-empty) !important;opacity:.85;}'
     + '.board-column .column-empty::after{content:"按上方 + 新增任務";display:block;margin-top:6px;font-size:11px;opacity:.65;}';
   var st = document.createElement('style'); st.textContent = css; (document.head || document.documentElement).appendChild(st);
 
@@ -223,7 +223,14 @@
       if (pend) return;
       pend = requestAnimationFrame(function () { pend = 0; applySched(); });
     }
-    new MutationObserver(localSched).observe(document.documentElement, { childList: true, subtree: true });
+  /* 融合第6批:監看登記 HelmCore 註冊表(同key先卸載、rAF合併),core缺席退回原生。 */
+  function observeBox(key, targets, cb, opts) {
+    if (window.HelmCore) return window.HelmCore.observe(key, targets, cb, opts);
+    var mo = new MutationObserver(cb);
+    (Array.isArray(targets) ? targets : [targets]).forEach(function (t) { if (t) mo.observe(t, opts || { childList: true, subtree: true }); });
+    return function () { mo.disconnect(); };
+  }
+    observeBox('nav-order', document.documentElement, localSched, { childList: true, subtree: true });
     return localSched;
   })();
   window.addEventListener('storage', function (e) {
