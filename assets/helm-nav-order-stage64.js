@@ -34,7 +34,7 @@
     var kids = [].slice.call(a.children), si = -1, i;
     for (i = 0; i < kids.length; i++) if (kids[i].classList.contains('helm-project-search')) { si = i; break; }
     if (si < 0) return null;
-    var btns = kids.filter(function (k, idx) { return k.id === 'helm-directory-nav' || k.id === 'helm-sailor-nav' || (idx < si && (k.tagName === 'BUTTON' || k.classList.contains('helm-erpnext-entry'))); });
+    var btns = kids.filter(function (k, idx) { return k.id === 'helm-directory-nav' || k.id === 'helm-sailor-nav' || k.id === 'helm-skyeyes-nav' || (idx < si && (k.tagName === 'BUTTON' || k.classList.contains('helm-erpnext-entry'))); });
     var proj = kids.filter(function (k, idx) { return idx === si || (idx > si && k.matches('.helm-project-navigation, details.helm-projects')); });
     var brand = kids.filter(function (k) { return k.classList.contains('helm-brand'); });
     var foot = kids.filter(function (k) { return k.classList.contains('helm-nav-footer'); });
@@ -110,6 +110,7 @@
   function currentNavKey(key) {
     if (key === 'fn:金銀島') return 'fn:海門望潮';
     if (key === 'fn:廠商清單') return 'fn:千帆名錄';
+    if (key === 'fn:上帝之眼') return 'fn:光明之眼';
     return key;
   }
   function orderedKeys(units, active) {
