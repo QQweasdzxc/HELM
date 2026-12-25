@@ -33,11 +33,14 @@
       try { ed.focus({ preventScroll: true }); } catch (_) {}
     }, 350);
   }, true);
-  var t = null;
-  new MutationObserver(function () {
-    if (t) return;
-    t = setTimeout(function () { t = null; apply(); }, 60);
-  }).observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['disabled'] });
+  /* 融合第6批:監看登記 HelmCore 註冊表(同key先卸載、rAF合併),core缺席退回原生。 */
+  function observeBox(key, targets, cb, opts) {
+    if (window.HelmCore) return window.HelmCore.observe(key, targets, cb, opts);
+    var mo = new MutationObserver(cb);
+    (Array.isArray(targets) ? targets : [targets]).forEach(function (t) { if (t) mo.observe(t, opts || { childList: true, subtree: true }); });
+    return function () { mo.disconnect(); };
+  }
+  observeBox('thread-link', document.documentElement, function () { apply(); }, { childList: true, subtree: true, attributes: true, attributeFilter: ['disabled'] });
   apply();
 })();
 
