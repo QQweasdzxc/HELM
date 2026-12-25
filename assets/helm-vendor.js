@@ -381,7 +381,7 @@
       + '#hv-form-wrap .hv-fnote{margin-top:12px;font-size:12px;opacity:.6}'
       + '@media (max-width:760px){'
       + '#helm-vendor-overlay .hv-list{grid-template-columns:minmax(0,1fr)}'
-      + '#hv-form-wrap .hv-fl input,#hv-form-wrap .hv-fl select{min-height:44px !important;height:auto !important;box-sizing:border-box}'
+      + '#hv-form-wrap input,#hv-form-wrap select{min-height:44px !important;height:auto !important;box-sizing:border-box}'
       + '#hv-form-wrap .hv-fbar button{min-height:44px;display:inline-flex;align-items:center;box-sizing:border-box}'
       + '}';
     (document.head||document.documentElement).appendChild(st);
