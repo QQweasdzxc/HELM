@@ -4972,8 +4972,11 @@ await test('stage119 海門望潮在主工作區重掛後保留應收搜尋與�
       await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
       shell.prepend(el);
     });
+    // 外部移除後 app 會把海門頁重新掛回（不遺失），再用導航離開。
+    await root.waitFor();
+    await openNav(page, /全部任務/);
+    await root.waitFor({ state: 'detached' });
     await main.waitFor();
-    assert.equal(await root.count(), 0);
     assert.equal(await page.locator('.app-shell[data-helm-invest-open]').count(), 0);
 
     await openNav(page, /海門望潮/);
