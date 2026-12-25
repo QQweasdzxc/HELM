@@ -720,8 +720,9 @@
         main.after(root);
       }
       if (!shell.hasAttribute(openAttr)) shell.setAttribute(openAttr, '');
-      var btn = Array.prototype.find.call(document.querySelectorAll('aside.tf-nav button'), function(b){ return b.textContent.indexOf('海門望潮') >= 0 && b.getClientRects().length; });
-      if (btn && !btn.hasAttribute('data-helm-invest-current')) { btn.setAttribute('data-helm-invest-current', ''); btn.setAttribute('aria-current', 'page'); }
+      Array.prototype.forEach.call(document.querySelectorAll('aside.tf-nav button'), function(b){
+        if (b.textContent.indexOf('海門望潮') >= 0 && !b.hasAttribute('data-helm-invest-current')) { b.setAttribute('data-helm-invest-current', ''); b.setAttribute('aria-current', 'page'); }
+      });
       if (needsMount) content.scrollTo(scrollLeft, scrollTop);
     }
     mount(workspace);
@@ -1206,9 +1207,11 @@
     if (closeInvest && investRoot.isConnected && !tab) return;
     if (closeInvest) closeInvest();
     var investButton = Array.prototype.find.call(document.querySelectorAll('aside.tf-nav button'), function(button){
-      return button.textContent.indexOf('海門望潮') >= 0 && button.getClientRects().length; /* 圖文間距統一後文字前無全形空白,比對不依賴空白 */
+      return button.textContent.indexOf('海門望潮') >= 0;
     });
-    if (investButton) { investButton.setAttribute('data-helm-invest-current', ''); investButton.setAttribute('aria-current', 'page'); }
+    Array.prototype.forEach.call(document.querySelectorAll('aside.tf-nav button'), function(button){
+      if (button.textContent.indexOf('海門望潮') >= 0) { button.setAttribute('data-helm-invest-current', ''); button.setAttribute('aria-current', 'page'); }
+    });
     var root = investRoot = document.createElement('div');
     root.id = 'helm-invest-overlay';
     root.tabIndex = -1;
@@ -1224,7 +1227,7 @@
       document.removeEventListener('keydown', onSeaEscape, true);
       window.removeEventListener('resize', onSegResize);
       unmount();
-      if (investButton) { investButton.removeAttribute('data-helm-invest-current'); investButton.removeAttribute('aria-current'); }
+      Array.prototype.forEach.call(document.querySelectorAll('[data-helm-invest-current]'), function(b){ b.removeAttribute('data-helm-invest-current'); b.removeAttribute('aria-current'); });
       root.remove();
       closeInvest = null;
       investRoot = null;

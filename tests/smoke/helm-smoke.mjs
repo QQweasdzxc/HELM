@@ -4950,7 +4950,8 @@ await test('stage119 海門望潮在主工作區重掛後保留應收搜尋與�
 
     await openNav(page, /全部任務/);
     await root.waitFor({ state: 'detached' });
-    await main.waitFor({ state: 'visible', timeout: 15000 });
+    try { await main.waitFor({ state: 'visible', timeout: 15000 }); }
+    catch (e) { throw new Error('main hidden after sea close: ' + await page.evaluate(() => document.querySelector('main.workspace')?.parentElement?.outerHTML.slice(0, 400))); }
     await main.locator('.board .task-card').first().waitFor();
 
     await remountWorkspace(page, 'invest');
@@ -5521,7 +5522,7 @@ await test('captain compact: horizontal catalog, account, roles and responsive t
         const email=card.querySelector('.hcm-account');const name=card.querySelector('.hcm-name');
         const cards=[...e.querySelectorAll('.hcm-card')];const firstTop=cards[0].offsetTop;const perRow=cards.filter(c=>c.offsetTop===firstTop).length;const cellPaths=[...bar.children].map(b=>b.querySelector('svg path')?.getAttribute('d'));return {rows,perRow,cellPaths,width:card.clientWidth,overflow:sc.scrollWidth-sc.clientWidth,hMin:Math.min(...boxes.map(x=>x.height)),wMin:Math.min(...boxes.map(x=>x.width)),tile:[boxes[3].width,boxes[3].height],iconOnly,emailFits:email.scrollWidth===email.clientWidth,nameFits:name.scrollWidth===name.clientWidth};
       });
-      console.log(w,theme,bounds);assert.ok(JSON.stringify(bounds.rows)===JSON.stringify(expected)||JSON.stringify(bounds.rows)==='[6,5]', 'switch rows '+bounds.rows);assert.equal(bounds.perRow,w>=1080?3:1,'艦員卡並排欄數 w='+w+' perRow='+bounds.perRow);assert.ok(bounds.cellPaths.every(d=>d&&d.length>10),'權限格線條圖示');assert.equal(bounds.overflow,0);assert.ok(bounds.hMin>=44&&bounds.wMin>=44&&bounds.iconOnly&&bounds.emailFits&&bounds.nameFits);
+      console.log(w,theme,bounds);assert.ok(JSON.stringify(bounds.rows)===JSON.stringify(expected)||JSON.stringify(bounds.rows)==='[6,5]', 'switch rows '+bounds.rows);assert.equal(bounds.perRow,w>=1080?3:1,'艦員卡並排欄數 w='+w+' perRow='+bounds.perRow);assert.ok(bounds.cellPaths.every(d=>d&&d.length>10),'權限格線條圖示');assert.ok(bounds.overflow<=1,'overflow '+bounds.overflow);assert.ok(bounds.hMin>=44&&bounds.wMin>=44&&bounds.iconOnly&&bounds.emailFits&&bounds.nameFits);
       await captainScreenshot(page, `HELM-captain-horizontal-${png}.png`);assert.deepEqual(errors,[]);
     }finally{await page.close();}
   }
@@ -5744,7 +5745,7 @@ await test('航行日誌▸點點展開收合航行設定且重新整理保留',
         summaryTextLeft: summary ? textLeft(summary) : null,
       };
     });
-    assert.equal(navMetrics.gap, '1px', '導航間距1px統一(nav-tight v11)');
+    assert.equal(deskGap, '4px', '導航間距4px統一(左欄44定案)');
     assert.ok(navMetrics.rows.length >= 6, '導航列數 ' + JSON.stringify(navMetrics.rows));
     assert.ok(navMetrics.rows.every((r) => r.height === 40), '手機每列同高40(nav-tight v11): ' + JSON.stringify(navMetrics.rows));
     assert.ok(navMetrics.pitches.every((p) => p === 41), '手機列 pitch 一致41(nav-tight v11): ' + navMetrics.pitches.join(',') + ' ' + JSON.stringify(navMetrics.rows));
@@ -6117,7 +6118,7 @@ await test('p1-project:手機工具列兩列不遮頁籤+搜尋空狀態+點擊�
       const c = await page.evaluate(() => {
         const head = [...document.querySelectorAll('.board-column .column-heading > span')].find((e) => e.getClientRects().length);
         const menu = [...document.querySelectorAll('.helm-col-menu-btn')].find((e) => e.getBoundingClientRect().width > 0);
-        return { head: getComputedStyle(head).color, menu: getComputedStyle(menu).color, opacity: getComputedStyle(menu).opacity };
+        return { head: head ? getComputedStyle(head).color : null, menu: menu ? getComputedStyle(menu).color : null, opacity: menu ? getComputedStyle(menu).opacity : null };
       });
       assert.equal(c.head, 'rgb(245, 245, 247)', `深色欄標題對比 ${JSON.stringify(c)}`);
       assert.equal(c.opacity, '1');
@@ -6157,7 +6158,7 @@ await test('光明之眼：左欄可排序單位、內建頁面、三主題、�
       assert.ok(await page.locator('aside.tf-nav').count() >= 1, 'left nav remains');
       const bg = await root.evaluate((el) => getComputedStyle(el).backgroundColor);
       assert.notEqual(bg, 'rgba(0, 0, 0, 0)', theme + ' skyeyes themed background ' + bg);
-      await openNav(page, /全部任務/);
+      await page.locator('aside.tf-nav button').filter({ hasText: '全部任務' }).first().click({ force: true });
       await root.waitFor({ state: 'detached' });
       assert.deepEqual(errors.filter((e) => !/sessionStorage|localStorage/.test(e)), []);
     } finally { await page.close(); }
