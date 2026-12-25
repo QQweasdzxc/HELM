@@ -4561,6 +4561,7 @@ await test('stage120 廠商清單桌面與手機導航、切換及 Esc', async (
       await root.locator('[data-hv-count]').waitFor();
       await main.waitFor({ state: 'hidden' });
       assert.equal(await root.locator('[data-hv-back], [data-hv-close]').count(), 0);
+      if (mobile) await page.waitForFunction(() => { const el=document.querySelector('#helm-vendor-overlay'); if(!el) return false; const r=el.getBoundingClientRect(); return r.left>=-1 && r.right<=391; }, null, { timeout: 5000 }).catch(()=>{});
       const layout = await root.evaluate((el) => {
         const box = (node) => node.getBoundingClientRect().toJSON();
         return {
@@ -4779,6 +4780,7 @@ await test('stage118 海門望潮與側欄並存（三種主題，1375px／390px
           assert.ok(await nav.isVisible(), label);
         }
 
+        if (mobile) await page.waitForFunction(() => { const el=document.querySelector('#helm-invest-overlay'); if(!el) return false; const r=el.getBoundingClientRect(); return Math.abs(r.left)<=1 && Math.abs(r.width-390)<=1; }, null, { timeout: 5000 }).catch(()=>{});
         const layout = await overlay.evaluate((el) => {
           const box = (node) => node.getBoundingClientRect().toJSON();
           const head = el.querySelector('.hi-head');
