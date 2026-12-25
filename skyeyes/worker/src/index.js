@@ -22,6 +22,23 @@ const km=(a,b,c,d)=>{const t=x=>x*Math.PI/180;const h=Math.sin(t(c-a)/2)**2+Math
 const out=(o,code=200)=>new Response(JSON.stringify(o),{status:code,headers:{"Content-Type":"application/json; charset=utf-8","Cache-Control":"no-store"}});
 function latlon(q){const lat=+q.get("lat"),lon=+q.get("lon");if(!(lat>=-90&&lat<=90&&lon>=-180&&lon<=180))throw new Error("bad latlon");return[lat,lon]}
 
+
+// TDX 安全代理:秘密只讀 Worker secret(env),前端/聊天室永遠看不到。
+let tdxToken=null,tdxExp=0;
+const TDX_CITIES=["Taipei","NewTaipei","Taoyuan","Taichung","Tainan","Kaohsiung","Keelung","Hsinchu","HsinchuCounty","MiaoliCounty","ChanghuaCounty","NantouCounty","YunlinCounty","Chiayi","ChiayiCounty","PingtungCounty","YilanCounty","HualienCounty","TaitungCounty","PenghuCounty","KinmenCounty","LienchiangCounty"];
+async function tdx(env,path){
+  if(!env?.TDX_CLIENT_ID||!env?.TDX_CLIENT_SECRET) return null;
+  if(!tdxToken||Date.now()>tdxExp-60000){
+    const r=await fetch("https://tdx.transportdata.tw/auth/realms/TDXConnect/protocol/openid-connect/token",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:new URLSearchParams({grant_type:"client_credentials",client_id:env.TDX_CLIENT_ID,client_secret:env.TDX_CLIENT_SECRET})});
+    if(!r.ok) throw new Error("TDX 金鑰驗證失敗，請確認 Cloudflare secret 是否正確");
+    const j=await r.json(); tdxToken=j.access_token; tdxExp=Date.now()+(j.expires_in||86400)*1000;
+  }
+  const r=await fetch("https://tdx.transportdata.tw/api/basic"+path,{headers:{Authorization:"Bearer "+tdxToken,Accept:"application/json"}});
+  if(!r.ok) throw new Error("TDX 資料暫時拿不到（HTTP "+r.status+"）");
+  return r.json();
+}
+const tdxPending=()=>out({configured:false,items:[],note:"TDX 金鑰待設定：到 Cloudflare Worker skyeye-nearby 的 Settings > Variables and Secrets 加 TDX_CLIENT_ID 與 TDX_CLIENT_SECRET，設定後自動啟用全台監視器/捷運/路況。現在先顯示免金鑰資料。"});
+
 const api={
  async flights(q){const[lat,lon]=latlon(q);const nm=Math.max(1,Math.min(250,+q.get("nm")||25));
    const body=await fetchCached(`https://api.adsb.lol/v2/point/${lat}/${lon}/${nm}`,15);
@@ -75,12 +92,26 @@ const api={
      return[{name:get("res_name"),date:get("DATE"),water_level:get("WaterLine"),capacity_rate:rate}]})
      .sort((a,b)=>a.capacity_rate-b.capacity_rate);
    return out({items,note:"經濟部水利署防災資訊服務網即時水情（免金鑰）"})},
+ async tdxstatus(q,env){return out({configured:!!(env?.TDX_CLIENT_ID&&env?.TDX_CLIENT_SECRET),note:env?.TDX_CLIENT_ID?"TDX 已設定":"TDX 金鑰待設定（Cloudflare Worker secret）"})}
+ ,async tdxcctv(q,env){const city=TDX_CITIES.includes(q.get("city"))?q.get("city"):"Taipei";
+   const data=await tdx(env,`/v2/Road/Traffic/CCTV/City/${city}?$format=JSON`); if(!data) return tdxPending();
+   let items=(data.CCTVs||data||[]).map(c=>({name:c.SurveillanceDescription||c.CCTVID,road:c.RoadName,lat:c.PositionLat,lon:c.PositionLon,stream:c.VideoStreamURL||c.VideoImageURL,image:c.VideoImageURL}));
+   try{const[lat,lon]=latlon(q);items=items.map(i=>({...i,dist_km:i.lat?+km(lat,lon,+i.lat,+i.lon).toFixed(2):null})).sort((a,b)=>(a.dist_km??999)-(b.dist_km??999))}catch{}
+   return out({configured:true,city,items:items.slice(0,30),note:"交通部 TDX 全台 CCTV"})}
+ ,async tdxmetro(q,env){const sys=["TRTC","KRTC","TYMC","KLRT"].includes(q.get("system"))?q.get("system"):"TRTC";
+   const data=await tdx(env,`/v2/Rail/Metro/LiveBoard/${sys}?$format=JSON`); if(!data) return tdxPending();
+   const items=(Array.isArray(data)?data:[]).slice(0,30).map(m=>({station:m.StationName?.Zh_tw||m.StationID,line:m.LineName?.Zh_tw,destination:m.DestinationStationName?.Zh_tw,estimate_min:m.EstimateTime,update:m.UpdateTime}));
+   return out({configured:true,system:sys,items,note:"交通部 TDX 捷運到站（台北只顯示即將進站）"})}
+ ,async tdxtraffic(q,env){const city=TDX_CITIES.includes(q.get("city"))?q.get("city"):"Taipei";
+   const data=await tdx(env,`/v2/Road/Traffic/Live/CongestionLevel/City/${city}?$format=JSON`); if(!data) return tdxPending();
+   return out({configured:true,city,items:(data.CongestionLevels||data||[]).slice(0,30),note:"交通部 TDX 路況壅塞"})}
+
 };
-export default{async fetch(req){
+export default{async fetch(req,env){
   const u=new URL(req.url);
   if(u.pathname==="/manifest.webmanifest")return Response.json({name:"天眼 · 周邊",short_name:"天眼周邊",start_url:"/",display:"standalone",background_color:"#0b1220",theme_color:"#0b1220",icons:[]},{headers:{"Content-Type":"application/manifest+json"}});
   if(u.pathname==="/health")return out({ok:true,service:"skyeye-nearby"});
   const m=u.pathname.match(/^\/api\/(\w+)$/);
-  if(m&&api[m[1]]){try{return await api[m[1]](u.searchParams)}catch(e){return out({error:String(e.message||e)},502)}}
+  if(m&&api[m[1]]){try{return await api[m[1]](u.searchParams,env)}catch(e){return out({error:String(e.message||e)},502)}}
   return new Response(HTML,{headers:{"Content-Type":"text/html; charset=utf-8","Cache-Control":"no-cache"}});
 }};
