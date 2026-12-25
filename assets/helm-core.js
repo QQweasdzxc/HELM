@@ -20,7 +20,8 @@
     { key: 'sikuo',     name: '司庫總賬',   icon: '＄', switchId: null,        match: ['司庫總賬'] },
     { key: 'shortcuts', name: '空橋',       icon: '⧉', switchId: 'shortcuts', match: ['空橋', '捷徑'] },
     { key: 'harbor',    name: '靠港與船員', icon: '⚙', switchId: null,        match: ['艦長大小事', '靠港與船員'] },
-    { key: 'sailor',    name: '小水手',     icon: '⛵', switchId: 'sailor',    match: ['小水手'], extra: true }
+    { key: 'sailor',    name: '小水手',     icon: '⛵', switchId: 'sailor',    match: ['小水手'], extra: true },
+    { key: 'skyeyes',   name: '上帝之眼',   icon: '◎', switchId: 'skyeyes',   match: ['上帝之眼'], extra: true }
   ];
   var byKey = {};
   FEATURES.forEach(function (f) { byKey[f.key] = f; Object.freeze(f.match); Object.freeze(f); });
