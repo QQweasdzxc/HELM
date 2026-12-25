@@ -1227,6 +1227,7 @@
       document.removeEventListener('keydown', onSeaEscape, true);
       window.removeEventListener('resize', onSegResize);
       unmount();
+      document.querySelectorAll('[data-helm-invest-open]').forEach(function(s){ s.removeAttribute('data-helm-invest-open'); });
       Array.prototype.forEach.call(document.querySelectorAll('[data-helm-invest-current]'), function(b){ b.removeAttribute('data-helm-invest-current'); b.removeAttribute('aria-current'); });
       root.remove();
       closeInvest = null;
