@@ -422,6 +422,28 @@
     return button.textContent.indexOf('千帆名錄') >= 0;
   }
 
+  var vendorNavStyle = null;
+  function markVendorCurrent(button){
+    if (!vendorNavStyle || vendorNavStyle.background === 'rgba(0, 0, 0, 0)') {
+      var selected = Array.prototype.find.call(document.querySelectorAll('aside.tf-nav button[aria-current="page"], aside.tf-nav button.active'), function(b){ return b !== button && b.textContent.indexOf('千帆名錄') < 0; });
+      if (selected) { var cs = getComputedStyle(selected); if (cs.backgroundColor !== 'rgba(0, 0, 0, 0)') vendorNavStyle = {background:cs.backgroundColor, color:cs.color, weight:cs.fontWeight}; }
+    }
+    if (!vendorNavStyle) {
+      var theme = document.documentElement.getAttribute('data-helm-theme');
+      vendorNavStyle = theme === 'hig-dark' ? {background:'rgba(10, 132, 255, 0.2)', color:'rgb(10, 132, 255)', weight:'650'}
+        : theme === 'christmas' ? {background:'rgba(227, 179, 65, 0.18)', color:'rgb(227, 179, 65)', weight:'650'}
+        : {background:'rgba(0, 102, 204, 0.133)', color:'rgb(15, 104, 119)', weight:'650'};
+    }
+    button.setAttribute(currentAttr, ''); button.setAttribute('aria-current', 'page');
+    button.style.setProperty('background-color', vendorNavStyle.background, 'important');
+    button.style.setProperty('color', vendorNavStyle.color, 'important');
+    button.style.setProperty('font-weight', vendorNavStyle.weight, 'important');
+  }
+  function unmarkVendorCurrent(button){
+    if (!button) return;
+    button.removeAttribute(currentAttr); button.removeAttribute('aria-current');
+    button.style.removeProperty('background-color'); button.style.removeProperty('color'); button.style.removeProperty('font-weight');
+  }
   function mountVendor(root, closeAll){
     var workspaceSelector = '.app-shell > main.workspace';
     var workspace = document.querySelector(workspaceSelector);
@@ -464,9 +486,9 @@
         }
       }
       var button = Array.prototype.find.call(document.querySelectorAll('aside.tf-nav button'), isVendorButton);
-      if (vendorButton && vendorButton !== button) { vendorButton.removeAttribute(currentAttr); vendorButton.removeAttribute('aria-current'); }
+      if (vendorButton && vendorButton !== button) unmarkVendorCurrent(vendorButton);
       vendorButton = button;
-      if (vendorButton && !vendorButton.hasAttribute(currentAttr)) { vendorButton.setAttribute(currentAttr, ''); vendorButton.setAttribute('aria-current', 'page'); }
+      if (vendorButton) markVendorCurrent(vendorButton);
     }
     mount(workspace);
 
@@ -488,7 +510,7 @@
       document.querySelectorAll('.app-shell[' + openAttr + ']').forEach(function(currentShell){
         currentShell.removeAttribute(openAttr);
       });
-      if (vendorButton) { vendorButton.removeAttribute(currentAttr); vendorButton.removeAttribute('aria-current'); }
+      unmarkVendorCurrent(vendorButton);
     };
   }
 
