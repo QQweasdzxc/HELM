@@ -4426,7 +4426,7 @@ await test('stage106 海門望潮按鈕尺寸、表格文字與手機版寬度',
       await checkMinimum('[data-sz-edit], [data-sz-pay], [data-sz-deact]', 'minHeight', buttonMin);
       if (width === 390) {
         /* 訂閱表手機改卡片式:整卡在畫面內、操作按鈕不橫滑就看得到 */
-        const row = overlay.locator('.sz-card').first();
+        const row = overlay.locator('.sz-row').first();
         const box = await row.boundingBox();
         assert.ok(box.x >= 0 && box.x + box.width <= width,
           'subscription card fits phone width: ' + JSON.stringify(box));

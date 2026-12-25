@@ -417,7 +417,7 @@
   var openAttr = 'data-helm-vendor-open';
   var currentAttr = 'data-helm-vendor-current';
   function isVendorButton(button){
-    return /^[▩⛵]\s*千帆名錄$/.test(button.textContent.trim());
+    return button.textContent.indexOf('千帆名錄') >= 0;
   }
 
   function mountVendor(root, closeAll){
@@ -462,9 +462,9 @@
         }
       }
       var button = Array.prototype.find.call(document.querySelectorAll('aside.tf-nav button'), isVendorButton);
-      if (vendorButton && vendorButton !== button) vendorButton.removeAttribute(currentAttr); vendorButton.removeAttribute('aria-current');
+      if (vendorButton && vendorButton !== button) { vendorButton.removeAttribute(currentAttr); vendorButton.removeAttribute('aria-current'); }
       vendorButton = button;
-      if (vendorButton && !vendorButton.hasAttribute(currentAttr)) vendorButton.setAttribute(currentAttr, ''); vendorButton.setAttribute('aria-current', 'page');
+      if (vendorButton && !vendorButton.hasAttribute(currentAttr)) { vendorButton.setAttribute(currentAttr, ''); vendorButton.setAttribute('aria-current', 'page'); }
     }
     mount(workspace);
 
@@ -486,7 +486,7 @@
       document.querySelectorAll('.app-shell[' + openAttr + ']').forEach(function(currentShell){
         currentShell.removeAttribute(openAttr);
       });
-      if (vendorButton) vendorButton.removeAttribute(currentAttr); vendorButton.removeAttribute('aria-current');
+      if (vendorButton) { vendorButton.removeAttribute(currentAttr); vendorButton.removeAttribute('aria-current'); }
     };
   }
 
