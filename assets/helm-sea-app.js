@@ -18,7 +18,7 @@
         : theme === 'christmas' ? {background:'rgba(227, 179, 65, 0.18)', image:'none', color:'rgb(227, 179, 65)', shadow:'none', weight:'650'}
         : {background:'rgba(0, 102, 204, 0.133)', image:'none', color:'rgb(15, 104, 119)', shadow:'none', weight:'650'};
     }
-    button.setAttribute('data-helm-invest-current', ''); button.setAttribute('aria-current', 'page');
+    if (!button.hasAttribute('data-helm-invest-current')) button.setAttribute('data-helm-invest-current', ''); if (button.getAttribute('aria-current') !== 'page') button.setAttribute('aria-current', 'page');
     button.style.setProperty('background-color', seaNavStyle.background, 'important');
     button.style.setProperty('background-image', seaNavStyle.image, 'important');
     button.style.setProperty('color', seaNavStyle.color, 'important');
@@ -527,7 +527,7 @@
     st.id = 'helm-invest-style';
     st.textContent = ''
       + '#helm-invest-overlay{background:var(--helm-bg);color:var(--helm-text);display:flex;flex-direction:column;font-family:inherit}'
-      + 'aside.tf-nav button[data-helm-invest-current]{background:var(--accent-soft) !important;font-weight:650 !important}'
+      + 'aside.tf-nav button[data-helm-invest-current]{background:rgba(0,102,204,.133) !important;color:rgb(15,104,119) !important;font-weight:650 !important}html[data-helm-theme=hig-dark] aside.tf-nav button[data-helm-invest-current]{background:rgba(10,132,255,.2) !important;color:rgb(10,132,255) !important}html[data-helm-theme=christmas] aside.tf-nav button[data-helm-invest-current]{background:rgba(227,179,65,.18) !important;color:rgb(227,179,65) !important}'
       + 'body > #helm-invest-overlay{position:fixed;inset:0;z-index:90000}'
       + '.app-shell[data-helm-invest-open] > main.workspace{display:none}'
       + '.app-shell > #helm-invest-overlay{position:relative;flex:1;min-width:0;min-height:0;overflow:auto}'
