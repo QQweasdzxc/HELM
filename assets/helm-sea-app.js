@@ -722,7 +722,7 @@
       }
       if (!shell.hasAttribute(openAttr)) shell.setAttribute(openAttr, '');
       Array.prototype.forEach.call(document.querySelectorAll('aside.tf-nav button'), function(b){
-        if (b.textContent.indexOf('海門望潮') >= 0 && !b.hasAttribute('data-helm-invest-current')) { b.setAttribute('data-helm-invest-current', ''); b.setAttribute('aria-current', 'page'); }
+        if (b.textContent.indexOf('海門望潮') >= 0 && !b.hasAttribute('data-helm-invest-current')) { b.setAttribute('data-helm-invest-current', ''); b.setAttribute('aria-current', 'page'); b.style.background='var(--accent-soft)'; b.style.fontWeight='650'; }
       });
       if (needsMount) content.scrollTo(scrollLeft, scrollTop);
     }
@@ -733,10 +733,6 @@
       frame = requestAnimationFrame(function(){
         frame = null;
         var main = document.querySelector(workspaceSelector);
-        if (!root.isConnected && main) {
-          setTimeout(function(){ if (!root.isConnected) closeAll(); }, 600);
-          return;
-        }
         if (main) mount(main);
         else if (!root.isConnected) closeAll();
       });
@@ -1215,7 +1211,7 @@
       return button.textContent.indexOf('海門望潮') >= 0;
     });
     Array.prototype.forEach.call(document.querySelectorAll('aside.tf-nav button'), function(button){
-      if (button.textContent.indexOf('海門望潮') >= 0) { button.setAttribute('data-helm-invest-current', ''); button.setAttribute('aria-current', 'page'); }
+      if (button.textContent.indexOf('海門望潮') >= 0) { button.setAttribute('data-helm-invest-current', ''); button.setAttribute('aria-current', 'page'); button.style.background='var(--accent-soft)'; button.style.fontWeight='650'; }
     });
     var root = investRoot = document.createElement('div');
     root.id = 'helm-invest-overlay';
@@ -1233,7 +1229,7 @@
       window.removeEventListener('resize', onSegResize);
       unmount();
       document.querySelectorAll('[data-helm-invest-open]').forEach(function(s){ s.removeAttribute('data-helm-invest-open'); });
-      Array.prototype.forEach.call(document.querySelectorAll('[data-helm-invest-current]'), function(b){ b.removeAttribute('data-helm-invest-current'); b.removeAttribute('aria-current'); });
+      Array.prototype.forEach.call(document.querySelectorAll('[data-helm-invest-current]'), function(b){ b.removeAttribute('data-helm-invest-current'); b.removeAttribute('aria-current'); b.style.removeProperty('background'); b.style.removeProperty('font-weight'); });
       root.remove();
       closeInvest = null;
       investRoot = null;
