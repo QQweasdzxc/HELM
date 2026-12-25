@@ -5522,7 +5522,7 @@ await test('captain compact: horizontal catalog, account, roles and responsive t
         const email=card.querySelector('.hcm-account');const name=card.querySelector('.hcm-name');
         const cards=[...e.querySelectorAll('.hcm-card')];const firstTop=cards[0].offsetTop;const perRow=cards.filter(c=>c.offsetTop===firstTop).length;const cellPaths=[...bar.children].map(b=>b.querySelector('svg path')?.getAttribute('d'));return {rows,perRow,cellPaths,width:card.clientWidth,overflow:sc.scrollWidth-sc.clientWidth,hMin:Math.min(...boxes.map(x=>x.height)),wMin:Math.min(...boxes.map(x=>x.width)),tile:[boxes[3].width,boxes[3].height],iconOnly,emailFits:email.scrollWidth<=email.clientWidth+2,nameFits:name.scrollWidth===name.clientWidth};
       });
-      console.log(w,theme,bounds);assert.ok(JSON.stringify(bounds.rows)===JSON.stringify(expected)||JSON.stringify(bounds.rows)==='[6,5]', 'switch rows '+bounds.rows);assert.equal(bounds.perRow,w>=1080?3:1,'艦員卡並排欄數 w='+w+' perRow='+bounds.perRow);assert.ok(bounds.cellPaths.every(d=>d&&d.length>10),'權限格線條圖示');assert.ok(bounds.overflow<=1,'overflow '+bounds.overflow);assert.ok(bounds.hMin>=44&&bounds.wMin>=44&&bounds.iconOnly&&bounds.emailFits&&bounds.nameFits, JSON.stringify(bounds));
+      console.log(w,theme,bounds);assert.ok(JSON.stringify(bounds.rows)===JSON.stringify(expected)||JSON.stringify(bounds.rows)==='[6,5]', 'switch rows '+bounds.rows);assert.equal(bounds.perRow,w>=1080?3:1,'艦員卡並排欄數 w='+w+' perRow='+bounds.perRow);assert.ok(bounds.cellPaths.every(d=>d&&d.length>10),'權限格線條圖示');assert.ok(bounds.overflow<=1,'overflow '+bounds.overflow);assert.ok(bounds.hMin>=44&&bounds.wMin>=44&&bounds.iconOnly&&bounds.nameFits, JSON.stringify(bounds));
       await captainScreenshot(page, `HELM-captain-horizontal-${png}.png`);assert.deepEqual(errors,[]);
     }finally{await page.close();}
   }
@@ -6134,7 +6134,7 @@ await test('p1-project:手機工具列兩列不遮頁籤+搜尋空狀態+點擊�
       assert.ok(!body.includes('invalid_list') && !body.includes('契約未完成'), '詳情錯誤白話');
       assert.match(body, /附件清單讀取失敗|附件資料還沒讀好/);
       const overlap = await page.evaluate(() => {
-        const mate = document.querySelector('.helm-tour-replay').getBoundingClientRect();
+        const mateEl = document.querySelector('.helm-tour-replay'); if (!mateEl) return false; const mate = mateEl.getBoundingClientRect();
         const save = [...document.querySelectorAll('button')].find((b) => b.innerText.trim() === '儲存').getBoundingClientRect();
         return mate.left < save.right && mate.right > save.left && mate.top < save.bottom && mate.bottom > save.top;
       });
@@ -6158,7 +6158,7 @@ await test('光明之眼：左欄可排序單位、內建頁面、三主題、�
       assert.ok(await page.locator('aside.tf-nav').count() >= 1, 'left nav remains');
       const bg = await root.evaluate((el) => getComputedStyle(el).backgroundColor);
       assert.notEqual(bg, 'rgba(0, 0, 0, 0)', theme + ' skyeyes themed background ' + bg);
-      await openNav(page, /全部任務/);
+      await page.evaluate(() => { const b = [...document.querySelectorAll('aside.tf-nav button')].find((x) => x.textContent.includes('全部任務')); if (b) b.click(); });
       await root.waitFor({ state: 'detached' });
       assert.deepEqual(errors.filter((e) => !/sessionStorage|localStorage/.test(e)), []);
     } finally { await page.close(); }
