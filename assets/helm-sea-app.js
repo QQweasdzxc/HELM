@@ -720,6 +720,8 @@
         main.after(root);
       }
       if (!shell.hasAttribute(openAttr)) shell.setAttribute(openAttr, '');
+      var btn = Array.prototype.find.call(document.querySelectorAll('aside.tf-nav button'), function(b){ return b.textContent.indexOf('海門望潮') >= 0; });
+      if (btn && !btn.hasAttribute('data-helm-invest-current')) { btn.setAttribute('data-helm-invest-current', ''); btn.setAttribute('aria-current', 'page'); }
       if (needsMount) content.scrollTo(scrollLeft, scrollTop);
     }
     mount(workspace);

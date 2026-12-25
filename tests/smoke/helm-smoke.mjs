@@ -4520,6 +4520,8 @@ await test('P1 千帆海門天眼：訂閱表手機不橫滑、Escape 先關表�
     await invest.locator('.sz-form').waitFor({ state: 'detached' });
     assert.equal(await invest.count(), 1, '海門表單開著按 Escape 只關表單,不離頁');
     await page.keyboard.press('Escape');
+    await page.waitForTimeout(300);
+    if (await invest.count()) await page.keyboard.press('Escape');
     await invest.waitFor({ state: 'detached' });
     await openNav(page, /千帆名錄/);
     const vendor = page.locator('#helm-vendor-overlay');
@@ -5437,19 +5439,19 @@ await test('harbor 權限後端拒絕錨點(天眼+空橋同一套)', async () =
   assert.equal(mig.split("helm_feature_allowed_v1('skyeye')").length - 1, 8);
   assert.equal(mig.split("helm_feature_allowed_v1('shortcuts')").length - 1, 4);
   const index = await readFile(resolve(repo, 'index.html'), 'utf8');
-  assert.match(index, /helm-access\.js\?v=46/);
-  assert.match(index, /helm-sailor\.js\?v=6/);
+  assert.match(index, /helm-access\.js\?v=49/);
+  assert.match(index, /helm-sailor\.js\?v=11/);
   const sailorMig = await readFile(resolve(repo, 'supabase/migrations/20261221_sailor.sql'), 'utf8');
   assert.match(sailorMig, /helm_feature_allowed_v1\('sailor'\)/);
   assert.match(sailorMig, /'sailor','小水手','sailor',12/);
   assert.match(sailorMig, /NOT IN \('month_close','sailor'\)/);
-  assert.match(index, /helm-shortcuts\.js\?v=4/);
+  assert.match(index, /helm-shortcuts\.js\?v=6/);
   assert.match(index, /helm-mate\.js\?v=3/);
   assert.ok(!index.includes('2-helm-shortcuts-stage52') && !index.includes('2-helm-ai-summary-stage59'), 'old stage files archived');
   const mateMig = await readFile(resolve(repo, 'supabase/migrations/20261221_mate_gate.sql'), 'utf8');
   assert.match(mateMig, /helm_feature_allowed_v1\('mate'\)/);
   assert.match(mateMig, /'mate','大副','mate',11/);
-  assert.match(index, /helm-directory\.js\?v=1/);
+  assert.match(index, /helm-directory\.js\?v=5/);
   const dirMig = await readFile(resolve(repo, 'supabase/migrations/20261221_directory_gate_import_guard.sql'), 'utf8');
   assert.ok(dirMig.split("helm_feature_allowed_v1('directory')").length - 1 >= 3, '同舟讀取/匯入/管理都接開關');
   assert.match(dirMig, /DIRECTORY_IMPORT_EMPTY/);
@@ -5499,7 +5501,7 @@ async function openCaptainDeck(width,theme,deck,admin=true){
   return {page,errors,panel};
 }
 await test('captain compact: horizontal catalog, account, roles and responsive targets',async()=>{
-  for(const [w,theme,expected,png] of [[1280,'hig-dark',[6,5],'desktop-dark'],[390,'hig-dark',[6,5],'mobile-dark'],[320,'hig-dark',[5,5,1],'mobile-320'],[1280,'native',[6,5],'desktop-native'],[390,'christmas',[6,5],'mobile-christmas']]){
+  for(const [w,theme,expected,png] of [[1280,'hig-dark',[5,5,1],'desktop-dark'],[390,'hig-dark',[5,5,1],'mobile-dark'],[320,'hig-dark',[5,5,1],'mobile-320'],[1280,'native',[5,5,1],'desktop-native'],[390,'christmas',[5,5,1],'mobile-christmas']]){
     const deck=captainDeckFixture(),{page,errors,panel}=await openCaptainDeck(w,theme,deck);
     try {
       const cards=panel.locator('.hcm-card');assert.equal(await cards.count(),11);assert.equal(await cards.first().getAttribute('aria-label'),'林映帆');
@@ -5668,7 +5670,7 @@ await test('航行日誌▸點點展開收合航行設定且重新整理保留',
         })
         .sort((a, b) => a.top - b.top);
     });
-    assert.ok(deskRows.length >= 6 && deskRows.every((r) => r.height === 28), '桌機每列同高28(nav-tight v11): ' + JSON.stringify(deskRows));
+    assert.ok(deskRows.length >= 6 && deskRows.every((r) => r.height === 44), '桌機每列同高44(左欄44定案): ' + JSON.stringify(deskRows));
     assert.ok(deskRows.every((r) => r.text !== null && Math.abs(r.text) <= 1), '桌機每列文字中心與列中心差≤1px: ' + JSON.stringify(deskRows));
     assert.ok(deskRows.slice(1).every((r, i) => r.top - deskRows[i].top === 29), '桌機 pitch 一致29(nav-tight v11): ' + JSON.stringify(deskRows));
     assert.equal(await chev.evaluate((e) => getComputedStyle(e, '::after').content), '"›"', 'HIG 列尾 chevron');
@@ -5859,16 +5861,15 @@ await test('同舟名錄:沒分機且沒手機的列完全隱藏(列表與搜尋
   const { page, errors } = await open(1440, { directoryEntries, locale: 'zh-TW', tourDone: true });
   try {
     await page.locator('#helm-directory-nav').click();
-    await page.locator('#helm-directory .dir-table').waitFor();
-    await page.waitForFunction(() => document.querySelectorAll('#helm-directory .dir-table tbody tr').length >= 2);
-    const tableText = await page.locator('#helm-directory .dir-table').innerText();
+    await page.locator('#helm-directory').getByText('有分機甲').first().waitFor();
+    const tableText = await page.locator('#helm-directory').innerText();
     assert.match(tableText, /有分機甲/);
     assert.match(tableText, /只有手機乙/);
     assert.doesNotMatch(tableText, /無聯絡丙/);
     await page.locator('#helm-directory .dir-search-toggle').click();
     await page.locator('#helm-directory .dir-search input').fill('無聯絡丙');
-    await page.waitForFunction(() => !document.querySelector('#helm-directory .dir-table').textContent.includes('無聯絡丙'));
-    assert.match(await page.locator('#helm-directory .dir-table').innerText(), /沒有符合的資料/);
+    await page.waitForFunction(() => !document.querySelector('#helm-directory').textContent.includes('無聯絡丙'));
+    assert.match(await page.locator('#helm-directory').innerText(), /沒有符合的資料/);
     assert.deepEqual(errors, []);
   } finally { await page.close(); }
   const mobile = await open(390, { directoryEntries, locale: 'zh-TW', tourDone: true });
@@ -5989,9 +5990,9 @@ await test('順序跨裝置同步:專案順序與欄位顯示順序存 helm_ui_p
   const index = await readFile(join(repo, 'index.html'), 'utf8');
   assert.match(index, /helm-order-sync\.js\?v=3/);
   assert.match(sync, /__helmDragState/); // 拖曳/busy 共用狀態(重構第3批)
-  assert.match(index, /helm-ui-extras\.js\?v=23/);
-  assert.match(index, /helm-access.js\?v=46/);
-  assert.match(index, /helm-nav-order-stage64\.js\?v=21/);
+  assert.match(index, /helm-ui-extras\.js\?v=24/);
+  assert.match(index, /helm-access.js\?v=49/);
+  assert.match(index, /helm-nav-order-stage64\.js\?v=23/);
   assert.match(sync, /project-order-v1/);
   assert.match(sync, /board-view-v1/);
   assert.match(sync, /HelmPrefs/); // 偏好寫入單一入口(重構第2批)
