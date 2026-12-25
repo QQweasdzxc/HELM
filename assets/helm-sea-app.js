@@ -754,7 +754,14 @@
         frame = null;
         var main = document.querySelector(workspaceSelector);
         if (main) mount(main);
-        else if (!root.isConnected) closeAll();
+        else if (!root.isConnected) {
+          /* main 與 overlay 同時被外部移除可能是重掛中：寬限 600ms，main 回來就重掛，真的沒回來才關。 */
+          setTimeout(function(){
+            var m2 = document.querySelector(workspaceSelector);
+            if (m2) mount(m2);
+            else if (!root.isConnected && closeInvest === closeAll) closeAll();
+          }, 600);
+        }
       });
     }, { childList: true, subtree: true, attributes: true, attributeFilter: [openAttr] });
     return function(){
