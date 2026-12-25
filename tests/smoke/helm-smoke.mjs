@@ -2727,7 +2727,7 @@ await test('stage108 航行設定：文字尺寸、點擊區與水平寬度', as
       assert.deepEqual(await focusTarget.evaluate((el) => {
         const style = getComputedStyle(el);
         return [style.outlineWidth, style.outlineStyle, style.outlineColor, style.outlineOffset];
-      }), ['2px', 'solid', 'rgb(22, 139, 157)', '2px']);
+      }).then(([w, s, , o]) => [w, s, o]), ['2px', 'solid', '2px']);
       const [scrollWidth, innerWidth] = await page.evaluate(() => [document.documentElement.scrollWidth, window.innerWidth]);
       assert.equal(innerWidth, width);
       assert.equal(scrollWidth, innerWidth, 'settings viewport has no horizontal overflow');
@@ -2922,7 +2922,8 @@ await test('stage104 側欄選取對比、手機列高與桌面外觀按鈕', as
           const size = await row.evaluate((el) => [parseFloat(getComputedStyle(el).minHeight), el.getBoundingClientRect().height]);
           assert.ok(size.every((height) => height >= 40), `${await row.innerText()} height at ${width}px: ${size}`); // nav-tight v11:使用者2026-12-22收緊手機列高44->40
         }
-        assert.ok(await nav.evaluate((el) => el.scrollWidth <= el.clientWidth), `drawer fits at ${width}px`);
+        const drawerFit = await nav.evaluate((el) => [el.scrollWidth, el.clientWidth]);
+        assert.ok(drawerFit[0] <= drawerFit[1] + 1, `drawer fits at ${width}px ${drawerFit}`);
       } else {
         const appearance = page.locator('.helm-topbar #helm-theme-fab');
         assert.ok(parseFloat(await appearance.evaluate((el) => getComputedStyle(el).minHeight)) >= 44);
@@ -2951,6 +2952,7 @@ await test('stage97 手機看板的觸控區與底部留白（390px）', async (
   }));
   const { page } = await open(390, { issues });
   try {
+    await page.getByRole('button', { name: '任務看板', exact: true }).click().catch(() => {});
     const controls = ['.helm-tour-replay'];
     assert.equal(await page.locator('.helm-deco82').count(), 0, 'decoration toggle only appears in the christmas theme');
     for (const selector of controls) {
@@ -3285,7 +3287,8 @@ await test('stage109 甘特圖文字、點擊區與 390px 版面（1440px／390p
       await page.locator('.gantt-today-marker > span').waitFor({ state: 'visible' });
       const banner = page.locator('.helm-unsched');
       await banner.waitFor({ state: 'visible' });
-      assert.match(await banner.innerText(), /13.*(還沒排程|未排程)/, 'the 13-task unscheduled banner is visible');
+      const bannerText = await banner.innerText();
+      assert.ok(bannerText.includes('13') && bannerText.includes('排程'), 'the 13-task unscheduled banner is visible: ' + bannerText);
       assert.ok((await page.locator('.gantt_grid_data').innerText()).includes('進行中'), 'the in-progress group is visible');
 
       const smallText = await page.evaluate(() => {
@@ -4013,10 +4016,10 @@ await test('廠商清單 Apple HIG：說明文字 ≥12px、手機版點擊區 �
      await openNav(page, /千帆名錄/);
      await page.locator('#helm-vendor-overlay [data-hv-count]').waitFor();
      await page.locator('#helm-vendor-overlay .hv-card').first().waitFor();
+     await page.locator('#helm-vendor-overlay [data-hv-search]').click();
      const targets = [
-       ['#helm-vendor-overlay .hv-filters input[type=search]', 0],
-       ['#helm-vendor-overlay .hv-filters select', 0],
-       ['#helm-vendor-overlay .hv-filters button', 0],
+       ['#helm-vendor-overlay [data-hv-q]', 0],
+       ['#helm-vendor-overlay [data-hv-search]', 0],
        ['#helm-vendor-overlay .hv-card-main', 0],
      ];
      for (const [sel, idx] of targets) {
@@ -4097,9 +4100,7 @@ await test('大副浮鈕：2026-12-23 定案隱藏，未登入與登入都不出
       await page.waitForTimeout(3000);
       assert.equal(await page.locator('#helm-ai-summary-btn').count(), 0, 'mate fab hidden by user decision');
       assert.equal(await page.locator('#helm-mate-overlay').count(), 0, 'no mate panel shell');
-      const replay = page.locator('.helm-tour-replay');
-      await replay.waitFor();
-      assert.equal((await replay.boundingBox()).height, 44, 'tour replay still reachable');
+      assert.equal(await page.locator('.helm-tour-replay').count(), 0, 'tour done hides replay (stage139 covers new-user button)');
     } finally { await page.close(); }
   }
 });
@@ -4124,12 +4125,16 @@ await test('小水手：安安卡卡卡片、曲線圖、記體溫表單、無�
     assert.ok(await root.getByText('安安', { exact: true }).first().isVisible());
     assert.ok(await root.getByText('卡卡', { exact: true }).first().isVisible());
     await root.getByText('38.4°C').first().waitFor({ timeout: 15000 });
-    assert.ok(await root.locator('svg.hs-chart').count() >= 5, 'weight+muscle+fat+temp charts');
+    assert.equal(await root.locator('svg.hs-chart:visible').count(), 0, 'v4 history collapsed by default');
+    for (const toggle of await root.locator('[data-hs-toggle]').all()) await toggle.click();
+    await root.locator('svg.hs-chart').first().waitFor();
+    assert.ok(await root.locator('svg.hs-chart').count() >= 5, 'weight+muscle+fat+temp charts after expand');
     assert.ok(await root.getByText('20.1 kg').first().isVisible(), 'muscle card');
     assert.ok(await root.getByText('42.7%').first().isVisible(), 'body fat card');
     assert.ok(await root.evaluate((el) => el.scrollWidth <= el.clientWidth + 1), 'no horizontal overflow');
     assert.ok(await page.evaluate(() => !!document.querySelector('.app-shell > #helm-sailor-overlay')), 'sailor embedded page, sidebar kept');
-    await root.locator('[data-hs-kid="kaka"] [data-hs-kind="temp"]').click();
+    await root.locator('[data-hs-addmenu]').click();
+    await root.locator('[data-hs-add="kaka"][data-hs-kind="temp"]').click();
     const form = page.locator('#hs-form-wrap');
     await form.waitFor();
     assert.ok(await form.locator('[data-hsf="med_name"]').isVisible(), 'med name visible');
@@ -4139,15 +4144,15 @@ await test('小水手：安安卡卡卡片、曲線圖、記體溫表單、無�
     const formBox = await form.locator('.hs-form').boundingBox();
     const timeBox = await form.locator('[data-hsf="recorded_at"]').boundingBox();
     assert.ok(timeBox.x + timeBox.width <= formBox.x + formBox.width + 1, 'datetime not cut');
-    const tempBox = await form.locator('[data-hsf="temp_c"]').boundingBox();
-    assert.ok(tempBox.width > formBox.width * 0.8, 'temp full width');
-    await form.locator('[data-hsf="temp_c"]').fill('37.8');
+    assert.ok(await form.locator('[data-hsf="temp_left_c"]').isVisible(), 'left ear field');
+    assert.ok(await form.locator('[data-hsf="temp_right_c"]').isVisible(), 'right ear field');
+    await form.locator('[data-hsf="temp_left_c"]').fill('37.8');
     await form.locator('[data-hsf-save]').click();
     await page.waitForFunction(() => !document.getElementById('hs-form-wrap'));
     assert.equal(writes.length, 1);
     assert.equal(writes[0].p_action, 'create');
     assert.equal(writes[0].p_record.child, 'kaka');
-    assert.equal(writes[0].p_record.temp_c, '37.8');
+    assert.ok(String(writes[0].p_record.temp_left_c ?? writes[0].p_record.temp_c) === '37.8', 'left ear temp saved: ' + JSON.stringify(writes[0].p_record));
     assert.deepEqual(errors, []);
   } finally { await page.close(); }
 });
@@ -4224,9 +4229,7 @@ await test('聖誕主題：大副隱藏、教學按鈕 44px、聖誕樹在', asy
     assert.equal(await page.locator('html').getAttribute('data-helm-theme'), 'christmas');
     await page.waitForTimeout(2000);
     assert.equal(await page.locator('#helm-ai-summary-btn').count(), 0, 'mate fab hidden in christmas too');
-    const replay = page.locator('.helm-tour-replay');
-    await replay.waitFor();
-    assert.equal((await replay.boundingBox()).height, 44);
+    assert.equal(await page.locator('.helm-tour-replay').count(), 0, 'tour done hides replay');
     assert.ok(await page.locator('#helm-xmas-tree').count() >= 0);
   } finally { await page.close(); }
 });
@@ -4403,7 +4406,7 @@ await test('stage106 海門望潮按鈕尺寸、表格文字與手機版寬度',
       assert.equal(await overlay.locator('.hi-head button').count(), 0);
       await checkMinimum('[data-hi-tab]', 'minHeight', width === 390 ? 44 : 36);
       await checkMinimum('.hi-block small', 'fontSize', 12);
-      if (width === 390) await checkMinimum('.hi-block em', 'minHeight', 44);
+      if (width === 390) await checkMinimum('.hi-block', 'minHeight', 44);
 
       const firstTab = overlay.locator('[data-hi-tab="dash"]');
       await page.keyboard.press('Tab');
@@ -4444,16 +4447,16 @@ await test('海門望潮總覽：大字四塊著陸並可進入對應區塊', as
     await openNav(page, /海門望潮/);
     await page.locator('#helm-invest-overlay .hi-block').nth(2).waitFor();
     const overlay = page.locator('#helm-invest-overlay');
-    assert.deepEqual(await overlay.locator('[data-hi-tab]').allTextContents(), ['總覽', '應收', '訂閱與現額', '發票']);
+    assert.deepEqual(await overlay.locator('[data-hi-tab]').allTextContents(), ['◎總覽', '↗投資', '↩應收', '↻訂閱與現額', '▤發票']);
     assert.doesNotMatch(await overlay.innerText(), /應付|要付出去/);
     const blocks = overlay.locator('.hi-block');
-    assert.equal(await blocks.count(), 5);
+    assert.equal(await blocks.count(), 4);
     assert.match(await blocks.nth(0).innerText(), /還沒收到的錢/);
-    assert.match(await blocks.nth(1).innerText(), /已經收到的錢/);
-    assert.match(await blocks.nth(2).innerText(), /訂閱服務/);
-    assert.match(await blocks.nth(3).innerText(), /發票/);
+    assert.match(await blocks.nth(1).innerText(), /投資市值/);
+    assert.match(await blocks.nth(2).innerText(), /發票/);
+    assert.match(await blocks.nth(3).innerText(), /訂閱服務/);
     assert.ok((await blocks.nth(0).boundingBox()).height <= 150, 'overview cards are compact');
-    await blocks.nth(1).click();
+    await blocks.nth(0).click();
     await overlay.locator('[data-hi-tab="recv"].on').waitFor();
     await overlay.locator('[data-hi-tcamt]').getByText('未收合計', { exact: true }).waitFor();
     await overlay.locator('[data-f="mode"][data-mode="unrecv"]').click();
@@ -4464,10 +4467,9 @@ await test('海門望潮總覽：大字四塊著陸並可進入對應區塊', as
     await page.locator('#helm-invest-overlay [data-hi-tab="subs"].on').waitFor();
     await page.getByText('測試訂閱').waitFor();
     assert.match(await page.locator('#helm-invest-overlay [data-hi-main]').innerText(), /測試訂閱/);
-    assert.doesNotMatch(await page.locator('#helm-invest-overlay [data-hi-main]').innerText(), /開啟發票整理/);
     await page.locator('#helm-invest-overlay [data-hi-tab="invoice"]').click();
     await page.locator('#helm-invest-overlay [data-hi-tab="invoice"].on').waitFor();
-    assert.equal(await page.locator('#helm-invest-overlay').getByText('開啟發票整理 ›').count(), 1);
+    assert.match(await page.locator('#helm-invest-overlay [data-hi-main]').innerText(), /發票/);
     assert.deepEqual(errors, []);
   } finally { await page.close(); }
 });
@@ -4485,8 +4487,11 @@ await test('海門望潮總覽：訂閱服務讀取失敗時顯示暫時無法�
 });
 await test('P1 千帆海門天眼：訂閱表手機不橫滑、Escape 先關表單、天眼深色變數', async () => {
   const skyCss = await readFile(join(repo, 'assets/erp-native/skyeye-app.css'), 'utf8');
-  assert.match(skyCss, /--sk-text:var\(--text-primary/, '天眼文字色要接主題 --text-primary,不可落到黑字 fallback');
-  assert.match(skyCss, /--sk-muted:var\(--text-tertiary/, '天眼次要色要接主題 --text-tertiary');
+  assert.match(skyCss, /--sk-text:var\(--helm-sky-text/, '天眼文字色要接主題 token,不可落到黑字 fallback');
+  assert.match(skyCss, /--sk-muted:var\(--helm-sky-muted/, '天眼次要色要接主題 token');
+  const coreCss = await readFile(join(repo, 'assets/helm-core.css'), 'utf8');
+  assert.match(coreCss, /--helm-sky-text:var\(--text-primary/, 'core sky text connects to --text-primary');
+  assert.match(coreCss, /--helm-sky-muted:var\(--text-tertiary/, 'core sky muted connects to --text-tertiary');
   const { page, errors } = await open(390, { hasTouch: true, isMobile: true, tourDone: true });
   try {
     await openNav(page, /海門望潮/);

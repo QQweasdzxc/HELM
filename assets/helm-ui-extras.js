@@ -439,7 +439,7 @@ if(document.body)start();else document.addEventListener('DOMContentLoaded',start
     /* 大副浮鈕 2026-12-23 起隱藏，教學按鈕不能跟著消失：
        改固定右下角原位（44px、安全邊距），有大副時仍排其左側。 */
     if (!document.body) return false;
-    b.style.cssText = 'position:fixed;right:max(18px,env(safe-area-inset-right));bottom:max(18px,env(safe-area-inset-bottom));z-index:9000;background:var(--surface-raised,#fff);color:var(--accent,#168b9d);border:1px solid var(--border,rgba(0,0,0,.12));box-shadow:0 2px 8px rgba(0,0,0,.16);box-sizing:border-box;min-width:44px;height:44px;border-radius:999px;padding:0 14px;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;font:inherit;';
+    b.style.cssText = 'position:fixed;left:auto;right:max(18px,env(safe-area-inset-right));bottom:max(18px,env(safe-area-inset-bottom));z-index:9000;background:var(--surface-raised,#fff);color:var(--accent,#168b9d);border:1px solid var(--border,rgba(0,0,0,.12));box-shadow:0 2px 8px rgba(0,0,0,.16);box-sizing:border-box;min-width:44px;height:44px;border-radius:999px;padding:0 14px;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;font:inherit;';
     document.body.appendChild(b);
     return true;
   }
