@@ -733,7 +733,10 @@
       frame = requestAnimationFrame(function(){
         frame = null;
         var main = document.querySelector(workspaceSelector);
-        if (!root.isConnected && main) { closeAll(); return; }
+        if (!root.isConnected && main) {
+          setTimeout(function(){ if (!root.isConnected) closeAll(); }, 600);
+          return;
+        }
         if (main) mount(main);
         else if (!root.isConnected) closeAll();
       });
