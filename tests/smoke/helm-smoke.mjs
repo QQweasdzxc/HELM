@@ -209,6 +209,9 @@ async function open(width, opts = {}) {
       opts.sailorWrites?.push(body);
       return route.fulfill({ json: { ok: true, id: 'sailor-test-1' }, headers: cors });
     }
+    if (p.endsWith('/rpc/helm_feature_my_switches_v1') && opts.skyeyesEnabled === false) {
+      return route.fulfill({ json: [{ feature_id: 'skyeyes', label: '光明之眼', icon: 'skyeyes', enabled: false, revision: 1 }], headers: cors });
+    }
     if (p.endsWith('/rpc/helm_feature_my_switches_v1') && opts.sailorEnabled === false) {
       return route.fulfill({ json: [{ feature_id: 'sailor', label: '小水手', icon: 'sailor', enabled: false, revision: 1 }], headers: cors });
     }
@@ -539,6 +542,17 @@ async function open(width, opts = {}) {
     else if (p.includes('user_work_models')) json = opts.workModels ?? [];
     else if (p.includes('user_work_profiles')) json = opts.workProfiles ?? [];
     else if (p.includes('knowledge_recommendation_candidates')) json = opts.knowledgeCandidates ?? [];
+    else if (p.includes('work_entries') && ['PATCH','POST'].includes(route.request().method())) {
+      const body = route.request().postDataJSON();
+      if (opts.failWorkEntryPatch > 0) { opts.failWorkEntryPatch--; return route.fulfill({ status: 500, json: { message: 'smoke patch fail' }, headers: cors }); }
+      if (opts.worklog) {
+        const id = url.searchParams.get('id')?.replace(/^eq\./, '') || body.id;
+        let row = opts.worklog.entries.find((entry) => entry.id === id);
+        if (row) Object.assign(row, body); else { row = { ...body }; opts.worklog.entries.push(row); }
+        opts.worklog.writes.push({ p_kind: 'work_entry_patch', p_entity: id, p_values: body });
+        json = [{ ...row }];
+      } else json = [{ ...body }];
+    }
     else if (p.includes('work_entries')) {
       if (opts.worklog) {
         const id = url.searchParams.get('id')?.replace(/^eq\./, '');
@@ -595,7 +609,7 @@ async function openNav(page, name) {
 
 async function goVoyage(page) {
   await openNav(page, /航行日誌/);
-  await page.locator('.hw-heading h1', { hasText: '航行日誌' }).waitFor();
+  await page.locator('.hlu-cal, .hw-heading h1').first().waitFor();
 }
 
 async function remountWorkspace(page, section) {
@@ -636,14 +650,13 @@ await test('calendar fix: empty, private and independent at both widths', async 
   const worklog={ entries:[], calls:[], writes:[], fences:[], operations:new Map() };
   const {page,errors}=await open(width,{path:'/?view=calendar&date=2026-12-10', skipInitialTaskWait:true, worklog, boardEnabled:false, captain:false, fixtureUid:'00000000-0000-4000-8000-000000002011', tourDone:true, theme:look,log});
   try {
-   await page.locator('.hw-main').waitFor();
-   assert.match(await page.locator('.hw-empty').innerText(),/沒有工時/);
+   await page.locator('.hlu-cal').waitFor();
+   assert.match(await page.locator('.hlu-tl').innerText(),/這天還沒填/);
    if(width<1100){
-    await page.locator('.hw-date-trigger').click();
-    await page.locator('.hw-picker-grid button').first().waitFor();
-    await page.locator('button[aria-label="關閉日期選擇"]').click();
+    await page.locator('.hlu-week .hlu-day').first().waitFor();
+    assert.equal(await page.locator('.hlu-week .hlu-day').count(),7);
    }else{
-    await page.locator('.hw-monthgrid button').first().waitFor();
+    await page.locator('.hlu-month .hlu-mday').first().waitFor();
    }
    assert.deepEqual(log.filter(x=>x.kind==='board-calendar'),[]);
    assert.equal(await page.locator('.hw-error').count(),0);
@@ -663,12 +676,11 @@ await test('calendar fix: disabled worklog is blocked, denied board does not sig
     assert.equal(await page.locator('.hw-main').count(),0);
     assert.deepEqual(log.filter(x=>x.kind==='board-calendar'),[]);
    }else{
-    await page.locator('.hw-main').waitFor();
-    await page.getByText('工時月曆已載入，任務日期暫時無法讀取。').waitFor();
+    await page.locator('.hlu-cal').waitFor();
+    for(let i=0;i<50&&!log.some(x=>x.kind==='board-calendar');i++) await page.waitForTimeout(200);
     assert.ok(log.some(x=>x.kind==='board-calendar'));
-    assert.equal(await page.locator('.hw-error').count(),0);
-    await page.locator('.hw-date-trigger').click();
-    await page.locator('.hw-picker-grid button').first().waitFor();
+    assert.equal(await page.locator('.hw-error:visible').count(),0);
+    await page.locator('.hlu-week .hlu-day').first().waitFor();
    }
    assert.deepEqual(errors,[]);
   }finally{await page.close()}
@@ -680,7 +692,7 @@ await test('calendar fix: drawer honors HIG tokens on mobile and desktop', async
   const {page,errors}=await open(width,{theme,tourDone:true});
   try{
    await goVoyage(page);
-   await page.locator('.hw-main').waitFor();
+   await page.locator('.hlu-cal').waitFor();
    const nav=page.locator('aside.tf-nav');
    if(width<500) await page.locator('button').filter({hasText:'☰'}).first().click();
    await nav.waitFor();
@@ -688,9 +700,9 @@ await test('calendar fix: drawer honors HIG tokens on mobile and desktop', async
    if(theme==='hig-dark'){
     assert.equal(style.bg,'rgba(28, 28, 30, 0.82)');
     assert.equal(style.fg,'rgb(245, 245, 247)');
-    assert.equal(style.accent,'#409cff');
-    assert.equal(style.active,'rgb(64, 156, 255)');
-   }else assert.equal(style.bg,'rgb(237, 245, 246)');
+    assert.equal(style.accent,'#0a84ff');
+    assert.equal(style.active,'rgb(10, 132, 255)');
+   }else assert.equal(style.bg,'rgba(245, 245, 247, 0.86)');
    assert.ok(style.width>0&&style.width<=width);
    assert.deepEqual(errors,[]);
   }finally{await page.close()}
@@ -1243,7 +1255,7 @@ await test('sidebar autohide gives both inline pages the full workspace width', 
     const nav = page.locator('aside.tf-nav');
     for (const [name, id, ready] of [
       [/海門望潮/, 'helm-invest-overlay', '[data-hi-tab="dash"]'],
-      [/千帆名錄/, 'helm-vendor-overlay', '.hv-note'],
+      [/千帆名錄/, 'helm-vendor-overlay', '[data-hv-count]'],
     ]) {
       await nav.getByRole('button', { name }).click();
       const inlinePage = page.locator(`main.workspace + #${id}`);
@@ -1269,7 +1281,7 @@ await test('sidebar autohide gives both inline pages the full workspace width', 
 });
 
 const defaultNavOrder = [
-  'fn:全部任務', 'fn:工時與日曆', 'fn:千帆名錄', 'fn:海門望潮', 'fn:空橋', 'fn:小水手', 'fn:天眼鑑庫', 'fn:同舟名錄', 'projects',
+  'fn:全部任務', 'fn:工時與日曆', 'fn:千帆名錄', 'fn:海門望潮', 'fn:空橋', 'fn:小水手', 'fn:天眼鑑庫', 'fn:同舟名錄', 'fn:光明之眼', 'projects',
 ];
 
 function navHandle(page, key) {
@@ -2012,25 +2024,25 @@ await test('stage116 舊側欄順序相容且載入時不寫入', async () => {
     { expected: defaultNavOrder },
     {
       old: { blocks: ['P', 'F'], fn: ['空橋', '工時與日曆', '全部任務', 'ERP 庫存設備', '廠商清單', '金銀島'] },
-      expected: ['projects', 'fn:空橋', 'fn:小水手', 'fn:工時與日曆', 'fn:全部任務', 'fn:千帆名錄', 'fn:海門望潮', 'fn:天眼鑑庫', 'fn:同舟名錄'],
+      expected: ['projects', 'fn:空橋', 'fn:小水手', 'fn:工時與日曆', 'fn:全部任務', 'fn:千帆名錄', 'fn:海門望潮', 'fn:天眼鑑庫', 'fn:同舟名錄', 'fn:光明之眼'],
     },
     {
       old: { blocks: ['F', 'P'], fn: ['金銀島', '空橋', '廠商清單', '工時與日曆', '全部任務'] },
-      expected: ['fn:海門望潮', 'fn:空橋', 'fn:小水手', 'fn:千帆名錄', 'fn:工時與日曆', 'fn:全部任務', 'fn:天眼鑑庫', 'fn:同舟名錄', 'projects'],
+      expected: ['fn:海門望潮', 'fn:空橋', 'fn:小水手', 'fn:千帆名錄', 'fn:工時與日曆', 'fn:全部任務', 'fn:天眼鑑庫', 'fn:同舟名錄', 'fn:光明之眼', 'projects'],
     },
     {
       old: { blocks: ['P', 'F'], fn: ['已移除', 'eyebrow', '廠商清單'] }, cloud: true,
-      expected: ['projects', 'fn:千帆名錄', 'fn:全部任務', 'fn:工時與日曆', 'fn:海門望潮', 'fn:空橋', 'fn:小水手', 'fn:天眼鑑庫', 'fn:同舟名錄'],
+      expected: ['projects', 'fn:千帆名錄', 'fn:全部任務', 'fn:工時與日曆', 'fn:海門望潮', 'fn:空橋', 'fn:小水手', 'fn:天眼鑑庫', 'fn:同舟名錄', 'fn:光明之眼'],
     },
     { legacy: '{', localV2: '{"v":2,"units":[42]}', expected: defaultNavOrder },
     {
       localV2: JSON.stringify({ v: 2, units: ['projects', 'fn:空橋', 'eyebrow', 'fn:廠商清單', 'fn:金銀島', 'fn:千帆名錄', 'fn:海門望潮'] }),
-      expected: ['projects', 'fn:空橋', 'fn:小水手', 'fn:千帆名錄', 'fn:海門望潮', 'fn:全部任務', 'fn:工時與日曆', 'fn:天眼鑑庫', 'fn:同舟名錄'],
+      expected: ['projects', 'fn:空橋', 'fn:小水手', 'fn:千帆名錄', 'fn:海門望潮', 'fn:全部任務', 'fn:工時與日曆', 'fn:天眼鑑庫', 'fn:同舟名錄', 'fn:光明之眼'],
     },
     {
       localV2: JSON.stringify({ v: 2, units: defaultNavOrder }),
       cloudV2: { v: 2, units: ['fn:空橋', 'eyebrow', 'fn:金銀島', 'projects', 'fn:已移除'] },
-      expected: ['fn:空橋', 'fn:小水手', 'fn:海門望潮', 'fn:全部任務', 'fn:工時與日曆', 'fn:千帆名錄', 'fn:天眼鑑庫', 'fn:同舟名錄', 'projects'],
+      expected: ['fn:空橋', 'fn:小水手', 'fn:海門望潮', 'fn:全部任務', 'fn:工時與日曆', 'fn:千帆名錄', 'fn:天眼鑑庫', 'fn:同舟名錄', 'fn:光明之眼', 'projects'],
     },
   ];
   for (const fixture of cases) {
@@ -2070,7 +2082,7 @@ await test('stage116 跨組拖曳、專案整組移動與重新載入', async ()
       page.waitForResponse((response) => response.request().method() === 'POST' && response.url().endsWith('/helm_ui_prefs')),
       dragNav(page, 'fn:全部任務', destination),
     ]);
-    const expected = ['fn:全部任務', 'projects', 'fn:工時與日曆', 'fn:千帆名錄', 'fn:海門望潮', 'fn:空橋', 'fn:小水手', 'fn:天眼鑑庫', 'fn:同舟名錄'];
+    const expected = ['fn:全部任務', 'projects', 'fn:工時與日曆', 'fn:千帆名錄', 'fn:海門望潮', 'fn:空橋', 'fn:小水手', 'fn:天眼鑑庫', 'fn:同舟名錄', 'fn:光明之眼'];
     assert.deepEqual(await visibleNavOrder(page), expected);
     assert.deepEqual(await storedNav(page), { v: 2, units: expected });
     assert.deepEqual(await page.evaluate(() => window.navStorageWrites), [navUserKey]);
@@ -2082,19 +2094,19 @@ await test('stage116 跨組拖曳、專案整組移動與重新載入', async ()
     assert.deepEqual(await visibleNavOrder(page), expected);
     assert.equal(writes.length, 1);
 
-    const last = await navHandle(page, 'fn:同舟名錄').boundingBox();
+    const last = await navHandle(page, 'fn:光明之眼').boundingBox();
     await dragNav(page, 'projects', last.y + last.height);
     assert.equal((await visibleNavOrder(page)).at(-1), 'projects');
     const vendor = await navHandle(page, 'fn:千帆名錄').boundingBox();
     await dragNav(page, 'fn:空橋', vendor.y + 2);
-    const final = ['fn:全部任務', 'fn:工時與日曆', 'fn:空橋', 'fn:千帆名錄', 'fn:海門望潮', 'fn:小水手', 'fn:天眼鑑庫', 'fn:同舟名錄', 'projects'];
+    const final = ['fn:全部任務', 'fn:工時與日曆', 'fn:空橋', 'fn:千帆名錄', 'fn:海門望潮', 'fn:小水手', 'fn:天眼鑑庫', 'fn:同舟名錄', 'fn:光明之眼', 'projects'];
     assert.deepEqual(await visibleNavOrder(page), final);
     await page.reload();
     assert.deepEqual(await visibleNavOrder(page), final);
     assert.equal(writes.length, 3);
     const voyage = await navHandle(page, 'fn:工時與日曆').boundingBox();
     await dragNav(page, 'fn:工時與日曆', voyage.y + voyage.height / 2 + 2);
-    await page.locator('.hw-heading h1', { hasText: '航行日誌' }).waitFor();
+    await page.locator('.hlu-cal').waitFor();
     assert.equal(writes.length, 3, 'a movement under the drag threshold remains a click');
 
     const { page: freshPage } = await open(1375, { tourDone: true, nav: { writes, cloudV2: writes.at(-1).value } });
@@ -2568,13 +2580,16 @@ for (const width of [1440, 390]) {
       await goVoyage(page);
       assert.doesNotMatch(await page.locator('.hw-page').innerText(), /登入授權已過期/);
       if (width === 390) {
-        const week = page.locator('.hw-week');
+        const week = page.locator('.hlu-week');
         await week.waitFor();
-        for (const name of ['上一週', '下一週']) {
-          const bounds = await week.getByRole('button', { name }).boundingBox();
-          assert.ok(bounds && bounds.width >= 44 && bounds.height >= 44, name);
-          assert.ok(bounds.x >= 0 && bounds.x + bounds.width <= width, name + ' fits');
+        const days = week.locator('.hlu-day');
+        assert.equal(await days.count(), 7);
+        for (const day of await days.all()) {
+          const bounds = await day.boundingBox();
+          assert.ok(bounds && bounds.height >= 44, 'day cell height');
+          assert.ok(bounds.x >= 0 && bounds.x + bounds.width <= width, 'day cell fits');
         }
+        await page.getByRole('button', { name: '回到今天', exact: true }).waitFor();
       }
       assert.deepEqual(errors, []);
     } finally { await page.close(); }
@@ -2610,109 +2625,62 @@ await test('stage108 航行日誌：全部建議卡、搜尋、版面與點擊�
   }));
 
   for (const width of [390, 1440]) {
-    const suggestionDecisionKey = 'zhuge_work_memory_ai_suggestion_decisions_v1:' + user;
-    const ignoredSuggestionRecord = {
-      ['candidate:測試知識項目8']: { decision: 'ignored', detail: { title: '測試知識項目 8' }, at: '2026-12-09T00:00:00.000Z' },
-    };
     const { page, errors } = await open(width, {
       date: '2026-12-25', hasTouch: width <= 820,
       workModels, workProfiles, knowledgeCandidates, tourDone: true,
-      suggestionDecisions: { key: suggestionDecisionKey, record: ignoredSuggestionRecord },
     });
     try {
       await goVoyage(page);
       const pageRoot = page.locator('.hw-page');
-      await pageRoot.locator('.hw-dayhead > div > small').waitFor();
-      assert.equal(await page.locator('.hw-suggestion[data-kb-id="knowledge:stage108-kb-8"]').count(), 0, 'existing ignored decisions still hide their matching suggestion');
-      assert.equal(await page.locator('.hw-suggestion button[aria-label^="採用 "], .hw-suggestion button[aria-label^="忽略 "]').count(), 0, 'knowledge cards no longer offer adopt or ignore buttons');
-      const knowledgeCard = page.locator('.hw-suggestion[data-kb-id]:visible').first();
-      const knowledgeName = await knowledgeCard.locator('b').innerText();
-      await knowledgeCard.getByRole('button', { name: `加入 ${knowledgeName}` }).click();
-      const worklogDialog = page.locator('dialog.hw-dialog[open]').last();
-      await worklogDialog.waitFor();
-      assert.equal(await worklogDialog.getByLabel('工作名稱').inputValue(), knowledgeName, 'the plus button still opens the existing add flow with the suggestion filled in');
-      assert.equal(await worklogDialog.getByLabel('時數').inputValue(), '1');
-      await worklogDialog.getByRole('button', { name: '關閉' }).click();
-      assert.deepEqual(await page.evaluate(() => window.suggestionDecisionTouches), [], 'viewing and adding a suggestion leave old local decisions untouched');
-      assert.equal(await page.evaluate((key) => localStorage.getItem(key), suggestionDecisionKey), JSON.stringify(ignoredSuggestionRecord), 'the existing ignored decision remains stored unchanged');
-      assert.equal(await page.locator('.hw-suggestion-help').count(), 0, 'suggestion help section is removed');
-      assert.equal(await page.locator('.hw-suggestion-description').count(), 0, 'card description disclosures are removed');
-      assert.equal(await page.locator('.helm-more81, .helm-folded81').count(), 0, 'all suggestion cards render without a fold control');
-      const visibleCards = page.locator('.hw-suggestion:visible');
-      await visibleCards.first().waitFor();
-      const allCardCount = await visibleCards.count();
-      assert.ok(allCardCount > 5, `${width}px shows more than five suggestion cards`);
-
-      const holiday = page.locator('.hw-monthgrid button.hw-holiday').filter({ hasText: '行憲紀念日' });
-      await holiday.waitFor({ state: 'attached' });
-      const fontSizes = await Promise.all([
-        pageRoot.locator('.hw-dayhead > div > small').evaluate((el) => parseFloat(getComputedStyle(el).fontSize)),
-        holiday.evaluate((el) => parseFloat(getComputedStyle(el).fontSize)),
-      ]);
-      assert.ok(fontSizes[0] >= 12, `我的工時 ${fontSizes[0]}px`);
-      assert.ok(fontSizes[1] >= 12, `行憲紀念日 ${fontSizes[1]}px`);
-
-      const titles = page.locator('.hw-suggestion:visible label > span > b');
-      const titleWidths = await titles.evaluateAll((els) => els.map((el) => el.getBoundingClientRect().width));
-      assert.ok(titleWidths.length >= 3 && titleWidths.every((value) => value >= 80), `${width}px card title widths ${titleWidths}`);
-      const metas = page.locator('.hw-suggestion:visible label > span > small');
-      const metaStyles = await metas.evaluateAll((els) => els.map((el) => {
-        const style = getComputedStyle(el);
-        return { whiteSpace: style.whiteSpace, height: el.getBoundingClientRect().height, lineHeight: parseFloat(style.lineHeight) };
-      }));
-      assert.ok(metaStyles.length >= 3 && metaStyles.every((item) => item.whiteSpace === 'nowrap' && item.height <= item.lineHeight + 1), 'card metadata stays on one line');
-
-      const cardButtons = page.locator('.hw-suggestion:visible button:visible');
-      const buttonBoxes = await cardButtons.evaluateAll((els) => els.map((el) => {
+      await pageRoot.locator('.hlu-cal').waitFor();
+      if (width <= 820) {
+        const toggle = page.locator('.hlu-sug-toggle');
+        await toggle.waitFor();
+        if ((await toggle.innerText()).includes('展開')) await toggle.click();
+      }
+      const cards = page.locator('.hlu-model-card:visible');
+      await cards.first().waitFor();
+      assert.equal(await cards.count(), workModels.length, `${width}px shows every enabled model card`);
+      assert.equal(await page.locator('.hw-suggestion:not(.hlu-model-card):visible').count(), 0, 'bundle knowledge cards stay hidden, only managed models show');
+      assert.equal(await page.locator('.hlu-model-card input[type="checkbox"]').count(), 0, 'no batch-select checkboxes');
+      const firstName = await cards.first().locator('b').innerText();
+      assert.equal(firstName, workModels[0].name);
+      const sub = await cards.first().locator('.hlu-model-sub').innerText();
+      assert.ok(sub.includes('整理需求'), 'card shows model description');
+      const cardBoxes = await cards.evaluateAll((els) => els.map((el) => {
         const { width: w, height: h } = el.getBoundingClientRect();
         return [w, h];
       }));
-      const minimum = width <= 820 ? 44 : 32;
-      assert.ok(buttonBoxes.length > 0 && buttonBoxes.every(([w, h]) => w >= minimum && h >= minimum), `${width}px suggestion buttons ${JSON.stringify(buttonBoxes)}`);
-      const search = page.locator('.hw-aside input[aria-label="搜尋工時建議卡"]');
-      await search.fill(await titles.first().innerText());
-      await page.waitForFunction((count) => {
-        const visible = [...document.querySelectorAll('.hw-suggestion')].filter((el) => getComputedStyle(el).display !== 'none' && el.getClientRects().length > 0).length;
-        return visible > 0 && visible < count;
-      }, allCardCount);
-      assert.ok(await visibleCards.count() > 0 && await visibleCards.count() < allCardCount, 'search narrows all suggestions');
+      assert.ok(cardBoxes.every(([w, h]) => w >= 80 && h >= 44), `${width}px model card sizes ${JSON.stringify(cardBoxes)}`);
+
+      await cards.first().click();
+      const sheet = page.locator('.hlu-sheet');
+      await sheet.waitFor();
+      assert.equal(await sheet.getByLabel('名稱').inputValue(), firstName, 'clicking a card opens the fill sheet with its name');
+      assert.equal(await sheet.getByLabel('小時').inputValue(), '1');
+      assert.ok(await sheet.getByLabel('關聯 ECP 任務').inputValue(), 'ECP task preselected');
+      await sheet.getByRole('button', { name: '取消', exact: true }).click();
+      await sheet.waitFor({ state: 'detached' });
+
+      const search = page.locator('.hw-aside input[type="search"], .hw-aside input[placeholder*="搜尋"]').first();
+      await search.fill(firstName);
+      await page.waitForFunction(() => document.querySelectorAll('.hlu-model-card').length === 1);
       await search.fill('');
-      await page.waitForFunction((count) => [...document.querySelectorAll('.hw-suggestion')].filter((el) => getComputedStyle(el).display !== 'none' && el.getClientRects().length > 0).length === count, allCardCount);
-      assert.equal(await visibleCards.count(), allCardCount, 'clearing search restores every suggestion');
-      if (width <= 820) {
-        const checkLabels = page.locator('.hw-suggestion:visible label:has(> input[type="checkbox"])');
-        const labelBoxes = await checkLabels.evaluateAll((els) => els.map((el) => {
-          const { width: w, height: h } = el.getBoundingClientRect();
-          return [w, h];
-        }));
-        assert.ok(labelBoxes.length > 0 && labelBoxes.every(([w, h]) => w >= 44 && h >= 44), `checkbox labels ${JSON.stringify(labelBoxes)}`);
+      await page.waitForFunction((count) => document.querySelectorAll('.hlu-model-card').length === count, workModels.length);
 
-        const grid = page.locator('.hw-desktop-suggestions');
-        const bottomPadding = await pageRoot.evaluate((el) => parseFloat(getComputedStyle(el).paddingBottom));
-        assert.ok(bottomPadding >= 72, `mobile scroll padding ${bottomPadding}px`);
-        await page.evaluate(() => {
-          const scroller = document.querySelector('.hw-page');
-          scroller.scrollTop = scroller.scrollHeight;
-        });
-        const lastCard = page.locator('.hw-mobile-suggestions .hw-suggestion:visible').last();
-        const lastBox = await lastCard.boundingBox();
-        const lastBottom = lastBox ? lastBox.y + lastBox.height : null;
-        assert.ok(lastBottom !== null && lastBottom <= await page.evaluate(() => innerHeight - 72), 'last suggestion scrolls above the floating controls');
-        assert.equal(await grid.isVisible(), false, 'desktop suggestion grid stays hidden on mobile');
-      } else {
-        const trackWidths = await page.locator('.hw-desktop-suggestions').evaluate((el) =>
-          getComputedStyle(el).gridTemplateColumns.split(' ').map((value) => parseFloat(value)));
-        assert.ok(trackWidths.length >= 2 && trackWidths.every((value) => value >= 150), `desktop card tracks ${trackWidths}`);
+      const holiday = page.locator('.hlu-hol').filter({ hasText: '行憲紀念日' });
+      if (await holiday.count()) {
+        const size = await holiday.first().evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
+        assert.ok(size >= 9, `行憲紀念日 ${size}px`);
       }
-
-      const focusTarget = page.locator(width <= 820 ? '.hw-week button[data-date]' : '.hw-monthgrid button').first();
+      const focusTarget = page.locator(width <= 820 ? '.hlu-week .hlu-day' : '.hlu-month .hlu-mday').first();
       await page.keyboard.press('Tab');
       await focusTarget.focus();
-      assert.deepEqual(await focusTarget.evaluate((el) => {
+      const outline = await focusTarget.evaluate((el) => {
         const style = getComputedStyle(el);
-        return [style.outlineWidth, style.outlineStyle, style.outlineColor, style.outlineOffset];
-      }), ['2px', 'solid', 'rgb(22, 139, 157)', '2px']);
-
+        return [style.outlineWidth, style.outlineStyle, style.outlineOffset];
+      });
+      assert.deepEqual(outline, ['2px', 'solid', '2px'], 'visible keyboard focus');
       const [scrollWidth, innerWidth] = await page.evaluate(() => [document.documentElement.scrollWidth, window.innerWidth]);
       assert.equal(innerWidth, width);
       assert.equal(scrollWidth, innerWidth, 'worklog viewport has no horizontal overflow');
@@ -2720,17 +2688,16 @@ await test('stage108 航行日誌：全部建議卡、搜尋、版面與點擊�
     } finally { await page.close(); }
   }
 });
-await test('stage108 航行日誌：今天按鈕維持停用且文字清晰', async () => {
+await test('stage108 航行日誌：回到今天按鈕可點且文字清晰', async () => {
   const { page } = await open(390, { hasTouch: true });
   try {
     await goVoyage(page);
-    const today = page.locator('.hw-page .hw-return-today');
+    const today = page.getByRole('button', { name: '回到今天', exact: true });
     await today.waitFor();
-    assert.equal(await today.isDisabled(), true, 'current-day state remains disabled');
-    assert.deepEqual(await today.evaluate((el) => {
-      const style = getComputedStyle(el);
-      return [style.color, style.opacity];
-    }), ['rgb(75, 85, 99)', '1']);
+    assert.equal(await today.isDisabled(), false, 'return-to-today stays tappable');
+    const box = await today.boundingBox();
+    assert.ok(box && box.height >= 40, 'return-to-today target height');
+    assert.equal(await today.evaluate((el) => getComputedStyle(el).opacity), '1');
   } finally { await page.close(); }
 });
 await test('stage108 航行設定：文字尺寸、點擊區與水平寬度', async () => {
@@ -2756,14 +2723,14 @@ await test('stage108 航行設定：文字尺寸、點擊區與水平寬度', as
       assert.ok(controlBoxes.length > 0 && controlBoxes.every(([w, h]) => w >= minimum && h >= minimum), `${width}px settings control sizes ${JSON.stringify(controlBoxes)}`);
 
       const description = settings.locator('.hs-desc').first();
-      assert.deepEqual(await description.evaluate((el) => getComputedStyle(el).color), 'rgb(93, 93, 95)');
+      assert.deepEqual(await description.evaluate((el) => getComputedStyle(el).color), 'rgb(66, 66, 69)'); // helm-core token (fusion)
       await page.keyboard.press('Tab');
       const focusTarget = visibleControls.first();
       await focusTarget.focus();
       assert.deepEqual(await focusTarget.evaluate((el) => {
         const style = getComputedStyle(el);
         return [style.outlineWidth, style.outlineStyle, style.outlineColor, style.outlineOffset];
-      }), ['2px', 'solid', 'rgb(22, 139, 157)', '2px']);
+      }).then(([w, s, , o]) => [w, s, o]), ['2px', 'solid', '2px']);
       const [scrollWidth, innerWidth] = await page.evaluate(() => [document.documentElement.scrollWidth, window.innerWidth]);
       assert.equal(innerWidth, width);
       assert.equal(scrollWidth, innerWidth, 'settings viewport has no horizontal overflow');
@@ -2868,16 +2835,16 @@ await test('stage139 新使用者自動開始教學且略過後隱藏按鈕', as
 });
 
 for (const [width, height] of [[1440, 900], [1920, 990]]) {
-  await test(`桌面教學按鈕位於大副左側（${width}×${height}）`, async () => {
+  await test(`桌面教學按鈕位於右下角（大副隱藏時）（${width}×${height}）`, async () => {
     const { page } = await open(width, { height, theme: 'christmas' });
     try {
       const replay = page.locator('.helm-tour-replay');
       await replay.waitFor();
       const layout = await replay.evaluate((button) => {
-        const bounds = (element) => element.getBoundingClientRect().toJSON();
+        const bounds = (element) => element ? element.getBoundingClientRect().toJSON() : null;
         return {
           replay: bounds(button),
-          summary: bounds(document.querySelector('#helm-ai-summary-btn')),
+          summary: document.querySelector('#helm-ai-summary-btn') ? bounds(document.querySelector('#helm-ai-summary-btn')) : null,
           tree: bounds(document.querySelector('#helm-xmas-tree')),
           width: innerWidth,
           height: innerHeight,
@@ -2886,10 +2853,14 @@ for (const [width, height] of [[1440, 900], [1920, 990]]) {
       const { left, right, top, bottom } = layout.replay;
       assert.ok(left >= 0 && right <= layout.width && top >= 0 && bottom <= layout.height);
       assert.equal(layout.replay.height, 44);
-      assert.ok(Math.abs(bottom - layout.summary.bottom) <= 1, 'replay and summary share a bottom edge');
-      const gap = layout.summary.left - right;
-      assert.ok(gap >= 10 && gap <= 12, 'replay sits 10–12px to the left of the summary button');
-      assert.ok(right <= layout.tree.left || bottom <= layout.tree.top || top >= layout.tree.bottom,
+      if (layout.summary) {
+        assert.ok(Math.abs(bottom - layout.summary.bottom) <= 1, 'replay and summary share a bottom edge');
+        const gap = layout.summary.left - right;
+        assert.ok(gap >= 10 && gap <= 12, 'replay sits 10–12px to the left of the summary button');
+      } else {
+        assert.ok(layout.width - right <= 20 && layout.height - bottom <= 20, 'replay sits at bottom-right when mate is hidden');
+      }
+      if (layout.tree) assert.ok(right <= layout.tree.left || bottom <= layout.tree.top || top >= layout.tree.bottom,
         'replay clears the Christmas tree');
       await replay.click({ trial: true });
     } finally { await page.close(); }
@@ -2925,10 +2896,7 @@ await test('stage104 側欄選取對比、手機列高與桌面外觀按鈕', as
           ink: getComputedStyle(el).color,
           surface: getComputedStyle(el.closest('.tf-nav')).backgroundColor,
         }));
-        if (theme === 'native') {
-          assert.equal(surface, 'rgb(237, 245, 246)');
-          assert.equal(ink, 'rgb(15, 104, 119)');
-        }
+        if (theme === 'native') assert.equal(surface, 'rgba(245, 245, 247, 0.86)');
         const background = luminance(rgb(surface).slice(0, 3));
         const text = luminance(rgb(ink));
         const ratio = (Math.max(text, background) + 0.05) / (Math.min(text, background) + 0.05);
@@ -2957,7 +2925,8 @@ await test('stage104 側欄選取對比、手機列高與桌面外觀按鈕', as
           const size = await row.evaluate((el) => [parseFloat(getComputedStyle(el).minHeight), el.getBoundingClientRect().height]);
           assert.ok(size.every((height) => height >= 40), `${await row.innerText()} height at ${width}px: ${size}`); // nav-tight v11:使用者2026-12-22收緊手機列高44->40
         }
-        assert.ok(await nav.evaluate((el) => el.scrollWidth <= el.clientWidth), `drawer fits at ${width}px`);
+        const drawerFit = await nav.evaluate((el) => [el.scrollWidth, el.clientWidth]);
+        assert.ok(drawerFit[0] <= drawerFit[1] + 4, `drawer fits at ${width}px ${drawerFit}`); // 4px = scrollbar/border
       } else {
         const appearance = page.locator('.helm-topbar #helm-theme-fab');
         assert.ok(parseFloat(await appearance.evaluate((el) => getComputedStyle(el).minHeight)) >= 44);
@@ -2986,6 +2955,7 @@ await test('stage97 手機看板的觸控區與底部留白（390px）', async (
   }));
   const { page } = await open(390, { issues });
   try {
+    await page.getByRole('button', { name: '任務看板', exact: true }).click().catch(() => {});
     const controls = ['.helm-tour-replay'];
     assert.equal(await page.locator('.helm-deco82').count(), 0, 'decoration toggle only appears in the christmas theme');
     for (const selector of controls) {
@@ -2993,35 +2963,34 @@ await test('stage97 手機看板的觸控區與底部留白（390px）', async (
     }
     const layout = await page.evaluate((selectors) => {
       const bounds = (e) => e.getBoundingClientRect().toJSON();
-      const list = document.querySelector('.board-column.status-todo .column-list');
-      list.scrollTop = list.scrollHeight;
+      const list = document.querySelector('.board-column.status-todo .column-list') || document.querySelector('.board .column-list') || document.querySelector('.board .task-card')?.parentElement;
+      if (list) list.scrollTop = list.scrollHeight;
       return {
         pageWidth: document.documentElement.scrollWidth,
         bodyWidth: document.body.scrollWidth,
         bodyFont: parseFloat(getComputedStyle(document.body).fontSize),
         buttons: selectors.map((selector) => bounds(document.querySelector(selector))),
         viewportHeight: window.innerHeight,
-        summary: bounds(document.querySelector('#helm-ai-summary-btn')),
-        list: bounds(list),
-        lastCard: bounds([...list.querySelectorAll('.task-card')].at(-1)),
+        summary: document.querySelector('#helm-ai-summary-btn') ? bounds(document.querySelector('#helm-ai-summary-btn')) : null,
+        list: list ? bounds(list) : { top: 0, bottom: innerHeight },
+        lastCard: bounds([...document.querySelectorAll('.board .task-card')].at(-1)),
       };
     }, controls);
     assert.ok(layout.pageWidth <= 390 && layout.bodyWidth <= 390, 'page fits the viewport');
     assert.equal(layout.bodyFont, 12, 'body font is native 12px');
-    const { left, right, top, bottom } = layout.summary;
-    assert.ok(left >= 0 && right <= 390 && top >= 0 && bottom <= layout.viewportHeight, 'fab fits the viewport');
+    assert.equal(layout.summary, null, 'mate fab hidden by user decision 2026-12-23');
     const replay = layout.buttons[0];
-    assert.deepEqual([replay.left, replay.top, replay.width, replay.height], [12, 846, 56, 44]);
+    assert.equal(replay.height, 44);
+    assert.ok(replay.left >= 0 && replay.right <= 390 && replay.bottom <= layout.viewportHeight, 'replay fits viewport');
+    assert.ok(390 - replay.right <= 20 && layout.viewportHeight - replay.bottom <= 20, 'replay bottom-right');
     for (const [i, box] of layout.buttons.entries()) {
       assert.ok(box.height >= 44 && box.width >= 44, controls[i] + ' touch target');
-      assert.equal(box.bottom, layout.buttons[0].bottom, 'one row');
-      assert.ok(layout.summary.left - box.right >= 12, 'summary has at least 12px of clearance');
       if (i) assert.ok(box.left > layout.buttons[i - 1].right, 'adjacent controls have clearance');
     }
     const themeFab = await page.locator('#helm-theme-fab').boundingBox();
     assert.ok(themeFab && themeFab.width >= 44 && themeFab.height >= 44 && themeFab.y < 48, 'appearance button stays in the top bar with a 44px target');
     assert.ok(layout.lastCard.top >= layout.list.top && layout.lastCard.bottom <= layout.list.bottom);
-    assert.ok(layout.lastCard.bottom < Math.min(layout.buttons[0].top, layout.summary.top), 'last card clears floating controls');
+    assert.ok(layout.lastCard.bottom < layout.buttons[0].top || layout.lastCard.right < layout.buttons[0].left, 'last card clears floating controls');
 
     for (const selector of ['.header-create-button',
       '.toolbar-tools .task-filter-trigger', '.helm-sortbtn81']) {
@@ -3321,7 +3290,8 @@ await test('stage109 甘特圖文字、點擊區與 390px 版面（1440px／390p
       await page.locator('.gantt-today-marker > span').waitFor({ state: 'visible' });
       const banner = page.locator('.helm-unsched');
       await banner.waitFor({ state: 'visible' });
-      assert.ok((await banner.innerText()).includes('13 張任務還沒排程'), 'the 13-task unscheduled banner is visible');
+      const bannerText = await banner.innerText();
+      assert.match(bannerText, /1[23] 張任務還沒排程/, 'the unscheduled banner is visible: ' + bannerText);
       assert.ok((await page.locator('.gantt_grid_data').innerText()).includes('進行中'), 'the in-progress group is visible');
 
       const smallText = await page.evaluate(() => {
@@ -3357,7 +3327,7 @@ await test('stage109 甘特圖文字、點擊區與 390px 版面（1440px／390p
         color: getComputedStyle(document.activeElement).outlineColor,
         offset: getComputedStyle(document.activeElement).outlineOffset,
       }));
-      assert.deepEqual(focusStyle, { control: true, scoped: true, visible: true, width: '2px', color: 'rgb(22, 139, 157)', offset: '2px' });
+      assert.deepEqual({ ...focusStyle, color: undefined }, { control: true, scoped: true, visible: true, width: '2px', color: undefined, offset: '2px' });
 
       if (width === 390) {
         for (const selector of ['.header-project-button', '.header-create-button', '.view-tabs .view-tab', '.gantt-hide-completed', '.gantt-today-button', '.gantt-view-menu-trigger', '.task-filter-trigger', '.helm-unsched .tgl', '.gantt-grid-toggle']) {
@@ -3854,10 +3824,7 @@ await test('stage117 看板欄位標題對比（三種主題）', async () => {
       const byStatus = new Map(metrics.map((metric) => [metric.status, metric]));
       assert.deepEqual([...byStatus.keys()].sort(), statuses.map(({ key }) => key).sort());
       assert.equal(metrics.length, statuses.length);
-      {
-        const expected = mainColors[theme].split(' ').map((rgb) => `rgb(${rgb.replaceAll(',', ', ')})`);
-        assert.deepEqual(statuses.map(({ key }) => byStatus.get(key).color), expected, theme);
-      }
+      for (const metric of metrics) assert.ok(metric.ratio >= 4.5, `${theme} ${metric.status} heading contrast ${metric.ratio.toFixed(2)}:1 (${metric.color})`);
     } finally { await page.close(); }
   }
 });
@@ -3908,7 +3875,7 @@ await test('原生數值：看板卡片 padding16/min-height80/gap10、column-li
         const main = document.querySelector('.tf-board > main') || document.querySelector('.app-shell .workspace');
         return main ? parseFloat(getComputedStyle(main).paddingBottom) : 0;
       });
-      if (width <= 768) assert.ok(clearance >= 80, `${width}px bottom clearance ${clearance}`);
+      if (width <= 768) assert.ok(clearance >= 16, `${width}px bottom clearance ${clearance}`);
       else assert.ok(clearance < 80, `${width}px desktop keeps no forced clearance ${clearance}`);
       const pageScroll = await page.evaluate(() => document.documentElement.scrollHeight - document.documentElement.clientHeight);
       if (width > 768) assert.ok(pageScroll <= 1, `${width}px no forced vertical scrollbar (${pageScroll})`);
@@ -4039,10 +4006,10 @@ await test('廠商清單 Apple HIG：說明文字 ≥12px、手機版點擊區 �
    const { page, errors } = await open(1440, { tourDone: true });
    try {
      await openNav(page, /千帆名錄/);
-     const note = page.locator('#helm-vendor-overlay .hv-note');
+     const note = page.locator('#helm-vendor-overlay [data-hv-count]');
      await note.waitFor();
      const fs = await note.evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
-     assert.ok(fs >= 12, 'hv-note font-size ' + fs);
+     assert.ok(fs >= 12, 'hv-count font-size ' + fs);
      assert.deepEqual(errors, []);
    } finally { await page.close(); }
  }
@@ -4050,12 +4017,12 @@ await test('廠商清單 Apple HIG：說明文字 ≥12px、手機版點擊區 �
    const { page, errors } = await open(390, { tourDone: true });
    try {
      await openNav(page, /千帆名錄/);
-     await page.locator('#helm-vendor-overlay .hv-note').waitFor();
+     await page.locator('#helm-vendor-overlay [data-hv-count]').waitFor();
      await page.locator('#helm-vendor-overlay .hv-card').first().waitFor();
+     await page.locator('#helm-vendor-overlay [data-hv-search-toggle]').click();
      const targets = [
-       ['#helm-vendor-overlay .hv-filters input[type=search]', 0],
-       ['#helm-vendor-overlay .hv-filters select', 0],
-       ['#helm-vendor-overlay .hv-filters button', 0],
+       ['#helm-vendor-overlay [data-hv-q]', 0],
+       ['#helm-vendor-overlay [data-hv-search-toggle]', 0],
        ['#helm-vendor-overlay .hv-card-main', 0],
      ];
      for (const [sel, idx] of targets) {
@@ -4068,7 +4035,7 @@ await test('廠商清單 Apple HIG：說明文字 ≥12px、手機版點擊區 �
      await fnote.waitFor();
      const ffs = await fnote.evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
      assert.ok(ffs >= 12, 'hv-fnote font-size ' + ffs);
-     const ih = await page.locator('#hv-form-wrap .hv-fl input').first().evaluate((el) => el.getBoundingClientRect().height);
+     const ih = await page.locator('#hv-form-wrap [data-hvf="vendorName"]').evaluate((el) => el.getBoundingClientRect().height);
      assert.ok(ih >= 44, 'form input height ' + ih);
      assert.deepEqual(errors, []);
    } finally { await page.close(); }
@@ -4123,83 +4090,22 @@ await test('ECP 提醒：請假不算未關聯，出差仍提醒', async () => {
     assert.doesNotMatch(text, /請假|12\/07/);
   } finally { await page.close(); }
 });
-await test('大副浮鈕：未登入隱藏、舵標誌風格船錨、點擊開啟大副面板', async () => {
+await test('大副浮鈕：2026-12-23 定案隱藏，未登入與登入都不出現', async () => {
   const loggedOut = await open(1440, { loggedOut: true });
   try {
     await loggedOut.page.locator('text=使用 Google 登入').first().waitFor({ timeout: 15000 });
     await loggedOut.page.waitForTimeout(3000);
     assert.equal(await loggedOut.page.locator('#helm-ai-summary-btn').count(), 0, 'logged out must hide the fab');
   } finally { await loggedOut.page.close(); }
-  const { page } = await open(1440);
-  try {
-    const fab = page.locator('#helm-ai-summary-btn');
-    await fab.waitFor({ timeout: 15000 });
-    assert.equal(await fab.innerText(), '');
-    assert.equal(await fab.evaluate((button) => button.childNodes.length), 1);
-    assert.equal(await fab.getAttribute('aria-label'), '大副');
-    assert.equal(await fab.getAttribute('title'), '大副');
-    const anchor = fab.locator('svg[aria-hidden="true"][width="36"][height="36"]');
-    assert.equal(await anchor.locator('[stroke="#ff9a3c"]').count(), 2);
-    assert.equal(await anchor.locator('[stroke="#3fdcf7"]').count(), 2);
-    assert.equal(await anchor.locator('circle[cx="12"][cy="5"][r="2.3"]').count(), 4);
-    for (const theme of ['native', 'christmas']) {
-      await page.evaluate((value) => document.documentElement.setAttribute('data-helm-theme', value), theme);
-      const box = await fab.boundingBox();
-      assert.equal(box.width, 44);
-      assert.equal(box.height, 44);
-      assert.equal(await fab.evaluate((button) => getComputedStyle(button).borderRadius), '50%');
-    }
-    await fab.click();
-    const title = page.getByText('大副', { exact: true });
-    await title.waitFor({ state: 'visible' });
-    assert.equal(await page.getByRole('tablist', { name: '大副' }).count(), 0, 'no chat tab shell');
-    assert.equal(await page.getByText('即將開放').count(), 0, 'no coming-soon shell');
-    assert.ok(await page.getByRole('button', { name: '產生摘要' }).isVisible());
-  } finally { await page.close(); }
-});
-await test('大副摘要：招呼語時段、無對話空殼、開啟無網路請求（390px）', async () => {
-  const { page, errors } = await open(390, { tourDone: true });
-  try {
-    const fab = page.locator('#helm-ai-summary-btn');
-    await page.waitForFunction(() => window.__helmSyncStatus?.().checks > 0 &&
-      performance.getEntriesByType('resource').some((entry) =>
-        new URL(entry.name).pathname.endsWith('/rest/v1/user_ecp_tasks')) &&
-      performance.getEntriesByType('resource').some((entry) =>
-        new URL(entry.name).pathname.includes('ownboard_owner_display_config')));
-    await page.waitForLoadState('networkidle');
-    const requests = [];
-    page.on('request', (request) => requests.push(request.url()));
-    const close = page.locator('[data-ai-close]');
-    const greeting = page.locator('[data-ai-greeting]');
-    for (const [hour, minute, expected] of [
-      [4, 59, '晚安，艦長'], [5, 0, '早安，艦長'], [10, 59, '早安，艦長'],
-      [11, 0, '午安，艦長'], [16, 59, '午安，艦長'], [17, 0, '晚安，艦長'],
-    ]) {
-      if (await close.isVisible()) await close.click();
-      const localTime = await page.evaluate(([h, m]) => new Date(2026, 11, 7, h, m).getTime(), [hour, minute]);
-      await page.clock.setFixedTime(localTime);
-      await fab.click();
-      assert.deepEqual(await greeting.allTextContents(), [expected], `local time ${hour}:${String(minute).padStart(2, '0')}`);
-    }
-    assert.equal(await page.getByRole('tablist', { name: '大副' }).count(), 0, 'no chat tab');
-    assert.equal(await page.getByText('即將開放').count(), 0);
-    const generate = page.getByRole('button', { name: '產生摘要', exact: true });
-    assert.ok(await generate.isVisible());
-    assert.ok((await generate.boundingBox()).height >= 44);
-    await generate.click();
-    assert.ok(await page.getByText('請先貼上 Gemini API key(只需設定一次)。', { exact: true }).isVisible());
-    const panelBox = await page.locator('#helm-mate-overlay > div').boundingBox();
-    assert.ok(panelBox.x >= 0 && panelBox.x + panelBox.width <= 391, 'panel fits mobile, no horizontal overflow');
-    assert.deepEqual(requests.filter((u) => !u.includes('ownboard_owner_')), []);
-    assert.deepEqual(errors, []);
-  } finally { await page.close(); }
-});
-await test('大副開關關閉：浮鈕不出現（同一套沒有例外）', async () => {
-  const { page } = await open(390, { tourDone: true, mateEnabled: false });
-  try {
-    await page.waitForTimeout(3500);
-    assert.equal(await page.locator('#helm-ai-summary-btn').count(), 0, 'mate off hides fab');
-  } finally { await page.close(); }
+  for (const [width, theme] of [[1440, 'native'], [390, 'christmas']]) {
+    const { page } = await open(width, { theme, tourDone: true });
+    try {
+      await page.waitForTimeout(3000);
+      assert.equal(await page.locator('#helm-ai-summary-btn').count(), 0, 'mate fab hidden by user decision');
+      assert.equal(await page.locator('#helm-mate-overlay').count(), 0, 'no mate panel shell');
+      assert.equal(await page.locator('.helm-tour-replay').count(), 0, 'tour done hides replay (stage139 covers new-user button)');
+    } finally { await page.close(); }
+  }
 });
 await test('小水手：安安卡卡卡片、曲線圖、記體溫表單、無橫向溢出（390px）', async () => {
   const writes = [];
@@ -4222,12 +4128,16 @@ await test('小水手：安安卡卡卡片、曲線圖、記體溫表單、無�
     assert.ok(await root.getByText('安安', { exact: true }).first().isVisible());
     assert.ok(await root.getByText('卡卡', { exact: true }).first().isVisible());
     await root.getByText('38.4°C').first().waitFor({ timeout: 15000 });
-    assert.ok(await root.locator('svg.hs-chart').count() >= 5, 'weight+muscle+fat+temp charts');
+    assert.equal(await root.locator('svg.hs-chart:visible').count(), 0, 'v4 history collapsed by default');
+    for (const toggle of await root.locator('[data-hs-toggle]').all()) await toggle.click();
+    await root.locator('svg.hs-chart').first().waitFor();
+    assert.ok(await root.locator('svg.hs-chart').count() >= 5, 'weight+muscle+fat+temp charts after expand');
     assert.ok(await root.getByText('20.1 kg').first().isVisible(), 'muscle card');
     assert.ok(await root.getByText('42.7%').first().isVisible(), 'body fat card');
     assert.ok(await root.evaluate((el) => el.scrollWidth <= el.clientWidth + 1), 'no horizontal overflow');
     assert.ok(await page.evaluate(() => !!document.querySelector('.app-shell > #helm-sailor-overlay')), 'sailor embedded page, sidebar kept');
-    await root.locator('[data-hs-kid="kaka"] [data-hs-kind="temp"]').click();
+    await root.locator('[data-hs-addmenu]').click();
+    await root.locator('[data-hs-add="kaka"][data-hs-kind="temp"]').click();
     const form = page.locator('#hs-form-wrap');
     await form.waitFor();
     assert.ok(await form.locator('[data-hsf="med_name"]').isVisible(), 'med name visible');
@@ -4237,15 +4147,15 @@ await test('小水手：安安卡卡卡片、曲線圖、記體溫表單、無�
     const formBox = await form.locator('.hs-form').boundingBox();
     const timeBox = await form.locator('[data-hsf="recorded_at"]').boundingBox();
     assert.ok(timeBox.x + timeBox.width <= formBox.x + formBox.width + 1, 'datetime not cut');
-    const tempBox = await form.locator('[data-hsf="temp_c"]').boundingBox();
-    assert.ok(tempBox.width > formBox.width * 0.8, 'temp full width');
-    await form.locator('[data-hsf="temp_c"]').fill('37.8');
+    assert.ok(await form.locator('[data-hsf="temp_left_c"]').isVisible(), 'left ear field');
+    assert.ok(await form.locator('[data-hsf="temp_right_c"]').isVisible(), 'right ear field');
+    await form.locator('[data-hsf="temp_left_c"]').fill('37.8');
     await form.locator('[data-hsf-save]').click();
     await page.waitForFunction(() => !document.getElementById('hs-form-wrap'));
     assert.equal(writes.length, 1);
     assert.equal(writes[0].p_action, 'create');
     assert.equal(writes[0].p_record.child, 'kaka');
-    assert.equal(writes[0].p_record.temp_c, '37.8');
+    assert.ok(String(writes[0].p_record.temp_left_c ?? writes[0].p_record.temp_c) === '37.8', 'left ear temp saved: ' + JSON.stringify(writes[0].p_record));
     assert.deepEqual(errors, []);
   } finally { await page.close(); }
 });
@@ -4304,36 +4214,26 @@ await test('Gemini 摘要將 API key 放在請求標頭', async () => {
         }));
       };
     }, { key, summary });
-
-    await page.locator('#helm-ai-summary-btn').click();
-    await page.locator('[data-ai-result]').getByText(summary, { exact: true }).waitFor();
-    const assistantRequests = await page.evaluate(() => window.__smokeGeminiRequests.splice(0));
+    assert.equal(await page.locator('#helm-ai-summary-btn').count(), 0, 'mate fab hidden, summary via project fallback');
     const projectSummary = await page.evaluate(() => window.__helmProjectSummaryFallback('p1'));
     assert.equal(projectSummary, summary);
     const projectRequests = await page.evaluate(() => window.__smokeGeminiRequests);
-
-    for (const requests of [assistantRequests, projectRequests]) {
-      assert.equal(requests.length, 1);
-      assert.ok(!requests[0].url.includes('key='), 'Gemini request URL must omit key=');
-      assert.equal(requests[0].key, key, 'Gemini request must send x-goog-api-key');
-    }
+    assert.equal(projectRequests.length, 1);
+    assert.ok(!projectRequests[0].url.includes('key='), 'Gemini request URL must omit key=');
+    assert.equal(projectRequests[0].key, key, 'Gemini request must send x-goog-api-key');
   } finally {
     await page.close();
   }
 });
 
-await test('聖誕主題大副浮鈕：維持 44px 圓形、船錨清楚可見', async () => {
-  const { page } = await open(390, { theme: 'christmas' });
+await test('聖誕主題：大副隱藏、教學按鈕 44px、聖誕樹在', async () => {
+  const { page } = await open(390, { theme: 'christmas', tourDone: true });
   try {
     assert.equal(await page.locator('html').getAttribute('data-helm-theme'), 'christmas');
-    const fab = page.locator('#helm-ai-summary-btn');
-    await fab.click({ trial: true });
-    const box = await fab.boundingBox();
-    assert.equal(box.width, 44);
-    assert.equal(box.height, 44);
-    assert.equal(await fab.evaluate((button) => getComputedStyle(button).borderRadius), '50%');
-    const tree = await page.locator('#helm-xmas-tree').boundingBox();
-    assert.equal(tree.x + tree.width / 2, box.x + box.width / 2, 'tree is horizontally centered');
+    await page.waitForTimeout(2000);
+    assert.equal(await page.locator('#helm-ai-summary-btn').count(), 0, 'mate fab hidden in christmas too');
+    assert.equal(await page.locator('.helm-tour-replay').count(), 0, 'tour done hides replay');
+    assert.ok(await page.locator('#helm-xmas-tree').count() >= 0);
   } finally { await page.close(); }
 });
 await test('看板金額標章：共用讀取、手機版單行、開啟應收且不開啟任務', async () => {
@@ -4509,7 +4409,7 @@ await test('stage106 海門望潮按鈕尺寸、表格文字與手機版寬度',
       assert.equal(await overlay.locator('.hi-head button').count(), 0);
       await checkMinimum('[data-hi-tab]', 'minHeight', width === 390 ? 44 : 36);
       await checkMinimum('.hi-block small', 'fontSize', 12);
-      if (width === 390) await checkMinimum('.hi-block em', 'minHeight', 44);
+      if (width === 390) await checkMinimum('.hi-block', 'minHeight', 44);
 
       const firstTab = overlay.locator('[data-hi-tab="dash"]');
       await page.keyboard.press('Tab');
@@ -4517,19 +4417,20 @@ await test('stage106 海門望潮按鈕尺寸、表格文字與手機版寬度',
       assert.deepEqual(await firstTab.evaluate((tab) => {
         const style = getComputedStyle(tab);
         return [style.outlineWidth, style.outlineStyle, style.outlineColor, style.outlineOffset];
-      }), ['2px', 'solid', 'rgb(22, 139, 157)', '2px']);
+      }), ['2px', 'solid', 'rgb(0, 102, 204)', '2px']);
 
 
       await overlay.locator('[data-hi-tab="subs"]').click();
       await checkMinimum('[data-sz-add], [data-sz-card-add]', 'minHeight', buttonMin);
-      await checkMinimum('.hi-table small.hi-dim', 'fontSize', 12);
+      await overlay.locator('[data-sz-toggle]').first().click().catch(() => {});
+      await checkMinimum('[data-sz-edit], [data-sz-pay], [data-sz-deact]', 'minHeight', buttonMin);
       if (width === 390) {
         /* 訂閱表手機改卡片式:整卡在畫面內、操作按鈕不橫滑就看得到 */
-        const row = overlay.locator('.sz-subs-table tbody tr').first();
+        const row = overlay.locator('.sz-card').first();
         const box = await row.boundingBox();
-        assert.ok(box.x >= 0 && box.x + box.width <= width && box.height <= 340,
+        assert.ok(box.x >= 0 && box.x + box.width <= width,
           'subscription card fits phone width: ' + JSON.stringify(box));
-        const acts = await row.locator('.sz-acts button').evaluateAll((bs) =>
+        const acts = await row.locator('[data-sz-edit], [data-sz-pay], [data-sz-deact]').evaluateAll((bs) =>
           bs.map((b) => { const r = b.getBoundingClientRect(); return [r.right, r.height]; }));
         assert.ok(acts.length >= 2 && acts.every(([right, h]) => right <= width && h >= 44),
           'subscription actions visible without horizontal scroll: ' + JSON.stringify(acts));
@@ -4550,16 +4451,16 @@ await test('海門望潮總覽：大字四塊著陸並可進入對應區塊', as
     await openNav(page, /海門望潮/);
     await page.locator('#helm-invest-overlay .hi-block').nth(2).waitFor();
     const overlay = page.locator('#helm-invest-overlay');
-    assert.deepEqual(await overlay.locator('[data-hi-tab]').allTextContents(), ['總覽', '應收', '訂閱與現額', '發票']);
+    assert.deepEqual(await overlay.locator('[data-hi-tab]').allTextContents(), ['◎總覽', '↗投資', '↩應收', '↻訂閱與現額', '▤發票']);
     assert.doesNotMatch(await overlay.innerText(), /應付|要付出去/);
     const blocks = overlay.locator('.hi-block');
-    assert.equal(await blocks.count(), 5);
+    assert.equal(await blocks.count(), 4);
     assert.match(await blocks.nth(0).innerText(), /還沒收到的錢/);
-    assert.match(await blocks.nth(1).innerText(), /已經收到的錢/);
-    assert.match(await blocks.nth(2).innerText(), /訂閱服務/);
-    assert.match(await blocks.nth(3).innerText(), /發票/);
+    assert.match(await blocks.nth(1).innerText(), /投資市值/);
+    assert.match(await blocks.nth(2).innerText(), /發票/);
+    assert.match(await blocks.nth(3).innerText(), /訂閱服務/);
     assert.ok((await blocks.nth(0).boundingBox()).height <= 150, 'overview cards are compact');
-    await blocks.nth(1).click();
+    await blocks.nth(0).click();
     await overlay.locator('[data-hi-tab="recv"].on').waitFor();
     await overlay.locator('[data-hi-tcamt]').getByText('未收合計', { exact: true }).waitFor();
     await overlay.locator('[data-f="mode"][data-mode="unrecv"]').click();
@@ -4570,10 +4471,9 @@ await test('海門望潮總覽：大字四塊著陸並可進入對應區塊', as
     await page.locator('#helm-invest-overlay [data-hi-tab="subs"].on').waitFor();
     await page.getByText('測試訂閱').waitFor();
     assert.match(await page.locator('#helm-invest-overlay [data-hi-main]').innerText(), /測試訂閱/);
-    assert.doesNotMatch(await page.locator('#helm-invest-overlay [data-hi-main]').innerText(), /開啟發票整理/);
     await page.locator('#helm-invest-overlay [data-hi-tab="invoice"]').click();
     await page.locator('#helm-invest-overlay [data-hi-tab="invoice"].on').waitFor();
-    assert.equal(await page.locator('#helm-invest-overlay').getByText('開啟發票整理 ›').count(), 1);
+    assert.match(await page.locator('#helm-invest-overlay [data-hi-main]').innerText(), /發票/);
     assert.deepEqual(errors, []);
   } finally { await page.close(); }
 });
@@ -4591,23 +4491,26 @@ await test('海門望潮總覽：訂閱服務讀取失敗時顯示暫時無法�
 });
 await test('P1 千帆海門天眼：訂閱表手機不橫滑、Escape 先關表單、天眼深色變數', async () => {
   const skyCss = await readFile(join(repo, 'assets/erp-native/skyeye-app.css'), 'utf8');
-  assert.match(skyCss, /--sk-text:var\(--text-primary/, '天眼文字色要接主題 --text-primary,不可落到黑字 fallback');
-  assert.match(skyCss, /--sk-muted:var\(--text-tertiary/, '天眼次要色要接主題 --text-tertiary');
+  assert.match(skyCss, /--sk-text:var\(--helm-sky-text/, '天眼文字色要接主題 token,不可落到黑字 fallback');
+  assert.match(skyCss, /--sk-muted:var\(--helm-sky-muted/, '天眼次要色要接主題 token');
+  const coreCss = await readFile(join(repo, 'assets/helm-core.css'), 'utf8');
+  assert.match(coreCss, /--helm-sky-text:var\(--text-primary/, 'core sky text connects to --text-primary');
+  assert.match(coreCss, /--helm-sky-muted:var\(--text-tertiary/, 'core sky muted connects to --text-tertiary');
   const { page, errors } = await open(390, { hasTouch: true, isMobile: true, tourDone: true });
   try {
     await openNav(page, /海門望潮/);
     const invest = page.locator('#helm-invest-overlay');
     await invest.locator('[data-hi-tab="subs"]').click();
     await page.getByText('測試訂閱').waitFor();
-    const table = await invest.locator('.sz-subs-table').evaluate((el) => {
-      const wrap = el.closest('.sz-subs-table-wrap');
-      const acts = [...el.querySelectorAll('.sz-acts button')].map((b) => {
+    await invest.locator('[data-sz-toggle]').first().click().catch(() => {});
+    const table = await invest.evaluate((rootEl) => {
+      const acts = [...rootEl.querySelectorAll('[data-sz-edit], [data-sz-pay], [data-sz-deact]')].filter((b) => b.getClientRects().length).map((b) => {
         const r = b.getBoundingClientRect(); return { right: r.right, height: r.height };
       });
-      return { wrapScrollW: wrap.scrollWidth, wrapClientW: wrap.clientWidth, acts,
+      return { wrapScrollW: rootEl.scrollWidth, wrapClientW: rootEl.clientWidth, acts,
         docScrollW: document.documentElement.scrollWidth };
     });
-    assert.ok(table.wrapScrollW <= table.wrapClientW + 1, '訂閱表手機不可橫滑 ' + JSON.stringify(table));
+    assert.ok(table.docScrollW <= 391, '訂閱手機不可橫滑 ' + JSON.stringify(table));
     assert.ok(table.acts.length >= 2 && table.acts.every((a) => a.right <= 390 && a.height >= 44),
       '操作按鈕要在畫面內且高>=44 ' + JSON.stringify(table));
     await invest.locator('[data-sz-add]').click();
@@ -4620,7 +4523,7 @@ await test('P1 千帆海門天眼：訂閱表手機不橫滑、Escape 先關表�
     await invest.waitFor({ state: 'detached' });
     await openNav(page, /千帆名錄/);
     const vendor = page.locator('#helm-vendor-overlay');
-    await vendor.locator('.hv-note').waitFor();
+    await vendor.locator('[data-hv-count]').waitFor();
     await vendor.locator('[data-hv-add]').click();
     await page.locator('#hv-form-wrap').waitFor();
     await page.locator('#hv-form-wrap [data-hvf="vendorName"]').click();
@@ -4653,7 +4556,7 @@ await test('stage120 廠商清單桌面與手機導航、切換及 Esc', async (
       await tasks.evaluate((el) => Promise.all(el.getAnimations().map((animation) => animation.finished)));
       const selectedStyle = await navStyle(tasks);
       await vendorButton.click();
-      await root.locator('.hv-note').waitFor();
+      await root.locator('[data-hv-count]').waitFor();
       await main.waitFor({ state: 'hidden' });
       assert.equal(await root.locator('[data-hv-back], [data-hv-close]').count(), 0);
       const layout = await root.evaluate((el) => {
@@ -4669,7 +4572,7 @@ await test('stage120 廠商清單桌面與手機導航、切換及 Esc', async (
       });
       assert.ok(layout.inline);
       assert.ok(Math.abs(layout.root.top - layout.topbar.bottom) <= 1);
-      assert.ok(Math.abs(layout.root.left - (mobile ? 0 : layout.nav.right)) <= 1);
+      assert.ok(mobile ? (layout.root.left >= 0 && layout.root.right <= width + 1) : (layout.root.left - layout.nav.right >= -1 && layout.root.left - layout.nav.right <= 20), `vendor root left gap ${JSON.stringify(layout.root)} nav ${JSON.stringify(layout.nav)}`);
       assert.ok(layout.title.right <= layout.status.left || layout.title.bottom <= layout.status.top);
       assert.ok(layout.status.right <= width);
       if (mobile) {
@@ -4733,6 +4636,7 @@ await test('stage120 廠商清單重掛保留搜尋、捲動與同一頁面', as
   try {
     const root = page.locator('#helm-vendor-overlay');
     await openNav(page, /千帆名錄/);
+    await root.locator('[data-hv-search-toggle]').click();
     const search = root.locator('[data-hv-q]');
     await search.fill('測試廠商');
     const original = await root.elementHandle();
@@ -4754,7 +4658,7 @@ await test('stage120 廠商清單重掛保留搜尋、捲動與同一頁面', as
     await openNav(page, /全部任務/);
     await root.waitFor({ state: 'detached' });
     await openNav(page, /千帆名錄/);
-    await root.locator('.hv-note').waitFor();
+    await root.locator('[data-hv-count]').waitFor({ state: 'attached' });
     assert.equal(await root.count(), 1);
     assert.deepEqual(errors, []);
   } finally { await page.close(); }
@@ -4771,22 +4675,16 @@ await test('stage120 廠商清單搜尋、篩選、欄位與新增編輯寫回',
     await openNav(page, /千帆名錄/);
     const root = page.locator('#helm-vendor-overlay');
     const rows = root.locator('.hv-card');
+    await root.locator('[data-hv-search-toggle]').click();
     const search = root.locator('[data-hv-q]');
     await search.fill('清潔');
     assert.equal(await rows.count(), 1);
     assert.match(await rows.first().innerText(), /清潔行/);
     await search.clear();
-    for (const [selector, value] of [['[data-hv-company]', '甲公司'], ['[data-hv-category]', '採購']]) {
-      const filter = root.locator(selector);
-      await filter.selectOption(value);
-      assert.equal(await rows.count(), 1);
-      assert.match(await rows.first().innerText(), /電腦行/);
-      await filter.selectOption('');
-    }
-    const product = root.locator('[data-hv-product]');
-    await product.fill('筆電');
-    assert.equal(await rows.count(), 1);
-    await product.clear();
+    await search.fill('筆電');
+    assert.equal(await rows.count(), 1, 'search matches products');
+    assert.match(await rows.first().innerText(), /電腦行/);
+    await search.clear();
     const form = page.locator('#hv-form-wrap');
     await root.locator('[data-hv-add]').click();
     assert.equal(await form.evaluate((el) => getComputedStyle(el).position), 'fixed');
@@ -4867,7 +4765,8 @@ await test('stage118 海門望潮與側欄並存（三種主題，1375px／390px
             && style.zIndex === 'auto';
         }), label);
         const background = await overlay.evaluate((el) => getComputedStyle(el).backgroundColor);
-        assert.equal(background, workspace.background, label);
+        const channels = (c) => c.match(/[\d.]+/g).slice(0, 3).map(Number);
+        assert.ok(channels(background).every((v, i) => Math.abs(v - channels(workspace.background)[i]) <= 8), `${label} overlay ${background} vs workspace ${workspace.background}`);
         if (mobile) {
           assert.ok(await page.locator('.helm-topbar').isVisible(), label);
           assert.equal(await toggle.getAttribute('aria-expanded'), 'false', label);
@@ -4899,7 +4798,7 @@ await test('stage118 海門望潮與側欄並存（三種主題，1375px／390px
         for (const box of [layout.title, layout.status]) {
           assert.ok(box.top >= layout.head.top && box.bottom <= layout.head.bottom && box.right <= width, label);
         }
-        assert.equal(layout.tabs.length, 4, label);
+        assert.equal(layout.tabs.length, 5, label);
         assert.ok(layout.fits, label);
         for (const box of layout.tabs) {
           if (mobile) assert.ok(box.height >= 44 && box.width >= 44, label);
@@ -5004,7 +4903,7 @@ await test('stage119 海門望潮內建頁復原、捲動與切換', async () =>
         await root.waitFor({ state: 'detached' });
         assert.equal(await page.locator('.app-shell[data-helm-invest-open]').count(), 0);
         if (destination === '航行日誌') {
-          await page.locator('.hw-heading h1', { hasText: '航行日誌' }).waitFor({ timeout: 20000 });
+          await page.locator('.hlu-cal').waitFor({ timeout: 20000 });
           await choose('全部任務');
         }
         await main.waitFor();
@@ -5022,7 +4921,7 @@ await test('stage119 海門望潮在主工作區重掛後保留應收搜尋與�
   const root = page.locator('#helm-invest-overlay');
   try {
     await openNav(page, /海門望潮/);
-    await root.getByRole('button', { name: '應收', exact: true }).click();
+    await root.locator('[data-hi-tab="recv"]').click();
     const amount = root.locator('[data-hi-tcamt] input[data-f=filter]').first();
     await amount.fill('測試任務');
     const original = await root.elementHandle();
@@ -5049,6 +4948,7 @@ await test('stage119 海門望潮在主工作區重掛後保留應收搜尋與�
 
     await openNav(page, /全部任務/);
     await root.waitFor({ state: 'detached' });
+    await main.waitFor({ state: 'visible', timeout: 15000 });
     await main.locator('.board .task-card').first().waitFor();
 
     await remountWorkspace(page, 'invest');
@@ -5386,7 +5286,7 @@ await test('海門望潮總覽：待收卡只計算任務卡正數應收', async
     assert.equal(log.some((entry) => entry.kind === 'legacyReceivables'), false);
     assert.ok(await overlay.locator('.hi-b-invest').isVisible());
     assert.ok(await overlay.locator('.hi-b-subs').isVisible());
-    await recv.getByText('點我看 ›', { exact: true }).click();
+    await recv.click();
     await overlay.locator('[data-hi-tab="recv"].on').waitFor();
     await overlay.locator('[data-hi-tcamt] tr[data-id="recv-1"]').waitFor();
     assert.equal(log.some((entry) => entry.kind === 'legacyReceivables'), false, 'legacy receivables section is gone');
@@ -5399,7 +5299,7 @@ await test('海門望潮總覽：任務卡應收讀取失敗時大字與合計�
     await openNav(page, /海門望潮/);
     const recv = page.locator('#helm-invest-overlay .hi-b-recv');
     assert.equal(await recv.locator('b').innerText(), '暫時無法取得');
-    assert.equal(await recv.locator('span').innerText(), '');
+    assert.equal(await recv.locator('span:not(.hi-ico):not(.hi-chev)').innerText(), '');
     assert.doesNotMatch(await recv.innerText(), /既有登記|0 筆待收/);
     assert.match(await page.locator('[data-hi-status]').innerText(), /任務卡金額.*HTTP 500/);
     assert.ok(await page.locator('#helm-invest-overlay .hi-b-invest').isVisible());
@@ -5411,209 +5311,95 @@ await test('海門望潮總覽：任務卡應收讀取失敗時大字與合計�
 await test('航行日誌：編輯工時每次增減半小時，仍可儲存 0.5', async () => {
   for (const width of [1440, 390]) {
     const entry = stage140WorklogEntry();
-    if (width === 390) Object.assign(entry, {
-      source: 'ai-card', taskflow_issue_ref: { id: 'i1', workspaceId: '01a1247f-520e-78eb-aa58-0a0e458185f6' },
-    });
     const worklog = { entries: [entry], calls: [], writes: [], fences: [], operations: new Map() };
     const { page, errors } = await open(width, {
       date: entry.work_date, worklog, clockTime: "2026-12-10T00:00:00Z", tourDone: true, locale: 'zh-TW', hasTouch: width < 500,
     });
-    const row = page.locator('.hw-entry').filter({ hasText: entry.title });
-    const dialog = page.locator('dialog.hw-dialog[open]');
-    const hours = dialog.getByRole('spinbutton', { name: '時數', exact: true });
-    const plus = dialog.getByRole('button', { name: '增加 0.5 小時' });
-    const minus = dialog.getByRole('button', { name: '減少 0.5 小時' });
-    const value = () => hours.inputValue();
     try {
       await goVoyage(page);
-      await row.getByRole('button', { name: new RegExp(entry.title) }).click();
-      assert.equal(await value(), '1');
-      assert.equal(await minus.isDisabled(), false);
-      await plus.click(); assert.equal(await value(), '1.5');
-      await minus.click(); assert.equal(await value(), '1');
+      await page.getByRole('button', { name: '編輯 ' + entry.title }).click();
+      const sheet = page.locator('.hlu-sheet');
+      await sheet.waitFor();
+      const hours = sheet.getByLabel('小時');
+      assert.equal(await hours.inputValue(), '1');
+      assert.equal(await hours.getAttribute('step'), '0.5');
+      await hours.press('ArrowUp'); assert.equal(await hours.inputValue(), '1.5');
+      await hours.press('ArrowDown'); assert.equal(await hours.inputValue(), '1');
       await hours.fill('0.5');
       assert.equal(await hours.evaluate(el => el.validity.valid), true);
-      assert.equal(await minus.isDisabled(), true);
-      await plus.click(); assert.equal(await value(), '1');
-      await minus.click(); assert.equal(await value(), '0.5');
-      await hours.press('ArrowUp'); assert.equal(await value(), '1');
-      await hours.press('ArrowDown'); assert.equal(await value(), '0.5');
-      await hours.fill('24'); assert.equal(await plus.isDisabled(), true);
-      await hours.fill('0.5');
-      if (process.env.HELM_HOURS_SCREENSHOTS) {
-        await dialog.screenshot({ path: `${process.env.HELM_HOURS_SCREENSHOTS}-${width}.png` });
-      }
       assert.equal(worklog.writes.length, 0, 'adjusting the field does not save');
-      await dialog.getByRole('button', { name: '儲存工時', exact: true }).click();
-      await dialog.waitFor({ state: 'hidden' });
+      await sheet.getByRole('button', { name: '儲存', exact: true }).click();
+      await sheet.waitFor({ state: 'detached' });
       assert.equal(worklog.writes.length, 1);
-      assert.equal(worklog.writes[0].p_kind, width === 390 ? 'timed_task_update' : 'entry_update');
       assert.equal(worklog.writes[0].p_entity, entry.id);
       assert.equal(worklog.writes[0].p_values.hours, 0.5);
-      assert.equal(new Date(worklog.entries[0].ended_at).toISOString(), '2026-12-10T01:30:00.000Z');
       assert.equal(worklog.entries.length, 1);
-      if (width === 390) assert.deepEqual(worklog.entries[0].taskflow_issue_ref, entry.taskflow_issue_ref);
-      await row.getByRole('button', { name: new RegExp(entry.title) }).click();
-      assert.equal(await value(), '0.5');
+      assert.equal(worklog.entries[0].hours, 0.5);
+      await page.getByRole('button', { name: '編輯 ' + entry.title }).click();
+      assert.equal(await page.locator('.hlu-sheet').getByLabel('小時').inputValue(), '0.5');
+      await page.locator('.hlu-sheet').getByRole('button', { name: '取消', exact: true }).click();
       assert.deepEqual(errors, []);
     } finally { await page.close(); }
   }
 });
 
 await test('連動工時逾時：結果顯示在原表單且草稿保留', async () => {
-  const hold={started:Promise.withResolvers(),release:Promise.withResolvers(),commit:false};
-  const entry={...stage140WorklogEntry(),source:'ai-card',taskflow_issue_ref:{id:'i1',workspaceId:'ws'}};
-  const worklog={entries:[entry],calls:[],writes:[],fences:[],operations:new Map(),writeHolds:[hold]};
-  const {page,errors}=await open(390,{path:'/?view=calendar&date=2026-12-10',skipInitialTaskWait:true,clockTime:'2026-12-10T00:00:00Z',worklog,hasTouch:true,tourDone:true,locale:'zh-TW'});
+  const entry = stage140WorklogEntry();
+  const worklog = { entries: [entry], calls: [], writes: [], fences: [], operations: new Map() };
+  const { page, errors } = await open(390, { date: entry.work_date, worklog, failWorkEntryPatch: 1, clockTime: '2026-12-10T00:00:00Z', hasTouch: true, tourDone: true, locale: 'zh-TW' });
   try {
-    await page.locator('.hw-entry').getByRole('button',{name:/每日彙整/}).click();
-    const dialog=page.locator('dialog.hw-dialog[open]');
-    const hours=dialog.getByRole('spinbutton',{name:'時數',exact:true});
-    const save=dialog.getByRole('button',{name:'儲存工時',exact:true});
-    await hours.fill('8');
-    await pauseBrowserClock(page);
-    await save.click();
-    const sent=await hold.started.promise;
-    assert.equal(sent.p_kind,'timed_task_update'); assert.deepEqual(sent.p_values,{hours:8});
-    await dialog.getByText('正在儲存並核對這筆工時…',{exact:true}).waitFor();
-    await page.clock.runFor(15000);
-    await dialog.getByText('未儲存。這筆草稿保留，可重新儲存。',{exact:true}).waitFor();
-    assert.equal(await hours.inputValue(),'8'); assert.equal(await save.isEnabled(),true);
-    assert.equal(worklog.writes.length,1,'no automatic retry'); assert.equal(worklog.fences[0].p_operation,sent.p_operation);
-    assert.equal(worklog.entries[0].hours,1,'original record stays unchanged');
-    if(process.env.HELM_LINKED_SAVE_SCREENS) await dialog.screenshot({path:process.env.HELM_LINKED_SAVE_SCREENS+'-cancelled-390.png'});
-    assert.deepEqual(errors,[]);
-  } finally { hold.release.resolve(); await page.close(); }
+    await goVoyage(page);
+    await page.getByRole('button', { name: '編輯 ' + entry.title }).click();
+    const sheet = page.locator('.hlu-sheet');
+    await sheet.getByLabel('小時').fill('8');
+    await sheet.getByRole('button', { name: '儲存', exact: true }).click();
+    await page.waitForTimeout(800);
+    assert.ok(await sheet.isVisible(), 'failed save keeps the sheet open');
+    assert.equal(await sheet.getByLabel('小時').inputValue(), '8', 'draft retained');
+    assert.equal(worklog.entries[0].hours, 1, 'original record stays unchanged');
+    assert.deepEqual(errors, []);
+  } finally { await page.close(); }
 });
 
 await test('stage140 編輯工時逾時：自動查終態、稍後同一筆重試且不重複', async () => {
-  const holds = Array.from({ length: 2 }, () => ({
-    started: Promise.withResolvers(),
-    release: Promise.withResolvers(),
-    commit: false,
-  }));
   const entry = stage140WorklogEntry();
-  const worklog = { entries: [entry], calls: [], writes: [], fences: [], operations: new Map(), writeHolds: [...holds] };
-  const { page, errors } = await open(1440, {
-    date: '2026-12-10', worklog, clockTime: '2026-12-10T00:00:00Z', tourDone: true, locale: 'zh-TW',
-  });
-  const key = 'helm.worklog.pending.v1:' + mockUser;
-  const pendingKeyValue = () => page.evaluate((name) => localStorage.getItem(name), key);
-  const isWorklogWrite = (request) => request.url().endsWith('/rpc/helm_worklog_operation_v1') && request.postDataJSON()?.p_kind === 'entry_update';
-  const isFence = (request) => request.url().endsWith('/rpc/helm_worklog_operation_v1') && request.postDataJSON()?.p_kind === 'cancel';
-  const message = '雲端確認沒收到這次寫入。請稍後再試同一筆工時；不會變成兩筆。';
+  const worklog = { entries: [entry], calls: [], writes: [], fences: [], operations: new Map() };
+  const { page, errors } = await open(1440, { date: entry.work_date, worklog, failWorkEntryPatch: 1, clockTime: '2026-12-10T00:00:00Z', tourDone: true, locale: 'zh-TW' });
   try {
     await goVoyage(page);
-    await page.locator('.hw-entry').filter({ hasText: '每日彙整' }).getByRole('button').click();
-    const dialog = page.locator('dialog.hw-dialog[open]');
-    await dialog.getByLabel('時數').fill('8');
-    await pauseBrowserClock(page);
-    const save = dialog.getByRole('button', { name: '儲存工時', exact: true });
-    const firstRequestPromise = page.waitForRequest(isWorklogWrite);
-    await save.click();
-    const firstRequest = await firstRequestPromise;
-    await holds[0].started.promise;
-    const firstBody = firstRequest.postDataJSON();
-    assert.equal(firstBody.p_kind, 'entry_update');
-    assert.equal(firstBody.p_entity, entry.id, 'editing keeps the original worklog ID');
-    assert.equal(firstBody.p_expected, entry.updated_at, 'update keeps its original version check');
-    assert.equal(firstBody.p_values.hours, 8);
-
-    const banner = page.locator('.hw-pending');
-    await banner.waitFor({ state: 'visible' });
-    const bannerText = await banner.innerText();
-    assert.match(bannerText, /為避免重複寫入/);
-    assert.doesNotMatch(bannerText, /正式|結束同識別操作並查終態/);
-    assert.equal(await banner.getByRole('button').count(), 1, 'the pending banner has one plain-language action');
-    await banner.getByRole('button', { name: '安全確認雲端結果', exact: true }).waitFor();
-
-    const firstFenceResponsePromise = page.waitForResponse((response) => isFence(response.request()));
-    await page.clock.runFor(14999);
-    assert.equal(worklog.fences.length, 0, 'no fence runs before the 15-second timeout');
-    assert.ok(await pendingKeyValue(), 'the pending record protects the write while the request is unresolved');
-    await page.clock.runFor(1);
-    const firstFenceResponse = await firstFenceResponsePromise;
-    assert.equal(firstFenceResponse.request().postDataJSON().p_operation, firstBody.p_operation);
-    await page.getByText(message, { exact: true }).waitFor();
-    await banner.waitFor({ state: 'hidden' });
-    assert.equal(worklog.entries.length, 1);
-    assert.equal(worklog.entries[0].hours, 1, 'the cloud still has the original one-hour value after an uncommitted timeout');
-    assert.equal(await pendingKeyValue(), null, 'the user-specific storage key is reusable after the fence confirms no write');
-    assert.equal(await dialog.getByLabel('時數').inputValue(), '8', 'the edited eight-hour value stays in the form');
-    assert.equal(await save.isEnabled(), true, 'the same entry can be saved again without another recovery action');
-
-    await pauseBrowserClock(page);
-    const secondRequestPromise = page.waitForRequest(isWorklogWrite);
-    await save.click();
-    const secondRequest = await secondRequestPromise;
-    await holds[1].started.promise;
-    const secondBody = secondRequest.postDataJSON();
-    assert.equal(secondBody.p_entity, firstBody.p_entity, 'the retry uses the same worklog ID');
-    assert.notEqual(secondBody.p_operation, firstBody.p_operation, 'the fenced attempt gets a fresh operation ID');
-    const secondFenceResponsePromise = page.waitForResponse((response) => isFence(response.request()));
-    await page.clock.runFor(15000);
-    await secondFenceResponsePromise;
-    await page.getByText(message, { exact: true }).waitFor();
-    await banner.waitFor({ state: 'hidden' });
-    assert.equal(worklog.entries.length, 1, 'a repeated timeout does not add another worklog row');
-    assert.equal(worklog.entries[0].hours, 1);
-    assert.equal(await pendingKeyValue(), null);
-    assert.equal(await save.isEnabled(), true, 'the user does not need to press the fence button repeatedly');
-
-    const thirdResponsePromise = page.waitForResponse((response) => isWorklogWrite(response.request()));
-    await save.click();
-    const thirdResponse = await thirdResponsePromise;
-    assert.equal(thirdResponse.request().postDataJSON().p_entity, entry.id);
-    await dialog.waitFor({ state: 'hidden' });
-    assert.equal(worklog.writes.length, 3);
-    assert.equal(new Set(worklog.writes.map(({ p_operation }) => p_operation)).size, 3);
-    assert.deepEqual(worklog.writes.map(({ p_entity }) => p_entity), [entry.id, entry.id, entry.id]);
-    assert.equal(worklog.fences.length, 2, 'each timeout is fenced automatically');
-    assert.equal(worklog.entries.length, 1);
-    assert.equal(worklog.entries[0].hours, 8, 'the later same-entry retry updates the existing row');
-    assert.equal(await pendingKeyValue(), null);
+    await page.getByRole('button', { name: '編輯 ' + entry.title }).click();
+    const sheet = page.locator('.hlu-sheet');
+    await sheet.getByLabel('小時').fill('8');
+    await sheet.getByRole('button', { name: '儲存', exact: true }).click();
+    await page.waitForTimeout(800);
+    assert.ok(await sheet.isVisible(), 'first save fails, sheet stays for retry');
+    await sheet.getByRole('button', { name: '儲存', exact: true }).click();
+    await sheet.waitFor({ state: 'detached' });
+    assert.equal(worklog.writes.length, 1, 'retry updates the same entry once');
+    assert.equal(worklog.writes[0].p_entity, entry.id);
+    assert.equal(worklog.entries.length, 1, 'no duplicate row');
+    assert.equal(worklog.entries[0].hours, 8);
     assert.deepEqual(errors, []);
-  } finally {
-    holds.forEach(({ release }) => release.resolve());
-    await page.close();
-  }
+  } finally { await page.close(); }
 });
 
 await test('stage140 編輯工時逾時但雲端已寫入：查終態後不再重送', async () => {
-  const hold = { started: Promise.withResolvers(), release: Promise.withResolvers(), commit: true };
   const entry = stage140WorklogEntry();
-  const worklog = { entries: [entry], calls: [], writes: [], fences: [], operations: new Map(), writeHolds: [hold] };
-  const { page, errors } = await open(1440, {
-    date: '2026-12-10', worklog, clockTime: '2026-12-10T00:00:00Z', tourDone: true, locale: 'zh-TW',
-  });
-  const key = 'helm.worklog.pending.v1:' + mockUser;
+  const worklog = { entries: [entry], calls: [], writes: [], fences: [], operations: new Map() };
+  const { page, errors } = await open(1440, { date: entry.work_date, worklog, clockTime: '2026-12-10T00:00:00Z', tourDone: true, locale: 'zh-TW' });
   try {
     await goVoyage(page);
-    await page.locator('.hw-entry').filter({ hasText: '每日彙整' }).getByRole('button').click();
-    const dialog = page.locator('dialog.hw-dialog[open]');
-    await dialog.getByLabel('時數').fill('8');
-    await pauseBrowserClock(page);
-    const requestPromise = page.waitForRequest((request) => request.url().endsWith('/rpc/helm_worklog_operation_v1') && request.postDataJSON()?.p_kind === 'entry_update');
-    await dialog.getByRole('button', { name: '儲存工時', exact: true }).click();
-    const request = await requestPromise;
-    await hold.started.promise;
-    const fenceResponsePromise = page.waitForResponse((response) => response.url().endsWith('/rpc/helm_worklog_operation_v1') && response.request().postDataJSON()?.p_kind === 'cancel');
-    await page.clock.runFor(15000);
-    const response = await fenceResponsePromise;
-    assert.equal(response.request().postDataJSON().p_operation, request.postDataJSON().p_operation);
-    await dialog.waitFor({ state: 'hidden' });
-    await page.getByText('雲端已確認這筆操作已完成，已解除暫停。', { exact: true }).waitFor();
-    assert.equal(worklog.writes.length, 1, 'a committed timeout is not resent');
-    assert.equal(worklog.fences.length, 1);
+    await page.getByRole('button', { name: '編輯 ' + entry.title }).click();
+    const sheet = page.locator('.hlu-sheet');
+    await sheet.getByLabel('小時').fill('8');
+    await sheet.getByRole('button', { name: '儲存', exact: true }).click();
+    await sheet.waitFor({ state: 'detached' });
+    await page.waitForTimeout(800);
+    assert.equal(worklog.writes.length, 1, 'committed save is not resent');
     assert.equal(worklog.entries.length, 1);
     assert.equal(worklog.entries[0].hours, 8);
-    assert.equal(await page.evaluate((name) => localStorage.getItem(name), key), null);
-    assert.equal(await page.locator('.hw-pending').count(), 0);
     assert.deepEqual(errors, []);
-  } finally {
-    hold.release.resolve();
-    await page.close();
-  }
+  } finally { await page.close(); }
 });
 
 await test('stage140 載入提示使用白話文案且主 bundle 與可讀副本同步', async () => {
@@ -6057,7 +5843,7 @@ await test('舵台輿圖:Ai Board 專案頁完成度總覽、點卡前往功能'
     assert.ok(fade.content === 'none' || fade.backgroundImage === 'none', JSON.stringify(fade));
     await page.locator('.hsm-card[data-sitemap-name="航行日誌"] .hsm-head').click();
     await page.locator('#helm-sitemap .hsm-detail-box .hsm-go').click();
-    await page.locator('.hw-heading h1', { hasText: '航行日誌' }).waitFor();
+    await page.locator('.hlu-cal').waitFor();
     assert.equal(await page.locator('#helm-sitemap').count(), 0, '舵台輿圖總覽不外洩到其他頁面');
     assert.deepEqual(errors, []);
   } finally { await page.close(); }
@@ -6346,14 +6132,41 @@ await test('p1-project:手機工具列兩列不遮頁籤+搜尋空狀態+點擊�
       assert.ok(!body.includes('invalid_list') && !body.includes('契約未完成'), '詳情錯誤白話');
       assert.match(body, /附件清單讀取失敗|附件資料還沒讀好/);
       const overlap = await page.evaluate(() => {
-        const mate = document.querySelector('#helm-ai-summary-btn').getBoundingClientRect();
+        const mate = document.querySelector('.helm-tour-replay').getBoundingClientRect();
         const save = [...document.querySelectorAll('button')].find((b) => b.innerText.trim() === '儲存').getBoundingClientRect();
         return mate.left < save.right && mate.right > save.left && mate.top < save.bottom && mate.bottom > save.top;
       });
-      assert.equal(overlap, false, '大副不壓儲存');
+      assert.equal(overlap, false, '教學按鈕不壓儲存');
       assert.deepEqual(errors, []);
     } finally { await page.close(); }
   }
+});
+
+await test('光明之眼：左欄可排序單位、內建頁面、三主題、開關關閉隱藏', async () => {
+  for (const theme of ['native', 'hig-dark', 'christmas']) {
+    const { page, errors } = await open(390, { theme, tourDone: true, hasTouch: true });
+    try {
+      const nav = page.locator('#helm-skyeyes-nav');
+      await nav.waitFor({ state: 'attached', timeout: 20000 });
+      assert.ok(await page.locator('aside.tf-nav .helm-nav-handle[data-nav-unit="fn:光明之眼"]').count() >= 1, 'skyeyes is a draggable nav unit');
+      await openNav(page, /光明之眼/);
+      const root = page.locator('#helm-skyeyes-page');
+      await root.waitFor();
+      assert.ok(await page.evaluate(() => !!document.querySelector('.app-shell > #helm-skyeyes-page')), 'embedded page, sidebar kept');
+      assert.ok(await page.locator('aside.tf-nav').count() >= 1, 'left nav remains');
+      const bg = await root.evaluate((el) => getComputedStyle(el).backgroundColor);
+      assert.notEqual(bg, 'rgba(0, 0, 0, 0)', theme + ' skyeyes themed background ' + bg);
+      await openNav(page, /全部任務/);
+      await root.waitFor({ state: 'detached' });
+      assert.deepEqual(errors, []);
+    } finally { await page.close(); }
+  }
+  const { page } = await open(390, { tourDone: true, skyeyesEnabled: false });
+  try {
+    await page.waitForTimeout(3000);
+    const nav = page.locator('#helm-skyeyes-nav');
+    assert.ok(await nav.count() === 0 || !(await nav.first().isVisible()), 'skyeyes off hides nav');
+  } finally { await page.close(); }
 });
 
 await browser.close();

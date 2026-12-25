@@ -427,13 +427,20 @@ if(document.body)start();else document.addEventListener('DOMContentLoaded',start
   function ensureReplay() {
     if (document.querySelector('.helm-tour-replay')) return true;
     var ai = document.getElementById('helm-ai-summary-btn');
-    if (!ai || !ai.parentElement || !ai.getClientRects().length) return false;
     var b = document.createElement('button');
-    b.type = 'button'; b.className = 'helm-tour-replay ' + ai.className;
+    b.type = 'button'; b.className = 'helm-tour-replay' + (ai ? ' ' + ai.className : '');
     b.textContent = '? 教學';
-    b.style.marginRight = '8px';
     b.onclick = function () { start(); };
-    ai.parentElement.insertBefore(b, ai);
+    if (ai && ai.parentElement && ai.getClientRects().length) {
+      b.style.marginRight = '8px';
+      ai.parentElement.insertBefore(b, ai);
+      return true;
+    }
+    /* 大副浮鈕 2026-12-23 起隱藏，教學按鈕不能跟著消失：
+       改固定右下角原位（44px、安全邊距），有大副時仍排其左側。 */
+    if (!document.body) return false;
+    b.style.cssText = 'position:fixed;left:auto;right:max(18px,env(safe-area-inset-right));bottom:max(18px,env(safe-area-inset-bottom));z-index:9000;background:var(--surface-raised,#fff);color:var(--accent,#168b9d);border:1px solid var(--border,rgba(0,0,0,.12));box-shadow:0 2px 8px rgba(0,0,0,.16);box-sizing:border-box;min-width:44px;height:44px;border-radius:999px;padding:0 14px;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;font:inherit;';
+    document.body.appendChild(b);
     return true;
   }
   function checkReplayCloud() {

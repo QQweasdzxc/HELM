@@ -381,7 +381,7 @@
       + '#hv-form-wrap .hv-fnote{margin-top:12px;font-size:12px;opacity:.6}'
       + '@media (max-width:760px){'
       + '#helm-vendor-overlay .hv-list{grid-template-columns:minmax(0,1fr)}'
-      + '#hv-form-wrap .hv-fl input,#hv-form-wrap .hv-fl select{min-height:44px;box-sizing:border-box}'
+      + '#hv-form-wrap .hv-fl input,#hv-form-wrap .hv-fl select{min-height:44px !important;height:auto !important;box-sizing:border-box}'
       + '#hv-form-wrap .hv-fbar button{min-height:44px;display:inline-flex;align-items:center;box-sizing:border-box}'
       + '}';
     (document.head||document.documentElement).appendChild(st);
@@ -462,9 +462,9 @@
         }
       }
       var button = Array.prototype.find.call(document.querySelectorAll('aside.tf-nav button'), isVendorButton);
-      if (vendorButton && vendorButton !== button) vendorButton.removeAttribute(currentAttr);
+      if (vendorButton && vendorButton !== button) vendorButton.removeAttribute(currentAttr); vendorButton.removeAttribute('aria-current');
       vendorButton = button;
-      if (vendorButton && !vendorButton.hasAttribute(currentAttr)) vendorButton.setAttribute(currentAttr, '');
+      if (vendorButton && !vendorButton.hasAttribute(currentAttr)) vendorButton.setAttribute(currentAttr, ''); vendorButton.setAttribute('aria-current', 'page');
     }
     mount(workspace);
 
@@ -486,7 +486,7 @@
       document.querySelectorAll('.app-shell[' + openAttr + ']').forEach(function(currentShell){
         currentShell.removeAttribute(openAttr);
       });
-      if (vendorButton) vendorButton.removeAttribute(currentAttr);
+      if (vendorButton) vendorButton.removeAttribute(currentAttr); vendorButton.removeAttribute('aria-current');
     };
   }
 
