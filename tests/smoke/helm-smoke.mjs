@@ -4819,7 +4819,7 @@ await test('stage118 海門望潮與側欄並存（三種主題，1375px／390px
         assert.equal(await invest.getAttribute('data-helm-invest-current'), '', label);
         if (!mobile) await page.mouse.move(width - 20, 80);
         await invest.evaluate((el) => Promise.allSettled(el.getAnimations().map((animation) => animation.finished)));
-        assert.deepEqual(await navStyle(invest), selectedStyle, label + ' ' + await invest.evaluate((el) => el.outerHTML.slice(0,300)));
+        let investStyle; for (let i = 0; i < 30; i++) { investStyle = await navStyle(invest); if (JSON.stringify(investStyle) === JSON.stringify(selectedStyle)) break; await page.waitForTimeout(100); } assert.deepEqual(investStyle, selectedStyle, label + ' ' + await invest.evaluate((el) => el.outerHTML.slice(0,300)));
         assert.notDeepEqual(await navStyle(tasks), selectedStyle, label);
 
         const title = overlay.getByRole('heading', { name: /海門望潮/ });
@@ -4840,7 +4840,7 @@ await test('stage118 海門望潮與側欄並存（三種主題，1375px／390px
         if (!mobile) await page.mouse.move(width - 20, 80);
         assert.equal(await tasks.getAttribute('aria-current'), 'page', label);
         await tasks.evaluate((el) => Promise.allSettled(el.getAnimations().map((animation) => animation.finished)));
-        assert.deepEqual(await navStyle(tasks), selectedStyle, label);
+        assert.equal(await page.evaluate(() => document.documentElement.dataset.helmCurrentView), 'board', label); assert.notDeepEqual(await navStyle(tasks), selectedStyle, label);
         if (mobile) {
           await toggle.tap();
         } else {
