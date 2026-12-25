@@ -51,7 +51,7 @@
     + '.helm-col-menu-btn:hover{background:rgba(127,163,178,.18);}'
     + '@media (hover:none){.helm-col-menu-btn{opacity:.5;}}'
     + '.column-header{position:relative;}'
-    + '.helm-col-menu{position:absolute;top:100%;right:0;z-index:9500;min-width:180px;background:var(--surface-raised,#12232c);color:var(--text-primary,#d9eef4);border:1px solid var(--border-strong,rgba(127,163,178,.4));border-radius:10px;box-shadow:0 10px 30px rgba(0,0,0,.45);padding:4px;font-size:13px;}'
+    + '.helm-col-menu{position:absolute;top:100%;right:0;z-index:9500;min-width:180px;background:var(--surface-raised,var(--helm-board-raised));color:var(--text-primary,var(--helm-board-ink));border:1px solid var(--border-strong,rgba(127,163,178,.4));border-radius:10px;box-shadow:0 10px 30px rgba(0,0,0,.45);padding:4px;font-size:13px;}'
     + '.helm-col-menu button{display:block;width:100%;text-align:left;background:none;border:none;color:inherit;padding:8px 10px;border-radius:7px;cursor:pointer;font-size:13px;}'
     + '.helm-col-menu button:hover{background:rgba(127,163,178,.16);}'
     + '.helm-col-menu button:disabled{opacity:.45;cursor:default;}'
@@ -59,9 +59,9 @@
     + '.helm-col-menu .helm-col-note{padding:6px 10px;font-size:12px;opacity:.65;}'
     /* 自訂欄小標記(12/03 本人定案:低調小符號,預設欄不加) */
     + '.helm-col-mark-custom{font-size:10px;line-height:1;opacity:.45;margin-left:4px;user-select:none;vertical-align:1px;}'
-    + 'section.board-column.helm-col-drag-src{opacity:.92;box-shadow:0 12px 32px rgba(0,0,0,.45);z-index:5;position:relative;outline:2px solid var(--accent,#5ee7ff);outline-offset:-2px;}'
-    + 'section.board-column.helm-col-drop-before{box-shadow:inset 3px 0 0 var(--accent,#5ee7ff);}'
-    + 'section.board-column.helm-col-drop-after{box-shadow:inset -3px 0 0 var(--accent,#5ee7ff);}'
+    + 'section.board-column.helm-col-drag-src{opacity:.92;box-shadow:0 12px 32px rgba(0,0,0,.45);z-index:5;position:relative;outline:2px solid var(--accent,var(--helm-board-accent-fb));outline-offset:-2px;}'
+    + 'section.board-column.helm-col-drop-before{box-shadow:inset 3px 0 0 var(--accent,var(--helm-board-accent-fb));}'
+    + 'section.board-column.helm-col-drop-after{box-shadow:inset -3px 0 0 var(--accent,var(--helm-board-accent-fb));}'
     /* 新增狀態:看板末端可見入口 + 小表單(三主題用既有變數,手機點擊區 ≥44) */
     + '.helm-add-status-btn{flex:0 0 176px;align-self:flex-start;min-height:44px;margin:0 4px;padding:10px 14px;border:1px dashed var(--border-strong,rgba(127,163,178,.45));border-radius:12px;background:transparent;color:var(--text-secondary,inherit);font-size:13px;cursor:pointer;text-align:left;}'
     + '.helm-add-status-btn:hover{background:rgba(127,163,178,.12);color:var(--text-primary,inherit);}'
@@ -72,30 +72,30 @@
     + '.helm-status-manage-list{display:flex;flex-direction:column;gap:4px;max-height:55vh;overflow:auto;}'
     + '.helm-status-manage-row{display:flex;align-items:center;gap:8px;min-height:44px;padding:4px 6px;border-radius:9px;}'
     + '.helm-status-manage-row:hover{background:rgba(127,163,178,.10);}'
-    + '.helm-status-manage-dot{width:12px;height:12px;border-radius:999px;flex:0 0 12px;background:#888;}'
+    + '.helm-status-manage-dot{width:12px;height:12px;border-radius:999px;flex:0 0 12px;background:var(--helm-board-dot);}'
     + '.helm-status-manage-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px;}'
     + '.helm-status-manage-tag{font-size:11px;opacity:.6;flex:0 0 auto;}'
     + '.helm-status-manage-row button{min-width:44px;min-height:44px;border:none;background:none;color:inherit;cursor:pointer;border-radius:8px;font-size:15px;padding:0 6px;}'
     + '.helm-status-manage-row button:hover{background:rgba(127,163,178,.18);}'
     + '.helm-status-manage-row button:disabled{opacity:.3;cursor:default;}'
-    + '.helm-status-dialog{border:1px solid var(--border-strong,rgba(127,163,178,.4));border-radius:16px;padding:0;width:min(360px,calc(100vw - 32px));background:var(--surface-raised,#12232c);color:var(--text-primary,#d9eef4);box-shadow:0 18px 50px rgba(0,0,0,.45);}'
+    + '.helm-status-dialog{border:1px solid var(--border-strong,rgba(127,163,178,.4));border-radius:16px;padding:0;width:min(360px,calc(100vw - 32px));background:var(--surface-raised,var(--helm-board-raised));color:var(--text-primary,var(--helm-board-ink));box-shadow:0 18px 50px rgba(0,0,0,.45);}'
     + '.helm-status-dialog::backdrop{background:rgba(0,0,0,.45);}'
     + '.helm-status-form{display:flex;flex-direction:column;gap:12px;padding:18px;}'
     + '.helm-status-form h3{margin:0;font-size:15px;}'
     + '.helm-status-form label{display:flex;flex-direction:column;gap:6px;font-size:12px;opacity:.9;}'
-    + '.helm-status-form input[type=text],.helm-status-form select{min-height:44px;padding:8px 10px;border-radius:9px;border:1px solid var(--border-strong,rgba(127,163,178,.4));background:var(--surface,#0d1d26);color:inherit;font-size:14px;}'
+    + '.helm-status-form input[type=text],.helm-status-form select{min-height:44px;padding:8px 10px;border-radius:9px;border:1px solid var(--border-strong,rgba(127,163,178,.4));background:var(--surface,var(--helm-board-surface));color:inherit;font-size:14px;}'
     + '.helm-status-colors{display:flex;gap:8px;flex-wrap:wrap;}'
     + '.helm-status-color{width:44px;height:44px;border-radius:999px;border:2px solid transparent;cursor:pointer;padding:0;}'
-    + '.helm-status-color[aria-checked=true]{border-color:var(--text-primary,#fff);box-shadow:0 0 0 2px rgba(127,163,178,.5);}'
-    + '.helm-status-error{font-size:12px;color:#e5484d;min-height:1em;}'
+    + '.helm-status-color[aria-checked=true]{border-color:var(--text-primary,var(--helm-on-accent));box-shadow:0 0 0 2px rgba(127,163,178,.5);}'
+    + '.helm-status-error{font-size:12px;color:var(--helm-board-err);min-height:1em;}'
     + '.helm-status-actions{display:flex;gap:8px;justify-content:flex-end;}'
     + '.helm-status-actions button{min-height:44px;padding:8px 16px;border-radius:9px;border:1px solid var(--border-strong,rgba(127,163,178,.4));background:transparent;color:inherit;cursor:pointer;font-size:13px;}'
-    + '.helm-status-actions button[type=submit]{background:var(--accent,#168b9d);border-color:transparent;color:#fff;}'
+    + '.helm-status-actions button[type=submit]{background:var(--accent,var(--helm-board-submit));border-color:transparent;color:var(--helm-on-accent);}'
     + '.helm-status-actions button:disabled{opacity:.5;cursor:default;}'
     /* 常駐提示 toast:不自動消失、✕ 點擊區 ≥44、不搶焦點(role=status) */
     + '.helm-status-toasts{position:fixed;right:14px;bottom:14px;z-index:12000;display:flex;flex-direction:column;gap:8px;max-width:min(360px,calc(100vw - 28px));}'
-    + '.helm-status-toast{display:flex;align-items:center;gap:6px;padding:6px 6px 6px 14px;border-radius:12px;background:var(--surface-raised,#12232c);color:var(--text-primary,#d9eef4);border:1px solid var(--border-strong,rgba(127,163,178,.45));box-shadow:0 12px 34px rgba(0,0,0,.45);font-size:13px;line-height:1.5;}'
-    + '.helm-status-toast.is-error{border-color:#e5484d;}'
+    + '.helm-status-toast{display:flex;align-items:center;gap:6px;padding:6px 6px 6px 14px;border-radius:12px;background:var(--surface-raised,var(--helm-board-raised));color:var(--text-primary,var(--helm-board-ink));border:1px solid var(--border-strong,rgba(127,163,178,.45));box-shadow:0 12px 34px rgba(0,0,0,.45);font-size:13px;line-height:1.5;}'
+    + '.helm-status-toast.is-error{border-color:var(--helm-board-err);}'
     + '.helm-status-toast-msg{flex:1;min-width:0;}'
     + '.helm-status-toast button{min-width:44px;min-height:44px;padding:6px 10px;border:none;background:none;color:inherit;cursor:pointer;border-radius:9px;font-size:13px;flex:0 0 auto;}'
     + '.helm-status-toast button:hover{background:rgba(127,163,178,.18);}'
@@ -103,7 +103,7 @@
     /* dialog 內常駐提示(管理狀態刪除用,與 toast 二選一:管理刪除一律放 dialog 內) */
     + '.helm-status-notice{display:flex;align-items:center;gap:6px;padding:6px 6px 6px 12px;border-radius:10px;border:1px solid var(--border-strong,rgba(127,163,178,.45));font-size:13px;line-height:1.5;}'
     + '.helm-status-notice[hidden]{display:none;}'
-    + '.helm-status-notice.is-error{border-color:#e5484d;color:#e5484d;}'
+    + '.helm-status-notice.is-error{border-color:var(--helm-board-err);color:var(--helm-board-err);}'
     + '.helm-status-notice-msg{flex:1;min-width:0;}'
     + '.helm-status-notice button{min-width:44px;min-height:44px;padding:6px 10px;border:1px solid var(--border-strong,rgba(127,163,178,.45));background:none;color:inherit;cursor:pointer;border-radius:9px;font-size:13px;flex:0 0 auto;}'
     + '.helm-status-form .helm-status-scope-note{font-size:12px;opacity:.65;line-height:1.6;}'
@@ -1147,7 +1147,14 @@
       try { decorate(); fixProcessingRows(); fixCanceledLabel(); } catch (e) {}
     }, 150);
   }
-  new MutationObserver(sweep).observe(document.documentElement, { childList: true, subtree: true });
+  /* 融合第6批:監看登記 HelmCore 註冊表(同key先卸載、rAF合併),core缺席退回原生。 */
+  function observeBox(key, targets, cb, opts) {
+    if (window.HelmCore) return window.HelmCore.observe(key, targets, cb, opts);
+    var mo = new MutationObserver(cb);
+    (Array.isArray(targets) ? targets : [targets]).forEach(function (t) { if (t) mo.observe(t, opts || { childList: true, subtree: true }); });
+    return function () { mo.disconnect(); };
+  }
+  observeBox('board-cols', document.documentElement, sweep, { childList: true, subtree: true });
   sweep();
 })();
 
