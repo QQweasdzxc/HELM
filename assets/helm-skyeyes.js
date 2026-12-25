@@ -93,7 +93,7 @@
       btn.className = 'helm-fn';
       btn.type = 'button';
       btn.setAttribute('data-helm-feature', 'skyeyes');
-      btn.innerHTML = '<svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" style="vertical-align:-3px;margin-right:6px"><path d="M10 2.5 17.5 16.5H2.5ZM6 12.5C7.5 10.8 8.7 10 10 10s2.5.8 4 2.5c-1.5 1.7-2.7 2.5-4 2.5s-2.5-.8-4-2.5ZM10 11.3a1.2 1.2 0 1 0 0 2.4 1.2 1.2 0 0 0 0-2.4Z" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linejoin="round" stroke-linecap="round"/></svg>光明之眼'; btn.dataset.helmNavKey = 'skyeyes';
+      btn.textContent = '光明之眼'; /* icon 由左欄統一線條圖示(skyeyes 三角眼)補上,同其他功能 */ btn.dataset.helmNavKey = 'skyeyes';
       btn.addEventListener('click', function(e){
         if (!enabled()) return;
         e.preventDefault(); e.stopPropagation();
