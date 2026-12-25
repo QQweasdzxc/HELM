@@ -720,7 +720,7 @@
         main.after(root);
       }
       if (!shell.hasAttribute(openAttr)) shell.setAttribute(openAttr, '');
-      var btn = Array.prototype.find.call(document.querySelectorAll('aside.tf-nav button'), function(b){ return b.textContent.indexOf('海門望潮') >= 0; });
+      var btn = Array.prototype.find.call(document.querySelectorAll('aside.tf-nav button'), function(b){ return b.textContent.indexOf('海門望潮') >= 0 && b.getClientRects().length; });
       if (btn && !btn.hasAttribute('data-helm-invest-current')) { btn.setAttribute('data-helm-invest-current', ''); btn.setAttribute('aria-current', 'page'); }
       if (needsMount) content.scrollTo(scrollLeft, scrollTop);
     }
@@ -1206,7 +1206,7 @@
     if (closeInvest && investRoot.isConnected && !tab) return;
     if (closeInvest) closeInvest();
     var investButton = Array.prototype.find.call(document.querySelectorAll('aside.tf-nav button'), function(button){
-      return button.textContent.indexOf('海門望潮') >= 0; /* 圖文間距統一後文字前無全形空白,比對不依賴空白 */
+      return button.textContent.indexOf('海門望潮') >= 0 && button.getClientRects().length; /* 圖文間距統一後文字前無全形空白,比對不依賴空白 */
     });
     if (investButton) { investButton.setAttribute('data-helm-invest-current', ''); investButton.setAttribute('aria-current', 'page'); }
     var root = investRoot = document.createElement('div');
