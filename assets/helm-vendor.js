@@ -332,7 +332,7 @@
     var st = document.createElement('style');
     st.id = 'helm-vendor-style';
     st.textContent = ''
-      + 'aside.tf-nav button[data-helm-vendor-current]{background:rgba(0,102,204,.133) !important;color:rgb(15,104,119) !important;font-weight:650 !important}'
+      + 'aside.tf-nav button[data-helm-vendor-current]{transition:none !important;background:rgba(0,102,204,.133) !important;color:rgb(15,104,119) !important;font-weight:650 !important}'
       + 'html[data-helm-theme=hig-dark] aside.tf-nav button[data-helm-vendor-current]{background:rgba(10,132,255,.2) !important;color:rgb(10,132,255) !important}'
       + 'html[data-helm-theme=christmas] aside.tf-nav button[data-helm-vendor-current]{background:rgba(227,179,65,.18) !important;color:rgb(227,179,65) !important}'
       + '#helm-vendor-overlay{background:var(--helm-bg);color:var(--helm-text);display:flex;flex-direction:column;font-family:inherit;max-width:100%;overflow-x:hidden;box-sizing:border-box}'
@@ -438,9 +438,9 @@
         : {background:'rgba(0, 102, 204, 0.133)', color:'rgb(15, 104, 119)', weight:'650'};
     }
     if (!button.hasAttribute(currentAttr)) button.setAttribute(currentAttr, ''); if (button.getAttribute('aria-current') !== 'page') button.setAttribute('aria-current', 'page');
-    button.style.setProperty('background-color', vendorNavStyle.background, 'important');
-    button.style.setProperty('color', vendorNavStyle.color, 'important');
-    button.style.setProperty('font-weight', vendorNavStyle.weight, 'important');
+    if (button.style.getPropertyValue('background-color') !== vendorNavStyle.background) button.style.setProperty('background-color', vendorNavStyle.background, 'important');
+    if (button.style.getPropertyValue('color') !== vendorNavStyle.color) button.style.setProperty('color', vendorNavStyle.color, 'important');
+    if (button.style.getPropertyValue('font-weight') !== vendorNavStyle.weight) button.style.setProperty('font-weight', vendorNavStyle.weight, 'important');
   }
   function unmarkVendorCurrent(button){
     if (!button) return;

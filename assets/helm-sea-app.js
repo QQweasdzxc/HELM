@@ -19,11 +19,11 @@
         : {background:'rgba(0, 102, 204, 0.133)', image:'none', color:'rgb(15, 104, 119)', shadow:'none', weight:'650'};
     }
     if (!button.hasAttribute('data-helm-invest-current')) button.setAttribute('data-helm-invest-current', ''); if (button.getAttribute('aria-current') !== 'page') button.setAttribute('aria-current', 'page');
-    button.style.setProperty('background-color', seaNavStyle.background, 'important');
-    button.style.setProperty('background-image', seaNavStyle.image, 'important');
-    button.style.setProperty('color', seaNavStyle.color, 'important');
-    button.style.setProperty('box-shadow', seaNavStyle.shadow, 'important');
-    button.style.setProperty('font-weight', seaNavStyle.weight, 'important');
+    if (button.style.getPropertyValue('background-color') !== seaNavStyle.background) button.style.setProperty('background-color', seaNavStyle.background, 'important');
+    if (button.style.getPropertyValue('background-image') !== seaNavStyle.image) button.style.setProperty('background-image', seaNavStyle.image, 'important');
+    if (button.style.getPropertyValue('color') !== seaNavStyle.color) button.style.setProperty('color', seaNavStyle.color, 'important');
+    if (button.style.getPropertyValue('box-shadow') !== seaNavStyle.shadow) button.style.setProperty('box-shadow', seaNavStyle.shadow, 'important');
+    if (button.style.getPropertyValue('font-weight') !== seaNavStyle.weight) button.style.setProperty('font-weight', seaNavStyle.weight, 'important');
   }
   function esc(v){ return String(v==null?'':v).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
   function fmt(n, d){ if (n==null || n==='' || isNaN(Number(n))) return '—'; return Number(n).toLocaleString('zh-TW', {maximumFractionDigits: d==null?2:d}); }
@@ -527,7 +527,7 @@
     st.id = 'helm-invest-style';
     st.textContent = ''
       + '#helm-invest-overlay{background:var(--helm-bg);color:var(--helm-text);display:flex;flex-direction:column;font-family:inherit}'
-      + 'aside.tf-nav button[data-helm-invest-current]{background:rgba(0,102,204,.133) !important;color:rgb(15,104,119) !important;font-weight:650 !important}html[data-helm-theme=hig-dark] aside.tf-nav button[data-helm-invest-current]{background:rgba(10,132,255,.2) !important;color:rgb(10,132,255) !important}html[data-helm-theme=christmas] aside.tf-nav button[data-helm-invest-current]{background:rgba(227,179,65,.18) !important;color:rgb(227,179,65) !important}'
+      + 'aside.tf-nav button[data-helm-invest-current]{transition:none !important;background:rgba(0,102,204,.133) !important;color:rgb(15,104,119) !important;font-weight:650 !important}html[data-helm-theme=hig-dark] aside.tf-nav button[data-helm-invest-current]{background:rgba(10,132,255,.2) !important;color:rgb(10,132,255) !important}html[data-helm-theme=christmas] aside.tf-nav button[data-helm-invest-current]{background:rgba(227,179,65,.18) !important;color:rgb(227,179,65) !important}'
       + 'body > #helm-invest-overlay{position:fixed;inset:0;z-index:90000}'
       + '.app-shell[data-helm-invest-open] > main.workspace{display:none}'
       + '.app-shell > #helm-invest-overlay{position:relative;flex:1;min-width:0;min-height:0;overflow:auto}'
@@ -748,6 +748,7 @@
     mount(workspace);
 
     var stopObserve = observeBox('sea-mount', document.body, function(){
+      Array.prototype.forEach.call(document.querySelectorAll('aside.tf-nav button'), function(b){ if (b.textContent.indexOf('海門望潮') >= 0) markSeaCurrent(b); });
       if (frame !== null) return;
       frame = requestAnimationFrame(function(){
         frame = null;
