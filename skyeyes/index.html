@@ -6,9 +6,9 @@
 <meta name="theme-color" content="#0b1220">
 <link rel="manifest" href="/manifest.webmanifest">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="光明之眼">
+<meta name="apple-mobile-web-app-title" content="天眼周邊">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<title>光明之眼</title>
+<title>天眼 · 周邊</title>
 <style>
 :root{--bg:#f2f2f7;--card:#fff;--text:#111;--muted:#6b7280;--accent:#007aff;--border:#e5e7eb;--radius:20px}
 @media(prefers-color-scheme:dark){:root{--bg:#0b1220;--card:#162033;--text:#f5f7fa;--muted:#9aa7b8;--accent:#0a84ff;--border:#26344d}}
@@ -30,7 +30,7 @@ nav{overflow-x:auto}nav button{flex:0 0 auto;min-width:76px;border:0;background:
 </style>
 </head>
 <body>
-<h1>光明之眼</h1>
+<h1>天眼 · 周邊</h1>
 <div class="sub" id="locStatus">正在定位…拒絕定位時，預設台北市中心。</div>
 <button class="primary" id="locateBtn">📍 用我的位置更新</button>
 <p class="small">開車時請勿操作手機。先停好車，或請乘客操作。手機 Safari 分享 → 加入主畫面，可像 App 一樣打開。</p>
@@ -38,6 +38,7 @@ nav{overflow-x:auto}nav button{flex:0 0 auto;min-width:76px;border:0;background:
 <div class="grid" style="margin-top:16px">
   <div class="card"><div class="label">🌦️ 天氣</div><div class="big" id="weatherBig">—</div><div class="note" id="weatherNote">載入中</div></div>
   <div class="card"><div class="label">📷 監視器</div><div class="big" id="camBig">—</div><div class="note" id="camNote">載入中</div></div>
+  <div class="card"><div class="label">🚦 TDX 全台路況</div><div class="big" id="tdxBig">—</div><div class="note" id="tdxNote">載入中</div></div>
   <div class="card"><div class="label">✈️ 飛機</div><div class="big" id="flightBig">—</div><div class="note" id="flightNote">載入中</div></div>
   <div class="card"><div class="label">🌏 地震</div><div class="big" id="quakeBig">—</div><div class="note" id="quakeNote">載入中</div></div>
   <div class="card"><div class="label">🌀 颱風</div><div class="big" id="typhoonBig">—</div><div class="note" id="typhoonNote">載入中</div></div>
@@ -354,6 +355,16 @@ document.querySelectorAll("nav button").forEach(b=>b.addEventListener("click",()
   document.getElementById(b.dataset.target).scrollIntoView({behavior:"smooth"});
 }));
 locate();
+</script>
+<script>
+fetch('/api/tdxstatus').then(r=>r.json()).then(async s=>{
+ const b=document.getElementById('tdxBig'),n=document.getElementById('tdxNote');
+ if(!s.configured){b.textContent='待設定';n.textContent='TDX 金鑰還沒放進 Cloudflare，設定後自動啟用全台監視器、捷運、路況。現在先看免金鑰資料。';return}
+ b.textContent='已啟用';
+ try{const c=await(await fetch('/api/tdxcctv?city=Taipei')).json();
+  n.innerHTML=(c.items||[]).slice(0,5).map(i=>i.stream?'<a href="'+i.stream+'" target="_blank" rel="noopener">'+(i.name||i.road||'監視器')+'</a>':(i.name||'監視器')).join('<br>')||'TDX 已連線，附近暫無監視器';
+ }catch(e){n.textContent='TDX 已設定，資料載入中請稍後重新整理'}
+}).catch(()=>{document.getElementById('tdxBig').textContent='待設定'});
 </script>
 </body>
 </html>
