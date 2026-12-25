@@ -1206,7 +1206,7 @@
     var investButton = Array.prototype.find.call(document.querySelectorAll('aside.tf-nav button'), function(button){
       return button.textContent.replace(/[\s\u3000]+/g, '') === '◈海門望潮'; /* 圖文間距統一後文字前無全形空白,比對不依賴空白 */
     });
-    if (investButton) investButton.setAttribute('data-helm-invest-current', '');
+    if (investButton) investButton.setAttribute('data-helm-invest-current', ''); investButton.setAttribute('aria-current', 'page');
     var root = investRoot = document.createElement('div');
     root.id = 'helm-invest-overlay';
     root.tabIndex = -1;
@@ -1222,7 +1222,7 @@
       document.removeEventListener('keydown', onSeaEscape, true);
       window.removeEventListener('resize', onSegResize);
       unmount();
-      if (investButton) investButton.removeAttribute('data-helm-invest-current');
+      if (investButton) investButton.removeAttribute('data-helm-invest-current'); investButton.removeAttribute('aria-current');
       root.remove();
       closeInvest = null;
       investRoot = null;
