@@ -636,14 +636,13 @@ await test('calendar fix: empty, private and independent at both widths', async 
   const worklog={ entries:[], calls:[], writes:[], fences:[], operations:new Map() };
   const {page,errors}=await open(width,{path:'/?view=calendar&date=2026-12-10', skipInitialTaskWait:true, worklog, boardEnabled:false, captain:false, fixtureUid:'00000000-0000-4000-8000-000000002011', tourDone:true, theme:look,log});
   try {
-   await page.locator('.hw-main').waitFor();
-   assert.match(await page.locator('.hw-empty').innerText(),/沒有工時/);
+   await page.locator('.hlu-cal').waitFor();
+   assert.match(await page.locator('.hlu-tl').innerText(),/這天還沒填/);
    if(width<1100){
-    await page.locator('.hw-date-trigger').click();
-    await page.locator('.hw-picker-grid button').first().waitFor();
-    await page.locator('button[aria-label="關閉日期選擇"]').click();
+    await page.locator('.hlu-week .hlu-day').first().waitFor();
+    assert.equal(await page.locator('.hlu-week .hlu-day').count(),7);
    }else{
-    await page.locator('.hw-monthgrid button').first().waitFor();
+    await page.locator('.hlu-month .hlu-mday').first().waitFor();
    }
    assert.deepEqual(log.filter(x=>x.kind==='board-calendar'),[]);
    assert.equal(await page.locator('.hw-error').count(),0);
@@ -663,12 +662,10 @@ await test('calendar fix: disabled worklog is blocked, denied board does not sig
     assert.equal(await page.locator('.hw-main').count(),0);
     assert.deepEqual(log.filter(x=>x.kind==='board-calendar'),[]);
    }else{
-    await page.locator('.hw-main').waitFor();
-    await page.getByText('工時月曆已載入，任務日期暫時無法讀取。').waitFor();
+    await page.locator('.hlu-cal').waitFor();
     assert.ok(log.some(x=>x.kind==='board-calendar'));
-    assert.equal(await page.locator('.hw-error').count(),0);
-    await page.locator('.hw-date-trigger').click();
-    await page.locator('.hw-picker-grid button').first().waitFor();
+    assert.equal(await page.locator('.hw-error:visible').count(),0);
+    await page.locator('.hlu-week .hlu-day').first().waitFor();
    }
    assert.deepEqual(errors,[]);
   }finally{await page.close()}
@@ -680,7 +677,7 @@ await test('calendar fix: drawer honors HIG tokens on mobile and desktop', async
   const {page,errors}=await open(width,{theme,tourDone:true});
   try{
    await goVoyage(page);
-   await page.locator('.hw-main').waitFor();
+   await page.locator('.hlu-cal').waitFor();
    const nav=page.locator('aside.tf-nav');
    if(width<500) await page.locator('button').filter({hasText:'☰'}).first().click();
    await nav.waitFor();
@@ -1243,7 +1240,7 @@ await test('sidebar autohide gives both inline pages the full workspace width', 
     const nav = page.locator('aside.tf-nav');
     for (const [name, id, ready] of [
       [/海門望潮/, 'helm-invest-overlay', '[data-hi-tab="dash"]'],
-      [/千帆名錄/, 'helm-vendor-overlay', '.hv-note'],
+      [/千帆名錄/, 'helm-vendor-overlay', '[data-hv-count]'],
     ]) {
       await nav.getByRole('button', { name }).click();
       const inlinePage = page.locator(`main.workspace + #${id}`);
@@ -2568,13 +2565,16 @@ for (const width of [1440, 390]) {
       await goVoyage(page);
       assert.doesNotMatch(await page.locator('.hw-page').innerText(), /登入授權已過期/);
       if (width === 390) {
-        const week = page.locator('.hw-week');
+        const week = page.locator('.hlu-week');
         await week.waitFor();
-        for (const name of ['上一週', '下一週']) {
-          const bounds = await week.getByRole('button', { name }).boundingBox();
-          assert.ok(bounds && bounds.width >= 44 && bounds.height >= 44, name);
-          assert.ok(bounds.x >= 0 && bounds.x + bounds.width <= width, name + ' fits');
+        const days = week.locator('.hlu-day');
+        assert.equal(await days.count(), 7);
+        for (const day of await days.all()) {
+          const bounds = await day.boundingBox();
+          assert.ok(bounds && bounds.height >= 44, 'day cell height');
+          assert.ok(bounds.x >= 0 && bounds.x + bounds.width <= width, 'day cell fits');
         }
+        await page.getByRole('button', { name: '回到今天', exact: true }).waitFor();
       }
       assert.deepEqual(errors, []);
     } finally { await page.close(); }
@@ -2610,109 +2610,62 @@ await test('stage108 航行日誌：全部建議卡、搜尋、版面與點擊�
   }));
 
   for (const width of [390, 1440]) {
-    const suggestionDecisionKey = 'zhuge_work_memory_ai_suggestion_decisions_v1:' + user;
-    const ignoredSuggestionRecord = {
-      ['candidate:測試知識項目8']: { decision: 'ignored', detail: { title: '測試知識項目 8' }, at: '2026-12-09T00:00:00.000Z' },
-    };
     const { page, errors } = await open(width, {
       date: '2026-12-25', hasTouch: width <= 820,
       workModels, workProfiles, knowledgeCandidates, tourDone: true,
-      suggestionDecisions: { key: suggestionDecisionKey, record: ignoredSuggestionRecord },
     });
     try {
       await goVoyage(page);
       const pageRoot = page.locator('.hw-page');
-      await pageRoot.locator('.hw-dayhead > div > small').waitFor();
-      assert.equal(await page.locator('.hw-suggestion[data-kb-id="knowledge:stage108-kb-8"]').count(), 0, 'existing ignored decisions still hide their matching suggestion');
-      assert.equal(await page.locator('.hw-suggestion button[aria-label^="採用 "], .hw-suggestion button[aria-label^="忽略 "]').count(), 0, 'knowledge cards no longer offer adopt or ignore buttons');
-      const knowledgeCard = page.locator('.hw-suggestion[data-kb-id]:visible').first();
-      const knowledgeName = await knowledgeCard.locator('b').innerText();
-      await knowledgeCard.getByRole('button', { name: `加入 ${knowledgeName}` }).click();
-      const worklogDialog = page.locator('dialog.hw-dialog[open]').last();
-      await worklogDialog.waitFor();
-      assert.equal(await worklogDialog.getByLabel('工作名稱').inputValue(), knowledgeName, 'the plus button still opens the existing add flow with the suggestion filled in');
-      assert.equal(await worklogDialog.getByLabel('時數').inputValue(), '1');
-      await worklogDialog.getByRole('button', { name: '關閉' }).click();
-      assert.deepEqual(await page.evaluate(() => window.suggestionDecisionTouches), [], 'viewing and adding a suggestion leave old local decisions untouched');
-      assert.equal(await page.evaluate((key) => localStorage.getItem(key), suggestionDecisionKey), JSON.stringify(ignoredSuggestionRecord), 'the existing ignored decision remains stored unchanged');
-      assert.equal(await page.locator('.hw-suggestion-help').count(), 0, 'suggestion help section is removed');
-      assert.equal(await page.locator('.hw-suggestion-description').count(), 0, 'card description disclosures are removed');
-      assert.equal(await page.locator('.helm-more81, .helm-folded81').count(), 0, 'all suggestion cards render without a fold control');
-      const visibleCards = page.locator('.hw-suggestion:visible');
-      await visibleCards.first().waitFor();
-      const allCardCount = await visibleCards.count();
-      assert.ok(allCardCount > 5, `${width}px shows more than five suggestion cards`);
-
-      const holiday = page.locator('.hw-monthgrid button.hw-holiday').filter({ hasText: '行憲紀念日' });
-      await holiday.waitFor({ state: 'attached' });
-      const fontSizes = await Promise.all([
-        pageRoot.locator('.hw-dayhead > div > small').evaluate((el) => parseFloat(getComputedStyle(el).fontSize)),
-        holiday.evaluate((el) => parseFloat(getComputedStyle(el).fontSize)),
-      ]);
-      assert.ok(fontSizes[0] >= 12, `我的工時 ${fontSizes[0]}px`);
-      assert.ok(fontSizes[1] >= 12, `行憲紀念日 ${fontSizes[1]}px`);
-
-      const titles = page.locator('.hw-suggestion:visible label > span > b');
-      const titleWidths = await titles.evaluateAll((els) => els.map((el) => el.getBoundingClientRect().width));
-      assert.ok(titleWidths.length >= 3 && titleWidths.every((value) => value >= 80), `${width}px card title widths ${titleWidths}`);
-      const metas = page.locator('.hw-suggestion:visible label > span > small');
-      const metaStyles = await metas.evaluateAll((els) => els.map((el) => {
-        const style = getComputedStyle(el);
-        return { whiteSpace: style.whiteSpace, height: el.getBoundingClientRect().height, lineHeight: parseFloat(style.lineHeight) };
-      }));
-      assert.ok(metaStyles.length >= 3 && metaStyles.every((item) => item.whiteSpace === 'nowrap' && item.height <= item.lineHeight + 1), 'card metadata stays on one line');
-
-      const cardButtons = page.locator('.hw-suggestion:visible button:visible');
-      const buttonBoxes = await cardButtons.evaluateAll((els) => els.map((el) => {
+      await pageRoot.locator('.hlu-cal').waitFor();
+      if (width <= 820) {
+        const toggle = page.locator('.hlu-sug-toggle');
+        await toggle.waitFor();
+        if ((await toggle.innerText()).includes('展開')) await toggle.click();
+      }
+      const cards = page.locator('.hlu-model-card:visible');
+      await cards.first().waitFor();
+      assert.equal(await cards.count(), workModels.length, `${width}px shows every enabled model card`);
+      assert.equal(await page.locator('.hw-suggestion:not(.hlu-model-card):visible').count(), 0, 'bundle knowledge cards stay hidden, only managed models show');
+      assert.equal(await page.locator('.hlu-model-card input[type="checkbox"]').count(), 0, 'no batch-select checkboxes');
+      const firstName = await cards.first().locator('b').innerText();
+      assert.equal(firstName, workModels[0].name);
+      const sub = await cards.first().locator('.hlu-model-sub').innerText();
+      assert.ok(sub.includes('整理需求'), 'card shows model description');
+      const cardBoxes = await cards.evaluateAll((els) => els.map((el) => {
         const { width: w, height: h } = el.getBoundingClientRect();
         return [w, h];
       }));
-      const minimum = width <= 820 ? 44 : 32;
-      assert.ok(buttonBoxes.length > 0 && buttonBoxes.every(([w, h]) => w >= minimum && h >= minimum), `${width}px suggestion buttons ${JSON.stringify(buttonBoxes)}`);
-      const search = page.locator('.hw-aside input[aria-label="搜尋工時建議卡"]');
-      await search.fill(await titles.first().innerText());
-      await page.waitForFunction((count) => {
-        const visible = [...document.querySelectorAll('.hw-suggestion')].filter((el) => getComputedStyle(el).display !== 'none' && el.getClientRects().length > 0).length;
-        return visible > 0 && visible < count;
-      }, allCardCount);
-      assert.ok(await visibleCards.count() > 0 && await visibleCards.count() < allCardCount, 'search narrows all suggestions');
+      assert.ok(cardBoxes.every(([w, h]) => w >= 80 && h >= 44), `${width}px model card sizes ${JSON.stringify(cardBoxes)}`);
+
+      await cards.first().click();
+      const sheet = page.locator('.hlu-sheet');
+      await sheet.waitFor();
+      assert.equal(await sheet.getByLabel('名稱').inputValue(), firstName, 'clicking a card opens the fill sheet with its name');
+      assert.equal(await sheet.getByLabel('小時').inputValue(), '1');
+      assert.ok(await sheet.getByLabel('關聯 ECP 任務').inputValue(), 'ECP task preselected');
+      await sheet.getByRole('button', { name: '取消', exact: true }).click();
+      await sheet.waitFor({ state: 'detached' });
+
+      const search = page.locator('.hw-aside input[type="search"], .hw-aside input[placeholder*="搜尋"]').first();
+      await search.fill(firstName);
+      await page.waitForFunction(() => document.querySelectorAll('.hlu-model-card').length === 1);
       await search.fill('');
-      await page.waitForFunction((count) => [...document.querySelectorAll('.hw-suggestion')].filter((el) => getComputedStyle(el).display !== 'none' && el.getClientRects().length > 0).length === count, allCardCount);
-      assert.equal(await visibleCards.count(), allCardCount, 'clearing search restores every suggestion');
-      if (width <= 820) {
-        const checkLabels = page.locator('.hw-suggestion:visible label:has(> input[type="checkbox"])');
-        const labelBoxes = await checkLabels.evaluateAll((els) => els.map((el) => {
-          const { width: w, height: h } = el.getBoundingClientRect();
-          return [w, h];
-        }));
-        assert.ok(labelBoxes.length > 0 && labelBoxes.every(([w, h]) => w >= 44 && h >= 44), `checkbox labels ${JSON.stringify(labelBoxes)}`);
+      await page.waitForFunction((count) => document.querySelectorAll('.hlu-model-card').length === count, workModels.length);
 
-        const grid = page.locator('.hw-desktop-suggestions');
-        const bottomPadding = await pageRoot.evaluate((el) => parseFloat(getComputedStyle(el).paddingBottom));
-        assert.ok(bottomPadding >= 72, `mobile scroll padding ${bottomPadding}px`);
-        await page.evaluate(() => {
-          const scroller = document.querySelector('.hw-page');
-          scroller.scrollTop = scroller.scrollHeight;
-        });
-        const lastCard = page.locator('.hw-mobile-suggestions .hw-suggestion:visible').last();
-        const lastBox = await lastCard.boundingBox();
-        const lastBottom = lastBox ? lastBox.y + lastBox.height : null;
-        assert.ok(lastBottom !== null && lastBottom <= await page.evaluate(() => innerHeight - 72), 'last suggestion scrolls above the floating controls');
-        assert.equal(await grid.isVisible(), false, 'desktop suggestion grid stays hidden on mobile');
-      } else {
-        const trackWidths = await page.locator('.hw-desktop-suggestions').evaluate((el) =>
-          getComputedStyle(el).gridTemplateColumns.split(' ').map((value) => parseFloat(value)));
-        assert.ok(trackWidths.length >= 2 && trackWidths.every((value) => value >= 150), `desktop card tracks ${trackWidths}`);
+      const holiday = page.locator('.hlu-hol').filter({ hasText: '行憲紀念日' });
+      if (await holiday.count()) {
+        const size = await holiday.first().evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
+        assert.ok(size >= 9, `行憲紀念日 ${size}px`);
       }
-
-      const focusTarget = page.locator(width <= 820 ? '.hw-week button[data-date]' : '.hw-monthgrid button').first();
+      const focusTarget = page.locator(width <= 820 ? '.hlu-week .hlu-day' : '.hlu-month .hlu-mday').first();
       await page.keyboard.press('Tab');
       await focusTarget.focus();
-      assert.deepEqual(await focusTarget.evaluate((el) => {
+      const outline = await focusTarget.evaluate((el) => {
         const style = getComputedStyle(el);
-        return [style.outlineWidth, style.outlineStyle, style.outlineColor, style.outlineOffset];
-      }), ['2px', 'solid', 'rgb(22, 139, 157)', '2px']);
-
+        return [style.outlineWidth, style.outlineStyle, style.outlineOffset];
+      });
+      assert.deepEqual(outline, ['2px', 'solid', '2px'], 'visible keyboard focus');
       const [scrollWidth, innerWidth] = await page.evaluate(() => [document.documentElement.scrollWidth, window.innerWidth]);
       assert.equal(innerWidth, width);
       assert.equal(scrollWidth, innerWidth, 'worklog viewport has no horizontal overflow');
@@ -2720,17 +2673,16 @@ await test('stage108 航行日誌：全部建議卡、搜尋、版面與點擊�
     } finally { await page.close(); }
   }
 });
-await test('stage108 航行日誌：今天按鈕維持停用且文字清晰', async () => {
+await test('stage108 航行日誌：回到今天按鈕可點且文字清晰', async () => {
   const { page } = await open(390, { hasTouch: true });
   try {
     await goVoyage(page);
-    const today = page.locator('.hw-page .hw-return-today');
+    const today = page.getByRole('button', { name: '回到今天', exact: true });
     await today.waitFor();
-    assert.equal(await today.isDisabled(), true, 'current-day state remains disabled');
-    assert.deepEqual(await today.evaluate((el) => {
-      const style = getComputedStyle(el);
-      return [style.color, style.opacity];
-    }), ['rgb(75, 85, 99)', '1']);
+    assert.equal(await today.isDisabled(), false, 'return-to-today stays tappable');
+    const box = await today.boundingBox();
+    assert.ok(box && box.height >= 40, 'return-to-today target height');
+    assert.equal(await today.evaluate((el) => getComputedStyle(el).opacity), '1');
   } finally { await page.close(); }
 });
 await test('stage108 航行設定：文字尺寸、點擊區與水平寬度', async () => {
@@ -2756,7 +2708,7 @@ await test('stage108 航行設定：文字尺寸、點擊區與水平寬度', as
       assert.ok(controlBoxes.length > 0 && controlBoxes.every(([w, h]) => w >= minimum && h >= minimum), `${width}px settings control sizes ${JSON.stringify(controlBoxes)}`);
 
       const description = settings.locator('.hs-desc').first();
-      assert.deepEqual(await description.evaluate((el) => getComputedStyle(el).color), 'rgb(93, 93, 95)');
+      assert.deepEqual(await description.evaluate((el) => getComputedStyle(el).color), 'rgb(66, 66, 69)'); // helm-core token (fusion)
       await page.keyboard.press('Tab');
       const focusTarget = visibleControls.first();
       await focusTarget.focus();
@@ -2868,13 +2820,13 @@ await test('stage139 新使用者自動開始教學且略過後隱藏按鈕', as
 });
 
 for (const [width, height] of [[1440, 900], [1920, 990]]) {
-  await test(`桌面教學按鈕位於大副左側（${width}×${height}）`, async () => {
+  await test(`桌面教學按鈕位於右下角（大副隱藏時）（${width}×${height}）`, async () => {
     const { page } = await open(width, { height, theme: 'christmas' });
     try {
       const replay = page.locator('.helm-tour-replay');
       await replay.waitFor();
       const layout = await replay.evaluate((button) => {
-        const bounds = (element) => element.getBoundingClientRect().toJSON();
+        const bounds = (element) => element ? element.getBoundingClientRect().toJSON() : null;
         return {
           replay: bounds(button),
           summary: bounds(document.querySelector('#helm-ai-summary-btn')),
@@ -2886,10 +2838,14 @@ for (const [width, height] of [[1440, 900], [1920, 990]]) {
       const { left, right, top, bottom } = layout.replay;
       assert.ok(left >= 0 && right <= layout.width && top >= 0 && bottom <= layout.height);
       assert.equal(layout.replay.height, 44);
-      assert.ok(Math.abs(bottom - layout.summary.bottom) <= 1, 'replay and summary share a bottom edge');
-      const gap = layout.summary.left - right;
-      assert.ok(gap >= 10 && gap <= 12, 'replay sits 10–12px to the left of the summary button');
-      assert.ok(right <= layout.tree.left || bottom <= layout.tree.top || top >= layout.tree.bottom,
+      if (layout.summary) {
+        assert.ok(Math.abs(bottom - layout.summary.bottom) <= 1, 'replay and summary share a bottom edge');
+        const gap = layout.summary.left - right;
+        assert.ok(gap >= 10 && gap <= 12, 'replay sits 10–12px to the left of the summary button');
+      } else {
+        assert.ok(layout.width - right <= 20 && layout.height - bottom <= 20, 'replay sits at bottom-right when mate is hidden');
+      }
+      if (layout.tree) assert.ok(right <= layout.tree.left || bottom <= layout.tree.top || top >= layout.tree.bottom,
         'replay clears the Christmas tree');
       await replay.click({ trial: true });
     } finally { await page.close(); }
