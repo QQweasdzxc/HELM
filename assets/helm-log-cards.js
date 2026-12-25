@@ -1,4 +1,4 @@
-/* 航行日誌（2026-12-24 整盒融合：樣式單一來源、填入/編輯共用彈窗，行為不變；原定案 2026-12-23）：只換操作版面，沿用現有工時建議卡與其資料來源。
+/* 航行日誌（2026-12-24 整盒融合；2026-12-25 融合第5批改吃 helm-core token、監看登記註冊表，行為不變；原定案 2026-12-23）：只換操作版面，沿用現有工時建議卡與其資料來源。
    不呼叫 ECP 活動學習、不新增第二套建議卡；日曆選日同步原頁日期，任務/建議卡關聯不變。
    網頁版一畫面看全部不上下滑：左月曆展開(週日起始、只留小錨+工時字)、中時間軸(Apple方向每筆右邊直接編輯/刪除不用展開、手機左滑刪除、同步背景、彩點+已同步/待同步、有關聯任務標示任務名稱，
    右邊放複製昨日/一鍵補滿/還差x小時)+快速記、右原型小卡建議三欄，三區塊平衡等高，無工時摘要。
@@ -344,7 +344,7 @@ function style(){if(document.getElementById('hlu-css'))return;var st=document.cr
    點擊區 >=44（桌機密集區 >=40）、圓角 20、毛玻璃、三主題用 currentColor。
    結構：tokens -> 共用元件 -> 桌機一畫面 -> 手機單欄。改版只改這一處，
    不再疊 override；只作用 .hw-page.hlu-on，不影響其他箱子。 */
-.hw-page.hlu-on{--hlu-gap:16px;--hlu-radius:20px;--hlu-blue:#0a84ff;--hlu-green:#30d158;--hlu-orange:#ff9f0a;--hlu-red:#ff3b30;
+.hw-page.hlu-on{--hlu-gap:16px;--hlu-radius:20px;--hlu-blue:var(--helm-info);--hlu-green:var(--helm-call);--hlu-orange:var(--helm-log-orange);--hlu-red:var(--helm-log-red);
  font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang TC","Microsoft JhengHei",sans-serif;-webkit-font-smoothing:antialiased;
  display:grid;width:100%;box-sizing:border-box;grid-template-columns:minmax(0,1fr);
  grid-template-areas:"cal" "tl" "sug" "quick";gap:14px;align-items:start}
@@ -370,7 +370,7 @@ function style(){if(document.getElementById('hlu-css'))return;var st=document.cr
 .hlu-sync-msg{flex-basis:100%;opacity:.65;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
 .hlu-seg{display:inline-flex;background:color-mix(in srgb,currentColor 10%,transparent);border-radius:999px;padding:3px;gap:2px}
 .hlu-seg button{border:0;background:transparent;color:inherit;border-radius:999px;padding:8px 14px;min-height:40px;font:inherit;cursor:pointer;white-space:nowrap}
-.hlu-seg button.on{background:var(--hlu-blue);color:#fff;font-weight:700}
+.hlu-seg button.on{background:var(--hlu-blue);color:var(--helm-on-accent);font-weight:700}
 .hlu-week,.hlu-month{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;margin-top:10px;touch-action:pan-y}
 .hlu-day,.hlu-mday{width:100%;box-sizing:border-box;border:0;color:inherit;cursor:pointer;font:inherit}
 .hlu-day{background:transparent;border-radius:14px;padding:7px 0;min-height:54px}
@@ -378,11 +378,11 @@ function style(){if(document.getElementById('hlu-css'))return;var st=document.cr
 .hlu-day small{display:block;opacity:.6;font-size:11px}
 .hlu-day b,.hlu-mday b{font-size:16px}
 .hlu-day .a,.hlu-mday .a{display:flex;align-items:center;justify-content:center;height:15px;font-size:11px}
-.hlu-day.on,.hlu-mday.on{background:var(--hlu-blue);color:#fff}
+.hlu-day.on,.hlu-mday.on{background:var(--hlu-blue);color:var(--helm-on-accent)}
 /* 台灣節日小字：只顯示、不同步 Google/ECP（資料來自既有 tw-holidays hook） */
-.hlu-hol{display:block;font-size:9.5px;letter-spacing:-.02em;line-height:1.15;font-weight:600;color:#ff9d9d;white-space:normal;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-.hlu-hol.makeup{color:#8ecbff}
-.on .hlu-hol{color:#fff;opacity:.92}
+.hlu-hol{font-size:9.5px;letter-spacing:-.02em;line-height:1.15;font-weight:600;color:var(--helm-log-holiday);white-space:normal;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.hlu-hol.makeup{color:var(--helm-log-makeup)}
+.on .hlu-hol{color:var(--helm-on-accent);opacity:.92}
 .hlu-mday .hlu-hol{margin-top:1px}.hlu-day .hlu-hol{text-align:center;padding:0 2px}
 .hlu-mday.dim{opacity:.3}
 /* 已同步綠、待同步橘（日曆與時間軸同一套） */
@@ -397,7 +397,7 @@ function style(){if(document.getElementById('hlu-css'))return;var st=document.cr
 .hlu-tl-head .hlu-actions{margin-left:auto;justify-content:flex-end}
 .hlu-tl-head .hlu-remain{flex:1 1 100%;text-align:right}
 .hlu-actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
-.hlu-actions button,.hlu-sync button{border:0;border-radius:999px;padding:10px 16px;min-height:44px;font:inherit;font-weight:600;cursor:pointer;background:var(--hlu-blue);color:#fff}
+.hlu-actions button,.hlu-sync button{border:0;border-radius:999px;padding:10px 16px;min-height:44px;font:inherit;font-weight:600;cursor:pointer;background:var(--hlu-blue);color:var(--helm-on-accent)}
 .hlu-actions button.alt{background:color-mix(in srgb,currentColor 12%,transparent);color:inherit}
 .hlu-remain{font-size:13px;opacity:.7}
 .hlu-progress{display:none}
@@ -430,11 +430,11 @@ function style(){if(document.getElementById('hlu-css'))return;var st=document.cr
 .hlu-task.warn{color:var(--hlu-orange)}
 .hlu-icon{width:40px;height:40px;flex:0 0 auto;align-self:center;border:0;border-radius:50%;padding:0;background:color-mix(in srgb,currentColor 10%,transparent);color:inherit;cursor:pointer;font-size:15px}
 @media(hover:hover){.hlu-icon:hover{background:color-mix(in srgb,currentColor 17%,transparent)}}
-.hlu-icon.del{color:#ff453a}
+.hlu-icon.del{color:var(--helm-fever)}
 /* 左滑刪除照 iOS 郵件：紅色圓形垃圾桶＋下方「刪除」。
    強選擇器＋!important，正式站外層 .hw-page button 深灰底吃不掉。 */
 .hw-page.hlu-on .hlu-rowwrap .hlu-swipe-del{position:absolute;right:0;top:0;bottom:0;width:76px;visibility:hidden;border:0 !important;background:transparent !important;box-shadow:none !important;color:inherit !important;font:inherit;cursor:pointer;padding:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px}
-.hlu-trash{width:56px;height:56px;flex:0 0 auto;border-radius:50%;background:var(--hlu-red);color:#fff;display:flex;align-items:center;justify-content:center;box-shadow:0 4px 14px rgba(255,59,48,.4)}
+.hlu-trash{width:56px;height:56px;flex:0 0 auto;border-radius:50%;background:var(--hlu-red);color:var(--helm-on-accent);display:flex;align-items:center;justify-content:center;box-shadow:0 4px 14px rgba(255,59,48,.4)}
 .hlu-trash svg{width:27px;height:27px;display:block}
 .hlu-swipe-del .hlu-del-label{font-size:12px;font-weight:600;line-height:1}
 .hlu-rowwrap:has(.hlu-tl-row[style*="translateX(-"]) .hlu-swipe-del{visibility:visible}
@@ -450,7 +450,7 @@ function style(){if(document.getElementById('hlu-css'))return;var st=document.cr
 /* --- 快速記 --- */
 .hlu-quick{display:flex;gap:8px;align-items:center}
 .hlu-quick input{flex:1;min-width:0;font:inherit;padding:12px;border-radius:14px;border:1px solid color-mix(in srgb,currentColor 18%,transparent);background:transparent;color:inherit}
-.hlu-quick button{border:0;border-radius:14px;padding:12px 18px;min-height:48px;font:inherit;font-weight:700;cursor:pointer;background:var(--hlu-blue);color:#fff}
+.hlu-quick button{border:0;border-radius:14px;padding:12px 18px;min-height:48px;font:inherit;font-weight:700;cursor:pointer;background:var(--hlu-blue);color:var(--helm-on-accent)}
 /* --- 工時建議卡：來源＝管理工作模型已啟用項目，只留名稱、點整張加入 --- */
 .hw-page.hlu-on .hw-aside{padding:16px 16px 0 !important;display:flex;flex-direction:column;margin:0 !important}
 .hw-page.hlu-on .hw-aside h2{font-size:16px;margin:0}
@@ -492,10 +492,10 @@ function style(){if(document.getElementById('hlu-css'))return;var st=document.cr
 .hlu-sheet .row2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .hlu-sheet .btns{display:flex;gap:8px;margin-top:18px}
 .hlu-sheet .btns button{flex:1;border:0;border-radius:999px;padding:12px;font:inherit;font-weight:700;cursor:pointer;background:color-mix(in srgb,currentColor 12%,transparent);color:inherit}
-.hlu-sheet .btns .save{background:var(--hlu-blue);color:#fff}
-.hlu-sheet .btns .del{color:#ff453a}
-.hlu-sheet-err{color:#ff6961;font-size:13px;line-height:1.45;min-height:18px;margin-top:8px}
-.hlu-toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:9999;background:var(--hlu-green);color:#000;font-weight:700;padding:11px 16px;border-radius:999px;display:flex;gap:14px;align-items:center;box-shadow:0 8px 30px rgba(0,0,0,.3)}
+.hlu-sheet .btns .save{background:var(--hlu-blue);color:var(--helm-on-accent)}
+.hlu-sheet .btns .del{color:var(--helm-fever)}
+.hlu-sheet-err{color:var(--helm-log-err);font-size:13px;line-height:1.45;min-height:18px;margin-top:8px}
+.hlu-toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:9999;background:var(--hlu-green);color:var(--helm-log-toast-ink);font-weight:700;padding:11px 16px;border-radius:999px;display:flex;gap:14px;align-items:center;box-shadow:0 8px 30px rgba(0,0,0,.3)}
 .hlu-toast button{border:0;background:transparent;font:inherit;font-weight:800;cursor:pointer;text-decoration:underline}
 /* ===== 桌機：一畫面看全部不上下滑，三欄等寬等高、間距全 16、高度 100% ===== */
 @media(min-width:861px){
@@ -589,8 +589,8 @@ html:has(.hw-page.hlu-on),body:has(.hw-page.hlu-on),#root:has(.hw-page.hlu-on){h
 .hlu-sheet label{font-weight:600;opacity:.7}
 .hlu-sheet input,.hlu-task-sel{font-size:16px;min-height:52px;border-radius:14px;background:color-mix(in srgb,currentColor 7%,transparent)}
 .hlu-sheet .btns button{min-height:52px;font-size:16px}
-.hlu-sheet .btns .del{background:rgba(255,69,58,.16);color:#ff6961}
-.hlu-toast{left:16px;right:16px;transform:none;bottom:calc(16px + env(safe-area-inset-bottom));border-radius:16px;padding:12px 16px;background:#248a3d;color:#fff;box-shadow:0 10px 32px rgba(0,0,0,.4)}
+.hlu-sheet .btns .del{background:rgba(255,69,58,.16);color:var(--helm-log-err)}
+.hlu-toast{left:16px;right:16px;transform:none;bottom:calc(16px + env(safe-area-inset-bottom));border-radius:16px;padding:12px 16px;background:var(--helm-log-toast-bg);color:var(--helm-on-accent);box-shadow:0 10px 32px rgba(0,0,0,.4)}
 .hlu-toast span{flex:1;min-width:0;line-height:1.4}
 .hlu-toast button{flex:0 0 auto;white-space:nowrap;min-height:44px;padding:0 4px}
 }
@@ -1021,8 +1021,14 @@ document.addEventListener('click',function(e){
  var b=e.target&&e.target.closest?e.target.closest('button'):null;
  if(b&&/關閉模型管理/.test(b.textContent||''))setTimeout(function(){refreshModels(true);},600);
 },true);
-var mo=new MutationObserver(function(){mount();});
-mo.observe(document.documentElement,{childList:true,subtree:true});
+  /* 融合第5批:監看登記 HelmCore 註冊表(同key先卸載、rAF合併),core缺席退回原生。 */
+  function observeBox(key, targets, cb, opts) {
+    if (window.HelmCore) return window.HelmCore.observe(key, targets, cb, opts);
+    var mo = new MutationObserver(cb);
+    (Array.isArray(targets) ? targets : [targets]).forEach(function (t) { if (t) mo.observe(t, opts || { childList: true, subtree: true }); });
+    return function () { mo.disconnect(); };
+  }
+observeBox('log-mount',document.documentElement,function(){mount();},{childList:true,subtree:true});
 mount();
 setInterval(function(){if(logPage()&&!document.hidden)loadEntries().then(renderDynamic);},60000);
 window.__helmLogUiux={S:S,selectDate:selectDate,fill:fill};

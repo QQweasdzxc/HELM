@@ -32,7 +32,7 @@
         badge.textContent = '⚓︎';
         badge.title = '上班卡 ' + at;
         badge.setAttribute('aria-label', '已打上班卡 ' + at);
-        badge.style.cssText = 'position:absolute;top:2px;right:2px;font-size:12px;line-height:1;pointer-events:none;opacity:1;color:#b45309;z-index:2;text-shadow:0 0 2px rgba(255,255,255,.8);';
+        badge.style.cssText = 'position:absolute;top:2px;right:2px;font-size:12px;line-height:1;pointer-events:none;opacity:1;color:var(--helm-log-punch);z-index:2;text-shadow:0 0 2px rgba(255,255,255,.8);';
         cell.appendChild(badge);
       } else if (at && badge) {
         badge.title = '上班卡 ' + at; badge.textContent = '⚓︎';
@@ -41,11 +41,14 @@
       }
     }
   }
-  var timer = null;
-  new MutationObserver(function () {
-    if (timer) return;
-    timer = setTimeout(function () { timer = null; paint(); }, 250);
-  }).observe(document.documentElement, { childList: true, subtree: true });
+  /* 融合第5批:監看登記 HelmCore 註冊表(同key先卸載、rAF合併),core缺席退回原生。 */
+  function observeBox(key, targets, cb, opts) {
+    if (window.HelmCore) return window.HelmCore.observe(key, targets, cb, opts);
+    var mo = new MutationObserver(cb);
+    (Array.isArray(targets) ? targets : [targets]).forEach(function (t) { if (t) mo.observe(t, opts || { childList: true, subtree: true }); });
+    return function () { mo.disconnect(); };
+  }
+  observeBox('log-punch', document.documentElement, function () { paint(); }, { childList: true, subtree: true });
   load();
   /* 橋接/登入可能晚於本檔就緒:沒載到就每 3 秒重試,載到後每 5 分鐘刷新,
      不要等 5 分鐘才出現小錨(2026-12-22 實機看不到) */
