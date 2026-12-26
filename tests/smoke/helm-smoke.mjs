@@ -3862,7 +3862,7 @@ await test('原生數值：看板卡片 padding16/min-height80/gap10、column-li
   for (const width of [390, 1440]) {
     const { page } = await open(width, { issues, tourDone: true });
     try {
-      const card = page.locator('.board .task-card').first();
+      const card = page.locator('.board .task-card:visible').first();
       await card.waitFor();
       const metrics = await card.evaluate((el) => {
         const cs = getComputedStyle(el);
@@ -4612,7 +4612,7 @@ await test('stage120 廠商清單桌面與手機導航、切換及 Esc', async (
 
       await openNav(page, /全部任務/);
       await root.waitFor({ state: 'detached' });
-      await main.locator('.board .task-card').first().waitFor();
+      await main.locator('.board .task-card:visible').first().waitFor();
       assert.equal(await nav.locator('[data-helm-vendor-current]').count(), 0);
       await openNav(page, /千帆名錄/);
       await goVoyage(page);
@@ -4840,7 +4840,7 @@ await test('stage118 海門望潮與側欄並存（三種主題，1375px／390px
         await choose(tasks);
         await overlay.waitFor({ state: 'detached' });
         await main.waitFor();
-        await page.locator('.board .task-card').first().waitFor();
+        await page.locator('.board .task-card:visible').first().waitFor();
         assert.equal(await nav.locator('[data-helm-invest-current]').count(), 0, label);
         if (mobile) {
           assert.equal(await toggle.getAttribute('aria-expanded'), 'false', label);
@@ -4919,7 +4919,7 @@ await test('stage119 海門望潮內建頁復原、捲動與切換', async () =>
           await choose('全部任務');
         }
         await main.waitFor();
-        await main.locator('.board .task-card').first().waitFor();
+        await main.locator('.board .task-card:visible').first().waitFor();
       }
       assert.deepEqual(errors, []);
     } finally { await page.close(); }
@@ -4962,7 +4962,7 @@ await test('stage119 海門望潮在主工作區重掛後保留應收搜尋與�
     await root.waitFor({ state: 'detached' });
     try { await main.waitFor({ state: 'visible', timeout: 15000 }); }
     catch (e) { throw new Error('main hidden after sea close: ' + await page.evaluate(() => document.querySelector('main.workspace')?.parentElement?.outerHTML.slice(0, 400))); }
-    await main.locator('.board .task-card').first().waitFor();
+    await main.locator('.board .task-card:visible').first().waitFor();
 
     await remountWorkspace(page, 'invest');
     await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
