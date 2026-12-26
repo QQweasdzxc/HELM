@@ -1288,9 +1288,14 @@ function navHandle(page, key) {
   return page.locator(`aside.tf-nav .helm-nav-handle[data-nav-unit="${key}"]`);
 }
 
+async function waitNavComplete(page) {
+  // 小水手／同舟名錄／光明之眼由功能模組晚注入；等功能列齊全再量測／斷言，
+  // 逾時仍照原斷言失敗，不放寬期待順序。
+  for (const key of defaultNavOrder) await navHandle(page, key).waitFor();
+}
+
 async function visibleNavOrder(page) {
-  await navHandle(page, 'projects').waitFor();
-  await navHandle(page, 'fn:天眼鑑庫').waitFor();
+  await waitNavComplete(page);
   return page.locator('aside.tf-nav .helm-nav-handle:visible').evaluateAll((handles) => handles.map((handle) => {
     const row = handle.dataset.navUnit === 'projects'
       ? handle.parentElement : handle;
@@ -2005,7 +2010,7 @@ await test('stage137 儀表板統計狀態與執行中對話在 en 仍顯示中�
 });
 
 async function dragNav(page, key, y) {
-  await navHandle(page, 'fn:天眼鑑庫').waitFor();
+  await waitNavComplete(page);
   const box = await navHandle(page, key).boundingBox();
   assert.ok(box, key);
   const x = box.x + box.width - 12;
@@ -2125,6 +2130,7 @@ await test('stage116 手機觸控拖曳不捲動或誤觸導覽', async () => {
   const { page } = await open(390, { hasTouch: true, tourDone: true, nav: { writes: [] } });
   try {
     await revealSidebar(page);
+    await waitNavComplete(page);
     const item = navHandle(page, 'fn:工時與日曆');
     await item.scrollIntoViewIfNeeded();
     const box = await item.boundingBox(), goal = await navHandle(page, 'fn:全部任務').boundingBox();
@@ -2148,6 +2154,7 @@ await test('stage116 手機觸控拖曳不捲動或誤觸導覽', async () => {
 await test('stage116 雲端寫入失敗時仍保留本機順序', async () => {
   const { page } = await open(1375, { tourDone: true, nav: { writes: [], fail: true } });
   try {
+    await waitNavComplete(page);
     const first = await navHandle(page, 'fn:全部任務').boundingBox();
     await Promise.all([
       page.waitForResponse((response) => response.status() === 500 && response.url().endsWith('/helm_ui_prefs')),
@@ -2230,6 +2237,7 @@ await test('stage116 同瀏覽器不同使用者的順序彼此獨立', async ()
     await page.reload();
   }
   try {
+    await waitNavComplete(page);
     const first = await navHandle(page, 'fn:全部任務').boundingBox();
     await dragNav(page, 'fn:工時與日曆', first.y + 1);
     const firstOrder = await storedNav(page);
@@ -2253,7 +2261,7 @@ await test('stage116 三種主題的拖曳把手可見且不遮住文字與數�
       const { page } = await open(width, { theme, hasTouch: width === 390, isMobile: width === 390, tourDone: true, skyeyeEnabled: true });
       try {
         await revealSidebar(page);
-        await navHandle(page, 'fn:天眼鑑庫').waitFor();
+        await waitNavComplete(page);
         await page.mouse.move(0, 0);
         const nav = page.locator('aside.tf-nav');
         const header = nav.locator(':scope > p.helm-eyebrow', { hasText: /^工作$/ });
@@ -5445,7 +5453,7 @@ await test('harbor 權限後端拒絕錨點(天眼+空橋同一套)', async () =
   assert.equal(mig.split("helm_feature_allowed_v1('skyeye')").length - 1, 8);
   assert.equal(mig.split("helm_feature_allowed_v1('shortcuts')").length - 1, 4);
   const index = await readFile(resolve(repo, 'index.html'), 'utf8');
-  assert.match(index, /helm-access\.js\?v=50/);
+  assert.match(index, /helm-access\.js\?v=51/);
   assert.match(index, /helm-sailor\.js\?v=11/);
   const sailorMig = await readFile(resolve(repo, 'supabase/migrations/20261221_sailor.sql'), 'utf8');
   assert.match(sailorMig, /helm_feature_allowed_v1\('sailor'\)/);
@@ -5996,8 +6004,8 @@ await test('順序跨裝置同步:專案順序與欄位顯示順序存 helm_ui_p
   const index = await readFile(join(repo, 'index.html'), 'utf8');
   assert.match(index, /helm-order-sync\.js\?v=3/);
   assert.match(sync, /__helmDragState/); // 拖曳/busy 共用狀態(重構第3批)
-  assert.match(index, /helm-ui-extras\.js\?v=24/);
-  assert.match(index, /helm-access.js\?v=50/);
+  assert.match(index, /helm-ui-extras\.js\?v=25/);
+  assert.match(index, /helm-access.js\?v=51/);
   assert.match(index, /helm-nav-order-stage64\.js\?v=23/);
   assert.match(sync, /project-order-v1/);
   assert.match(sync, /board-view-v1/);

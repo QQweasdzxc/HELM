@@ -543,7 +543,7 @@
       if (!rows.length) list.appendChild(el('p', { text: '目前沒有成員。' }));
       if (featuresError) list.appendChild(el('p', { class: 'hc-err', text: '暫時無法讀取各功能開關，未更動設定。' }));
       rows.forEach(function (m) { list.appendChild(card(m)); });
-      if (scroller && keepScroll) scroller.scrollTop = keepScroll;
+      if (scroller && keepScroll) { scroller.scrollTop = keepScroll; requestAnimationFrame(function(){ if (scroller.isConnected && Math.abs(scroller.scrollTop-keepScroll)>1) scroller.scrollTop = keepScroll; }); }
       loading = false; refresh.disabled = featureSaving || memberSaving;
       return true;
     }
@@ -594,6 +594,8 @@
       var token = lastToken;
       var action = reversing ? '復原' : '更新';
       featureSaving = true;
+      var scroller = root.closest('.hc-main') || root.querySelector('.hc-main');
+      var keepScroll = scroller ? scroller.scrollTop : 0;
       clearUndo();
       function updateBusy(busy) {
         root.querySelectorAll('.hcm-cell').forEach(function(e){e.setAttribute('aria-disabled',String(busy));});
@@ -625,6 +627,7 @@
         setMsg(message, true);
       } finally {
         featureSaving = false; updateBusy(false);
+        if (scroller && keepScroll && Math.abs(scroller.scrollTop-keepScroll)>1) scroller.scrollTop = keepScroll;
         if (restoreFocus && root.isConnected) restoreToggle(control);
       }
     }
