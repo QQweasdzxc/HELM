@@ -53,5 +53,6 @@ export async function featureAllowed(request: Request, supabaseUrl: string, anon
 export function cronAuthorized(request: Request, serviceKey: string, cronSecret: string | undefined) {
   const auth = (request.headers.get("Authorization") || "").replace("Bearer ", "");
   const headerSecret = request.headers.get("x-cron-secret") || "";
-  return auth === serviceKey || (!!cronSecret && (auth === cronSecret || headerSecret === cronSecret));
+  // Empty/unset secret or service key never authorizes (fail-closed).
+  return (!!serviceKey && auth === serviceKey) || (!!cronSecret && (auth === cronSecret || headerSecret === cronSecret));
 }

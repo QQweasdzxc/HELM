@@ -1,6 +1,7 @@
 // HELM ECP 同步：航行日誌工時 -> ECP 活動日曆。
 // ECP 帳密以 AES-GCM 加密存 helm_ecp_connections（RLS 無 policy，前端讀不到密碼），
 // 只有本函式（service role）能解密登入 ECP。登入失敗回白話錯誤，請使用者更新帳密。
+import { cronAuthorized, featureAllowed, requireUser } from "../_shared/helm-auth.ts";
 const SUPA = Deno.env.get("SUPABASE_URL")!;
 const SERVICE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const ANON = Deno.env.get("SUPABASE_ANON_KEY")!;
@@ -810,9 +811,7 @@ Deno.serve(async (req) => {
     const cronBody = await req.clone().json().catch(() => ({}));
 
     if (cronBody.action === "cron_punch") {
-      const auth = (req.headers.get("Authorization") || "").replace("Bearer ", "");
-      const cronSecret = req.headers.get("x-cron-secret") || "";
-      if (auth !== SERVICE && auth !== Deno.env.get("ECP_CRON_SECRET") && cronSecret !== Deno.env.get("ECP_CRON_SECRET")) return json({ error: "unauthorized" }, 401);
+      if (!cronAuthorized(req, SERVICE, Deno.env.get("ECP_CRON_SECRET"))) return json({ error: "unauthorized" }, 401);
       // FEATURE_GATE_EXCEPTION 登記:cron_punch 豁免 ecp_sync 功能開關(2026-12-24 定案)。
       // 理由:打卡提醒與工時同步是兩件事,使用者停同步後 08:28 打卡提醒仍要查;
       // 對 ECP 只讀(登入查卡),不寫 ECP 活動;HELM 內只回填 helm_ecp_punch_days 的 ⚓ 顯示。
@@ -834,8 +833,7 @@ Deno.serve(async (req) => {
       return json({ ok: true, results });
     }
     if (cronBody.action === "cron_list") {
-      const auth = (req.headers.get("Authorization") || "").replace("Bearer ", "");
-      if (auth !== SERVICE && auth !== Deno.env.get("ECP_CRON_SECRET") && (req.headers.get("x-cron-secret")||"") !== Deno.env.get("ECP_CRON_SECRET")) return json({ error: "unauthorized" }, 401);
+      if (!cronAuthorized(req, SERVICE, Deno.env.get("ECP_CRON_SECRET"))) return json({ error: "unauthorized" }, 401);
       const conns = await db("helm_ecp_connections?password_cipher=not.is.null&select=*") || [];
       const out: any[] = [];
       for (const conn of conns) {
@@ -850,9 +848,7 @@ Deno.serve(async (req) => {
       return json({ ok: true, results: out });
     }
     if (cronBody.action === "cron_sync") {
-      const auth = (req.headers.get("Authorization") || "").replace("Bearer ", "");
-      const cronSecret = req.headers.get("x-cron-secret") || "";
-      if (auth !== SERVICE && auth !== Deno.env.get("ECP_CRON_SECRET") && cronSecret !== Deno.env.get("ECP_CRON_SECRET")) return json({ error: "unauthorized" }, 401);
+      if (!cronAuthorized(req, SERVICE, Deno.env.get("ECP_CRON_SECRET"))) return json({ error: "unauthorized" }, 401);
       const conns = await db("helm_ecp_connections?enabled=eq.true&select=*") || [];
       const results: any[] = [];
       for (const conn of conns) {
@@ -877,16 +873,14 @@ Deno.serve(async (req) => {
       return json({ ok: true, force: !!cronBody.force, results });
     }
     const body = await req.clone().json().catch(() => ({}));
-    const token = (req.headers.get("Authorization") || "").replace("Bearer ", "");
-    const ur = await fetch(`${SUPA}/auth/v1/user`, { headers: { apikey: ANON, Authorization: `Bearer ${token}` } });
-    if (!ur.ok) return json({ error: "登入已過期，請重新登入 HELM" }, 401);
-    const user = await ur.json();
-    // 功能開關（艦長大小事 ecp_sync）：伺服器端擋
-    const fr = await fetch(`${SUPA}/rest/v1/rpc/helm_feature_allowed_v1`, {
-      method: "POST", headers: { apikey: ANON, Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ p_feature: "ecp_sync" }),
-    });
-    if ((await fr.json()) !== true) return json({ error: "ECP 同步功能未開啟，請找艦長在艦長大小事開啟" }, 403);
+    let user;
+    try { user = await requireUser(req, SUPA, ANON); }
+    catch { return json({ error: "登入已過期，請重新登入 HELM" }, 401); }
+    // 功能開關（艦長大小事 ecp_sync）：伺服器端擋；查不到一律擋（與原版相同）
+    let ecpAllowed = false;
+    try { ecpAllowed = await featureAllowed(req, SUPA, ANON, "ecp_sync", "ECP 同步功能未開啟，請找艦長在艦長大小事開啟"); }
+    catch { ecpAllowed = false; }
+    if (!ecpAllowed) return json({ error: "ECP 同步功能未開啟，請找艦長在艦長大小事開啟" }, 403);
 
     const rows = await db(`helm_ecp_connections?user_uuid=eq.${user.id}&select=*`);
     const conn = rows?.[0] || null;
