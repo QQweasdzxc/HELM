@@ -1,0 +1,306 @@
+import { HTML } from "./html.js";
+const UA={"User-Agent":"Mozilla/5.0 skyeye-nearby/1.0"};
+const mem=new Map();
+async function fetchCached(url,ttl=60){
+  const now=Date.now(), hit=mem.get(url);
+  if(hit && now-hit.t<ttl*1000) return hit.body;
+  try{
+    const r=await fetch(url,{headers:UA,signal:AbortSignal.timeout(20000)});
+    if(!r.ok) throw new Error("HTTP "+r.status);
+    const body=await r.arrayBuffer();
+    mem.set(url,{t:now,body}); return body;
+  }catch(e){ if(hit) return hit.body; throw e; } // stale fallback
+}
+const text=async(u,ttl)=>new TextDecoder().decode(await fetchCached(u,ttl));
+const json=async(u,ttl)=>JSON.parse(await text(u,ttl));
+async function gzJson(u,ttl){
+  const buf=await fetchCached(u,ttl);
+  const stream=new Blob([buf]).stream().pipeThrough(new DecompressionStream("gzip"));
+  return JSON.parse(await new Response(stream).text());
+}
+const km=(a,b,c,d)=>{const t=x=>x*Math.PI/180;const h=Math.sin(t(c-a)/2)**2+Math.cos(t(a))*Math.cos(t(c))*Math.sin(t(d-b)/2)**2;return 2*6371*Math.asin(Math.sqrt(h))};
+const out=(o,code=200)=>new Response(JSON.stringify(o),{status:code,headers:{"Content-Type":"application/json; charset=utf-8","Cache-Control":"no-store"}});
+/* ===== 光明之眼後端開關(批A,2026-12-26)=====
+   /api/* 一律驗 HELM 登入身分 + 功能開關 skyeyes:
+   前端帶 Supabase access token(Authorization: Bearer),Worker 用公開 anon key
+   呼叫既有 RPC helm_feature_allowed_v1('skyeyes')——該 RPC 同時查登艦核准
+   (app_access_effective_allowed)與艦長大小事的開關,關閉/未核准回 false。
+   anon key 是公開值(HELM 前端 assets/helm-access.js 內已有),不是秘密;
+   TDX 金鑰仍只讀 Worker secret,不經此路徑、不外露。
+   SKYEYES_AUTH_MODE:off=只驗不擋(上線過渡/回滾),on=正式擋。未設定視為 off,
+   部署後必須以 /health 的 auth_mode 確認已翻 on,不得假設。
+   監視器代理(/api/cctvproxy)影片元素不能帶 Authorization,改用短效 ticket:
+   已驗證者向 /api/cctvticket 領 15 分鐘 HMAC ticket(金鑰 SKYEYES_TICKET_SECRET,
+   只放 Cloudflare secret),播放清單改寫時把 ticket 帶到每個分段網址。 */
+const SB_URL_DEFAULT = "https://lenpbbhwxyyfwgvjcozf.supabase.co";
+const SB_ANON_DEFAULT = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImxlbnBiYmh3eHl5Zndndmpjb3pmIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODAyOTM1ODksImV4cCI6MjA5NTg2OTU4OX0.TAFfLoMC8Tqr4r7nlAtsOke3YcjBIBmr5fN1a6iwSFQ";
+const authMode = env => ((env?.SKYEYES_AUTH_MODE || "off").trim().toLowerCase() === "on" ? "on" : "off");
+const authCache = new Map(); // token sha256 -> {ok, exp};60 秒,減少每支 API 都打 RPC
+async function sha256hex(s) {
+  const d = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s));
+  return [...new Uint8Array(d)].map(b => b.toString(16).padStart(2, "0")).join("");
+}
+async function checkSkyeyes(req, env) {
+  const m = (req.headers.get("Authorization") || "").match(/^Bearer\s+(.+)$/i);
+  const token = m ? m[1].trim() : "";
+  if (!token) return { ok: false, code: 401, error: "請先登入 HELM 再開啟光明之眼" };
+  const key = await sha256hex(token), now = Date.now(), hit = authCache.get(key);
+  if (hit && now < hit.exp) return hit.result;
+  let result;
+  try {
+    const sb = (env?.SUPABASE_URL || SB_URL_DEFAULT).replace(/\/$/, "");
+    const anon = env?.SUPABASE_ANON_KEY || SB_ANON_DEFAULT;
+    const r = await fetch(sb + "/rest/v1/rpc/helm_feature_allowed_v1", {
+      method: "POST",
+      headers: { apikey: anon, Authorization: "Bearer " + token, "Content-Type": "application/json" },
+      body: JSON.stringify({ p_feature: "skyeyes" }),
+      signal: AbortSignal.timeout(10000),
+    });
+    if (r.status === 401 || r.status === 403) result = { ok: false, code: 401, error: "登入已過期，請重新登入 HELM" };
+    else if (!r.ok) result = { ok: false, code: 503, error: "權限服務暫時連不上，請稍後再試" };
+    else result = (await r.json()) === true
+      ? { ok: true }
+      : { ok: false, code: 403, error: "FEATURE_DISABLED: skyeyes（光明之眼未開啟，請艦長在艦長大小事開啟）" };
+  } catch { result = { ok: false, code: 503, error: "權限服務暫時連不上，請稍後再試" }; }
+  if (result.code !== 503) authCache.set(key, { result, exp: now + 60000 });
+  if (authCache.size > 500) authCache.clear();
+  return result;
+}
+const b64url = buf => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+async function ticketKey(env) {
+  const secret = (env?.SKYEYES_TICKET_SECRET || "").trim();
+  if (!secret) return null;
+  return crypto.subtle.importKey("raw", new TextEncoder().encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign", "verify"]);
+}
+async function mintTicket(env) {
+  const k = await ticketKey(env);
+  if (!k) return null;
+  const exp = Math.floor(Date.now() / 1000) + 900;
+  const sig = await crypto.subtle.sign("HMAC", k, new TextEncoder().encode("cctvproxy." + exp));
+  return exp + "." + b64url(sig);
+}
+async function verifyTicket(env, t) {
+  const m = /^(\d+)\.([A-Za-z0-9_-]+)$/.exec(t || "");
+  if (!m || +m[1] * 1000 < Date.now()) return false;
+  const k = await ticketKey(env);
+  if (!k) return false;
+  try {
+    const sig = Uint8Array.from(atob(m[2].replace(/-/g, "+").replace(/_/g, "/")), c => c.charCodeAt(0));
+    return await crypto.subtle.verify("HMAC", k, sig, new TextEncoder().encode("cctvproxy." + m[1]));
+  } catch { return false; }
+}
+async function gateApi(req, env) {
+  // 回傳 null=放行;否則回傳要直接回覆的 Response
+  if (authMode(env) !== "on") return null;
+  const r = await checkSkyeyes(req, env);
+  return r.ok ? null : out({ error: r.error }, r.code);
+}
+function latlon(q){const la=q.get("lat"),lo=q.get("lon")??q.get("lng");const lat=+la,lon=+lo;if(la==null||lo==null||la===""||lo===""||!(lat>=-90&&lat<=90&&lon>=-180&&lon<=180))throw new Error("bad latlon");return[lat,lon]}
+
+
+// TDX 安全代理:秘密只讀 Worker secret(env),前端/聊天室永遠看不到。
+let tdxToken=null,tdxExp=0;
+const TDX_CITIES=["Taipei","NewTaipei","Taoyuan","Taichung","Tainan","Kaohsiung","Keelung","Hsinchu","HsinchuCounty","MiaoliCounty","ChanghuaCounty","NantouCounty","YunlinCounty","Chiayi","ChiayiCounty","PingtungCounty","YilanCounty","HualienCounty","TaitungCounty","PenghuCounty","KinmenCounty","LienchiangCounty"];
+async function tdx(env,path){
+  const cid=(env?.TDX_CLIENT_ID||"").trim(),csec=(env?.TDX_CLIENT_SECRET||"").trim();
+  if(!cid||!csec) return null;
+  if(!tdxToken||Date.now()>tdxExp-60000){
+    const r=await fetch("https://tdx.transportdata.tw/auth/realms/TDXConnect/protocol/openid-connect/token",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:new URLSearchParams({grant_type:"client_credentials",client_id:cid,client_secret:csec})});
+    if(!r.ok){let code="";try{const e=await r.json();code=String(e.error||"").replace(/[^a-z_]/g,"")}catch{}
+      throw new Error("TDX 金鑰驗證失敗（HTTP "+r.status+(code?" "+code:"")+"），請確認 Cloudflare secret 是否正確")}
+    const j=await r.json(); tdxToken=j.access_token; tdxExp=Date.now()+(j.expires_in||86400)*1000;
+  }
+  const r=await fetch("https://tdx.transportdata.tw/api/basic"+path,{headers:{Authorization:"Bearer "+tdxToken,Accept:"application/json"}});
+  if(!r.ok) throw new Error("TDX 資料暫時拿不到（HTTP "+r.status+"）");
+  return r.json();
+}
+const tdxPending=()=>out({configured:false,items:[],note:"TDX 金鑰待設定：到 Cloudflare Worker skyeye-nearby 的 Settings > Variables and Secrets 加 TDX_CLIENT_ID 與 TDX_CLIENT_SECRET，設定後自動啟用全台監視器/捷運/路況。現在先顯示免金鑰資料。"});
+
+
+/* CCTV 彈窗播放:解析各縣市框架頁成真 HLS,經本站代理(解 CORS/iOS 黑畫面),不另開新頁。
+   新北 atis:框架頁 -> apiatis queryCCTVURL -> flv URL -> 改 hls/.../live.m3u8(官方手機版同法)
+   台北 bote:框架頁內找 m3u8;找不到再試常見路徑。其他縣市:.m3u8 直連或框架頁找 m3u8。 */
+const CCTV_HOSTS=/(^|\.)(gov\.tw|gov\.taipei|taipei)$/;
+function cctvOk(u){try{const x=new URL(u);return x.protocol==="https:"&&CCTV_HOSTS.test(x.hostname)}catch{return false}}
+async function cctvResolve(stream){
+  if(!cctvOk(stream))throw new Error("這支監視器來源不在允許清單");
+  if(/\.m3u8(\?|$)/.test(stream))return stream;
+  if(/mjpg|mjpeg/i.test(stream))throw new Error("國道影像改用截圖刷新"); // MJPEG 串流永不結束,不可當框架頁抓
+  const nt=stream.match(/atis\.ntpc\.gov\.tw\/.*\/([A-Za-z0-9_-]+)\/?$/);
+  if(nt){
+    const r=await fetch("https://apiatis.ntpc.gov.tw/atis-api/device/queryCCTVURL/"+encodeURIComponent(nt[1]),
+      {headers:{...UA,Referer:"https://atis.ntpc.gov.tw/"},signal:AbortSignal.timeout(15000)});
+    if(!r.ok)throw new Error("新北影像服務暫時連不上（HTTP "+r.status+"）");
+    const j=await r.json(),url=j?.data?.url;
+    if(!url)throw new Error("這支新北監視器目前沒有影像（可能維修中）");
+    return url.replace("/flv/","/hls/")+"/live.m3u8";
+  }
+  // 通用框架頁:抓頁面找 m3u8(相對路徑補完)
+  const r=await fetch(stream,{headers:UA,signal:AbortSignal.timeout(15000),redirect:"follow"});
+  if(!r.ok)throw new Error("影像頁暫時連不上（HTTP "+r.status+"）");
+  const html=await r.text();
+  const found=[...html.matchAll(/["'`]([^"'` ]+\.m3u8[^"'` ]*)["'`]/g)].map(m=>m[1]);
+  for(const f of found){try{const abs=new URL(f,r.url).href;if(cctvOk(abs))return abs}catch{}}
+  // 台北 bote 頁面若由 JS 組路徑,試 id 型常見路徑
+  const id=new URL(stream).searchParams.get("id");
+  if(id&&/bote\.gov\.taipei/.test(stream)){
+    for(const cand of [`https://hls.bote.gov.taipei/live/${id}.m3u8`,`https://hls.bote.gov.taipei/hls/${id}/live.m3u8`,`https://hls.bote.gov.taipei/live/${id}/live.m3u8`]){
+      try{const t=await fetch(cand,{headers:UA,signal:AbortSignal.timeout(8000)});
+        if(t.ok&&(await t.text()).includes("#EXTM3U"))return cand}catch{}}
+  }
+  throw new Error("這支監視器沒有可直接播放的影像格式");
+}
+/* 國道 MJPEG 截圖代理:串流永不結束,iPhone 直接播黑畫面。
+   讀串流抓第一張完整 JPEG(SOI..EOI)就回,前端每 3 秒刷新。 */
+async function cctvSnap(u){
+  if(!cctvOk(u))return out({error:"來源不在允許清單"},400);
+  const r=await fetch(u,{headers:UA,signal:AbortSignal.timeout(12000),redirect:"follow"});
+  if(!r.ok||!r.body)return out({error:"影像暫時連不上（HTTP "+r.status+"），換一支看看"},502);
+  const ct=r.headers.get("content-type")||"";
+  if(/^image\/jpe?g/.test(ct)&&!/multipart/.test(ct))
+    return new Response(r.body,{headers:{"Content-Type":"image/jpeg","Cache-Control":"no-store","X-Content-Type-Options":"nosniff"}});
+  const reader=r.body.getReader();let buf=new Uint8Array(0);
+  try{
+    while(buf.length<3_000_000){
+      const{done,value}=await reader.read();if(done)break;
+      const next=new Uint8Array(buf.length+value.length);next.set(buf);next.set(value,buf.length);buf=next;
+      let soi=-1;for(let i=0;i+1<buf.length;i++)if(buf[i]===0xFF&&buf[i+1]===0xD8){soi=i;break}
+      if(soi>=0)for(let i=soi+2;i+1<buf.length;i++)if(buf[i]===0xFF&&buf[i+1]===0xD9)
+        return new Response(buf.slice(soi,i+2),{headers:{"Content-Type":"image/jpeg","Cache-Control":"no-store","X-Content-Type-Options":"nosniff"}});
+    }
+  }finally{try{await reader.cancel()}catch{}}
+  return out({error:"這支監視器目前沒有畫面（可能維修中），換一支看看"},502);
+}
+async function cctvProxy(u,ticket){
+  if(!cctvOk(u))return out({error:"來源不在允許清單"},400);
+  const r=await fetch(u,{headers:{...UA,Referer:"https://atis.ntpc.gov.tw/",Origin:"https://atis.ntpc.gov.tw"},signal:AbortSignal.timeout(20000),redirect:"follow"});
+  if(!r.ok)return out({error:"影像暫時連不上（HTTP "+r.status+"），換一支看看"},502);
+  const ct=r.headers.get("content-type")||"";
+  if(/mpegurl|m3u8/.test(ct)||/\.m3u8(\?|$)/.test(u)){
+    let body=await r.text();
+    if(!body.includes("#EXTM3U"))return out({error:"這支監視器目前沒有畫面（可能維修中），換一支看看"},502);
+    body=body.split("\n").map(line=>{
+      const t=line.trim();
+      if(t&&!t.startsWith("#")){try{return "/api/cctvproxy?u="+encodeURIComponent(new URL(t,r.url||u).href)+(ticket?"&t="+encodeURIComponent(ticket):"")}catch{return line}}
+      return line.replace(/URI="([^"]+)"/g,(m,g)=>{try{return 'URI="/api/cctvproxy?u='+encodeURIComponent(new URL(g,r.url||u).href)+(ticket?"&t="+encodeURIComponent(ticket):"")+'"'}catch{return m}});
+    }).join("\n");
+    return new Response(body,{headers:{"Content-Type":"application/vnd.apple.mpegurl","Cache-Control":"no-store","X-Content-Type-Options":"nosniff"}});
+  }
+  return new Response(r.body,{headers:{"Content-Type":ct||"video/mp2t","Cache-Control":"no-store","X-Content-Type-Options":"nosniff"}});
+}
+
+const api={
+ async flights(q){const[lat,lon]=latlon(q);const nm=Math.max(1,Math.min(250,+q.get("nm")||25));
+   const body=await fetchCached(`https://api.adsb.lol/v2/point/${lat}/${lon}/${nm}`,15);
+   return new Response(body,{headers:{"Content-Type":"application/json","Cache-Control":"no-store"}})},
+ async bus(q){const[lat,lon]=latlon(q);const base="https://tcgbusfs.blob.core.windows.net/blobbus/";
+   const stops=(await gzJson(base+"GetStop.gz",3600)).BusInfo;
+   const routes=Object.fromEntries((await gzJson(base+"GetRoute.gz",3600)).BusInfo.map(r=>[r.Id,r.nameZh]));
+   const estRaw=await gzJson(base+"GetEstimateTime.gz",60);
+   const est=new Map(estRaw.BusInfo.map(e=>[e.RouteID+"|"+e.StopID,e.EstimateTime]));
+   const near=stops.map(s=>[km(lat,lon,+s.latitude,+s.longitude),s]).filter(([d])=>d<=1).sort((a,b)=>a[0]-b[0]);
+   const items=[],seen=new Set();
+   for(const[d,s]of near){const k=s.nameZh+"|"+s.routeId;if(seen.has(k))continue;seen.add(k);
+     const e=est.get(s.routeId+"|"+s.Id);
+     items.push({stop:s.nameZh,route:routes[s.routeId]||String(s.routeId),dist_km:+d.toFixed(3),estimate_sec:e==null?null:+e,go_back:s.goBack});
+     if(items.length>=10)break}
+   return out({update:estRaw.EssentialInfo?.UpdateTime,items,note:"台北市公車免金鑰開放資料；其他縣市與捷運到站需交通部 TDX Key"})},
+ async parking(q){const[lat,lon]=latlon(q);const base="https://tcgbusfs.blob.core.windows.net/blobtcmsv/";
+   const desc=(await json(base+"TCMSV_alldesc.json",3600)).data.park;
+   const availRaw=(await json(base+"TCMSV_allavailable.json",60)).data;
+   const avail=Object.fromEntries(availRaw.park.map(p=>[p.id,p]));
+   const items=desc.flatMap(p=>{try{const c=p.EntranceCoord.EntrancecoordInfo[0];
+     return[{name:p.name,area:p.area,address:p.address,dist_km:+km(lat,lon,+c.Xcod,+c.Ycod).toFixed(3),
+       available_car:avail[p.id]?.availablecar,total_car:p.totalcar,pay:(p.payex||"").slice(0,60)}]}catch{return[]}})
+     .sort((a,b)=>a.dist_km-b.dist_km).slice(0,8);
+   return out({update:availRaw.UPDATETIME,items,note:"台北市停車場免金鑰開放資料；其他縣市需 TDX Key"})},
+ async oil(){const data=await json("https://vipmbr.cpc.com.tw/opendata/sixtypeoillistprice",3600);
+   return out({items:data.filter(r=>r["型別名稱"]==="汽柴油零售").map(r=>({name:r["產品名稱"],price:r["參考牌價_金額"],unit:r["計價單位"],effective:r["牌價生效日期"]})),note:"台灣中油官方牌價"})},
+ async invoice(){const xml=await text("https://invoice.etax.nat.gov.tw/invoice.xml",3600);
+   const items=[...xml.matchAll(/<item>(.*?)<\/item>/gs)].map(m=>{
+     const title=m[1].match(/<title><!\[CDATA\[(.*?)\]\]>/s)?.[1]||"";
+     const desc=(m[1].match(/<description><!\[CDATA\[(.*?)\]\]>/s)?.[1]||"").replace(/<[^>]+>/g," ");
+     return{period:title.trim(),numbers:desc.replace(/\s+/g," ").trim()}});
+   return out({items:items.slice(0,3),note:"財政部 RSS"})},
+ async stock(){const codes=encodeURIComponent("tse_t00.tw|tse_0050.tw|tse_00878.tw|tse_2330.tw|otc_6898.tw");
+   const data=await json(`https://mis.twse.com.tw/stock/api/getStockInfo.jsp?ex_ch=${codes}&json=1&delay=0`,30);
+   return out({items:(data.msgArray||[]).map(m=>{const price=m.z&&m.z!=="-"?m.z:m.y;
+     const chg=price&&m.y?+(((+price-+m.y)/+m.y)*100).toFixed(2):null;
+     return{code:m.c,name:m.n,price,prev_close:m.y,change_pct:chg,date:m.d,time:m.t}}),note:"證交所 MIS 非官方即時源"})},
+ async typhoon(q){const[lat,lon]=latlon(q);
+   const data=await json("https://www.gdacs.org/gdacsapi/api/events/geteventlist/SEARCH?eventtype=TC",1800);
+   const cutoff=new Date(Date.now()-2*864e5).toISOString().slice(0,10);
+   const items=(data.features||[]).filter(f=>f.properties?.eventtype==="TC"&&!(f.properties.todate?.slice(0,10)<cutoff))
+     .map(f=>{const c=f.geometry?.coordinates||[null,null];const p=f.properties;
+       return{name:p.name||p.eventname,alert:p.alertlevel,dist_km:c[0]==null?null:Math.round(km(lat,lon,c[1],c[0])),lat:c[1],lon:c[0],from:p.fromdate,to:p.todate}})
+     .sort((a,b)=>(a.dist_km??99999)-(b.dist_km??99999)).slice(0,5);
+   return out({items,note:"GDACS 國際災害警報（免金鑰）"})},
+ async reservoir(){const xml=await text("https://fhy.wra.gov.tw/dmchy/wra/GeneralWS/ws/wsgeneral.asmx/wsReservoirInfo",900);
+   const items=[...xml.matchAll(/<Table[^>]*>(.*?)<\/Table>/gs)].flatMap(m=>{
+     const get=k=>m[1].match(new RegExp(`<${k}>(.*?)</${k}>`,"s"))?.[1];
+     const rate=parseFloat(get("CapacityRate")); if(isNaN(rate))return[];
+     return[{name:get("res_name"),date:get("DATE"),water_level:get("WaterLine"),capacity_rate:rate}]})
+     .sort((a,b)=>a.capacity_rate-b.capacity_rate);
+   return out({items,note:"經濟部水利署防災資訊服務網即時水情（免金鑰）"})},
+ async tdxstatus(q,env){const cid=(env?.TDX_CLIENT_ID||"").trim(),csec=(env?.TDX_CLIENT_SECRET||"").trim();
+   return out({configured:!!(cid&&csec),note:cid?"TDX 已設定":"TDX 金鑰待設定（Cloudflare Worker secret）"})}
+ ,async tdxcctv(q,env){
+   /* 沒指定縣市時,依定位自動抓最近兩個縣市合併(例:三重蘆洲交界同時抓台北+新北),附近優先 */
+   const CENTERS={Taipei:[25.04,121.56],NewTaipei:[25.01,121.46],Taoyuan:[24.99,121.30],Taichung:[24.14,120.68],Tainan:[22.99,120.21],Kaohsiung:[22.62,120.31],Keelung:[25.13,121.74],Hsinchu:[24.80,120.97],HsinchuCounty:[24.83,121.01],MiaoliCounty:[24.56,120.82],ChanghuaCounty:[24.05,120.54],NantouCounty:[23.96,120.97],YunlinCounty:[23.71,120.43],Chiayi:[23.48,120.45],ChiayiCounty:[23.45,120.25],PingtungCounty:[22.55,120.55],YilanCounty:[24.70,121.74],HualienCounty:[23.99,121.60],TaitungCounty:[22.76,121.14],PenghuCounty:[23.57,119.58],KinmenCounty:[24.43,118.32],LienchiangCounty:[26.16,119.95]};
+   let cities;
+   if(TDX_CITIES.includes(q.get("city")))cities=[q.get("city")];
+   else{try{const[lat,lon]=latlon(q);
+     cities=Object.entries(CENTERS).sort((a,b)=>km(lat,lon,...a[1])-km(lat,lon,...b[1])).slice(0,2).map(e=>e[0]);
+   }catch{cities=["Taipei"]}}
+   /* 國道(Freeway)+省道/快速公路(Highway)+縣市平面/高架,三路合併。
+      kind: freeway=國道, elevated=高架/快速, ground=平面;前端圖釘分色+篩選。 */
+   const ELEV=/高架|快速道路|快速公路|環河|市民大道|建國|新生|水源|堤頂|洲美|台\s?6[145]|台\s?7[468]|台\s?8[2468]|台\s?1\s?高架/;
+   const kindOf=(src,c)=>src==="Freeway"?"freeway":(ELEV.test((c.RoadName||"")+(c.SurveillanceDescription||""))?"elevated":"ground");
+   const labelOf=k=>k==="freeway"?"國道":k==="elevated"?"高架·快速":"平面";
+   const sources=[...cities.map(c=>({src:"City",city:c,path:`/v2/Road/Traffic/CCTV/City/${c}?$format=JSON`})),
+     {src:"Freeway",path:"/v2/Road/Traffic/CCTV/Freeway?$format=JSON"},
+     {src:"Highway",path:"/v2/Road/Traffic/CCTV/Highway?$format=JSON"}];
+   const datas=await Promise.all(sources.map(s=>tdx(env,s.path).then(d=>({s,d})).catch(e=>({s,d:null,err:String(e.message||e).slice(0,80)}))));
+   if(datas.every(x=>!x.d)) return tdxPending();
+   const diag={};let items=[];
+   for(const{s,d,err}of datas){
+     const arr=d?.CCTVs||(Array.isArray(d)?d:[]);
+     diag[s.src+(s.city?":"+s.city:"")]={count:arr.length,...(err?{err}:{})};
+     items.push(...arr.map(c=>{const kind=kindOf(s.src,c);return{name:c.SurveillanceDescription||c.CCTVID,road:c.RoadName,city:s.city||s.src,src:s.src,kind,kind_label:labelOf(kind),lat:c.PositionLat,lon:c.PositionLon,stream:c.VideoStreamURL||c.VideoImageURL,image:c.VideoImageURL}}));
+   }
+   try{const[lat,lon]=latlon(q);items=items.filter(i=>i.lat&&i.lon&&i.stream)
+     .map(i=>({...i,dist_km:+km(lat,lon,+i.lat,+i.lon).toFixed(2)})).sort((a,b)=>a.dist_km-b.dist_km)}catch{}
+   /* 各類保留最近若干支,避免平面鏡頭把國道/高架擠掉 */
+   const keep={freeway:30,elevated:25,ground:25},seen={freeway:0,elevated:0,ground:0},picked=[];
+   for(const i of items){if(seen[i.kind]<keep[i.kind]){seen[i.kind]++;picked.push(i)}}
+   picked.sort((a,b)=>(a.dist_km??999)-(b.dist_km??999));
+   return out({configured:true,cities,diag,counts:seen,items:picked,note:"交通部 TDX CCTV:國道+省道/快速+縣市(最近兩縣市),附近優先"})}
+ ,async tdxmetro(q,env){const sys=["TRTC","KRTC","TYMC","KLRT"].includes(q.get("system"))?q.get("system"):"TRTC";
+   const data=await tdx(env,`/v2/Rail/Metro/LiveBoard/${sys}?$format=JSON`); if(!data) return tdxPending();
+   const items=(Array.isArray(data)?data:[]).slice(0,30).map(m=>({station:m.StationName?.Zh_tw||m.StationID,line:m.LineName?.Zh_tw,destination:m.DestinationStationName?.Zh_tw,estimate_min:m.EstimateTime,update:m.UpdateTime}));
+   return out({configured:true,system:sys,items,note:"交通部 TDX 捷運到站（台北只顯示即將進站）"})}
+ ,async tdxtraffic(q,env){const city=TDX_CITIES.includes(q.get("city"))?q.get("city"):"Taipei";
+   const data=await tdx(env,`/v2/Road/Traffic/Live/CongestionLevel/City/${city}?$format=JSON`); if(!data) return tdxPending();
+   return out({configured:true,city,items:(data.CongestionLevels||data||[]).slice(0,30),note:"交通部 TDX 路況壅塞"})}
+
+ ,async cctvplay(q,env){const stream=q.get("stream")||"";
+   const hls=await cctvResolve(stream);
+   const ticket=await mintTicket(env);
+   return out({ok:true,hls,play:"/api/cctvproxy?u="+encodeURIComponent(hls)+(ticket?"&t="+encodeURIComponent(ticket):""),note:"經本站代理播放,不另開新頁"})}
+ ,async cctvticket(q,env){const ticket=await mintTicket(env);
+   if(!ticket)return out({error:"監視器代理票券未設定（SKYEYES_TICKET_SECRET）"},503);
+   return out({ok:true,ticket,expires_in:900})}
+ ,async authcheck(q,env,req){const r=await checkSkyeyes(req,env);
+   return out({ok:r.ok,auth_mode:authMode(env),feature:"skyeyes",...(r.ok?{}:{error:r.error})},r.ok?200:r.code)}
+
+};
+export default{async fetch(req,env){
+  const u=new URL(req.url);
+  if(u.pathname==="/manifest.webmanifest")return Response.json({name:"天眼 · 周邊",short_name:"天眼周邊",start_url:"/",display:"standalone",background_color:"#0b1220",theme_color:"#0b1220",icons:[]},{headers:{"Content-Type":"application/manifest+json"}});
+  if(u.pathname==="/health")return out({ok:true,service:"skyeye-nearby",auth_mode:authMode(env)});
+  if(u.pathname==="/api/cctvsnap"){try{return await cctvSnap(u.searchParams.get("u")||"")}catch(e){return out({error:"影像暫時連不上，換一支看看"},502)}}
+  if(u.pathname==="/api/cctvproxy"){const ticket=u.searchParams.get("t")||"";if(authMode(env)==="on"&&!(await verifyTicket(env,ticket))){const denied=await gateApi(req,env);if(denied)return denied}try{return await cctvProxy(u.searchParams.get("u")||"",ticket||null)}catch(e){return out({error:"影像暫時連不上（"+String(e.message||e).slice(0,80)+"），換一支看看"},502)}}
+  const m=u.pathname.match(/^\/api\/(\w+)$/);
+  if(m&&api[m[1]]){if(m[1]!=="authcheck"){const denied=await gateApi(req,env);if(denied)return denied}try{return await api[m[1]](u.searchParams,env,req)}catch(e){return out({error:String(e.message||e)},502)}}
+  return new Response(HTML,{headers:{"Content-Type":"text/html; charset=utf-8","Cache-Control":"no-cache","Content-Security-Policy":"frame-ancestors 'self' https://qqweasdzxc.github.io","X-Content-Type-Options":"nosniff"}});
+}};

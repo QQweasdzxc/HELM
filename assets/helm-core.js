@@ -8,8 +8,13 @@
   'use strict';
   if (root.HelmCore) return;
 
-  /* 9 個箱子（照左欄序、名稱照畫面）＋小水手（9 箱外家人功能區）。
-     switchId 對應艦長大小事功能開關 feature_id；null＝管理入口本身。 */
+  /* 9 個箱子（照左欄序、名稱照畫面）＋小水手、光明之眼（9 箱外功能區）。
+     switchId 對應艦長大小事功能開關 feature_id；null＝管理入口本身（靠港與船員）。
+     開關的單一事實來源是後端 catalog（private.helm_feature_catalog_v1，共 13 項，
+     艦長大小事與 my_switches 都讀它）；本表是導航箱清單（11 項），兩者對照登記在
+     docs/HELM-FEATURE-CATALOG.md。catalog 裡不是箱子的 3 項子開關登記在 SUB_SWITCHES：
+     board（專案箱內任務看板）、ecp_sync（航行日誌同步）、mate（靠港與船員內大副）。
+     本表 switchId ＋ SUB_SWITCHES ＝ catalog 13 項，新增開關三處一起改（見登記文件）。 */
   var FEATURES = [
     { key: 'projects',  name: '專案',       icon: '◇', switchId: 'projects',  match: ['全部任務', '專案'] },
     { key: 'directory', name: '同舟名錄',   icon: '⚓', switchId: 'directory', match: ['同舟名錄'] },
@@ -17,12 +22,20 @@
     { key: 'vendors',   name: '千帆名錄',   icon: '⛵', switchId: 'vendors',   match: ['千帆名錄'] },
     { key: 'sea',       name: '海門望潮',   icon: '◈', switchId: 'investment', match: ['海門望潮'] },
     { key: 'skyeye',    name: '天眼鑑庫',   icon: '▣', switchId: 'skyeye',    match: ['天眼鑑庫'] },
-    { key: 'sikuo',     name: '司庫總賬',   icon: '＄', switchId: null,        match: ['司庫總賬'] },
+    { key: 'sikuo',     name: '司庫總賬',   icon: '＄', switchId: 'month_close', match: ['司庫總賬'] },
     { key: 'shortcuts', name: '空橋',       icon: '⧉', switchId: 'shortcuts', match: ['空橋', '捷徑'] },
     { key: 'harbor',    name: '靠港與船員', icon: '⚙', switchId: null,        match: ['艦長大小事', '靠港與船員'] },
     { key: 'sailor',    name: '小水手',     icon: '⛵', switchId: 'sailor',    match: ['小水手'], extra: true },
     { key: 'skyeyes',   name: '光明之眼',   icon: '△', switchId: 'skyeyes',   match: ['光明之眼', '上帝之眼'], extra: true }
   ];
+  /* 子開關：catalog 有、但不是左欄箱子的功能開關（登記用，無行為）。 */
+  var SUB_SWITCHES = [
+    { switchId: 'board',    name: '任務看板', under: 'projects' },
+    { switchId: 'ecp_sync', name: 'ECP 同步', under: 'worklog' },
+    { switchId: 'mate',     name: '大副',     under: 'harbor' }
+  ];
+  SUB_SWITCHES.forEach(function (f) { Object.freeze(f); });
+
   var byKey = {};
   FEATURES.forEach(function (f) { byKey[f.key] = f; Object.freeze(f.match); Object.freeze(f); });
 
@@ -88,6 +101,7 @@
 
   root.HelmCore = Object.freeze({
     features: Object.freeze(FEATURES.slice()),
+    subSwitches: Object.freeze(SUB_SWITCHES.slice()),
     boxes: Object.freeze(FEATURES.filter(function (f) { return !f.extra; })),
     feature: function (key) { return byKey[key] || null; },
     observe: observe,

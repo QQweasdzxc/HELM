@@ -1,12 +1,12 @@
-# HELM 重構守則（第 4 批：bundle 副本對齊＋歷代 stage 封存）
+# HELM 重構守則（bundle 副本對齊＋歷代 stage 封存）
 
-> 盤點基準：main `d2e9c27`（PR #240 合併後，2026-12-24）。全站盤點與融合順序見 `docs/HELM-FUSION-INVENTORY-20261224.md`；融合第 0、1、2 批（盤點凍結＋共用骨架 helm-core＋主題/CSS 層收斂）已落地，之後照第 3-7 批一箱一箱融合，融合完成前不新增「今日甲板」。
+> 盤點基準：main `d2e9c27`（PR #240 合併後，2026-12-24）；2026-12-27 批 C 追記至 PR #262 合併後現況。全站盤點與融合順序見 `docs/HELM-FUSION-INVENTORY-20261224.md`（含追記）；融合 0–7 批已落地，審查批 A（權限補洞）／批 B（後端事實來源）已合併，批 C docs 對齊、批 D 補丁融合、批 E 封存刪除依序推進；實機驗收與上述批次完成前不新增「今日甲板」。
 > 本文件是「怎麼改才不會再疊出新一代 stage」的守則，不是功能規格；
 > 與 `docs/HELM-PRINCIPLES.md` 衝突時，以原則文件為準並先回報。
 
-## 1. 現在的載入鏈（事實，2026-12-24 盤點）
+## 1. 現在的載入鏈（事實，2026-12-27 查證 PR #262 後）
 
-`index.html` 直接載入 42 支 JS/CSS（35 JS＋8 CSS，另有 icon/manifest；融合第 1 批起最前面加共用骨架 `helm-core.js`／`helm-core.css`，第 2 批移除 TRON 載入並把 CSS 14 層收斂為 8 層），
+`index.html` 直接載入 45 支 JS/CSS（37 JS＋8 CSS，另有 icon/manifest 與 3 段內嵌 style；融合第 1 批起最前面加共用骨架 `helm-core.js`／`helm-core.css`，第 2 批移除 TRON 載入並把 CSS 14 層收斂為 8 層，第 7 批後為 44 支，光明之眼 `helm-skyeyes.js` 加入後為 45 支），
 順序即行為，**改順序＝改行為**，任何批次不得順手重排：
 
 1. **同步前置（無 defer，依序執行）**：`helm-core.js` → `helm-ui-extras.js` → `1-1-helm-themes-stage60.js`
@@ -16,7 +16,7 @@
    `__helmTron` 使其退出，證明無畫面依賴；檔案保留待第 7 批封存。
 2. **defer 補丁層**：thread-link、board-cols、refresh-controller、sync-stage72、
    review-unread、erp-native session/盤點、project-summary、nav-order、codex-handoff、
-   codex-panel、vendor、sea-app、shortcuts、holidays、mate、sailor、punch-mark、
+   codex-panel、vendor、sea-app、shortcuts、holidays、mate、sailor、skyeyes、punch-mark、
    metric-clean、models、hig、voyage-gcal、sitemap、nav-autohide、order-sync、
    erp-native entry。這些是歷代 stage 補丁收斂後的**現行**檔案，檔名帶 stage 號
    不代表可刪——它們就是現在的功能本體。
@@ -36,11 +36,11 @@
    不載主 bundle（smoke 有檢查）。erp-native 其餘檔案由 entry 動態載入，
    盤點分類 B 者皆為活引用。
 
-### 盤點數字（assets＋erp-native 共 952 檔、152.2 MB）
+### 盤點數字（2026-12-24 盤點，待以現行 main 重跑；assets＋erp-native 共 952 檔、152.2 MB）
 
 | 分類 | 檔數 | 大小 | 處置 |
 |---|---:|---:|---|
-| A index 直接載入 | 43 | 2.4 MB | 現行，勿動順序 |
+| A index 直接載入 | 43（12-24 值；12-27 index 直接引用 45 支，分類表待重跑） | 2.4 MB（12-24 值） | 現行，勿動順序 |
 | B bundle 依賴（25）＋活 chunk 二層引用（62）＋被載入檔引用（18） | 105 | 5.5 MB | 活的，禁止刪 |
 | C 僅測試頁／其他頁引用 | 68 | 55.9 MB | 封存候選（連同測試頁一起封存，見 §4） |
 | D smoke／readable 來源（未載入） | 1 | 1.4 MB | 對齊問題，見 §2 |
@@ -62,8 +62,8 @@ hashed chunk 727 檔約為 9 代 build 的 chunk 疊加（同 stem 平均 9 份�
 - **上線 bundle**：`assets/4-helm-board-native-start-name-v11.js`（index 實際載入，融合第 6 批不重寫本體）。
 - **readable 副本**：`src/readable/helm-bundle.js`，其 README 已寫明來源為上線 v11
   （2026-12-25 融合第 6 批查證；舊文案稱來源為上一代 bundle 已過時移除）。
-- **smoke 同步檢查**是否已指向 v11 待查（搜尋索引未見 tests 引用 v11）；
-  查證前不宣稱 smoke 驗到上線 bundle，smoke 既有紅燈另案處理。
+- **smoke 同步檢查**是否已指向 v11 待查（2026-12-27 code search `path:tests` 未見 v11 檔名字串，與 12-24 盤點「smoke 引用 v11 6 處」不一致，待直接讀 smoke 檔查證）；
+  查證前不宣稱 smoke 驗到上線 bundle。smoke 既有紅燈已於 PR #255–#257 修復、main 轉綠（2026-12-26）。
 
 對齊流程（每批只要動到 bundle 或 readable，整套做完才算完成）：
 
@@ -91,11 +91,11 @@ hashed chunk 727 檔約為 9 代 build 的 chunk 疊加（同 stem 平均 9 份�
 2. **不新增整包 bundle 世代**：改 bundle 用最小修改＋`?v=` bump（§2），
    不複製一份新檔名留舊檔。真的換代時，舊代同批封存（§4）。
 3. **不新增測試頁**：驗證寫進 `tests/smoke/`；臨時驗證頁用完即刪，不進 repo。
-   既有 65 個 stage 測試頁依 §4 封存，不再往上加引用。
+   既有 65 個 stage 測試頁依 §4 封存（2026-12-27 查證仍 65 檔未刪，刪除屬批 E），不再往上加引用。
 4. **CSS 改現行層**：樣式改對應現行 CSS 檔，不新疊一層覆蓋檔；
    主題相關改動三種主題（原生／Apple 深色／節慶）都要驗。
 5. **功能開關與清單**：照原則文件——開關統一在艦長大小事、關閉須伺服器端擋資料、
-   功能清單只有一份；新功能登記進舵台輿圖對應艙區，不另建清單。
+   功能清單只有一份；新功能登記進舵台輿圖對應艙區（9 箱外 extra 如小水手、光明之眼登記進功能清單並標 extra，不新增輿圖欄位），不另建清單。
 6. 例外要先講：若現行落點真的放不下（例如全新獨立模組），
    在 PR 說明寫清為什麼、落點命名（不用 stage 號）、與舊檔的取代關係，再動手。
 
@@ -164,6 +164,10 @@ hashed chunk 727 檔約為 9 代 build 的 chunk 疊加（同 stem 平均 9 份�
 | 空橋 | 捷徑清單跨裝置同步、可編輯（新增／改名／改連結／刪除／排序） |
 | 艦長大小事 | 僅艦長可進、艦員名單權限格連點不跳捲動、全站設定分頁在、離艦按鈕 |
 | 專案（左欄） | 專案清單與輿圖 9 艙區歸欄、完成度即時計算、暫停卡不算百分比 |
+| 小水手（extra） | 內建頁面左欄保留、左右一人一張現況卡、開關關閉入口隱藏且後端擋、家人以外看不到 |
+| 光明之眼（extra） | 內建頁面左欄保留可拖曳排序、地圖定位中心、國道／高架／平面篩選、點圖釘彈窗播放、連按不清空、開關 `skyeyes` 關閉入口隱藏且 Worker `/api` 擋（403 實機驗） |
 
 封存批額外驗證：被封存測試頁的連結不再被任何活頁面引用；
 刪除批額外驗證：§4.3 證據逐檔附上，且刪除後重跑盤點分類無新孤兒引用。
+
+> 2026-12-27 批 C 查證註記：§1 載入數（45 支）以現行 main `index.html` 的 src/href 直接引用計數；分類 A–F 表、assets 檔數／大小、!important 等文字出現次數未重跑，仍為 12-24／PR #246 後值，引用時須標基準，批 D/E 前以 §5 方法重跑。
