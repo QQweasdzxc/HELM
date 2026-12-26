@@ -545,7 +545,10 @@
       if (item && !isVendorButton(item)) closeAll();
     }
     function closeOnEscape(e){
-      if (e.key !== 'Escape' || e.isComposing) return;
+      if (e.key !== 'Escape' || e.isComposing || !root.isConnected) return;
+      var t = e.target;
+      if (t && t.closest && t.closest('[data-hv-q]')) return; /* 搜尋框 Esc 只關搜尋,由輸入框自己接 */
+      if (t && t.closest && t.closest('[role="dialog"]') && !root.contains(t)) return;
       var form = document.getElementById('hv-form-wrap');
       if (form) { form.remove(); root.focus({ preventScroll: true }); return; } /* 表單開著只關表單(與海門同一套) */
       closeAll();
@@ -560,6 +563,7 @@
       if (vendorRefreshTimer && vendorRefreshTimer.clear) vendorRefreshTimer.clear();
       vendorOffReturn();
       document.removeEventListener('click', closeOnNav, true);
+      document.removeEventListener('keydown', closeOnEscape, true);
       if (window.__helmInvestOpen === openInvestFromVendor) window.__helmInvestOpen = openInvest;
       unmount();
       root.remove();
@@ -569,7 +573,8 @@
     var unmount = mountVendor(root, closeAll);
     if (typeof openInvest === 'function') window.__helmInvestOpen = openInvestFromVendor;
     document.addEventListener('click', closeOnNav, true);
-    root.addEventListener('keydown', closeOnEscape);
+    /* 文件層監聽(與海門同一套):重繪後焦點可能掉回 body,只掛 root 會漏接 Escape。千帆關閉即移除。 */
+    document.addEventListener('keydown', closeOnEscape, true);
     root.focus({ preventScroll: true });
     root.addEventListener('click', function(e){
       if (!e.target || !e.target.closest) return;
