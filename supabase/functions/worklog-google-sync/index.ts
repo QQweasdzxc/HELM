@@ -229,6 +229,7 @@ function dateHoursEvent(entry, { userId, eventId }) {
   if (!entry.cloudId || !userId || !eventId || !entry.dateOnly || !validDay(entry.date) || !Number.isFinite(entry.hours) || entry.hours <= 0 || entry.hours > 10) throw Error("Date-based worklog identity required");
   return {
     id: eventId,
+    status: "confirmed",
     summary: entry.title,
     description: `\u767B\u8A18\u5DE5\u6642\uFF1A${entry.hours} \u5C0F\u6642
 \u65E5\u671F\u578B\u5DE5\u6642\uFF0C\u672A\u6307\u5B9A\u958B\u59CB\u6642\u523B\u3002${entry.taskflowIssueRef ? "\nTF \u539F\u4EFB\u52D9\uFF1A" + entry.taskflowIssueRef.title : ""}`,
@@ -343,7 +344,7 @@ var SyncAdmin = class {
     this.fetch = fetchImpl;
   }
   async request(path, { method = "GET", body, prefer } = {}) {
-    if (!/^(worklog_google_(connections|bindings|failures|channels|conflicts)|worklog_member_calendars|rpc\/(worklog_google_(acquire|release|advance|renew|connect|disconnect|push_receipt)|worklog_rotation_(begin|finish|unknown)))(\?|$)/.test(path)) throw new Error("Unsupported sync metadata route");
+    if (!/^(worklog_google_(connections|bindings|failures|channels|conflicts)|worklog_member_calendars|rpc\/(worklog_google_(acquire|release|advance|renew|connect|disconnect|push_receipt)|worklog_rotation_(begin|finish|unknown))|rpc\/(helm_is_captain_v1|helm_feature_allowed_for_user_v1))(\?|$)/.test(path)) throw new Error("Unsupported sync metadata route");
     const response = await this.fetch(new URL("/rest/v1/" + path, this.base), {
       method,
       headers: {
@@ -496,7 +497,8 @@ var DurableSyncStore = class {
     return row ? {
       ...dateHoursFromCloud(row) || this.worklog.rules(row.work_date).entryFromCloud(row),
       updatedAt: row.updated_at || null,
-      googleDeleteRequestedAt: row.google_delete_requested_at || null
+      googleDeleteRequestedAt: row.google_delete_requested_at || null,
+      deletedAt: row.deleted_at || null
     } : null;
   }
   async entry(owner, id) {
@@ -3797,14 +3799,13 @@ function planSelectedCalendarEvent({ entry, event, binding, entries = [], userId
   if (!event?.id) return error("IDENTITY_REQUIRED", "\u4E8B\u4EF6\u8EAB\u5206\u4E0D\u5B8C\u6574\uFF0C\u5C1A\u672A\u540C\u6B65\u3002");
   if (binding) {
     if (!entry || binding.userId !== userId || binding.calendarId !== calendarId || binding.entryId !== entry.cloudId || binding.eventId !== event.id) return error("IDENTITY_CHANGED", "\u4E8B\u4EF6\u8207\u5DE5\u6642\u5C0D\u61C9\u7121\u6CD5\u78BA\u8A8D\uFF0C\u539F\u8CC7\u6599\u4FDD\u7559\u3002");
-    if (event.status === "cancelled") return {
-      action: "remote-deleted",
-      entryId: entry.cloudId,
-      mutations: []
-    };
     if (entry.status === "deleted") return {
       action: "local-deleted",
       eventId: event.id,
+      mutations: []
+    };
+    if (event.status === "cancelled") return {
+      action: "local-newer",
       mutations: []
     };
     if (event.etag === binding.eventEtag) return {
@@ -3812,25 +3813,10 @@ function planSelectedCalendarEvent({ entry, event, binding, entries = [], userId
       mutations: []
     };
     if (!event.etag) return error("STALE", "\u65E5\u66C6\u7248\u672C\u4E0D\u5B8C\u6574\uFF0C\u5C1A\u672A\u8986\u5BEB\u8CC7\u6599\u3002");
-    if (entry.updatedAt !== binding.entryUpdatedAt) {
-      const local = Date.parse(entry.updatedAt), remote = Date.parse(event.updated);
-      if (Number.isFinite(local) && Number.isFinite(remote) && local > remote) return {
-        action: "local-newer",
-        mutations: []
-      };
-      if (!Number.isFinite(local) || !Number.isFinite(remote) || local === remote) {
-        const unsupportedKind = supported(event);
-        if (unsupportedKind) return unsupportedKind;
-        const remoteTime = mappedTime(event);
-        if (remoteTime.action) return remoteTime;
-        return bothSidesChanged({
-          entry,
-          event,
-          time: remoteTime,
-          operationId
-        });
-      }
-    }
+    return {
+      action: "local-newer",
+      mutations: []
+    };
   } else if (event.status === "cancelled") return {
     action: "unchanged",
     mutations: []
@@ -3902,6 +3888,7 @@ function proposedActualEvent(entry, { userId, eventId }) {
   if (!Number.isFinite(start.getTime()) || !Number.isFinite(end.getTime())) throw new Error("Invalid actual time");
   return {
     id: eventId,
+    status: "confirmed",
     summary: entry.title,
     start: {
       dateTime: start.toISOString(),
@@ -3953,6 +3940,25 @@ var GoogleWorklogSync = class {
     const binding = await this.store.byEvent(this.userId, this.calendarId, event.id);
     const operation = await this.store.operation(this.userId, this.calendarId, event.id);
     let entry = binding ? await this.store.entry(this.userId, binding.entryId) : operation.entryId ? await this.store.entry(this.userId, operation.entryId) : this.store.entryByOperation ? await this.store.entryByOperation(this.userId, operation.id) : null;
+    if (!entry && event.extendedProperties?.private?.tq6_entry) entry = await this.store.entry(this.userId, event.extendedProperties.private.tq6_entry).catch(() => null);
+    // 鏡像同步（HELM 為主，2026-12-24 使用者授權）：2026-12 起、HELM 沒有對應工時的 Google 事件刪除
+    const startDay = String(event.start?.dateTime || event.start?.date || "").slice(0, 10);
+    if (binding && entry && (entry.status === "deleted" || entry.deletedAt) && startDay >= "2026-12-01") {
+      if (event.status === "cancelled") return { status: "local-deleted" };
+      if (event.etag) {
+        await this.store.assertLease?.();
+        await this.provider.remove(this.calendarId, event.id, event.etag);
+        return { status: "mirror-deleted" };
+      }
+    }
+    if (!binding && !entry && event.status !== "cancelled") {
+      if (startDay >= "2026-12-01" && event.etag) {
+        await this.store.assertLease?.();
+        await this.provider.remove(this.calendarId, event.id, event.etag);
+        return { status: "mirror-deleted" };
+      }
+      return { status: "skipped-history" };
+    }
     const plan = planSelectedCalendarEvent({
       entry,
       event,
@@ -3980,8 +3986,10 @@ var GoogleWorklogSync = class {
     if (plan.action === "local-newer") {
       await this.store.bind({
         ...binding,
-        eventEtag: event.etag
+        eventEtag: event.etag,
+        entryUpdatedAt: "1970-01-01T00:00:00.000Z"
       });
+      if (entry && entry.status !== "deleted") await this.exportEntry(entry);
       return {
         status: "local-newer"
       };
@@ -4174,6 +4182,7 @@ var GoogleWorklogSync = class {
     if (!entry?.cloudId) return {
       status: "local-deleted"
     };
+    if (entry.deletedAt) return { status: "local-deleted" };
     if (entry.status === "deleted") return this.deleteLinkedEvent(entry);
     const binding = await this.store.byEntry(this.userId, this.calendarId, entry.cloudId);
     if (binding?.entryUpdatedAt === entry.updatedAt) return {
@@ -4251,7 +4260,7 @@ async function runGoogleSyncCycle({ connection, store, provider, sync, worklog, 
       }
     };
     try {
-      await consume(state.syncToken, baseline ? connection.activatedAt : null);
+      await consume(state.syncToken, null);
     } catch (error2) {
       if (error2.code !== "CURSOR_EXPIRED" || baseline) throw error2;
       cursor = null;
@@ -4378,9 +4387,35 @@ function createWorklogSyncRuntime({ env, fetchImpl = globalThis.fetch, crypto = 
       }
     };
   };
-  // This is the same principal the existing production recovery and diagnostics
-  // already designate as captain. Approval on a member account never changes it.
-  const captain = (owner)=>owner === "ac5afcc7-f045-41a9-8827-eaf085a04c0d";
+  // 艦長判定改以角色為準(批A 2026-12-26):public.helm_is_captain_v1 查
+  // app_users.role in ('creator','owner'),與 resolve_creator_capability 同語意,
+  // 不再寫死帳號 UUID。RPC 失敗 fail-closed 視為非艦長(走成員路徑 + 功能開關),
+  // 不放大權限。handler 為模組層單例,60 秒快取避免每個呼叫點重查,角色異動最多延遲 60 秒。
+  const captainCache = new Map();
+  const captain = async (owner)=>{
+    const hit = captainCache.get(owner);
+    if (hit && Date.now() - hit.at < 60_000) return hit.value;
+    let value = false;
+    try {
+      value = await admin.request("rpc/helm_is_captain_v1", {
+        method: "POST",
+        body: { p_user_id: owner }
+      }) === true;
+    } catch { value = false; }
+    captainCache.set(owner, { value, at: Date.now() });
+    return value;
+  };
+  // 背景逐人功能開關(批A):scheduled-run/runBatch 與 Google push 背景路徑逐人查
+  // worklog 開關(含登艦核准),關閉/失效/查不到一律跳過並記錄,不分艦長/成員——
+  // 開關關了背景就不跑。前台 authorizeWorklog 的艦長豁免維持不變(見 README 決策 D1)。
+  const backgroundWorklogAllowed = async (owner)=>{
+    try {
+      return await admin.request("rpc/helm_feature_allowed_for_user_v1", {
+        method: "POST",
+        body: { p_user_id: owner, p_feature: "worklog" }
+      }) === true;
+    } catch { return false; }
+  };
   const memberScopes = ["https://www.googleapis.com/auth/calendar.calendarlist.readonly", "https://www.googleapis.com/auth/calendar.events.owned"];
   const memberFilter = (owner)=>"user_uuid=eq." + encodeURIComponent(owner);
   const memberBinding = async (owner)=>{
@@ -4391,12 +4426,12 @@ function createWorklogSyncRuntime({ env, fetchImpl = globalThis.fetch, crypto = 
   };
   const isBound = async (owner, row)=>{
     if (!row || row.user_uuid !== owner || !row.calendar_id) return false;
-    if (captain(owner)) return row.calendar_id === calendarId;
+    if (await captain(owner)) return row.calendar_id === calendarId;
     if (row.calendar_id === calendarId || row.calendar_id === "primary") return false;
     return (await memberBinding(owner))?.calendar_id === row.calendar_id;
   };
   const authorizeWorklog = async (owner, bearer)=>{
-    if (captain(owner)) return;
+    if (await captain(owner)) return;
     const allowed = await json(new URL("/rest/v1/rpc/helm_feature_allowed_v1", base), {
       method: "POST",
       headers: {
@@ -4411,7 +4446,7 @@ function createWorklogSyncRuntime({ env, fetchImpl = globalThis.fetch, crypto = 
     if (allowed !== true) fail("ACCESS_REQUIRED");
   };
   const checkConnect = async (owner, mode, expectedOwner)=>{
-    if (captain(owner)) {
+    if (await captain(owner)) {
       if (mode && mode !== "captain") fail("OWNER_MISMATCH");
       return;
     }
@@ -4460,7 +4495,7 @@ function createWorklogSyncRuntime({ env, fetchImpl = globalThis.fetch, crypto = 
       }).toString()
     }, "google-refresh");
     const renewed = await check(refreshed.access_token);
-    if (!captain(owner)) {
+    if (!(await captain(owner))) {
       if (!first.sub || first.sub !== renewed.sub || typeof renewed.sub !== "string" || renewed.sub.length > 255) fail("OWNER_MISMATCH");
       const scopes = String(refreshed.scope || "").split(/\s+/);
       if (!memberScopes.every((x)=>scopes.includes(x)) || scopes.some((x)=>x.startsWith("https://www.googleapis.com/auth/calendar") && !memberScopes.includes(x))) fail("MEMBER_SCOPE_REQUIRED");
@@ -4469,7 +4504,7 @@ function createWorklogSyncRuntime({ env, fetchImpl = globalThis.fetch, crypto = 
       getAccessToken: async ()=>refreshed.access_token,
       fetchImpl
     });
-    const calendar = captain(owner) ? await provider.calendar(calendarId) : await memberCalendar(owner, renewed.sub, provider, selectedId);
+    const calendar = await captain(owner) ? await provider.calendar(calendarId) : await memberCalendar(owner, renewed.sub, provider, selectedId);
     if (calendar?.choose) return { refreshToken: refreshed.refresh_token || refreshToken, choose: calendar.choose };
     return {
       refreshToken: refreshed.refresh_token || refreshToken,
@@ -4540,7 +4575,7 @@ function createWorklogSyncRuntime({ env, fetchImpl = globalThis.fetch, crypto = 
       provider,
       sync,
       assertMemberApproved: async ()=>{
-        if (!captain(owner)) {
+        if (!(await captain(owner))) {
           const bearer = "Bearer " + (await (await getWorker()).getSession()).access_token;
           await verifyCaller(bearer);
           await authorizeWorklog(owner, bearer);
@@ -4581,6 +4616,7 @@ function createWorklogSyncRuntime({ env, fetchImpl = globalThis.fetch, crypto = 
         await store.release(owner, row.calendar_id, lease);
       }
     }
+    const isCaptain = await captain(owner);
     return runGoogleSyncCycle({
       connection: {
         userId: owner,
@@ -4593,13 +4629,13 @@ function createWorklogSyncRuntime({ env, fetchImpl = globalThis.fetch, crypto = 
       sync,
       worklog,
       prepare: push ? ()=>push.ensure() : void 0,
-      exclusiveOwner: !captain(owner),
-      beforeCalendar: captain(owner) ? undefined : assertMemberApproved
+      exclusiveOwner: !isCaptain,
+      beforeCalendar: isCaptain ? undefined : assertMemberApproved
     });
   }
   // Non-event-mutating diagnostic. Credential rotation and short leases use existing paths.
   const diagnose = async (owner)=>{
-    if (owner !== "ac5afcc7-f045-41a9-8827-eaf085a04c0d") fail("ACCESS_REQUIRED");
+    if (!(await captain(owner))) fail("ACCESS_REQUIRED");
     const row = await admin.connection(owner);
     if (!row?.enabled) return {
       status: "disconnected"
@@ -4703,7 +4739,7 @@ function createWorklogSyncRuntime({ env, fetchImpl = globalThis.fetch, crypto = 
     const lease = await store.acquire(owner, row.calendar_id);
     if (!lease) fail("CONNECTION_BUSY");
     try {
-      if (!captain(owner)) await provider.calendar(row.calendar_id, {
+      if (!(await captain(owner))) await provider.calendar(row.calendar_id, {
         exclusiveOwner: true
       });
       return await sync.resolveConflict(params);
@@ -4717,7 +4753,7 @@ function createWorklogSyncRuntime({ env, fetchImpl = globalThis.fetch, crypto = 
     return {
       owner,
       status: active ? "connected" : "disconnected",
-      calendarMode: captain(owner) ? "captain" : "member",
+      calendarMode: await captain(owner) ? "captain" : "member",
       calendarName: active ? row.calendar_name : null,
       lastSyncedAt: active ? row.last_synced_at : null,
       recoveryHeld: recoveryHeld(owner),
@@ -4808,6 +4844,14 @@ function createWorklogSyncRuntime({ env, fetchImpl = globalThis.fetch, crypto = 
       const rows = await admin.request("worklog_google_connections?select=user_uuid&enabled=eq.true&order=last_synced_at.asc.nullsfirst&limit=10");
       const results = [];
       for (const row of rows){
+        if (!(await backgroundWorklogAllowed(row.user_uuid))) {
+          results.push({
+            owner: row.user_uuid,
+            status: "skipped",
+            code: "FEATURE_DISABLED"
+          });
+          continue;
+        }
         try {
           results.push({
             owner: row.user_uuid,
@@ -4833,7 +4877,13 @@ function createWorklogSyncRuntime({ env, fetchImpl = globalThis.fetch, crypto = 
   const receiver = createPushReceiver({
     admin,
     isBound,
-    runOwner,
+    runOwner: async (owner)=>{
+      if (!(await backgroundWorklogAllowed(owner))) return {
+        status: "skipped",
+        code: "FEATURE_DISABLED"
+      };
+      return runOwner(owner);
+    },
     defer,
     crypto
   });
@@ -4843,7 +4893,11 @@ function createWorklogSyncRuntime({ env, fetchImpl = globalThis.fetch, crypto = 
 // write adapters below are memory-only. Only outer lease and ordinary Google
 // token rotation can persist; caller's frontend session is never refreshed.
 async function recoveryPreview({ owner, bearer, row, admin, envelope, base, anon, env, fetchImpl, crypto }) {
-  if (owner !== "ac5afcc7-f045-41a9-8827-eaf085a04c0d" || row.calendar_id !== env.WORKLOG_GOOGLE_CALENDAR_ID) fail("ACCESS_REQUIRED");
+  const isCaptain = await admin.request("rpc/helm_is_captain_v1", {
+    method: "POST",
+    body: { p_user_id: owner }
+  }).catch(()=>false);
+  if (isCaptain !== true || row.calendar_id !== env.WORKLOG_GOOGLE_CALENDAR_ID) fail("ACCESS_REQUIRED");
   const boundary = new Date().toISOString(), effects = [], cache = new Map();
   const leaseStore = new DurableSyncStore({
     admin,
