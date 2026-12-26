@@ -46,6 +46,8 @@
     svg.appendChild(path);
     return svg;
   };
+  // 測試模式（?gate_test=）用的 catalog 副本：須與後端 private.helm_feature_catalog_v1
+  // 13 項逐項一致（順序照 sort、month_close/sailor 預設關），對照表見 docs/HELM-FEATURE-CATALOG.md。
   var mockCatalog = [
     { feature_id: 'board', label: '\u4efb\u52d9\u770b\u677f', icon: 'board' },
     { feature_id: 'worklog', label: '\u822a\u884c\u65e5\u8a8c', icon: 'log' },
@@ -55,8 +57,10 @@
     { feature_id: 'shortcuts', label: '空橋', icon: 'shortcuts' },
     { feature_id: 'projects', label: '專案', icon: 'projects' },
     { feature_id: 'directory', label: '同舟名錄', icon: 'directory' },
+    { feature_id: 'month_close', label: '司庫總賬', icon: 'finance', default_enabled: false },
+    { feature_id: 'ecp_sync', label: 'ECP 同步', icon: 'log' },
     { feature_id: 'mate', label: '大副', icon: 'mate' },
-    { feature_id: 'sailor', label: '小水手', icon: 'sailor' },
+    { feature_id: 'sailor', label: '小水手', icon: 'sailor', default_enabled: false },
     { feature_id: 'skyeyes', label: '光明之眼', icon: 'skyeyes' }
   ];
   var mockSwitches = {};
@@ -133,7 +137,7 @@
         }
         if (name === 'helm_feature_my_switches_v1') {
           var myu = mockSwitches.u2 || {};
-          return res(mockCatalog.map(function (f) { var cur = myu[f.feature_id]; return { feature_id: f.feature_id, label: f.label, icon: f.icon, enabled: cur ? cur.enabled === true : true, revision: cur ? cur.revision : 0 }; }));
+          return res(mockCatalog.map(function (f) { var cur = myu[f.feature_id]; return { feature_id: f.feature_id, label: f.label, icon: f.icon, enabled: cur ? cur.enabled === true : f.default_enabled !== false, revision: cur ? cur.revision : 0 }; }));
         }
         if (name === 'helm_feature_admin_set_v1') {
           if (mode !== 'ADMIN') { var fe2 = new Error('access denied'); fe2.status = 403; return rej(fe2); }
