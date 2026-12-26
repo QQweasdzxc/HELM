@@ -107,7 +107,7 @@
       var v = row ? String(row[f.key]==null?'':row[f.key]) : '';
       var ctl = f.sel
         ? '<select data-hvf="'+f.key+'"><option value="">（請選擇）</option>'+f.sel.map(function(o){ return '<option value="'+esc(o)+'"'+(v===o?' selected':'')+'>'+esc(o)+'</option>'; }).join('')+'</select>'
-        : '<input type="text" data-hvf="'+f.key+'" value="'+esc(v)+'">';
+        : '<input type="text" style="min-height:44px" data-hvf="'+f.key+'" value="'+esc(v)+'">';
       return '<label class="hv-fl">'+esc(f.label)+(f.req?'＊':'')+ctl+'</label>';
     }).join('');
     wrap.innerHTML = '<div class="hv-form"><h3>'+(mode==='edit'?('編輯廠商'+(row&&row.vendorId?'（'+esc(row.vendorId)+'）':'')):'新增廠商')+'</h3><div class="hv-grid">'+inputs+'</div><div class="hv-fbar"><span class="hv-fstatus" data-hvf-status></span><button type="button" data-hvf-save>儲存</button><button type="button" data-hvf-cancel>取消</button></div><div class="hv-fnote">'+(memberVendor() ? '儲存後只會記在你帳號的廠商名錄。' : '儲存後會寫回艦長使用的 Google Sheet 名冊。')+'</div></div>';
@@ -332,6 +332,9 @@
     var st = document.createElement('style');
     st.id = 'helm-vendor-style';
     st.textContent = ''
+      + 'aside.tf-nav button[data-helm-vendor-current]{transition:none !important;background:rgba(0,102,204,.133) !important;color:rgb(15,104,119) !important;font-weight:650 !important}'
+      + 'html[data-helm-theme=hig-dark] aside.tf-nav button[data-helm-vendor-current]{background:rgba(10,132,255,.2) !important;color:rgb(10,132,255) !important}'
+      + 'html[data-helm-theme=christmas] aside.tf-nav button[data-helm-vendor-current]{background:rgba(227,179,65,.18) !important;color:rgb(227,179,65) !important}'
       + '#helm-vendor-overlay{background:var(--helm-bg);color:var(--helm-text);display:flex;flex-direction:column;font-family:inherit;max-width:100%;overflow-x:hidden;box-sizing:border-box}'
       + 'body > #helm-vendor-overlay{position:fixed;inset:0;z-index:90000}'
       + '.app-shell[data-helm-vendor-open] > main.workspace{display:none}'
@@ -374,6 +377,8 @@
       + '#hv-form-wrap .hv-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px}'
       + '#hv-form-wrap .hv-fl{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--helm-text-2)}'
       + '#hv-form-wrap .hv-fl input,#hv-form-wrap .hv-fl select{background:var(--helm-surface);border:1px solid rgba(63,217,255,.35);color:var(--helm-text);border-radius:8px;padding:8px 12px;font-size:14px;min-height:44px;box-sizing:border-box}'
+      + '#hv-form-wrap input,#hv-form-wrap select{min-height:44px !important;height:auto !important;box-sizing:border-box}'
+      + '#hv-form-wrap input,#hv-form-wrap select{min-height:44px !important;height:auto !important;box-sizing:border-box}'
       + '#hv-form-wrap .hv-fbar{display:flex;gap:12px;align-items:center;margin-top:16px}'
       + '#hv-form-wrap .hv-fbar button{background:var(--helm-surface);border:1px solid rgba(63,217,255,.5);color:var(--helm-text);border-radius:8px;padding:8px 16px;cursor:pointer;font-size:14px;min-height:44px}'
       + '#hv-form-wrap .hv-fbar [data-hvf-save]{background:rgba(63,217,255,.18)}'
@@ -381,7 +386,7 @@
       + '#hv-form-wrap .hv-fnote{margin-top:12px;font-size:12px;opacity:.6}'
       + '@media (max-width:760px){'
       + '#helm-vendor-overlay .hv-list{grid-template-columns:minmax(0,1fr)}'
-      + '#hv-form-wrap .hv-fl input,#hv-form-wrap .hv-fl select{min-height:44px;box-sizing:border-box}'
+      + '#hv-form-wrap input,#hv-form-wrap select{min-height:44px !important;height:auto !important;box-sizing:border-box}'
       + '#hv-form-wrap .hv-fbar button{min-height:44px;display:inline-flex;align-items:center;box-sizing:border-box}'
       + '}';
     (document.head||document.documentElement).appendChild(st);
@@ -417,9 +422,31 @@
   var openAttr = 'data-helm-vendor-open';
   var currentAttr = 'data-helm-vendor-current';
   function isVendorButton(button){
-    return /^[▩⛵]\s*千帆名錄$/.test(button.textContent.trim());
+    return button.textContent.indexOf('千帆名錄') >= 0;
   }
 
+  var vendorNavStyle = null;
+  function markVendorCurrent(button){
+    if (false) {
+      var selected = Array.prototype.find.call(document.querySelectorAll('aside.tf-nav button[aria-current="page"], aside.tf-nav button.active'), function(b){ return b !== button && b.textContent.indexOf('千帆名錄') < 0; });
+      if (selected) { var cs = getComputedStyle(selected); if (cs.backgroundColor !== 'rgba(0, 0, 0, 0)') vendorNavStyle = {background:cs.backgroundColor, color:cs.color, weight:cs.fontWeight}; }
+    }
+    if (!vendorNavStyle) {
+      var theme = document.documentElement.getAttribute('data-helm-theme');
+      vendorNavStyle = theme === 'hig-dark' ? {background:'rgba(10, 132, 255, 0.2)', color:'rgb(10, 132, 255)', weight:'650'}
+        : theme === 'christmas' ? {background:'rgba(227, 179, 65, 0.18)', color:'rgb(227, 179, 65)', weight:'650'}
+        : {background:'rgba(0, 102, 204, 0.133)', color:'rgb(15, 104, 119)', weight:'650'};
+    }
+    if (!button.hasAttribute(currentAttr)) button.setAttribute(currentAttr, ''); if (button.getAttribute('aria-current') !== 'page') button.setAttribute('aria-current', 'page');
+    if (button.style.getPropertyValue('background-color') !== vendorNavStyle.background) button.style.setProperty('background-color', vendorNavStyle.background, 'important');
+    if (button.style.getPropertyValue('color') !== vendorNavStyle.color) button.style.setProperty('color', vendorNavStyle.color, 'important');
+    if (button.style.getPropertyValue('font-weight') !== vendorNavStyle.weight) button.style.setProperty('font-weight', vendorNavStyle.weight, 'important');
+  }
+  function unmarkVendorCurrent(button){
+    if (!button) return;
+    button.removeAttribute(currentAttr); button.removeAttribute('aria-current');
+    button.style.removeProperty('background-color'); button.style.removeProperty('color'); button.style.removeProperty('font-weight');
+  }
   function mountVendor(root, closeAll){
     var workspaceSelector = '.app-shell > main.workspace';
     var workspace = document.querySelector(workspaceSelector);
@@ -462,9 +489,9 @@
         }
       }
       var button = Array.prototype.find.call(document.querySelectorAll('aside.tf-nav button'), isVendorButton);
-      if (vendorButton && vendorButton !== button) vendorButton.removeAttribute(currentAttr);
+      if (vendorButton && vendorButton !== button) unmarkVendorCurrent(vendorButton);
       vendorButton = button;
-      if (vendorButton && !vendorButton.hasAttribute(currentAttr)) vendorButton.setAttribute(currentAttr, '');
+      if (vendorButton) markVendorCurrent(vendorButton);
     }
     mount(workspace);
 
@@ -486,7 +513,7 @@
       document.querySelectorAll('.app-shell[' + openAttr + ']').forEach(function(currentShell){
         currentShell.removeAttribute(openAttr);
       });
-      if (vendorButton) vendorButton.removeAttribute(currentAttr);
+      unmarkVendorCurrent(vendorButton);
     };
   }
 
@@ -518,7 +545,10 @@
       if (item && !isVendorButton(item)) closeAll();
     }
     function closeOnEscape(e){
-      if (e.key !== 'Escape' || e.isComposing) return;
+      if (e.key !== 'Escape' || e.isComposing || !root.isConnected) return;
+      var t = e.target;
+      if (t && t.closest && t.closest('[data-hv-q]')) return; /* 搜尋框 Esc 只關搜尋,由輸入框自己接 */
+      if (t && t.closest && t.closest('[role="dialog"]') && !root.contains(t)) return;
       var form = document.getElementById('hv-form-wrap');
       if (form) { form.remove(); root.focus({ preventScroll: true }); return; } /* 表單開著只關表單(與海門同一套) */
       closeAll();
@@ -533,6 +563,7 @@
       if (vendorRefreshTimer && vendorRefreshTimer.clear) vendorRefreshTimer.clear();
       vendorOffReturn();
       document.removeEventListener('click', closeOnNav, true);
+      document.removeEventListener('keydown', closeOnEscape, true);
       if (window.__helmInvestOpen === openInvestFromVendor) window.__helmInvestOpen = openInvest;
       unmount();
       root.remove();
@@ -542,7 +573,8 @@
     var unmount = mountVendor(root, closeAll);
     if (typeof openInvest === 'function') window.__helmInvestOpen = openInvestFromVendor;
     document.addEventListener('click', closeOnNav, true);
-    root.addEventListener('keydown', closeOnEscape);
+    /* 文件層監聽(與海門同一套):重繪後焦點可能掉回 body,只掛 root 會漏接 Escape。千帆關閉即移除。 */
+    document.addEventListener('keydown', closeOnEscape, true);
     root.focus({ preventScroll: true });
     root.addEventListener('click', function(e){
       if (!e.target || !e.target.closest) return;
