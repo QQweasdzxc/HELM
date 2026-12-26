@@ -573,7 +573,7 @@ async function open(width, opts = {}) {
     else if (p.includes('investment_subscriptions')) json = [{ id: 's1', name: '測試訂閱', category: '', amount: 390, currency: 'TWD', cycle: 'monthly', next_renewal_on: '2026-12-20', active: true, pay_method: 'cash', gift_card_id: null, owner: '我', note: '' }];
     else if (p.includes('investment_gift_card')) json = [];
     else if (p.includes('stock-quotes')) json = { rows: [] };
-    else if (p.includes('helm_issue_amounts_v1')) {
+    else if (p.includes('helm_issue_amounts_v1') || p.includes('helm_task_amounts_v1')) {
       opts.log?.push({ kind: 'taskAmounts' });
       if (opts.holdTaskAmountRead) {
         opts.holdTaskAmountRead.started.resolve();
@@ -586,7 +586,7 @@ async function open(width, opts = {}) {
     return route.fulfill({ json, headers: cors });
   });
   const boardAmounts = opts.waitForBoardAmounts
-    ? page.waitForResponse((response) => response.url().endsWith('/rpc/helm_issue_amounts_v1'))
+    ? page.waitForResponse((response) => response.url().endsWith('/rpc/helm_task_amounts_v1'))
     : null;
   await page.goto(opts.path ? origin + opts.path : opts.date ? `${origin}/?date=${encodeURIComponent(opts.date)}` : opts.theme === 'christmas' ? origin + '/?helmdate=2026-12-25' : origin);
   if (boardAmounts) await (await boardAmounts).finished();
@@ -4359,7 +4359,7 @@ await test('看板金額標章：重新讀取期間保留標章，完成後更�
     const badge = page.locator('.board [data-task-id="i1"] .helm-issue-amount-badge');
     await badge.filter({ hasText: '應收 5,000' }).waitFor();
     taskAmounts[0].amount = 6200;
-    const rpc = '**/rpc/helm_issue_amounts_v1';
+    const rpc = '**/rpc/helm_task_amounts_v1';
     await page.route(rpc, async (route) => {
       await responseGate.promise;
       await route.fallback();
@@ -5041,7 +5041,7 @@ await test('stage125 詳情金額讀取中與失敗均禁止儲存', async () =>
 
     options.failTaskAmounts = false;
     options.taskAmounts = {};
-    const invalidResponse = page.waitForResponse((response) => response.url().endsWith('/rpc/helm_issue_amounts_v1'));
+    const invalidResponse = page.waitForResponse((response) => response.url().endsWith('/rpc/helm_task_amounts_v1'));
     await page.evaluate(() => window.__helmBoardAmounts.refresh());
     await (await invalidResponse).finished();
     await assertEditingBlocked('金額讀取失敗，請重新整理');
