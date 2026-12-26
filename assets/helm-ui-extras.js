@@ -541,7 +541,9 @@ if(document.body)start();else document.addEventListener('DOMContentLoaded',start
   var swallow = false;
   window.addEventListener('keydown', function (e) {
     if (e.key !== 'Escape' && e.keyCode !== 27) return;
-    if (!menuEl()) return;
+    var m = menuEl();
+    if (!m || !(m.offsetParent || m.getClientRects().length)) return;
+    if (document.getElementById('helm-vendor-overlay') || document.getElementById('helm-invest-overlay')) return;
     e.stopImmediatePropagation(); e.preventDefault();
     closeFilter();
   }, true);

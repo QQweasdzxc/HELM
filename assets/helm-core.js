@@ -30,26 +30,33 @@
   var observers = new Map();
   function observe(key, target, callback, options) {
     unobserve(key);
-    var queued = false, records = [];
+    var queued = false, records = [], frame = null, disposed = false;
     var mo = new MutationObserver(function (rs) {
       records.push.apply(records, rs);
       if (queued) return;
       queued = true;
-      root.requestAnimationFrame(function () {
+      frame = root.requestAnimationFrame(function () {
+        frame = null;
         queued = false;
         var batch = records; records = [];
+        /* 已卸載就不再回呼:離開頁面後排隊中的回呼若照跑,會把已關閉的頁面重掛回來。 */
+        if (disposed) return;
         try { callback(batch); } catch (e) { /* 單箱錯誤不拖垮其他箱 */ }
       });
     });
     (Array.isArray(target) ? target : [target]).forEach(function (t) {
       if (t) mo.observe(t, options || { childList: true, subtree: true });
     });
-    observers.set(key, mo);
+    observers.set(key, { mo: mo, dispose: function () {
+      disposed = true;
+      if (frame !== null) root.cancelAnimationFrame(frame);
+      frame = null; queued = false; records = [];
+    } });
     return function () { unobserve(key); };
   }
   function unobserve(key) {
-    var mo = observers.get(key);
-    if (mo) { mo.disconnect(); observers.delete(key); }
+    var entry = observers.get(key);
+    if (entry) { entry.dispose(); entry.mo.disconnect(); observers.delete(key); }
   }
 
   /* 掛載註冊表：每箱登記 mount/unmount，離開頁面呼叫 unmount 清監看與定時。 */
