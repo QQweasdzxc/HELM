@@ -1,7 +1,7 @@
 // HELM 海門望潮發票 bridge:艦長個人發票試算表唯讀。
 // 仿 helm-vendor-bridge:Google service account 讀 Sheets + 登艦核准 + 艦長檢查。
 // 只讀「發票資料」A:R 與「中獎號碼」A:J,不寫入、不回傳 Gmail ID/連結等欄位。
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2.55.0";
+import { HttpError, asText, supabaseEnv, requireUser, requireAppAccess, requireCaptain } from "../_shared/helm-auth.ts";
 
 const SPREADSHEET_ID = "1Ro23mXOh06fxGdEkcoXqpY6HHv_zbZXG0PmO4zINNac";
 const INVOICE_SHEET = "發票資料";
@@ -17,20 +17,7 @@ const DEFAULT_ORIGIN = "https://qqweasdzxc.github.io";
 const SERVICE_ACCOUNT_EMAIL_SECRET = "GOOGLE_SERVICE_ACCOUNT_EMAIL";
 const SERVICE_ACCOUNT_PRIVATE_KEY_SECRET = "GOOGLE_SERVICE_ACCOUNT_PRIVATE_KEY";
 
-class HttpError extends Error {
-  status: number;
-  code: string;
-  details: Record<string, unknown>;
-  constructor(message: string, status: number, code: string, details: Record<string, unknown> = {}) {
-    super(message);
-    this.status = status;
-    this.code = code;
-    this.details = details;
-  }
-}
 
-const asText = (value: unknown, fallback = ""): string =>
-  (value == null ? fallback : String(value)).trim();
 const asObject = (value: unknown): Record<string, unknown> =>
   value && typeof value === "object" && !Array.isArray(value)
     ? value as Record<string, unknown>
@@ -282,41 +269,9 @@ function rowsToWinning(values: unknown[][]) {
     .filter((winning) => Boolean(winning.period));
 }
 
-function callerClient(request: Request, supabaseUrl: string, anonKey: string) {
-  return createClient(supabaseUrl, anonKey, {
-    global: { headers: { Authorization: asText(request.headers.get("authorization")) } },
-    auth: { persistSession: false, autoRefreshToken: false },
-  });
-}
 
-async function requireUser(request: Request, supabaseUrl: string, anonKey: string) {
-  const authorization = asText(request.headers.get("authorization"));
-  if (!/^Bearer\s+\S+$/i.test(authorization)) {
-    throw new HttpError("Authenticated HELM session is required.", 401, "AUTH_REQUIRED");
-  }
-  const caller = callerClient(request, supabaseUrl, anonKey);
-  const { data: { user }, error } = await caller.auth.getUser();
-  if (error || !user) {
-    throw new HttpError("Authenticated HELM session is required.", 401, "AUTH_REQUIRED");
-  }
-  return user;
-}
 
-async function requireAppAccess(request: Request, supabaseUrl: string, anonKey: string) {
-  const caller = callerClient(request, supabaseUrl, anonKey);
-  const { data, error } = await caller.rpc("is_app_access_approved");
-  if (error) throw new HttpError("登艦核准狀態無法確認，請稍後再試。", 403, "APP_ACCESS_CHECK_FAILED");
-  if (data !== true) throw new HttpError("尚未通過登艦核准，無法查看發票。", 403, "APP_ACCESS_REQUIRED");
-}
 
-async function requireCaptain(request: Request, supabaseUrl: string, anonKey: string) {
-  const caller = callerClient(request, supabaseUrl, anonKey);
-  const { data, error } = await caller.rpc("resolve_creator_capability");
-  if (error) throw new HttpError("艦長身分無法確認，請稍後再試。", 502, "CAPTAIN_CHECK_FAILED");
-  if (!data || data.is_creator !== true) {
-    throw new HttpError("發票是艦長個人資料，只有艦長能看。", 403, "CAPTAIN_REQUIRED");
-  }
-}
 
 Deno.serve(async (request: Request) => {
   let origin = "";
@@ -328,14 +283,10 @@ Deno.serve(async (request: Request) => {
     if (request.method !== "POST") {
       throw new HttpError("POST is required.", 405, "METHOD_NOT_ALLOWED");
     }
-    const supabaseUrl = asText(Deno.env.get("SUPABASE_URL"));
-    const anonKey = asText(Deno.env.get("SUPABASE_ANON_KEY"));
-    if (!supabaseUrl || !anonKey) {
-      throw new HttpError("Supabase server configuration is missing.", 500, "SERVER_CONFIG_MISSING");
-    }
+    const { supabaseUrl, anonKey } = supabaseEnv();
     await requireUser(request, supabaseUrl, anonKey);
-    await requireAppAccess(request, supabaseUrl, anonKey);
-    await requireCaptain(request, supabaseUrl, anonKey);
+    await requireAppAccess(request, supabaseUrl, anonKey, "尚未通過登艦核准，無法查看發票。");
+    await requireCaptain(request, supabaseUrl, anonKey, "發票是艦長個人資料，只有艦長能看。");
 
     // 同 helm-vendor-bridge 的無資料驗證:只驗身分,不碰試算表。
     if (new URL(request.url).searchParams.get("mode") === "access-check") {

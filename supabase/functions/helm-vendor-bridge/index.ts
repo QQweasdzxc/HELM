@@ -1,6 +1,6 @@
 // HELM 千帆名錄 bridge:艦長 Google Sheet 唯一帳本。2026-12-21 整盒:原始碼納入 repo,
 // 補艦長檢查(成員直接呼叫擋下,成員走 helm_member_vendor_v1 自己那份)+ delete 整列刪除讀回核對。
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2.55.0";
+import { HttpError, asText, supabaseEnv, requireUser, requireAppAccess, requireCaptain, featureAllowed } from "../_shared/helm-auth.ts";
 const SPREADSHEET_ID = "1RO6idAURJi40wnzH7LBeTzkJpSGQ2yZbfSJ7hMde1jY";
 const SHEET_NAME = "廠商名冊-CS集團(CS、CK、UU)";
 const RANGE = "A:U";
@@ -45,21 +45,6 @@ const BUSINESS_CATEGORIES = [
   "採購",
   "總務"
 ];
-class HttpError extends Error {
-  status;
-  code;
-  details;
-  constructor(message, status, code, details = {}){
-    super(message);
-    this.status = status;
-    this.code = code;
-    this.details = details;
-  }
-}
-const asText = (value, fallback = "")=>{
-  const text = value == null ? fallback : String(value);
-  return text.trim();
-};
 const asObject = (value)=>value && typeof value === "object" && !Array.isArray(value) ? value : {};
 const safeProviderDetails = (value)=>{
   const detail = asObject(value);
@@ -539,56 +524,6 @@ async function createVendor(accessToken, input) {
     lastVendorId: asText(afterRows[afterRows.length - 1]?.vendorId) || null
   };
 }
-async function requireUser(request, supabaseUrl, anonKey) {
-  const authorization = asText(request.headers.get("authorization"));
-  if (!/^Bearer\s+\S+$/i.test(authorization)) {
-    throw new HttpError("Authenticated TRQN OS session is required.", 401, "AUTH_REQUIRED");
-  }
-  const caller = createClient(supabaseUrl, anonKey, {
-    global: {
-      headers: {
-        Authorization: authorization
-      }
-    },
-    auth: {
-      persistSession: false,
-      autoRefreshToken: false
-    }
-  });
-  const { data: { user }, error } = await caller.auth.getUser();
-  if (error || !user) throw new HttpError("Authenticated TRQN OS session is required.", 401, "AUTH_REQUIRED");
-  return user;
-}
-async function requireAppAccess(request) {
-  const supabaseUrl = asText(Deno.env.get("SUPABASE_URL"));
-  const anonKey = asText(Deno.env.get("SUPABASE_ANON_KEY"));
-  const caller = createClient(supabaseUrl, anonKey, {
-    global: {
-      headers: {
-        Authorization: asText(request.headers.get("authorization"))
-      }
-    },
-    auth: {
-      persistSession: false,
-      autoRefreshToken: false
-    }
-  });
-  const { data, error } = await caller.rpc("is_app_access_approved");
-  if (error) throw new HttpError("登艦核准狀態無法確認，請稍後再試。", 403, "APP_ACCESS_CHECK_FAILED");
-  if (data !== true) throw new HttpError("尚未通過登艦核准，無法使用千帆名錄。", 403, "APP_ACCESS_REQUIRED");
-}
-async function vendorFeatureAllowed(caller) {
-  const { data, error } = await caller.rpc("helm_feature_allowed_v1", {
-    p_feature: "vendors"
-  });
-  if (error) throw new HttpError("千帆名錄功能開關無法確認，請稍後再試。", 502, "FEATURE_CHECK_FAILED");
-  return data === true;
-}
-async function requireCaptain(caller) {
-  const { data, error } = await caller.rpc("resolve_creator_capability");
-  if (error) throw new HttpError("艦長身分無法確認，請稍後再試。", 502, "CAPTAIN_CHECK_FAILED");
-  if (!data || data.is_creator !== true) throw new HttpError("艦長名冊只有艦長能看。", 403, "CAPTAIN_REQUIRED");
-}
 async function deleteVendor(accessToken, vendorId) {
   const beforeValues = await readSheetValues(accessToken, RANGE);
   const beforeRows = rowsFromValues(beforeValues);
@@ -624,26 +559,13 @@ Deno.serve(async (request)=>{
       headers: responseHeaders(origin)
     });
     if (request.method !== "POST") throw new HttpError("POST is required.", 405, "METHOD_NOT_ALLOWED");
-    const supabaseUrl = asText(Deno.env.get("SUPABASE_URL"));
-    const anonKey = asText(Deno.env.get("SUPABASE_ANON_KEY"));
-    if (!supabaseUrl || !anonKey) throw new HttpError("Supabase server configuration is missing.", 500, "SERVER_CONFIG_MISSING");
-    await requireUser(request, supabaseUrl, anonKey);
-    await requireAppAccess(request);
-    const caller = createClient(supabaseUrl, anonKey, {
-      global: {
-        headers: {
-          Authorization: asText(request.headers.get("authorization"))
-        }
-      },
-      auth: {
-        persistSession: false,
-        autoRefreshToken: false
-      }
-    });
-    if (!await vendorFeatureAllowed(caller)) {
+    const { supabaseUrl, anonKey } = supabaseEnv();
+    await requireUser(request, supabaseUrl, anonKey, "TRQN OS");
+    await requireAppAccess(request, supabaseUrl, anonKey, "尚未通過登艦核准，無法使用千帆名錄。");
+    if (!await featureAllowed(request, supabaseUrl, anonKey, "vendors", "千帆名錄功能開關無法確認，請稍後再試。")) {
       throw new HttpError("Feature is disabled or unavailable.", 403, "FEATURE_DISABLED");
     }
-    await requireCaptain(caller);
+    await requireCaptain(request, supabaseUrl, anonKey, "艦長名冊只有艦長能看。");
     // Dedicated HELM no-data verification: same auth path, no service account or workbook operation.
     if (new URL(request.url).searchParams.get("mode") === "access-check") {
       return new Response(null, {
