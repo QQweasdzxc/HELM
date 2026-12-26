@@ -1,7 +1,7 @@
 /* 海門望潮(2026-12-22 重做;2026-12-25 融合第4批改吃 helm-core token、監看登記註冊表,畫面行為不動):總覽/投資/應收/訂閱與現額/發票五分頁,全內建不跳外站。
    投資:內嵌原股票網站 stock-dashboard.qq1025.workers.dev 完整功能,不另開新頁。
    發票:POST /functions/v1/helm-invoice-bridge {action:'read'},前端依 winning 號碼自動對獎。
-   後端串接保留(helm_issue_amounts_v1/investment_*),舊8支封存assets/archive/sea/。 */
+   後端串接保留(海門 helm_issue_amounts_v1/investment_*;任務卡 helm_task_amounts_v1,gate 分開),舊8支封存assets/archive/sea/。 */
 (function () {
   if (window.__helmInvest) return; window.__helmInvest = 1;
   var SB = 'https://lenpbbhwxyyfwgvjcozf.supabase.co';
@@ -61,6 +61,7 @@
   // Mounted cards share the latest read, whether it came from the board or the 應收 tab.
   var boardAmounts = new Map();
   var boardAmountRequest;
+  var seaAmountRequest;
   var boardAmountStatus = 'loading';
   var boardAmountListeners = new Set();
 
@@ -69,26 +70,34 @@
     boardAmountListeners.forEach(function(listener){ listener(); });
   }
 
-  function readBoardAmounts(syncTable){
-    var request = boardAmountRequest = rpc('helm_issue_amounts_v1', {}).then(function(rows){
+  /* 任務卡金額與海門應收 gate 分開:看板走 helm_task_amounts_v1(board+projects),
+     海門走 helm_issue_amounts_v1(investment)。關海門不擋任務卡,關專案不擋海門。
+     兩邊資料同源,成功讀取都更新共用快取;請求與失敗狀態分開,不互相污染。 */
+  function readAmounts(source, syncTable){
+    var isSea = source === 'sea';
+    var request = rpc(isSea ? 'helm_issue_amounts_v1' : 'helm_task_amounts_v1', {}).then(function(rows){
       if (!Array.isArray(rows)) throw new Error('讀取失敗');
       return rows;
     });
-    publishBoardAmountStatus('loading');
+    if (isSea) seaAmountRequest = request; else boardAmountRequest = request;
+    if (!isSea) publishBoardAmountStatus('loading');
     request.then(function(rows){
-      if (request !== boardAmountRequest) return;
+      if (isSea ? request !== seaAmountRequest : request !== boardAmountRequest) return;
       boardAmounts = new Map(rows.map(function(row){
         return [String(row.id), Object.assign({}, row)];
       }));
-      publishBoardAmountStatus('ready');
+      if (!isSea) publishBoardAmountStatus('ready');
       if (syncTable) syncTaskAmountTable(rows);
     }, function(){
+      if (isSea) { if (request === seaAmountRequest) seaAmountRequest = null; return; }
       if (request !== boardAmountRequest) return;
       boardAmountRequest = null;
       publishBoardAmountStatus('error');
     });
     return request;
   }
+  function readBoardAmounts(syncTable){ return readAmounts('task', syncTable); }
+  function readSeaAmounts(){ return readAmounts('sea', false); }
 
   function loadBoardAmounts(){
     if (!boardAmountRequest) readBoardAmounts();
@@ -104,14 +113,16 @@
     status: function(){ return boardAmountStatus; },
     clear: function(){
       boardAmountRequest = null;
+      seaAmountRequest = null;
       boardAmounts.clear();
       publishBoardAmountStatus('loading');
     },
     refresh: function(){
-      boardAmountRequest = null;
       // Resolves rows, or null on read failure; never rejects, so existing
       // fire-and-forget callers keep working.
-      if (boardAmountListeners.size || investRoot?.querySelector('[data-hi-tcamt]')) return readBoardAmounts(true).catch(function(){ return null; });
+      if (boardAmountListeners.size) { boardAmountRequest = null; return readBoardAmounts(true).catch(function(){ return null; }); }
+      if (investRoot?.querySelector('[data-hi-tcamt]')) { seaAmountRequest = null; return readAmounts('sea', true).catch(function(){ return null; }); }
+      boardAmountRequest = null;
       publishBoardAmountStatus('loading');
       return Promise.resolve([]);
     },
@@ -169,7 +180,7 @@
     var box = root.querySelector('[data-hi-tcamt]');
     if (!box) return;
     try {
-      TC.tasks = await readBoardAmounts();
+      TC.tasks = await readSeaAmounts();
       TC.msg = '';
     } catch (e) {
       TC.tasks = [];
