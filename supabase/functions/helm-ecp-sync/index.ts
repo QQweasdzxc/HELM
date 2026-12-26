@@ -42,6 +42,24 @@ async function db(path: string, method = "GET", body?: unknown, prefer?: string)
   return t ? JSON.parse(t) : null;
 }
 
+// ---------- 背景逐人功能開關(批A 2026-12-26)----------
+// service role 逐人查:走 public.helm_feature_allowed_for_user_v1(僅 service_role 可執行),
+// 語意與前台 helm_feature_allowed_v1 相同(登艦核准 + 目錄 + 開關,預設開,
+// month_close/sailor 預設關)。查不到/錯誤一律 fail-closed 跳過該人並記錄,
+// 不讓背景同步在開關關閉(或核准失效)時繼續跑。
+async function featureAllowedFor(userId: string, feature: string): Promise<boolean> {
+  try {
+    return (await db("rpc/helm_feature_allowed_for_user_v1", "POST",
+      { p_user_id: userId, p_feature: feature })) === true;
+  } catch { return false; }
+}
+async function accessAllowedFor(userId: string): Promise<boolean> {
+  try {
+    return (await db("rpc/helm_access_allowed_for_user_v1", "POST",
+      { p_user_id: userId })) === true;
+  } catch { return false; }
+}
+
 
 // ---------- RSA PKCS#1 v1.5（ECP Rsa.js/JSEncrypt 相容；Deno WebCrypto 不支援此演算法，手寫） ----------
 function derRead(buf: Uint8Array, off: number): [number, number, number] {
@@ -97,7 +115,7 @@ export function buildActivityPayload(e: {
   return {
     data: [{
       ...(e.entityId ? { FId: e.entityId } : {}),
-      FName: e.title, FSerailNumber: null, FType: null,
+      FName: String(e.title||'').slice(0,50), FSerailNumber: null, FType: null,
       FStatus: "New", "FStatus$": "新增",
       FStartTime: e.start, FEndTime: e.end, FHours: e.hours.toFixed(1),
       FUserId: e.userId, "FUserId$": e.userName,
@@ -131,7 +149,7 @@ export function extractTasks(raw: unknown): { id: string; name: string }[] {
   };
   walk(raw); return out;
 }
-export function extractActivities(raw: unknown): { id: string; name: string; start: string; end: string; hours: number; taskId: string; taskName: string }[] {
+export function extractActivities(raw: unknown): { id: string; name: string; start: string; end: string; hours: number; taskId: string; taskName: string; serial: string }[] {
   const guidRe = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/;
   const out: { id: string; name: string; start: string; end: string; hours: number; taskId: string; taskName: string }[] = []; const seen = new Set<string>();
   const walk = (o: unknown, d = 0) => {
@@ -148,7 +166,7 @@ export function extractActivities(raw: unknown): { id: string; name: string; sta
       seen.add(id);
       const endRaw = str("FEndTime", "end", "endTime", "end_time", "FEnd", "endDate") || "";
       const hrs = Number(r.FHours ?? r.hours ?? r.FHour ?? 0) || 0;
-      out.push({ id, name: name.trim(), start, end: endRaw, hours: hrs, taskId: typeof r.FTaskId === "string" ? r.FTaskId : "", taskName: str("FTaskId$", "taskName", "FTaskName") || "" });
+      out.push({ id, name: name.trim(), start, end: endRaw, hours: hrs, taskId: typeof r.FTaskId === "string" ? r.FTaskId : "", taskName: str("FTaskId$", "taskName", "FTaskName") || "", serial: str("FSerailNumber","FSerialNumber") || "" });
     }
     Object.values(r).forEach((v) => walk(v, d + 1));
   };
@@ -428,6 +446,7 @@ async function syncEntries(userId: string, conn: any, entryIds?: string[]) {
   // 單向寫入 HELM->ECP；只同步起始月份（含）之後，歷史工時不同步
   // 航行日誌工時在 work_entries（user_uuid/work_date/started_at/hours），不是 worklog_entries（空表）
   const fromMonth = /^\d{4}-\d{2}$/.test(conn.sync_from_month || "") ? conn.sync_from_month : "2026-12";
+  const mirror = conn.sync_direction === "mirror";
   let q = `work_entries?user_uuid=eq.${userId}&select=id,title,work_date,started_at,ended_at,hours,status,event_type,ecp_task_name_snapshot&order=work_date.asc,started_at.asc&work_date=gte.${fromMonth}-01&deleted_at=is.null`;
   if (entryIds?.length) q += `&id=in.(${entryIds.join(",")})`;
   const all = (await db(q) || []).filter((e: any) => e.status !== "deleted");
@@ -546,14 +565,76 @@ async function syncEntries(userId: string, conn: any, entryIds?: string[]) {
       } catch (err) { fails.push(`拉回 ${a.name}：${err instanceof Error ? err.message : err}`); }
     }
   }
-  const message = ok || fails.length || repaired || taskRemoved || pulled
-    ? `同步完成（${direction === "two_way" ? "雙向" : "單向"}）：成功 ${ok} 筆${repaired ? `、補上任務 ${repaired} 筆` : ""}${taskRemoved ? `、移除請假任務 ${taskRemoved} 筆` : ""}${direction === "two_way" ? `、從 ECP 拉回 ${pulled} 筆` : ""}、跳過已同步 ${skipped} 筆${fails.length ? `、失敗 ${fails.length} 筆：${fails.join("；")}` : ""}`
+  // 鏡像同步（HELM 為主，2026-12-24 使用者授權）：ECP 多的刪、不同的改回 HELM、缺的補
+  let mirrorDeleted = 0, mirrorUpdated = 0, adopted = 0;
+  if (mirror && !entryIds?.length) {
+    try {
+      const acts = await ecp.fetchActivities(fromMonth);
+      const curBound = await db(`helm_ecp_sync_bindings?user_uuid=eq.${userId}&select=entry_id,ecp_entity_id,task_state`) || [];
+      const byEntry = new Map(curBound.map((b: any) => [b.entry_id, b]));
+      const claimed = new Set(all.map((e: any) => byEntry.get(e.id)?.ecp_entity_id).filter(Boolean));
+      const normM = (x: string) => x.replace(/\s+/g, "").toLowerCase();
+      // 認領：未綁定工時與 ECP 既有活動名稱(截50)+開始時間相同 -> 綁定保留編號，不重建
+      for (const e of all) {
+        if (byEntry.get(e.id)?.ecp_entity_id) continue;
+        const start = e.started_at ? new Date(e.started_at) : new Date(`${e.work_date}T09:00:00+08:00`);
+        const wantStart = fmtTpe(start);
+        const wantName = normM(String(e.title || "").slice(0, 50));
+        const act = acts.find((a: any) => !claimed.has(a.id) && normM(a.name) === wantName && a.start.replace("T", " ").slice(0, 16) === wantStart);
+        if (!act) continue;
+        const { taskKey } = pickTask(e, start);
+        await db("helm_ecp_sync_bindings", "POST", { entry_id: e.id, user_uuid: userId, ecp_entity_id: act.id, status: "synced", task_state: taskKey }, "resolution=merge-duplicates,return=minimal");
+        byEntry.set(e.id, { entry_id: e.id, ecp_entity_id: act.id, task_state: taskKey });
+        claimed.add(act.id); adopted++;
+      }
+      // 改回：已綁定活動名稱/時間/任務與 HELM 不同 -> 以 HELM 覆寫；活動不見 -> 重建
+      for (const e of all) {
+        const b = byEntry.get(e.id); if (!b?.ecp_entity_id) continue;
+        const start = e.started_at ? new Date(e.started_at) : new Date(`${e.work_date}T09:00:00+08:00`);
+        const hours = Math.max(0.5, Number(e.hours) || 1);
+        const end = e.ended_at && new Date(e.ended_at) > start ? new Date(e.ended_at) : new Date(start.getTime() + hours * 36e5);
+        const { task, taskKey } = pickTask(e, start);
+        const act = acts.find((a: any) => a.id === b.ecp_entity_id);
+        const drift = (!act && e.work_date <= fmtTpe(new Date()).slice(0,10)) || (act && ( normM(act.name) !== normM(String(e.title || "").slice(0, 50))
+          || act.start.replace("T", " ").slice(0, 16) !== fmtTpe(start)
+          || (act.end ? act.end.replace("T", " ").slice(0, 16) !== fmtTpe(end) : false)
+          || (task?.id || "") !== (act.taskId || "")));
+        if (!drift) continue;
+        try {
+          const ret = await ecp.call("Ecp.Activity.save", buildActivityPayload({
+            title: e.title || "工時", start: fmtTpe(start), end: fmtTpe(end), hours,
+            userId: conn.ecp_user_id, userName: conn.ecp_user_name || prof?.ecp_responsible_person || "",
+            deptId: conn.ecp_department_id, deptName: conn.ecp_department_name || prof?.ecp_department || "",
+            taskId: task?.id || null, taskName: task?.name || "", entityId: act ? act.id : null,
+          }), "Ecp.Activity.Form");
+          if (!act) {
+            const guidM = JSON.stringify(ret ?? {}).match(/[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}/);
+            const nid = ret?.entityId || ret?.data?.[0]?.FId || ret?.id || guidM?.[0] || null;
+            if (nid) { await db(`helm_ecp_sync_bindings?entry_id=eq.${e.id}`, "PATCH", { ecp_entity_id: nid, status: "synced", task_state: taskKey }, "return=minimal").catch(() => {}); claimed.add(nid); }
+          }
+          mirrorUpdated++;
+        } catch (err) { fails.push(`鏡像更新 ${e.title || e.id}：${err instanceof Error ? err.message : err}`); }
+      }
+      // 刪多餘：起始月份後、未被 HELM 工時綁定的 ECP 活動刪除（HELM 沒有的就不留）
+      for (const a of acts) {
+        const d = a.start.replace("T", " ").slice(0, 10);
+        if (d < `${fromMonth}-01` || claimed.has(a.id)) continue;
+        try {
+          await ecp.call("Ecp.Activity.delete", { entityIds: [a.id] }, "Ecp.Activity.List");
+          mirrorDeleted++;
+          await db(`helm_ecp_sync_bindings?user_uuid=eq.${userId}&ecp_entity_id=eq.${a.id}`, "DELETE", undefined, "return=minimal").catch(() => {});
+        } catch (err) { const m = err instanceof Error ? err.message : String(err); if (/不存在/.test(m)) mirrorDeleted++; else fails.push(`鏡像刪除 ${a.name}：${m}`); }
+      }
+    } catch (err) { fails.push(`鏡像 ${err instanceof Error ? err.message : err}`); }
+  }
+  const message = ok || fails.length || repaired || taskRemoved || pulled || mirrorDeleted || mirrorUpdated || adopted
+    ? `同步完成（${mirror ? "鏡像" : direction === "two_way" ? "雙向" : "單向"}）：成功 ${ok} 筆${adopted ? `、認領既有 ${adopted} 筆` : ""}${mirrorUpdated ? `、鏡像更新 ${mirrorUpdated} 筆` : ""}${mirrorDeleted ? `、鏡像刪除多餘 ${mirrorDeleted} 筆` : ""}${repaired ? `、補上任務 ${repaired} 筆` : ""}${taskRemoved ? `、移除請假任務 ${taskRemoved} 筆` : ""}${direction === "two_way" ? `、從 ECP 拉回 ${pulled} 筆` : ""}、跳過已同步 ${skipped} 筆${fails.length ? `、失敗 ${fails.length} 筆：${fails.join("；")}` : ""}`
     : all.length
       ? `沒有新增：${fromMonth} 之後 ${all.length} 筆工時都已同步過（跳過 ${skipped} 筆）`
       : `沒有同步到任何工時：航行日誌在 ${fromMonth} 之後沒有工時紀錄，請確認起始月份與工時是否已填`;
   await db(`helm_ecp_connections?user_uuid=eq.${userId}`, "PATCH",
     { last_status: fails.length ? "partial" : ok || repaired || taskRemoved || pulled ? "ok" : "empty", last_error: fails.join("；") || null, last_result: message, last_result_at: new Date().toISOString(), ...(ok || repaired || taskRemoved || pulled ? { last_synced_at: new Date().toISOString() } : {}), updated_at: new Date().toISOString() }, "return=minimal");
-  return { synced: ok, repaired, taskRemoved, pulled, pullSkipped, direction, skipped, failed: fails.length, errors: fails, total: all.length, pending: entries.length, message };
+  return { synced: ok, repaired, taskRemoved, pulled, pullSkipped, direction: mirror ? "mirror" : direction, adopted, mirrorUpdated, mirrorDeleted, skipped, failed: fails.length, errors: fails, total: all.length, pending: entries.length, message };
 }
 
 // ---------- ECP 出勤打卡唯讀查詢 ----------
@@ -713,6 +794,14 @@ async function suggestionCards(userId:string, conn:any){
   return {cards,source,fromMonth};
 }
 
+async function acquireSyncLock(userId: string) {
+  const until = new Date(Date.now() + 10 * 60_000).toISOString();
+  const rows = await db(`helm_ecp_connections?user_uuid=eq.${userId}&or=(sync_lock_until.is.null,sync_lock_until.lt.${new Date().toISOString()})`, "PATCH", { sync_lock_until: until }, "return=representation").catch(() => null);
+  return Array.isArray(rows) && rows.length > 0;
+}
+async function releaseSyncLock(userId: string) {
+  await db(`helm_ecp_connections?user_uuid=eq.${userId}`, "PATCH", { sync_lock_until: null }, "return=minimal").catch(() => {});
+}
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: CORS });
   try {
@@ -724,10 +813,18 @@ Deno.serve(async (req) => {
       const auth = (req.headers.get("Authorization") || "").replace("Bearer ", "");
       const cronSecret = req.headers.get("x-cron-secret") || "";
       if (auth !== SERVICE && auth !== Deno.env.get("ECP_CRON_SECRET") && cronSecret !== Deno.env.get("ECP_CRON_SECRET")) return json({ error: "unauthorized" }, 401);
-      // 唯讀打卡查詢不受工時同步開關影響:使用者停同步後打卡提醒仍要查(2026-12-24)
+      // FEATURE_GATE_EXCEPTION 登記:cron_punch 豁免 ecp_sync 功能開關(2026-12-24 定案)。
+      // 理由:打卡提醒與工時同步是兩件事,使用者停同步後 08:28 打卡提醒仍要查;
+      // 對 ECP 只讀(登入查卡),不寫 ECP 活動;HELM 內只回填 helm_ecp_punch_days 的 ⚓ 顯示。
+      // 邊界:只豁免功能開關,不豁免登艦核准——核准失效(access_disabled)一樣跳過,不再代登入 ECP。
+      // 複查觸發:打卡改成會寫 ECP、或提醒改綁同步開關時,本例外失效,須重新登記。
       const conns = await db("helm_ecp_connections?password_cipher=not.is.null&select=*") || [];
       const results: any[] = [];
       for (const conn of conns) {
+        if (!(await accessAllowedFor(conn.user_uuid))) {
+          results.push({ user: conn.user_uuid.slice(0, 8), skipped: "access_disabled" });
+          continue;
+        }
         const diag: string[] = [];
         try {
           const r = await checkPunch(conn.user_uuid, conn, diag);
@@ -736,6 +833,22 @@ Deno.serve(async (req) => {
       }
       return json({ ok: true, results });
     }
+    if (cronBody.action === "cron_list") {
+      const auth = (req.headers.get("Authorization") || "").replace("Bearer ", "");
+      if (auth !== SERVICE && auth !== Deno.env.get("ECP_CRON_SECRET") && (req.headers.get("x-cron-secret")||"") !== Deno.env.get("ECP_CRON_SECRET")) return json({ error: "unauthorized" }, 401);
+      const conns = await db("helm_ecp_connections?password_cipher=not.is.null&select=*") || [];
+      const out: any[] = [];
+      for (const conn of conns) {
+        const pw = await decryptPw(conn.password_cipher, conn.password_iv);
+        const ecp = new Ecp(); await ecp.login(conn.login_name, pw);
+        const acts = await ecp.fetchActivities(conn.sync_from_month || "2026-12");
+        out.push({ user: conn.user_uuid.slice(0, 8), enabled: conn.enabled, direction: conn.sync_direction, count: acts.length,
+          sample: acts.slice(0, 3).map((a: any) => ({ name: a.name, start: a.start, serial: a.serial, task: a.taskName })),
+          withSerial: acts.filter((a: any) => a.serial).length, withTask: acts.filter((a: any) => a.taskId).length,
+          byMonth: acts.reduce((m: any, a: any) => { const k = a.start.slice(0,7); m[k]=(m[k]||0)+1; return m; }, {}) });
+      }
+      return json({ ok: true, results: out });
+    }
     if (cronBody.action === "cron_sync") {
       const auth = (req.headers.get("Authorization") || "").replace("Bearer ", "");
       const cronSecret = req.headers.get("x-cron-secret") || "";
@@ -743,6 +856,10 @@ Deno.serve(async (req) => {
       const conns = await db("helm_ecp_connections?enabled=eq.true&select=*") || [];
       const results: any[] = [];
       for (const conn of conns) {
+        if (!(await featureAllowedFor(conn.user_uuid, "ecp_sync"))) {
+          results.push({ user: conn.user_uuid.slice(0, 8), skipped: "feature_disabled" });
+          continue;
+        }
         try {
           if (!cronBody.force) {
             const recent = await db(`work_entries?user_uuid=eq.${conn.user_uuid}&select=updated_at&order=updated_at.desc&limit=1&deleted_at=is.null`) || [];
@@ -750,8 +867,11 @@ Deno.serve(async (req) => {
             const age = Date.now() - last;
             if (!last || age < 60_000 || age > 15 * 60_000) { results.push({ user: conn.user_uuid.slice(0, 8), skipped: "debounce" }); continue; }
           }
-          const r = await syncEntries(conn.user_uuid, conn);
-          results.push({ user: conn.user_uuid.slice(0, 8), synced: r.synced, pulled: r.pulled, failed: r.failed });
+          if (!await acquireSyncLock(conn.user_uuid)) { results.push({ user: conn.user_uuid.slice(0, 8), skipped: "syncing" }); continue; }
+          let r: any;
+          try { r = await syncEntries(conn.user_uuid, conn, Array.isArray(cronBody.entryIds) ? cronBody.entryIds : undefined); }
+          finally { await releaseSyncLock(conn.user_uuid); }
+          results.push({ user: conn.user_uuid.slice(0, 8), synced: r.synced, pulled: r.pulled, adopted: r.adopted, mirrorUpdated: r.mirrorUpdated, mirrorDeleted: r.mirrorDeleted, total: r.total, skipped: r.skipped, failed: r.failed, errors: r.errors?.slice(0,5), message: r.message });
         } catch (e) { results.push({ user: conn.user_uuid.slice(0, 8), error: e instanceof Error ? e.message : String(e) }); }
       }
       return json({ ok: true, force: !!cronBody.force, results });
@@ -775,7 +895,7 @@ Deno.serve(async (req) => {
       return json(conn ? {
         connected: true, loginName: conn.login_name, enabled: conn.enabled,
         ecpUserName: conn.ecp_user_name, ecpDepartmentName: conn.ecp_department_name, ecpTasks: conn.ecp_tasks || [], ecpFetchedAt: conn.ecp_fetched_at || null, lastStatus: conn.last_status,
-        lastError: String(conn.last_error || "").startsWith("DIAG") ? null : conn.last_error, lastSyncedAt: conn.last_synced_at, lastResult: conn.last_result || null, lastResultAt: conn.last_result_at || null, syncFromMonth: conn.sync_from_month || '2026-12', syncDirection: conn.sync_direction === 'two_way' ? 'two_way' : 'one_way',
+        lastError: String(conn.last_error || "").startsWith("DIAG") ? null : conn.last_error, lastSyncedAt: conn.last_synced_at, lastResult: conn.last_result || null, lastResultAt: conn.last_result_at || null, syncFromMonth: conn.sync_from_month || '2026-12', syncDirection: ['two_way','mirror'].includes(conn.sync_direction) ? conn.sync_direction : 'one_way',
       } : { connected: false });
     }
     if (body.action === "save_credentials") {
@@ -798,7 +918,7 @@ Deno.serve(async (req) => {
       return json({ ok: true, syncFromMonth: m });
     }
     if (body.action === "set_direction") {
-      const dir = body.direction === "two_way" ? "two_way" : body.direction === "one_way" ? "one_way" : "";
+      const dir = ["two_way","one_way","mirror"].includes(body.direction) ? body.direction : "";
       if (!dir) return json({ error: "同步方向要選單向或雙向" }, 400);
       if (!conn) return json({ error: "請先儲存 ECP 帳密" }, 400);
       await db(`helm_ecp_connections?user_uuid=eq.${user.id}`, "PATCH",
@@ -835,7 +955,9 @@ Deno.serve(async (req) => {
     }
     if (body.action === "sync") {
       if (!conn.enabled) return json({ error: "ECP 同步已關閉" }, 400);
-      return json(await syncEntries(user.id, conn, body.entryIds));
+      if (!await acquireSyncLock(user.id)) return json({ error: "同步進行中，請稍後再試" }, 409);
+      try { return json(await syncEntries(user.id, conn, body.entryIds)); }
+      finally { await releaseSyncLock(user.id); }
     }
     return json({ error: "不支援的操作" }, 400);
   } catch (e) {
