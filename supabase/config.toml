@@ -1,0 +1,17 @@
+# HELM backend source of truth (batch B, 2026-12-26)
+# verify_jwt values read back from cloud 2026-12-26; changing them is a
+# deliberate auth change, not a cleanup. worklog-google-sync is false
+# because it does its own session/cron verification inside the function.
+project_id = "lenpbbhwxyyfwgvjcozf"
+
+[functions.helm-ecp-sync]
+verify_jwt = true
+
+[functions.worklog-google-sync]
+verify_jwt = false
+
+[functions.helm-vendor-bridge]
+verify_jwt = true
+
+[functions.helm-invoice-bridge]
+verify_jwt = true
