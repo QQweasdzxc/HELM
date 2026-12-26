@@ -6,6 +6,35 @@
 (function () {
   if (window.__helmSkyeyes) return;
   var root = null, styleEl = null, mountObserver = null, mountFrame = null;
+  var SKYEYES_ORIGIN = 'https://skyeye-nearby.qq1025.workers.dev';
+  var ssoListening = false;
+  /* SSO(批A,同海門投資做法):把 HELM 已登入的 Supabase token 以 postMessage 送給
+     內嵌的光明之眼(精確 targetOrigin,絕不用 '*',不進 URL/storage/log),
+     Worker 驗 token + skyeyes 開關後才給 /api 資料。 */
+  function sendSso(frame) {
+    if (!frame || !frame.isConnected || !frame.contentWindow) return;
+    var get = window.__helmAccessToken;
+    if (typeof get !== 'function') return;
+    Promise.resolve().then(get).then(function (tok) {
+      if (!tok || !frame.isConnected || !frame.contentWindow) return;
+      frame.contentWindow.postMessage({ type: 'helm-skyeyes-sso', access_token: tok }, SKYEYES_ORIGIN);
+    }).catch(function () {});
+  }
+  function sendSsoSoon(frame) {
+    sendSso(frame);
+    [600, 1800, 4000].forEach(function (ms) { setTimeout(function () { sendSso(frame); }, ms); });
+  }
+  function ensureSsoListener() {
+    if (ssoListening) return;
+    ssoListening = true;
+    window.addEventListener('message', function (event) {
+      if (event.origin !== SKYEYES_ORIGIN) return;
+      var frame = root && root.querySelector('iframe');
+      if (!frame || !frame.contentWindow || event.source !== frame.contentWindow) return;
+      if (!event.data || event.data.type !== 'helm-skyeyes-sso-request') return;
+      sendSso(frame);
+    });
+  }
   function bridge(){ return window.__helmAccessBridge || null; }
   function enabled(){ var b = bridge(); return !b || b.featureEnabled('skyeyes') !== false; }
   function observeBox(key, targets, cb, opts) {
@@ -73,8 +102,11 @@
     root.id = 'helm-skyeyes-page';
     root.innerHTML = '<div class="hse-head"><div><div class="hse-sub">周邊即時</div><h2><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" style="vertical-align:-3px;margin-right:6px"><path d="M10 2.5 17.5 16.5H2.5ZM6 12.5C7.5 10.8 8.7 10 10 10s2.5.8 4 2.5c-1.5 1.7-2.7 2.5-4 2.5s-2.5-.8-4-2.5ZM10 11.3a1.2 1.2 0 1 0 0 2.4 1.2 1.2 0 0 0 0-2.4Z" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linejoin="round" stroke-linecap="round"/></svg>光明之眼</h2></div>'
       + '<button type="button" data-hse-refresh aria-label="重新整理">↻</button></div>'
-      + '<iframe title="光明之眼" src="https://skyeye-nearby.qq1025.workers.dev/" allow="geolocation"></iframe>';
+      + '<iframe title="光明之眼" src="' + SKYEYES_ORIGIN + '/" allow="geolocation"></iframe>';
     if (!mountPage()) { root.remove(); root = null; return; }
+    ensureSsoListener();
+    var frame = root.querySelector('iframe');
+    if (frame) { frame.addEventListener('load', function () { sendSsoSoon(frame); }); sendSsoSoon(frame); }
     watchMount();
     var toggle = document.querySelector('button.tf-nav-toggle');
     if (window.innerWidth > 980 && toggle && toggle.getAttribute('aria-expanded') === 'false') toggle.click();
