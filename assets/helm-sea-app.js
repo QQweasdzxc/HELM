@@ -6,6 +6,25 @@
   if (window.__helmInvest) return; window.__helmInvest = 1;
   var SB = 'https://lenpbbhwxyyfwgvjcozf.supabase.co';
   var ANON = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImxlbnBiYmh3eHl5Zndndmpjb3pmIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODAyOTM1ODksImV4cCI6MjA5NTg2OTU4OX0.TAFfLoMC8Tqr4r7nlAtsOke3YcjBIBmr5fN1a6iwSFQ';
+  var seaNavStyle = null;
+  function markSeaCurrent(button){
+    if (!seaNavStyle || seaNavStyle.background === 'rgba(0, 0, 0, 0)') {
+      var selected = Array.prototype.find.call(document.querySelectorAll('aside.tf-nav button[aria-current="page"], aside.tf-nav button.active'), function(b){ return b !== button && b.textContent.indexOf('海門望潮') < 0; });
+      if (selected) { var cs = getComputedStyle(selected); if (cs.backgroundColor !== 'rgba(0, 0, 0, 0)') seaNavStyle = {background:cs.backgroundColor, image:cs.backgroundImage, color:cs.color, shadow:cs.boxShadow, weight:cs.fontWeight}; }
+    }
+    if (!seaNavStyle) {
+      var theme = document.documentElement.getAttribute('data-helm-theme');
+      seaNavStyle = theme === 'hig-dark' ? {background:'rgba(10, 132, 255, 0.2)', image:'none', color:'rgb(10, 132, 255)', shadow:'none', weight:'650'}
+        : theme === 'christmas' ? {background:'rgba(227, 179, 65, 0.18)', image:'none', color:'rgb(227, 179, 65)', shadow:'none', weight:'650'}
+        : {background:'rgba(0, 102, 204, 0.133)', image:'none', color:'rgb(15, 104, 119)', shadow:'none', weight:'650'};
+    }
+    if (!button.hasAttribute('data-helm-invest-current')) button.setAttribute('data-helm-invest-current', ''); if (button.getAttribute('aria-current') !== 'page') button.setAttribute('aria-current', 'page');
+    if (button.style.getPropertyValue('background-color') !== seaNavStyle.background) button.style.setProperty('background-color', seaNavStyle.background, 'important');
+    if (button.style.getPropertyValue('background-image') !== seaNavStyle.image) button.style.setProperty('background-image', seaNavStyle.image, 'important');
+    if (button.style.getPropertyValue('color') !== seaNavStyle.color) button.style.setProperty('color', seaNavStyle.color, 'important');
+    if (button.style.getPropertyValue('box-shadow') !== seaNavStyle.shadow) button.style.setProperty('box-shadow', seaNavStyle.shadow, 'important');
+    if (button.style.getPropertyValue('font-weight') !== seaNavStyle.weight) button.style.setProperty('font-weight', seaNavStyle.weight, 'important');
+  }
   function esc(v){ return String(v==null?'':v).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
   function fmt(n, d){ if (n==null || n==='' || isNaN(Number(n))) return '—'; return Number(n).toLocaleString('zh-TW', {maximumFractionDigits: d==null?2:d}); }
   async function accessToken() {
@@ -508,6 +527,7 @@
     st.id = 'helm-invest-style';
     st.textContent = ''
       + '#helm-invest-overlay{background:var(--helm-bg);color:var(--helm-text);display:flex;flex-direction:column;font-family:inherit}'
+      + 'aside.tf-nav button[data-helm-invest-current]{transition:none !important;background:rgba(0,102,204,.133) !important;color:rgb(15,104,119) !important;font-weight:650 !important}html[data-helm-theme=hig-dark] aside.tf-nav button[data-helm-invest-current]{background:rgba(10,132,255,.2) !important;color:rgb(10,132,255) !important}html[data-helm-theme=christmas] aside.tf-nav button[data-helm-invest-current]{background:rgba(227,179,65,.18) !important;color:rgb(227,179,65) !important}'
       + 'body > #helm-invest-overlay{position:fixed;inset:0;z-index:90000}'
       + '.app-shell[data-helm-invest-open] > main.workspace{display:none}'
       + '.app-shell > #helm-invest-overlay{position:relative;flex:1;min-width:0;min-height:0;overflow:auto}'
@@ -720,17 +740,28 @@
         main.after(root);
       }
       if (!shell.hasAttribute(openAttr)) shell.setAttribute(openAttr, '');
+      Array.prototype.forEach.call(document.querySelectorAll('aside.tf-nav button'), function(b){
+        if (b.textContent.indexOf('海門望潮') >= 0) { markSeaCurrent(b); }
+      });
       if (needsMount) content.scrollTo(scrollLeft, scrollTop);
     }
     mount(workspace);
 
     var stopObserve = observeBox('sea-mount', document.body, function(){
+      Array.prototype.forEach.call(document.querySelectorAll('aside.tf-nav button'), function(b){ if (b.textContent.indexOf('海門望潮') >= 0) markSeaCurrent(b); });
       if (frame !== null) return;
       frame = requestAnimationFrame(function(){
         frame = null;
         var main = document.querySelector(workspaceSelector);
         if (main) mount(main);
-        else if (!root.isConnected) closeAll();
+        else if (!root.isConnected) {
+          /* main 與 overlay 同時被外部移除可能是重掛中：寬限 600ms，main 回來就重掛，真的沒回來才關。 */
+          setTimeout(function(){
+            var m2 = document.querySelector(workspaceSelector);
+            if (m2) mount(m2);
+            else if (!root.isConnected && closeInvest === closeAll) closeAll();
+          }, 600);
+        }
       });
     }, { childList: true, subtree: true, attributes: true, attributeFilter: [openAttr] });
     return function(){
@@ -1204,9 +1235,11 @@
     if (closeInvest && investRoot.isConnected && !tab) return;
     if (closeInvest) closeInvest();
     var investButton = Array.prototype.find.call(document.querySelectorAll('aside.tf-nav button'), function(button){
-      return button.textContent.replace(/[\s\u3000]+/g, '') === '◈海門望潮'; /* 圖文間距統一後文字前無全形空白,比對不依賴空白 */
+      return button.textContent.indexOf('海門望潮') >= 0;
     });
-    if (investButton) investButton.setAttribute('data-helm-invest-current', '');
+    Array.prototype.forEach.call(document.querySelectorAll('aside.tf-nav button'), function(button){
+      if (button.textContent.indexOf('海門望潮') >= 0) { markSeaCurrent(button); }
+    });
     var root = investRoot = document.createElement('div');
     root.id = 'helm-invest-overlay';
     root.tabIndex = -1;
@@ -1222,7 +1255,8 @@
       document.removeEventListener('keydown', onSeaEscape, true);
       window.removeEventListener('resize', onSegResize);
       unmount();
-      if (investButton) investButton.removeAttribute('data-helm-invest-current');
+      document.querySelectorAll('[data-helm-invest-open]').forEach(function(s){ s.removeAttribute('data-helm-invest-open'); });
+      Array.prototype.forEach.call(document.querySelectorAll('[data-helm-invest-current]'), function(b){ b.removeAttribute('data-helm-invest-current'); b.removeAttribute('aria-current'); b.style.removeProperty('background-color'); b.style.removeProperty('background-image'); b.style.removeProperty('color'); b.style.removeProperty('box-shadow'); b.style.removeProperty('font-weight'); });
       root.remove();
       closeInvest = null;
       investRoot = null;
