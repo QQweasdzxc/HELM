@@ -627,7 +627,7 @@
         setMsg(message, true);
       } finally {
         featureSaving = false; updateBusy(false);
-        if (scroller && keepScroll && Math.abs(scroller.scrollTop-keepScroll)>1) scroller.scrollTop = keepScroll;
+        if (scroller && keepScroll) { var restore=function(){ if (scroller.isConnected && Math.abs(scroller.scrollTop-keepScroll)>1) scroller.scrollTop = keepScroll; }; restore(); requestAnimationFrame(restore); setTimeout(restore,60); setTimeout(restore,180); setTimeout(restore,400); }
         if (restoreFocus && root.isConnected) restoreToggle(control);
       }
     }
