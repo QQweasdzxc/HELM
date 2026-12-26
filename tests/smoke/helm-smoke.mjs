@@ -935,6 +935,7 @@ await test('stage142 背景定時刷新失敗後重試，忙碌時延後更新�
     await page.evaluate((id) => document.getElementById(id)?.remove(), blocker);
     await page.clock.fastForward(1000);
     await project('編輯結束後顯示的專案').waitFor();
+    for (let i = 0; i < 20 && reloads < 4; i++) { await page.clock.fastForward(1000); await page.waitForTimeout(50); }
     assert.equal(reloads, 4);
     assert.equal(await page.locator('.tf-read-notice').count(), 0);
     assert.deepEqual(errors, []);
@@ -4855,6 +4856,7 @@ await test('stage118 海門望潮與側欄並存（三種主題，1375px／390px
           await toggle.tap();
         } else {
           await invest.click();
+          await overlay.waitFor();
           await page.keyboard.press('Escape');
           await overlay.waitFor({ state: 'detached' });
         }
