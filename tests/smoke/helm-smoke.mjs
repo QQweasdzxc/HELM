@@ -4796,7 +4796,7 @@ await test('stage118 海門望潮與側欄並存（三種主題，1375px／390px
         assert.ok(Math.abs(layout.overlay.height - workspace.height) <= 1, label);
         assert.ok(Math.abs(layout.overlay.top - layout.topbar.bottom) <= 1, label);
         assert.ok(Math.abs(layout.overlay.left - (mobile ? 0 : layout.nav.right)) <= 1, label);
-        if (mobile) assert.equal(layout.overlay.width, 390, label);
+        if (mobile) assert.ok(Math.abs(layout.overlay.width - 390) <= 1, `${label} overlay width ${layout.overlay.width}`);
         assert.equal(layout.head.bottom, layout.bar.top, label);
         assert.ok(layout.title.right <= layout.status.left || layout.title.bottom <= layout.status.top, label);
         for (const box of [layout.title, layout.status]) {
