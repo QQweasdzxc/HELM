@@ -344,7 +344,7 @@
       "#helm-captain-page .hcm-config{margin-bottom:8px}",
       "#helm-captain-page .hcm-list{gap:10px}",
       "#helm-captain-page .hcm-status{color:var(--muted);margin:0 0 7px;padding:6px 8px;border:1px solid var(--line);border-radius:8px;font-size:13px;min-height:20px;box-sizing:content-box;overflow-wrap:anywhere}",
-      "#helm-captain-page .hcm-status:empty{margin:0;padding:0;border:none}",
+      "#helm-captain-page .hcm-status:empty{border-color:transparent;visibility:hidden}",
       "#helm-captain-page .hcm-status.hc-err,#helm-captain-page [data-state=error]{color:var(--error)}",
       "#helm-captain-page .hcm-state[data-state=pending]{color:var(--mini-gold)}",
       "#helm-captain-page .hcm-toast{position:absolute;right:20px;bottom:78px;z-index:4;max-width:calc(100% - 40px);border:1px solid var(--mini-on-line);background:var(--surface);box-shadow:0 8px 30px #0006;border-radius:12px;padding:6px 8px 6px 12px;color:var(--label);display:flex;gap:8px;align-items:center;font-size:13px}",
@@ -600,7 +600,11 @@
       var scroller = root.closest('.hc-main') || root.querySelector('.hc-main');
       var keepScroll = scroller ? scroller.scrollTop : 0;
       // 原則11：寫入/讀回/狀態列展開收合都不得把捲動拉回頂；每階段後立即還原。
-      function restoreScroll() { if (scroller && keepScroll && scroller.isConnected && Math.abs(scroller.scrollTop - keepScroll) > 1) scroller.scrollTop = keepScroll; }
+      function restoreScroll() { if (scroller && scroller.isConnected && Math.abs(scroller.scrollTop - keepScroll) > 1) scroller.scrollTop = keepScroll; }
+      // 寫入與其後非同步 gate 更新期間，任何版面位移造成的捲動偏離立即拉回（原則11）；
+      // finally 後 900ms 解除，不長期擋使用者自己捲動。
+      var scrollGuard = function () { restoreScroll(); };
+      if (scroller) scroller.addEventListener('scroll', scrollGuard, { passive: true });
       clearUndo();
       function updateBusy(busy) {
         root.querySelectorAll('.hcm-cell').forEach(function(e){e.setAttribute('aria-disabled',String(busy));});
@@ -634,7 +638,7 @@
         setMsg(message, true); restoreScroll();
       } finally {
         featureSaving = false; updateBusy(false);
-        if (scroller && keepScroll) { restoreScroll(); requestAnimationFrame(restoreScroll); setTimeout(restoreScroll,60); setTimeout(restoreScroll,180); setTimeout(restoreScroll,400); setTimeout(restoreScroll,800); }
+        if (scroller) { restoreScroll(); requestAnimationFrame(restoreScroll); setTimeout(restoreScroll,60); setTimeout(restoreScroll,180); setTimeout(restoreScroll,400); setTimeout(restoreScroll,800); setTimeout(function(){ scroller.removeEventListener('scroll', scrollGuard); },900); }
         if (restoreFocus && root.isConnected) restoreToggle(control);
       }
     }
@@ -675,7 +679,7 @@
         featCatalog.forEach(function (f) {
           var st = featureState(m, f);
           var controlKey = id + ':' + f.feature_id;
-          var toggle = el('button', { type:'button', role:'switch', class:'hcm-cell', 'data-feature-control':controlKey, 'aria-label':shown + ' 的' + f.label, title:f.label, 'aria-checked':String(st.enabled), 'aria-disabled':String(featureSaving), onclick: function () {
+          var toggle = el('button', { type:'button', role:'switch', class:'hcm-cell', 'data-feature-control':controlKey, 'aria-label':shown + ' 的' + f.label, title:f.label, 'aria-checked':String(st.enabled), 'aria-disabled':String(featureSaving), onpointerdown: function (e) { e.currentTarget.focus({ preventScroll: true }); e.preventDefault(); }, onclick: function () {
             var cur = featureState(m, f); saveFeature(m, f, cur, !cur.enabled, controlKey, shown, false, document.activeElement === toggle);
           } }, [window.__helmRenderLineIcon(f.icon) || crewGlyph(f.icon)]);
           featBox.appendChild(toggle);

@@ -5642,11 +5642,13 @@ await test('captain compact: permission taps keep scroll position (mobile, multi
  const card=panel.getByRole('article',{name:'羅予岸'});
  const undo=panel.getByRole('button',{name:'復原',exact:true});
  try{
-   await panel.evaluate(e=>{const sc=e.querySelector('.hc-main');sc.scrollTop=600;}); await card.getByRole('switch',{name:/千帆名錄/}).scrollIntoViewIfNeeded(); await page.waitForTimeout(300);
-   const before=await panel.evaluate(e=>{const sc=e.querySelector('.hc-main');const c=[...e.querySelectorAll('.hcm-card')].find(x=>x.getAttribute('aria-label')==='羅予岸');c.dataset.scrollProbe='1';return{top:sc.scrollTop,cardTop:c.getBoundingClientRect().top};});
-   assert.ok(before.cardTop<900,'下方艦員在畫面內 cardTop='+before.cardTop);
-   for(const name of [/千帆名錄/,/海門望潮/,/司庫總賬/]){
-     await card.getByRole('switch',{name}).click(); await undo.waitFor();
+   // 捲到開關完整落在 .hc-main 可視區內才點（真人點得到的狀態）：
+   // 任意 scrollTop 可能把開關切在捲動區上緣外，click 工具會自行置中捲動，量到的就不是 app 的跳動。
+   await panel.evaluate(e=>{const sc=e.querySelector('.hc-main');const c=[...e.querySelectorAll('.hcm-card')].find(x=>x.getAttribute('aria-label')==='羅予岸');const sw=c.querySelector('[data-feature-control$=":vendors"]');const top=sw.getBoundingClientRect().top-sc.getBoundingClientRect().top+sc.scrollTop;sc.scrollTop=Math.max(0,top-160);}); await page.waitForTimeout(300);
+   const before=await panel.evaluate(e=>{const sc=e.querySelector('.hc-main');const c=[...e.querySelectorAll('.hcm-card')].find(x=>x.getAttribute('aria-label')==='羅予岸');c.dataset.scrollProbe='1';const sw=c.querySelector('[data-feature-control$=":vendors"]');const sr=sc.getBoundingClientRect(),wr=sw.getBoundingClientRect();return{top:sc.scrollTop,cardTop:c.getBoundingClientRect().top,swIn:wr.top>=sr.top&&wr.bottom<=sr.bottom};});
+   assert.ok(before.top>300&&before.swIn,'已捲到下方且開關完整可見 top='+before.top+' swIn='+before.swIn);
+   for(const [name,label] of [[/千帆名錄/,'千帆名錄'],[/海門望潮/,'海門望潮'],[/司庫總賬/,'司庫總賬']]){
+     await card.getByRole('switch',{name}).click(); await undo.waitFor(); await panel.locator('.hcm-toast [role=status]').filter({hasText:label}).waitFor();
      const now=await panel.evaluate(e=>{const sc=e.querySelector('.hc-main');const c=e.querySelector('[data-scroll-probe="1"]');return{top:sc.scrollTop,cardTop:c?c.getBoundingClientRect().top:null,same:!!c};});
      assert.equal(now.same,true,'卡片 DOM 不重建');
      assert.ok(Math.abs(now.top-before.top)<=1,'捲動不跳 top '+before.top+'->'+now.top);
