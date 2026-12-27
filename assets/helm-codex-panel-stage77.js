@@ -12,15 +12,15 @@
   var cur = { tq: null, loading: false };
 
   var css = ''
-    + '#helm-codex-panel{margin:10px 0 2px;border:1px solid rgba(127,163,178,.28);border-radius:10px;padding:10px 12px;font-size:13px;line-height:1.9;}'
+    + '#helm-codex-panel{margin:10px 0 2px;border:1px solid color-mix(in srgb,var(--helm-board-line) 28%,transparent);border-radius:10px;padding:10px 12px;font-size:13px;line-height:1.9;}'
     + '#helm-codex-panel .hx77-head{display:flex;align-items:center;gap:8px;font-weight:600;margin-bottom:4px;}'
     + '#helm-codex-panel .hx77-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px;}'
-    + '#helm-codex-panel .hx77-chip{display:inline-flex;align-items:center;gap:5px;border:1px solid rgba(127,163,178,.35);border-radius:7px;padding:1px 8px;background:rgba(127,163,178,.08);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}'
+    + '#helm-codex-panel .hx77-chip{display:inline-flex;align-items:center;gap:5px;border:1px solid color-mix(in srgb,var(--helm-board-line) 35%,transparent);border-radius:7px;padding:1px 8px;background:color-mix(in srgb,var(--helm-board-line) 8%,transparent);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}'
     + '#helm-codex-panel a.hx77-chip{text-decoration:none;color:inherit;}'
-    + '#helm-codex-panel a.hx77-chip:hover{background:rgba(127,163,178,.2);}'
+    + '#helm-codex-panel a.hx77-chip:hover{background:color-mix(in srgb,var(--helm-board-line) 20%,transparent);}'
     + '#helm-codex-panel .hx77-dim{opacity:.65;}'
-    + '#helm-codex-panel .hx77-open{margin-left:auto;border:1px solid rgba(127,163,178,.45);border-radius:7px;background:transparent;color:inherit;padding:3px 10px;font-size:12.5px;cursor:pointer;}'
-    + '#helm-codex-panel .hx77-open:hover{background:rgba(127,163,178,.15);}';
+    + '#helm-codex-panel .hx77-open{margin-left:auto;border:1px solid color-mix(in srgb,var(--helm-board-line) 45%,transparent);border-radius:7px;background:transparent;color:inherit;padding:3px 10px;font-size:12.5px;cursor:pointer;}'
+    + '#helm-codex-panel .hx77-open:hover{background:color-mix(in srgb,var(--helm-board-line) 15%,transparent);}';
   var styleEl = document.createElement('style');
   styleEl.textContent = css;
   document.head.appendChild(styleEl);
