@@ -5649,10 +5649,17 @@ await test('captain compact: permission taps keep scroll position (mobile, multi
    assert.ok(before.top>300&&before.swIn,'已捲到下方且開關完整可見 top='+before.top+' swIn='+before.swIn);
    for(const [name,label] of [[/千帆名錄/,'千帆名錄'],[/海門望潮/,'海門望潮'],[/司庫總賬/,'司庫總賬']]){
      await card.getByRole('switch',{name}).click(); await undo.waitFor(); await panel.locator('.hcm-toast [role=status]').filter({hasText:label}).waitFor();
-     const now=await panel.evaluate(e=>{const sc=e.querySelector('.hc-main');const c=e.querySelector('[data-scroll-probe="1"]');return{top:sc.scrollTop,cardTop:c?c.getBoundingClientRect().top:null,same:!!c};});
+     const measure=()=>panel.evaluate(e=>{const sc=e.querySelector('.hc-main');const c=e.querySelector('[data-scroll-probe="1"]');return{top:sc.scrollTop,cardTop:c?c.getBoundingClientRect().top:null,same:!!c};});
+     const now=await measure();
      assert.equal(now.same,true,'卡片 DOM 不重建');
-     assert.ok(Math.abs(now.top-before.top)<=1,'捲動不跳 top '+before.top+'->'+now.top);
-     assert.ok(Math.abs(now.cardTop-before.cardTop)<=1,'卡片位置不跳 '+before.cardTop+'->'+now.cardTop);
+     assert.ok(Math.abs(now.top-before.top)<=1,'捲動不跳 '+label+' top '+before.top+'->'+now.top);
+     assert.ok(Math.abs(now.cardTop-before.cardTop)<=1,'卡片位置不跳 '+label+' '+before.cardTop+'->'+now.cardTop);
+     // 非同步後續（gate 刷新/定位 resize/背景重排）可能在寫入完成後才動版面：
+     // 等 1.2 秒再量一次，斷言同樣 ≤1px，不放寬。
+     await page.waitForTimeout(1200);
+     const settled=await measure();
+     assert.ok(Math.abs(settled.top-before.top)<=1,'捲動不跳(延遲) '+label+' top '+before.top+'->'+settled.top);
+     assert.ok(Math.abs(settled.cardTop-before.cardTop)<=1,'卡片位置不跳(延遲) '+label+' '+before.cardTop+'->'+settled.cardTop);
    }
    assert.deepEqual(errors,[]);
  }finally{await page.close();}

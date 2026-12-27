@@ -378,7 +378,15 @@
     var next = { left: Math.max(0, r.left) + 'px', top: Math.max(0, r.top) + 'px', right: 'auto', bottom: 'auto',
       width: Math.max(0, Math.min(window.innerWidth - r.left, r.width)) + 'px',
       height: Math.max(0, window.innerHeight - r.top) + 'px' };
-    for (var k in next) if (win.style[k] !== next[k]) win.style[k] = next[k];
+    var sc = win.querySelector('.hc-main');
+    var keep = sc ? sc.scrollTop : 0;
+    var changed = false;
+    for (var k in next) if (win.style[k] !== next[k]) { win.style[k] = next[k]; changed = true; }
+    // 定位尺寸改變可能讓 .hc-main 高度暴增、捲動被夾到 0（原則11）：改完立即還原。
+    if (changed && sc && keep && Math.abs(sc.scrollTop - keep) > 1) {
+      sc.scrollTop = keep;
+      requestAnimationFrame(function () { if (sc.isConnected && Math.abs(sc.scrollTop - keep) > 1) sc.scrollTop = keep; });
+    }
   }
   function navClick(e) {
     if (!win) return;
@@ -515,6 +523,48 @@
     var featByUser = {};
     var featuresError = false, approvedDefaultOn = false;
     var featureSaving = false;
+    // 原則11 捲動守衛：寫入與其後非同步更新（gate 刷新、定位 resize、背景重排）
+    // 都不得把 .hc-main 捲動拉走。scroll 事件之外再用 rAF 逐幀檢查，
+    // 連不發 scroll 事件的版面夾擠也拉回；使用者真的想捲（滾輪/觸控滑動/捲動鍵/
+    // 點開關以外區域）立即解除，不跟使用者搶。守衛活到復原 toast 結束（約10秒），
+    // 因為 CI/慢裝置上非同步後續可能在寫入完成數秒後才動版面。
+    var scrollGuardStop = null;
+    var pendingScroll = null;
+    function startScrollGuard(scroller, keepScroll, holdMs) {
+      if (scrollGuardStop) scrollGuardStop();
+      if (!scroller) return function () {};
+      var stopped = false, raf = 0, timer = 0;
+      function restore() {
+        if (!stopped && scroller.isConnected && Math.abs(scroller.scrollTop - keepScroll) > 1) scroller.scrollTop = keepScroll;
+      }
+      function loop() { if (stopped) return; restore(); raf = requestAnimationFrame(loop); }
+      function stop() {
+        if (stopped) return; stopped = true;
+        cancelAnimationFrame(raf); clearTimeout(timer);
+        scroller.removeEventListener('scroll', restore);
+        scroller.removeEventListener('wheel', stop, true);
+        scroller.removeEventListener('touchmove', stop, true);
+        scroller.removeEventListener('pointerdown', intent, true);
+        window.removeEventListener('keydown', keyIntent, true);
+        if (scrollGuardStop === stop) scrollGuardStop = null;
+      }
+      function intent(e) { if (!(e.target && e.target.closest && e.target.closest('.hcm-cell'))) stop(); }
+      function keyIntent(e) {
+        var t = e.target;
+        if (t && /INPUT|TEXTAREA|SELECT/.test(t.tagName || '')) return;
+        if (/^(ArrowDown|ArrowUp|PageDown|PageUp|Home|End)$/.test(e.key || '')) stop();
+        if (e.key === ' ' && !(t && t.tagName === 'BUTTON')) stop();
+      }
+      scroller.addEventListener('scroll', restore, { passive: true });
+      scroller.addEventListener('wheel', stop, { passive: true, capture: true });
+      scroller.addEventListener('touchmove', stop, { passive: true, capture: true });
+      scroller.addEventListener('pointerdown', intent, true);
+      window.addEventListener('keydown', keyIntent, true);
+      raf = requestAnimationFrame(loop);
+      timer = setTimeout(stop, holdMs || 10000);
+      scrollGuardStop = stop;
+      return stop;
+    }
     async function loadFeatures() {
       try {
         var fs = await rpc('helm_feature_admin_read_v1', {});
@@ -537,6 +587,7 @@
       catch (e) { nickMap = nickMap || {}; }
       if (keep !== true) setMsg('');
       var scroller = root.querySelector('.hc-main') || root.closest('.hc-main'); var keepScroll = scroller ? scroller.scrollTop : 0;
+      if (scroller && keepScroll) startScrollGuard(scroller, keepScroll, 2500);
       list.textContent = '';
       count.textContent = rows.length + ' 位艦員 · ' + rows.filter(effectiveOn).length + ' 位已登艦';
       // Keep same-state source order; put active members first as in the reviewed prototype.
@@ -598,13 +649,14 @@
       var action = reversing ? '復原' : '更新';
       featureSaving = true;
       var scroller = root.closest('.hc-main') || root.querySelector('.hc-main');
-      var keepScroll = scroller ? scroller.scrollTop : 0;
-      // 原則11：寫入/讀回/狀態列展開收合都不得把捲動拉回頂；每階段後立即還原。
+      // pointerdown 當下擷取的位置優先：click 前的焦點/工具捲動若已把捲動拉走，
+      // 用 click 後的位置會忠實守住錯誤位置。
+      var keepScroll = pendingScroll && Date.now() - pendingScroll.at < 1000 ? pendingScroll.top : (scroller ? scroller.scrollTop : 0);
+      pendingScroll = null;
+      // 原則11：寫入/讀回/狀態列展開收合都不得把捲動拉回頂；每階段後立即還原，
+      // 守衛延長到復原 toast 結束，擋寫入完成數秒後的非同步版面位移。
       function restoreScroll() { if (scroller && scroller.isConnected && Math.abs(scroller.scrollTop - keepScroll) > 1) scroller.scrollTop = keepScroll; }
-      // 寫入與其後非同步 gate 更新期間，任何版面位移造成的捲動偏離立即拉回（原則11）；
-      // finally 後 900ms 解除，不長期擋使用者自己捲動。
-      var scrollGuard = function () { restoreScroll(); };
-      if (scroller) scroller.addEventListener('scroll', scrollGuard, { passive: true });
+      if (scroller) startScrollGuard(scroller, keepScroll, 12000);
       clearUndo();
       function updateBusy(busy) {
         root.querySelectorAll('.hcm-cell').forEach(function(e){e.setAttribute('aria-disabled',String(busy));});
@@ -638,7 +690,7 @@
         setMsg(message, true); restoreScroll();
       } finally {
         featureSaving = false; updateBusy(false);
-        if (scroller) { restoreScroll(); requestAnimationFrame(restoreScroll); setTimeout(restoreScroll,60); setTimeout(restoreScroll,180); setTimeout(restoreScroll,400); setTimeout(restoreScroll,800); setTimeout(function(){ scroller.removeEventListener('scroll', scrollGuard); },900); }
+        if (scroller) { restoreScroll(); requestAnimationFrame(restoreScroll); setTimeout(restoreScroll,60); setTimeout(restoreScroll,180); setTimeout(restoreScroll,400); setTimeout(restoreScroll,800); }
         if (restoreFocus && root.isConnected) restoreToggle(control);
       }
     }
@@ -679,7 +731,7 @@
         featCatalog.forEach(function (f) {
           var st = featureState(m, f);
           var controlKey = id + ':' + f.feature_id;
-          var toggle = el('button', { type:'button', role:'switch', class:'hcm-cell', 'data-feature-control':controlKey, 'aria-label':shown + ' 的' + f.label, title:f.label, 'aria-checked':String(st.enabled), 'aria-disabled':String(featureSaving), onpointerdown: function (e) { e.currentTarget.focus({ preventScroll: true }); e.preventDefault(); }, onclick: function () {
+          var toggle = el('button', { type:'button', role:'switch', class:'hcm-cell', 'data-feature-control':controlKey, 'aria-label':shown + ' 的' + f.label, title:f.label, 'aria-checked':String(st.enabled), 'aria-disabled':String(featureSaving), onpointerdown: function (e) { var sc = root.closest('.hc-main') || root.querySelector('.hc-main'); pendingScroll = { top: sc ? sc.scrollTop : 0, at: Date.now() }; e.currentTarget.focus({ preventScroll: true }); e.preventDefault(); }, onclick: function () {
             var cur = featureState(m, f); saveFeature(m, f, cur, !cur.enabled, controlKey, shown, false, document.activeElement === toggle);
           } }, [window.__helmRenderLineIcon(f.icon) || crewGlyph(f.icon)]);
           featBox.appendChild(toggle);
