@@ -144,12 +144,6 @@
   /* ---------- rendering ---------- */
   var root = null, navBtn = null;
   function setMsg(key, text, ok) { S.msg[key] = text ? { t: text, ok: !!ok } : null; }
-  function persist(key) { return ''; }
-  function persist_unused(key) {
-    if (key === 'roles') return S.roles && S.roles.length ? '職務對應已儲存（讀自資料庫）' : '';
-    if (key === 'ident') { var o = (S.profile && S.profile.ecp_responsible_person) || '', d = (S.profile && S.profile.ecp_department) || ''; return o && d ? '已儲存（讀自資料庫）' : ''; }
-    return '';
-  }
   function msgEl(key) { var m = S.msg[key]; return h('p', { cls: 'hs-msg' + (m && !m.ok ? ' hs-err' : ''), text: m && !m.ok ? m.t : '' }); }
 
   function taskChoices() {
@@ -293,8 +287,6 @@
     card.appendChild(ecpSyncSection());
     return card;
   }
-  function nextYm(ym) { var y = +ym.slice(0, 4), m = +ym.slice(4); m++; if (m > 12) { m = 1; y++; } return '' + y + (m < 10 ? '0' : '') + m; }
-
   function saveIdentity(owner, dept) {
     var u = me();
     if (!owner || !dept) { setMsg('ident', '負責人與負責部門都要填', false); render(); return; }
