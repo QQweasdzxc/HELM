@@ -165,10 +165,7 @@
     (kids || []).forEach(function (c) { if (c) n.appendChild(typeof c === 'string' ? document.createTextNode(c) : c); });
     return n;
   }
-  var CARD = 'background:#fff;color:#1d1d1f;border-radius:16px;padding:24px;box-shadow:0 12px 40px rgba(0,0,0,.25);font:15px/1.6 -apple-system,"PingFang TC","Noto Sans TC",sans-serif;';
   var BTN = 'border:0;border-radius:10px;padding:10px 16px;font:inherit;cursor:pointer;background:#f5bd62;color:#1d1d1f;font-weight:600;';
-  var BTN2 = 'border:1px solid #c9c9ce;border-radius:10px;padding:8px 14px;font:inherit;cursor:pointer;background:#fff;color:#1d1d1f;';
-  var INP = 'width:100%;box-sizing:border-box;border:1px solid #c9c9ce;border-radius:10px;padding:10px;font:inherit;margin:4px 0 12px;';
   function fmt(t) { try { return new Date(t).toLocaleString('zh-TW', { hour12: false }); } catch (e) { return ''; } }
   var STATUS = { PENDING: '待核准', APPROVED: '已核准', REJECTED: '已拒絕或停用' };
 
@@ -180,7 +177,7 @@
     closeOverlay();
     try { location.reload(); } catch (e) {}
   }
-  var CY = '#19e3ff', OR = '#ff8a1f';
+  var CY = '#19e3ff', OR = '#ff8a1f', TK_WARN = '#ffb48a';
   var TK_MASK = 'radial-gradient(circle 12px at 0 calc(100% - 84px),#0000 97%,#000),radial-gradient(circle 12px at 100% calc(100% - 84px),#0000 97%,#000)';
   var TK_CARD = 'position:relative;width:100%;box-sizing:border-box;color:#e6fbff;border-radius:16px;overflow:hidden;font:15px/1.65 -apple-system,"PingFang TC","Noto Sans TC",sans-serif;background:linear-gradient(rgba(25,227,255,.07) 1px,transparent 1px) 0 0/22px 22px,linear-gradient(90deg,rgba(25,227,255,.07) 1px,transparent 1px) 0 0/22px 22px,#04080e;border:1px solid ' + CY + 'cc;box-shadow:inset 0 0 26px #19e3ff22;-webkit-mask:' + TK_MASK + ';-webkit-mask-composite:source-in;mask:' + TK_MASK + ';mask-composite:intersect;';
   var TK_BTN = 'border:0;border-radius:999px;padding:10px 20px;font:inherit;font-weight:700;cursor:pointer;background:linear-gradient(90deg,' + OR + ',#ffb15c);color:#1a0d00;box-shadow:0 0 14px #ff8a1f88;';
@@ -211,7 +208,7 @@
     overlay = el('div', { id: 'helm-access-overlay', role: 'dialog', 'aria-modal': 'true', style: 'position:fixed;inset:0;z-index:2147483000;background:radial-gradient(circle at 50% 35%,#0a2236ee,#02050a);display:flex;align-items:center;justify-content:center;padding:16px;overflow:auto;' }, [box]);
     document.body.appendChild(overlay);
     var H = 'margin:6px 0 8px;font-size:22px;color:#fff;letter-spacing:.03em;text-shadow:0 0 12px #19e3ff88;';
-    var msg = el('p', { role: 'status', style: 'margin:8px 0 0;color:#ffb48a;min-height:1.4em;font-size:14px;' });
+    var msg = el('p', { role: 'status', style: 'margin:8px 0 0;color:' + TK_WARN + ';min-height:1.4em;font-size:14px;' });
     function logoutBtn(label) { return el('button', { style: TK_BTN2, onclick: function () { doLogout(token); }, text: label || '先看看' }); }
     if (st === 'PENDING') {
       main.appendChild(el('h2', { style: H, text: '登艦申請已送出 📡' }));
@@ -222,7 +219,7 @@
         try { var s = await rpc('resolve_app_access', {}, token);
           if (s && s.effective_allowed) { msg.textContent = '艦門開啟！請重新登入登艦～'; setTimeout(function () { doLogout(token); }, 900); }
           else { showHeld(s, token); }
-        } catch (e) { msg.style.color = '#ffb48a'; msg.textContent = '訊號不太穩，等一下再掃描一次～'; re.disabled = false; } } });
+        } catch (e) { msg.style.color = TK_WARN; msg.textContent = '訊號不太穩，等一下再掃描一次～'; re.disabled = false; } } });
       main.appendChild(el('div', { style: 'display:flex;gap:8px;margin-top:12px;flex-wrap:wrap;' }, [re, logoutBtn('先看看')]));
     } else if (st === 'REJECTED') {
       main.appendChild(el('h2', { style: H, text: state.access_disabled ? '艦門暫時關閉 🔒' : '還沒排上這班 🛰️' }));
@@ -237,11 +234,11 @@
       var rs = el('textarea', { style: TK_INP + 'min-height:80px;resize:vertical;', maxlength: '2000', placeholder: '這趟想執行什麼任務？', 'aria-label': '這趟想執行什麼任務' });
       var go = el('button', { style: TK_BTN, text: '申請登艦', onclick: async function () {
         var n = nm.value.trim(), r = rs.value.trim();
-        if (!n || !r) { msg.style.color = '#ffb48a'; msg.textContent = '兩格都留幾個字，艦長才認得你喔～'; return; }
+        if (!n || !r) { msg.style.color = TK_WARN; msg.textContent = '兩格都留幾個字，艦長才認得你喔～'; return; }
         go.disabled = true; msg.style.color = CY; msg.textContent = '傳送中…';
         try { var s = await rpc('submit_app_access_request', { p_display_name: n, p_reason: r, p_idempotency_key: (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : null }, token);
           showHeld(s && s.status ? s : { status: 'PENDING', display_name: n }, token);
-        } catch (e) { msg.style.color = '#ffb48a'; msg.textContent = '訊號中斷了，等一下再申請一次～'; go.disabled = false; } } });
+        } catch (e) { msg.style.color = TK_WARN; msg.textContent = '訊號中斷了，等一下再申請一次～'; go.disabled = false; } } });
       main.appendChild(nm); main.appendChild(rs);
       main.appendChild(el('div', { style: 'display:flex;gap:8px;flex-wrap:wrap;' }, [go, logoutBtn('先看看')]));
     }
@@ -256,7 +253,7 @@
     if (document.getElementById(CSS_ID)) return;
     var s = document.createElement('style'); s.id = CSS_ID;
     s.textContent = [
-      '#helm-captain-page{position:fixed;left:0;top:0;right:0;bottom:0;z-index:20;overflow:hidden;display:flex;flex-direction:column;color:#e6fbff;font:15px/1.6 -apple-system,"PingFang TC","Noto Sans TC",sans-serif;background:linear-gradient(rgba(25,227,255,.06) 1px,transparent 1px) 0 0/28px 28px,linear-gradient(90deg,rgba(25,227,255,.06) 1px,transparent 1px) 0 0/28px 28px,#04080e;}',
+      '#helm-captain-page{--hc-dim:#8fc9d6;position:fixed;left:0;top:0;right:0;bottom:0;z-index:20;overflow:hidden;display:flex;flex-direction:column;color:#e6fbff;font:15px/1.6 -apple-system,"PingFang TC","Noto Sans TC",sans-serif;background:linear-gradient(rgba(25,227,255,.06) 1px,transparent 1px) 0 0/28px 28px,linear-gradient(90deg,rgba(25,227,255,.06) 1px,transparent 1px) 0 0/28px 28px,#04080e;}',
       '#helm-captain-page *{box-sizing:border-box;}',
       '.hc-top{display:flex;align-items:center;gap:12px;padding:12px 18px;border-bottom:1px solid #19e3ff88;box-shadow:0 0 18px #19e3ff33;background:#03060bcc;}',
       '.hc-brand{font:12px/1.4 ui-monospace,Menlo,monospace;letter-spacing:.16em;color:#19e3ff;}',
@@ -268,24 +265,25 @@
       '.hc-nav{display:flex;flex-direction:column;gap:8px;min-width:140px;}',
       '.hc-main{flex:1;min-width:0;overflow:auto;padding-right:4px;}',
       '.hc-tab,.hc-btn2{border:1px solid #19e3ffaa;border-radius:999px;padding:8px 16px;font:inherit;cursor:pointer;background:transparent;color:#aef4ff;text-align:left;box-shadow:0 0 10px #19e3ff33;}',
-      '.hc-tab[aria-current=true]{background:linear-gradient(90deg,#ff8a1f,#ffb15c);color:#1a0d00;border-color:transparent;font-weight:700;box-shadow:0 0 14px #ff8a1f88;}',
-      '.hc-btn{border:0;border-radius:999px;padding:9px 18px;font:inherit;font-weight:700;cursor:pointer;background:linear-gradient(90deg,#ff8a1f,#ffb15c);color:#1a0d00;box-shadow:0 0 14px #ff8a1f88;}',
+      '.hc-tab[aria-current=true],.hc-btn{background:linear-gradient(90deg,#ff8a1f,#ffb15c);color:#1a0d00;font-weight:700;box-shadow:0 0 14px #ff8a1f88;}',
+      '.hc-tab[aria-current=true]{border-color:transparent;}',
+      '.hc-btn{border:0;border-radius:999px;padding:9px 18px;font:inherit;cursor:pointer;}',
       '.hc-h{margin:0 0 6px;font-size:18px;color:#fff;}',
-      '.hc-sub{margin:0 0 12px;color:#8fc9d6;}',
+      '.hc-sub{margin:0 0 12px;color:var(--hc-dim);}',
       '.hc-list{display:grid;gap:14px;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));}',
       '.hc-card{position:relative;border:1px solid #19e3ffaa;border-radius:14px;padding:14px;background:#02060bd9;box-shadow:inset 0 0 22px #19e3ff1a,0 0 14px #19e3ff22;}',
       '.hc-card.pending{border-color:#ff8a1f;box-shadow:inset 0 0 22px #ff8a1f22,0 0 14px #ff8a1f44;}',
       '.hc-row{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:baseline;}',
       '.hc-name{font-size:17px;font-weight:700;color:#fff;}',
-      '.hc-real{font-size:13px;color:#8fc9d6;}',
+      '.hc-real{font-size:13px;color:var(--hc-dim);}',
       '.hc-mono{font:12px/1.5 ui-monospace,Menlo,monospace;letter-spacing:.08em;color:#19e3ff;word-break:break-all;}',
       '.hc-st{font:12px ui-monospace,Menlo,monospace;letter-spacing:.12em;}',
       '.hc-inp{width:100%;border:1px solid #19e3ff88;border-radius:8px;padding:8px 10px;font:inherit;background:#02060b;color:#e6fbff;box-shadow:inset 0 0 10px #19e3ff1a;margin:3px 0;}',
-      '.hc-lab{display:block;font-size:12px;color:#8fc9d6;margin-top:8px;letter-spacing:.06em;}',
+      '.hc-lab{display:block;font-size:12px;color:var(--hc-dim);margin-top:8px;letter-spacing:.06em;}',
       '.hc-acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;}',
-      '/* TQ-93 interaction styling only. All colors are named web roles, not stock Apple system colors. */\n#helm-captain-page.hc-settings {--bg:var(--helm-harbor-bg);--surface:var(--helm-harbor-surface);--label:var(--helm-harbor-label);--muted:var(--helm-harbor-muted);--line:var(--helm-harbor-line);--accent:var(--helm-harbor-accent);--on:var(--helm-harbor-on);--off:var(--helm-harbor-off);--error:var(--helm-harbor-error);background:var(--bg);color:var(--label);font-family:-apple-system,BlinkMacSystemFont,"PingFang TC",system-ui,sans-serif;}\n#helm-captain-page.hc-settings .hc-card {background:var(--surface);border:1px solid var(--line);border-radius:16px;box-shadow:none;padding:clamp(12px,2vw,18px);color:var(--label);}\n#helm-captain-page.hc-settings .hc-name,#helm-captain-page.hc-settings .hc-h {color:var(--label);}\n#helm-captain-page.hc-settings .hc-lab,#helm-captain-page.hc-settings .hc-real,#helm-captain-page.hc-settings .hc-mono,#helm-captain-page.hc-settings .hc-sub {color:var(--muted);}\n#helm-captain-page.hc-settings .hc-st {color:var(--muted)!important;}\n#helm-captain-page.hc-settings .hc-inp {background:var(--surface);color:var(--label);border:1px solid var(--line);}\n#helm-captain-page.hc-settings .hc-btn2 {border:1px solid var(--line);box-shadow:none;background:var(--surface);color:var(--accent);min-height:44px;}\n#helm-captain-page.hc-settings .hc-btn2:hover {background:var(--bg);}\n#helm-captain-page.hc-settings .hc-msg {color:var(--muted);}\n#helm-captain-page.hc-settings .hc-err,#helm-captain-page.hc-settings .hc-membership .hc-btn2 {color:var(--error);}\n#helm-captain-page .hc-apple-feat-title {color:var(--label);font-size:1.15rem;line-height:1.3;letter-spacing:0;margin:0;font-weight:700;}\n#helm-captain-page .hc-apple-feat-note {color:var(--muted);font-size:.875rem;line-height:1.45;margin:5px 0 12px;}\n#helm-captain-page .hc-feats {margin-top:18px;}\n#helm-captain-page .hc-feat-list {display:grid;grid-template-columns:repeat(auto-fill,minmax(158px,1fr));gap:10px;margin-top:10px;}\n#helm-captain-page .hc-feat-row {display:grid;grid-template-columns:auto minmax(0,1fr) 48px;align-items:center;gap:8px;min-height:64px;padding:10px 12px;color:var(--label);border:1px solid var(--line);border-radius:14px;background:var(--surface);}\n\n#helm-captain-page .hc-feat-icon {display:grid;place-items:center;width:1.8rem;height:1.8rem;border-radius:7px;background:var(--bg);color:var(--accent);font-size:.95rem;font-weight:650;}\n#helm-captain-page .hc-feat-name {display:block;color:var(--label);font-size:1rem;font-weight:600;line-height:1.25;overflow-wrap:anywhere;}\n#helm-captain-page .hc-feat-state {display:block;color:var(--muted);font-size:.8125rem;line-height:1.3;margin-top:2px;}\n#helm-captain-page .hc-feat-state[data-state=error] {color:var(--error);}\n#helm-captain-page .hc-toggle {position:relative;display:grid;place-items:center;width:48px;height:44px;border:0;border-radius:12px;padding:0;background:none;cursor:pointer;}\n#helm-captain-page .hc-toggle-track {position:relative;display:block;width:43px;height:25px;border-radius:999px;background:var(--off);}\n#helm-captain-page .hc-toggle-track::after {content:"";position:absolute;inset:3px auto auto 3px;width:19px;height:19px;border-radius:100%;background:#fff;}\n#helm-captain-page .hc-toggle[aria-checked=true] .hc-toggle-track {background:var(--on);}\n#helm-captain-page .hc-toggle[aria-checked=true] .hc-toggle-track::after {inset-inline-start:21px;}\n#helm-captain-page .hc-toggle[aria-disabled=true] {cursor:wait;}\n#helm-captain-page .hc-toggle:focus-visible {outline:2px solid var(--accent);outline-offset:1px;}\n#helm-captain-page .hc-membership {border-top:1px solid var(--line);margin-top:18px;padding-top:12px;}\n#helm-captain-page .hc-membership .hc-lab {margin-bottom:5px;}\n#helm-captain-page .hc-toggle:hover:not([aria-disabled=true]) {background:var(--bg);}\n\n\n@media (prefers-contrast:more) {#helm-captain-page .hc-feat-list {border-width:2px;} #helm-captain-page .hc-toggle-track {outline:1px solid var(--label);}}\n@media (forced-colors:active) {#helm-captain-page .hc-toggle-track {outline:1px solid ButtonText;} #helm-captain-page .hc-toggle-track::after{background:ButtonText;} #helm-captain-page .hc-toggle[aria-checked=true] .hc-toggle-track {outline-width:2px;}}\n',
-      '.hc-msg{min-height:1.5em;color:#8fc9d6;}',
-      '.hc-group{max-width:800px;margin:0 auto 18px;}',' .hc-group>h2{font-size:13px;letter-spacing:.08em;color:var(--muted,#8fc9d6);margin:0 0 8px;font-weight:700;}','.hc-logout{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:52px;border:1px solid var(--error,#b3261e);border-radius:14px;background:var(--surface,#fff);color:var(--error,#b3261e);font:inherit;font-size:17px;font-weight:700;cursor:pointer;}','.hc-logout small{font-size:13px;font-weight:400;opacity:.75;}','.hc-setrow{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;}','.hc-setrow select{min-height:44px;font:inherit;font-size:16px;border-radius:10px;padding:6px 10px;}',
+      '/* TQ-93 interaction styling only. All colors are named web roles, not stock Apple system colors. */\n#helm-captain-page.hc-settings {--bg:var(--helm-harbor-bg);--surface:var(--helm-harbor-surface);--label:var(--helm-harbor-label);--muted:var(--helm-harbor-muted);--line:var(--helm-harbor-line);--accent:var(--helm-harbor-accent);--on:var(--helm-harbor-on);--off:var(--helm-harbor-off);--error:var(--helm-harbor-error);background:var(--bg);color:var(--label);font-family:-apple-system,BlinkMacSystemFont,"PingFang TC",system-ui,sans-serif;}\n#helm-captain-page.hc-settings .hc-card {background:var(--surface);border:1px solid var(--line);border-radius:16px;box-shadow:none;padding:clamp(12px,2vw,18px);color:var(--label);}\n#helm-captain-page.hc-settings .hc-name,#helm-captain-page.hc-settings .hc-h {color:var(--label);}\n#helm-captain-page.hc-settings .hc-lab,#helm-captain-page.hc-settings .hc-real,#helm-captain-page.hc-settings .hc-mono,#helm-captain-page.hc-settings .hc-sub,#helm-captain-page.hc-settings .hc-st {color:var(--muted);}\n#helm-captain-page.hc-settings .hc-inp {background:var(--surface);color:var(--label);border:1px solid var(--line);}\n#helm-captain-page.hc-settings .hc-btn2 {border:1px solid var(--line);box-shadow:none;background:var(--surface);color:var(--accent);min-height:44px;}\n#helm-captain-page.hc-settings .hc-btn2:hover {background:var(--bg);}\n#helm-captain-page.hc-settings .hc-msg {color:var(--muted);}\n#helm-captain-page.hc-settings .hc-err,#helm-captain-page.hc-settings .hc-membership .hc-btn2 {color:var(--error);}\n#helm-captain-page .hc-apple-feat-title {color:var(--label);font-size:1.15rem;line-height:1.3;letter-spacing:0;margin:0;font-weight:700;}\n#helm-captain-page .hc-apple-feat-note {color:var(--muted);font-size:.875rem;line-height:1.45;margin:5px 0 12px;}\n#helm-captain-page .hc-feats {margin-top:18px;}\n#helm-captain-page .hc-feat-list {display:grid;grid-template-columns:repeat(auto-fill,minmax(158px,1fr));gap:10px;margin-top:10px;}\n#helm-captain-page .hc-feat-row {display:grid;grid-template-columns:auto minmax(0,1fr) 48px;align-items:center;gap:8px;min-height:64px;padding:10px 12px;color:var(--label);border:1px solid var(--line);border-radius:14px;background:var(--surface);}\n\n#helm-captain-page .hc-feat-icon {display:grid;place-items:center;width:1.8rem;height:1.8rem;border-radius:7px;background:var(--bg);color:var(--accent);font-size:.95rem;font-weight:650;}\n#helm-captain-page .hc-feat-name {display:block;color:var(--label);font-size:1rem;font-weight:600;line-height:1.25;overflow-wrap:anywhere;}\n#helm-captain-page .hc-feat-state {display:block;color:var(--muted);font-size:.8125rem;line-height:1.3;margin-top:2px;}\n#helm-captain-page .hc-feat-state[data-state=error] {color:var(--error);}\n#helm-captain-page .hc-toggle {position:relative;display:grid;place-items:center;width:48px;height:44px;border:0;border-radius:12px;padding:0;background:none;cursor:pointer;}\n#helm-captain-page .hc-toggle-track {position:relative;display:block;width:43px;height:25px;border-radius:999px;background:var(--off);}\n#helm-captain-page .hc-toggle-track::after {content:"";position:absolute;inset:3px auto auto 3px;width:19px;height:19px;border-radius:100%;background:#fff;}\n#helm-captain-page .hc-toggle[aria-checked=true] .hc-toggle-track {background:var(--on);}\n#helm-captain-page .hc-toggle[aria-checked=true] .hc-toggle-track::after {inset-inline-start:21px;}\n#helm-captain-page .hc-toggle[aria-disabled=true] {cursor:wait;}\n#helm-captain-page .hc-toggle:focus-visible {outline:2px solid var(--accent);outline-offset:1px;}\n#helm-captain-page .hc-membership {border-top:1px solid var(--line);margin-top:18px;padding-top:12px;}\n#helm-captain-page .hc-membership .hc-lab {margin-bottom:5px;}\n#helm-captain-page .hc-toggle:hover:not([aria-disabled=true]) {background:var(--bg);}\n\n\n@media (prefers-contrast:more) {#helm-captain-page .hc-feat-list {border-width:2px;} #helm-captain-page .hc-toggle-track {outline:1px solid var(--label);}}\n@media (forced-colors:active) {#helm-captain-page .hc-toggle-track {outline:1px solid ButtonText;} #helm-captain-page .hc-toggle-track::after{background:ButtonText;} #helm-captain-page .hc-toggle[aria-checked=true] .hc-toggle-track {outline-width:2px;}}\n',
+      '.hc-msg{min-height:1.5em;color:var(--hc-dim);}',
+      '.hc-group{max-width:800px;margin:0 auto 18px;}',' .hc-group>h2{font-size:13px;letter-spacing:.08em;color:var(--muted,var(--hc-dim));margin:0 0 8px;font-weight:700;}','.hc-logout{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:52px;border:1px solid var(--error,#b3261e);border-radius:14px;background:var(--surface,#fff);color:var(--error,#b3261e);font:inherit;font-size:17px;font-weight:700;cursor:pointer;}','.hc-logout small{font-size:13px;font-weight:400;opacity:.75;}','.hc-setrow{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;}','.hc-setrow select{min-height:44px;font:inherit;font-size:16px;border-radius:10px;padding:6px 10px;}',
       '.hc-err{color:#ff7a6b;}',
       '@media (max-width:760px){.hc-top{gap:8px;padding:10px 12px;}.hc-tab{padding:7px 10px;}.hc-body{flex-direction:column;padding:12px;gap:10px;}.hc-nav{flex-direction:row;overflow-x:auto;min-width:0;padding-bottom:4px;flex:0 0 auto;}.hc-tab{white-space:nowrap;padding:7px 14px;}.hc-list{grid-template-columns:1fr;}.hc-title{font-size:17px;}.hc-brand{display:none;}}'
     ].join('\n');
@@ -341,12 +339,12 @@
       "#helm-captain-page .hc-nav{flex:none;flex-direction:row;min-width:0;gap:8px;padding:0}",
       "#helm-captain-page .hc-tab,#helm-captain-page .hc-top .hc-btn2{min-height:44px}",
       "#helm-captain-page .hc-top .hc-nav{margin-left:auto}",
-      "#helm-captain-page .hc-main{min-height:0;min-width:0}",
+      "#helm-captain-page .hc-main{min-height:0;min-width:0;overflow-anchor:none}",
       "#helm-captain-page .hcm-toolbar{margin-bottom:6px}",
       "#helm-captain-page .hcm-config{margin-bottom:8px}",
       "#helm-captain-page .hcm-list{gap:10px}",
       "#helm-captain-page .hcm-status{color:var(--muted);margin:0 0 7px;padding:6px 8px;border:1px solid var(--line);border-radius:8px;font-size:13px;min-height:20px;box-sizing:content-box;overflow-wrap:anywhere}",
-      "#helm-captain-page .hcm-status:empty{margin:0;padding:0;border:none}",
+      "#helm-captain-page .hcm-status:empty{border-color:transparent;visibility:hidden}",
       "#helm-captain-page .hcm-status.hc-err,#helm-captain-page [data-state=error]{color:var(--error)}",
       "#helm-captain-page .hcm-state[data-state=pending]{color:var(--mini-gold)}",
       "#helm-captain-page .hcm-toast{position:absolute;right:20px;bottom:78px;z-index:4;max-width:calc(100% - 40px);border:1px solid var(--mini-on-line);background:var(--surface);box-shadow:0 8px 30px #0006;border-radius:12px;padding:6px 8px 6px 12px;color:var(--label);display:flex;gap:8px;align-items:center;font-size:13px}",
@@ -371,22 +369,41 @@
     document.head.appendChild(s);
   }
   var posTimer = null;
-  function placeWin() {
+  var placeFrozen = false;
+  function placeWin(event) {
     if (!win) return;
+    // 捲動守衛期間凍結定位：宿主版面（左欄收合/導航重建）改變 main 幾何時，
+    // 400ms 計時器追上會讓卡片寬度跨 container 斷點、開關格換排、卡片跳位（原則11）。
+    // 真的視窗 resize（旋轉/改尺寸）不凍結，照常跟。
+    if (placeFrozen && !(event && event.type === 'resize')) return;
     var m = document.querySelector('main.workspace') || document.querySelector('main');
     if (!m) return;
     var r = m.getBoundingClientRect();
-    win.style.left = Math.max(0, r.left) + 'px'; win.style.top = Math.max(0, r.top) + 'px';
-    win.style.right = 'auto'; win.style.bottom = 'auto';
-    win.style.width = Math.max(0, Math.min(window.innerWidth - r.left, r.width)) + 'px';
-    win.style.height = Math.max(0, window.innerHeight - r.top) + 'px';
+    // ≤980 左欄是覆蓋式、開艦長頁時會收合（openCaptain 點 toggle）：若跟著 main
+    // 的 left/width，收合動畫/慢裝置下頁寬會在操作中途變寬，卡片跨 300px
+    // container 斷點由 5 欄變 6 欄，上方每卡少一排（54px）整列跳位。
+    // 此寬度艦長頁一律全寬（top 仍跟 main，保留宿主頂欄），幾何開頁即定。
+    var full = window.innerWidth <= 980;
+    // 同值不重寫：400ms 定位計時器不得觸發重排把 .hc-main 捲動拉回頂（原則11）。
+    var next = { left: (full ? 0 : Math.max(0, r.left)) + 'px', top: Math.max(0, r.top) + 'px', right: 'auto', bottom: 'auto',
+      width: (full ? window.innerWidth : Math.max(0, Math.min(window.innerWidth - r.left, r.width))) + 'px',
+      height: Math.max(0, window.innerHeight - r.top) + 'px' };
+    var sc = win.querySelector('.hc-main');
+    var keep = sc ? sc.scrollTop : 0;
+    var changed = false;
+    for (var k in next) if (win.style[k] !== next[k]) { win.style[k] = next[k]; changed = true; }
+    // 定位尺寸改變可能讓 .hc-main 高度暴增、捲動被夾到 0（原則11）：改完立即還原。
+    if (changed && sc && keep && Math.abs(sc.scrollTop - keep) > 1) {
+      sc.scrollTop = keep;
+      requestAnimationFrame(function () { if (sc.isConnected && Math.abs(sc.scrollTop - keep) > 1) sc.scrollTop = keep; });
+    }
   }
   function navClick(e) {
     if (!win) return;
     var t = e.target;
     if (t && t.closest && t.closest('aside.tf-nav, .tf-nav') && !t.closest('#helm-access-open')) closeWin();
   }
-  function closeWin() { if (win && win.parentNode) win.parentNode.removeChild(win); win = null; document.removeEventListener('keydown', escClose); document.removeEventListener('click', navClick, true); window.removeEventListener('resize', placeWin); if (posTimer) { clearInterval(posTimer); posTimer = null; } }
+  function closeWin() { placeFrozen = false; if (win && win.parentNode) win.parentNode.removeChild(win); win = null; document.removeEventListener('keydown', escClose); document.removeEventListener('click', navClick, true); window.removeEventListener('resize', placeWin); if (posTimer) { clearInterval(posTimer); posTimer = null; } }
   function escClose(e) { if (e.key === 'Escape') closeWin(); }
   function clickExisting(label) {
     closeWin();
@@ -516,6 +533,73 @@
     var featByUser = {};
     var featuresError = false, approvedDefaultOn = false;
     var featureSaving = false;
+    // 原則11 捲動守衛：寫入與其後非同步更新（gate 刷新、定位 resize、背景重排）
+    // 都不得把 .hc-main 捲動拉走。scroll 事件之外再用 rAF 逐幀檢查，
+    // 連不發 scroll 事件的版面夾擠也拉回；使用者真的想捲（滾輪/觸控滑動/捲動鍵/
+    // 點開關以外區域）立即解除，不跟使用者搶。守衛活到復原 toast 結束（約10秒），
+    // 因為 CI/慢裝置上非同步後續可能在寫入完成數秒後才動版面。
+    var scrollGuardStop = null;
+    var scrollGuardKeep = null;
+    var pendingScroll = null;
+    // 最後穩定捲動位置：tap 前若被焦點/工具捲動瞬間拉走（click 前已歸零），
+    // pointerdown 當下擷取到的會是錯誤位置；用穩定位置當還原目標。
+    var lastStableScroll = { top: 0, at: 0 };
+    var stableTimer = 0;
+    root.addEventListener('scroll', function () {
+      clearTimeout(stableTimer);
+      stableTimer = setTimeout(function () { lastStableScroll = { top: root.scrollTop, at: Date.now() }; }, 150);
+    }, { passive: true });
+    function intendedScroll(scroller) {
+      var cur = scroller ? scroller.scrollTop : 0;
+      if (scrollGuardKeep !== null) return scrollGuardKeep;
+      if (lastStableScroll.at && Date.now() - lastStableScroll.at < 10000 && Math.abs(cur - lastStableScroll.top) > 80) return lastStableScroll.top;
+      return cur;
+    }
+    function startScrollGuard(scroller, keepScroll, holdMs, delayMs) {
+      if (scrollGuardStop) scrollGuardStop();
+      if (!scroller) return function () {};
+      var stopped = false, raf = 0, timer = 0, iv = 0, wheelSum = 0, touchY = null;
+      scrollGuardKeep = keepScroll;
+      placeFrozen = true;
+      var armAt = Date.now() + (delayMs || 0);
+      function restore() {
+        // pointerdown 先守不還原：立即還原會讓開關在手指下移位、click 落空；
+        // click 後 saveFeature 重新武裝（delay 0）才開始拉回。
+        if (!stopped && Date.now() >= armAt && scroller.isConnected && Math.abs(scroller.scrollTop - keepScroll) > 1) scroller.scrollTop = keepScroll;
+      }
+      function loop() { if (stopped) return; restore(); raf = requestAnimationFrame(loop); }
+      function stop() {
+        if (stopped) return; stopped = true;
+        cancelAnimationFrame(raf); clearTimeout(timer); clearInterval(iv);
+        scroller.removeEventListener('scroll', restore);
+        scroller.removeEventListener('wheel', wheelIntent, true);
+        scroller.removeEventListener('touchstart', touchStart, true);
+        scroller.removeEventListener('touchmove', touchIntent, true);
+        window.removeEventListener('keydown', keyIntent, true);
+        if (scrollGuardStop === stop) { scrollGuardStop = null; scrollGuardKeep = null; placeFrozen = false; }
+      }
+      // 使用者真的想捲才解除：tap 的手指微抖/小滾輪不算意圖，
+      // 累積位移夠大才放手，不跟使用者搶、也不被微抖解除保護。
+      function wheelIntent(e) { wheelSum += Math.abs(e.deltaY || 0); if (wheelSum > 40) stop(); }
+      function touchStart(e) { var t = e.touches && e.touches[0]; touchY = t ? t.clientY : null; }
+      function touchIntent(e) { var t = e.touches && e.touches[0]; if (t && touchY !== null && Math.abs(t.clientY - touchY) > 24) stop(); }
+      function keyIntent(e) {
+        var t = e.target;
+        if (t && /INPUT|TEXTAREA|SELECT/.test(t.tagName || '')) return;
+        if (/^(ArrowDown|ArrowUp|PageDown|PageUp|Home|End)$/.test(e.key || '')) stop();
+        if (e.key === ' ' && !(t && t.tagName === 'BUTTON')) stop();
+      }
+      scroller.addEventListener('scroll', restore, { passive: true });
+      scroller.addEventListener('wheel', wheelIntent, { passive: true, capture: true });
+      scroller.addEventListener('touchstart', touchStart, { passive: true, capture: true });
+      scroller.addEventListener('touchmove', touchIntent, { passive: true, capture: true });
+      window.addEventListener('keydown', keyIntent, true);
+      raf = requestAnimationFrame(loop);
+      iv = setInterval(restore, 50); // rAF 在背景/慢裝置可能停，定時器補位
+      timer = setTimeout(stop, holdMs || 10000);
+      scrollGuardStop = stop;
+      return stop;
+    }
     async function loadFeatures() {
       try {
         var fs = await rpc('helm_feature_admin_read_v1', {});
@@ -537,7 +621,8 @@
       try { var ns = await rpc('list_app_user_nicknames', {}); nickMap = {}; (ns || []).forEach(function (n) { nickMap[n.subject_user_id] = n.nickname; }); }
       catch (e) { nickMap = nickMap || {}; }
       if (keep !== true) setMsg('');
-      var scroller = root.querySelector('.hc-main') || root.closest('.hc-main'); var keepScroll = scroller ? scroller.scrollTop : 0;
+      var scroller = root.querySelector('.hc-main') || root.closest('.hc-main'); var keepScroll = intendedScroll(scroller);
+      if (scroller && keepScroll) startScrollGuard(scroller, keepScroll, 2500);
       list.textContent = '';
       count.textContent = rows.length + ' 位艦員 · ' + rows.filter(effectiveOn).length + ' 位已登艦';
       // Keep same-state source order; put active members first as in the reviewed prototype.
@@ -547,7 +632,7 @@
       if (!rows.length) list.appendChild(el('p', { text: '目前沒有成員。' }));
       if (featuresError) list.appendChild(el('p', { class: 'hc-err', text: '暫時無法讀取各功能開關，未更動設定。' }));
       rows.forEach(function (m) { list.appendChild(card(m)); });
-      if (scroller && keepScroll) { scroller.scrollTop = keepScroll; requestAnimationFrame(function(){ if (scroller.isConnected && Math.abs(scroller.scrollTop-keepScroll)>1) scroller.scrollTop = keepScroll; }); }
+      if (scroller && keepScroll) { var restoreLoad=function(){ if (scroller.isConnected && Math.abs(scroller.scrollTop-keepScroll)>1) scroller.scrollTop = keepScroll; }; restoreLoad(); requestAnimationFrame(restoreLoad); setTimeout(restoreLoad,60); setTimeout(restoreLoad,180); setTimeout(restoreLoad,400); }
       loading = false; refresh.disabled = featureSaving || memberSaving;
       return true;
     }
@@ -599,7 +684,14 @@
       var action = reversing ? '復原' : '更新';
       featureSaving = true;
       var scroller = root.closest('.hc-main') || root.querySelector('.hc-main');
-      var keepScroll = scroller ? scroller.scrollTop : 0;
+      // pointerdown 當下擷取的位置優先：click 前的焦點/工具捲動若已把捲動拉走，
+      // 用 click 後的位置會忠實守住錯誤位置。
+      var keepScroll = pendingScroll && Date.now() - pendingScroll.at < 1000 ? pendingScroll.top : intendedScroll(scroller);
+      pendingScroll = null;
+      // 原則11：寫入/讀回/狀態列展開收合都不得把捲動拉回頂；每階段後立即還原，
+      // 守衛延長到復原 toast 結束，擋寫入完成數秒後的非同步版面位移。
+      function restoreScroll() { if (scroller && scroller.isConnected && Math.abs(scroller.scrollTop - keepScroll) > 1) scroller.scrollTop = keepScroll; }
+      if (scroller) startScrollGuard(scroller, keepScroll, 12000);
       clearUndo();
       function updateBusy(busy) {
         root.querySelectorAll('.hcm-cell').forEach(function(e){e.setAttribute('aria-disabled',String(busy));});
@@ -607,7 +699,7 @@
         var b = findToggle(control); if (b) b.setAttribute('aria-busy',String(busy));
       }
       updateBusy(true);
-      setMsg('正在' + action + shown + '的' + f.label + '…');
+      setMsg('正在' + action + shown + '的' + f.label + '…'); restoreScroll();
       try {
         await rpc('helm_feature_admin_set_v1', { p_user_id:m.applicant_user_id, p_feature_id:f.feature_id, p_enabled:next, p_revision:st.revision }, token);
         if (!root.isConnected || token !== lastToken) return;
@@ -620,7 +712,9 @@
         } else {
           setMsg(reversing ? '已復原' + shown + '的' + f.label + '。' : '');
           if (!reversing && findToggle(control)) giveUndo(m, f, st.enabled, current, control, token, shown);
+          restoreScroll();
           window.dispatchEvent(new CustomEvent('helm-feature-switch-changed'));
+          restoreScroll(); requestAnimationFrame(restoreScroll);
         }
       } catch (e) {
         if (!root.isConnected || token !== lastToken) return;
@@ -628,10 +722,10 @@
         if (!root.isConnected || token !== lastToken) return;
         if (!featuresError) syncToggleUI(m);
         var message = e.status === 403 || e.status === 401 ? '沒有調整此開關的權限。' : e.status === 409 ? '開關已被其他操作更新，沒有' + action + '。請確認目前狀態。' : '未能確認' + action + '結果，請先重新整理。';
-        setMsg(message, true);
+        setMsg(message, true); restoreScroll();
       } finally {
         featureSaving = false; updateBusy(false);
-        if (scroller && keepScroll) { var restore=function(){ if (scroller.isConnected && Math.abs(scroller.scrollTop-keepScroll)>1) scroller.scrollTop = keepScroll; }; restore(); requestAnimationFrame(restore); setTimeout(restore,60); setTimeout(restore,180); setTimeout(restore,400); }
+        if (scroller) { restoreScroll(); requestAnimationFrame(restoreScroll); setTimeout(restoreScroll,60); setTimeout(restoreScroll,180); setTimeout(restoreScroll,400); setTimeout(restoreScroll,800); }
         if (restoreFocus && root.isConnected) restoreToggle(control);
       }
     }
@@ -672,7 +766,7 @@
         featCatalog.forEach(function (f) {
           var st = featureState(m, f);
           var controlKey = id + ':' + f.feature_id;
-          var toggle = el('button', { type:'button', role:'switch', class:'hcm-cell', 'data-feature-control':controlKey, 'aria-label':shown + ' 的' + f.label, title:f.label, 'aria-checked':String(st.enabled), 'aria-disabled':String(featureSaving), onclick: function () {
+          var toggle = el('button', { type:'button', role:'switch', class:'hcm-cell', 'data-feature-control':controlKey, 'aria-label':shown + ' 的' + f.label, title:f.label, 'aria-checked':String(st.enabled), 'aria-disabled':String(featureSaving), onpointerdown: function (e) { var sc = root.closest('.hc-main') || root.querySelector('.hc-main'); var keep = intendedScroll(sc); pendingScroll = { top: keep, at: Date.now() }; if (sc) startScrollGuard(sc, keep, 12000, 300); e.currentTarget.focus({ preventScroll: true }); e.preventDefault(); }, onclick: function () {
             var cur = featureState(m, f); saveFeature(m, f, cur, !cur.enabled, controlKey, shown, false, document.activeElement === toggle);
           } }, [window.__helmRenderLineIcon(f.icon) || crewGlyph(f.icon)]);
           featBox.appendChild(toggle);
