@@ -434,7 +434,7 @@ function style(){if(document.getElementById('hlu-css'))return;var st=document.cr
 /* 左滑刪除照 iOS 郵件：紅色圓形垃圾桶＋下方「刪除」。
    強選擇器＋!important，正式站外層 .hw-page button 深灰底吃不掉。 */
 .hw-page.hlu-on .hlu-rowwrap .hlu-swipe-del{position:absolute;right:0;top:0;bottom:0;width:76px;visibility:hidden;border:0 !important;background:transparent !important;box-shadow:none !important;color:inherit !important;font:inherit;cursor:pointer;padding:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px}
-.hlu-trash{width:56px;height:56px;flex:0 0 auto;border-radius:50%;background:var(--hlu-red);color:var(--helm-on-accent);display:flex;align-items:center;justify-content:center;box-shadow:0 4px 14px rgba(255,59,48,.4)}
+.hlu-trash{width:56px;height:56px;flex:0 0 auto;border-radius:50%;background:var(--hlu-red);color:var(--helm-on-accent);display:flex;align-items:center;justify-content:center;box-shadow:0 4px 14px color-mix(in srgb,var(--hlu-red) 40%,transparent)}
 .hlu-trash svg{width:27px;height:27px;display:block}
 .hlu-swipe-del .hlu-del-label{font-size:12px;font-weight:600;line-height:1}
 .hlu-rowwrap:has(.hlu-tl-row[style*="translateX(-"]) .hlu-swipe-del{visibility:visible}
@@ -524,7 +524,7 @@ html:has(.hw-page.hlu-on),body:has(.hw-page.hlu-on),#root:has(.hw-page.hlu-on){h
 .hlu-tl-head{flex-wrap:nowrap}.hlu-tl-head .hlu-actions{flex:1 1 auto;min-width:0}.hlu-actions button{min-height:40px;padding:7px 8px;font-size:11.5px;white-space:nowrap}
 .hlu-quick{padding:10px 12px}.hlu-quick input{padding:10px 12px}.hlu-quick button{min-height:44px}
 .hw-page.hlu-on .hlu-models{grid-template-columns:repeat(3,minmax(0,1fr)) !important;gap:12px}
-.hw-page.hlu-on .hlu-model-card{padding:12px !important;min-height:64px}
+.hw-page.hlu-on .hlu-model-card{min-height:64px}
 .hw-page.hlu-on .hlu-model-card b{font-size:15px;letter-spacing:.01em}.hw-page.hlu-on .hlu-model-sub{font-size:11.5px}
 }
 /* ===== 手機：單欄 日曆->時間軸->建議(預設收起)->快速記；HIG 大標題/44/輸入16/safe-area ===== */
@@ -545,13 +545,12 @@ html:has(.hw-page.hlu-on),body:has(.hw-page.hlu-on),#root:has(.hw-page.hlu-on){h
 .hlu-sync-msg{font-size:12px;line-height:1.45}
 .hlu-cal .hlu-seg{display:flex;width:100%;box-sizing:border-box;margin-top:12px}
 .hlu-cal .hlu-seg button{flex:1;min-height:44px;padding:10px 8px;font-size:15px}
-.hlu-seg button.on{box-shadow:0 3px 10px rgba(10,132,255,.35)}
+.hlu-seg button.on{box-shadow:0 3px 10px color-mix(in srgb,var(--hlu-blue) 35%,transparent)}
 .hlu-day{padding:6px 0;min-height:68px;border-radius:16px}
 .hlu-mday{min-height:52px;padding:6px 0;border-radius:14px}
-.hlu-day.on,.hlu-mday.on{box-shadow:0 4px 14px rgba(10,132,255,.35)}
+.hlu-day.on,.hlu-mday.on{box-shadow:0 4px 14px color-mix(in srgb,var(--hlu-blue) 35%,transparent)}
 .hlu-hrs{font-size:10px;justify-content:center;margin-top:2px}
 .hlu-hrs span{border-radius:999px;padding:1px 5px;background:color-mix(in srgb,currentColor 10%,transparent)}
-.on .hlu-hrs span{background:rgba(0,0,0,.38)}
 .hlu-cal-foot{margin-top:10px;line-height:1.45}
 /* 時間軸動作兩顆等寬不截字，還差＋進度條一條 */
 .hlu-tl-head .hlu-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;width:100%;box-sizing:border-box;margin-left:0}
@@ -581,7 +580,7 @@ html:has(.hw-page.hlu-on),body:has(.hw-page.hlu-on),#root:has(.hw-page.hlu-on){h
 .hlu-quick{padding:12px;gap:10px}
 .hlu-quick input{min-height:48px;font-size:16px;padding:12px 14px;border-radius:14px}
 .hlu-quick input::placeholder{font-size:15px;opacity:.75}
-.hlu-quick button{min-height:48px;flex:0 0 auto;padding:12px 16px;border-radius:14px;box-shadow:0 3px 10px rgba(10,132,255,.3)}
+.hlu-quick button{min-height:48px;flex:0 0 auto;padding:12px 16px;border-radius:14px;box-shadow:0 3px 10px color-mix(in srgb,var(--hlu-blue) 30%,transparent)}
 /* 彈窗把手、輸入16防 iOS 放大、safe-area */
 .hlu-sheet{max-height:92dvh;overflow-y:auto;border-radius:24px 24px 0 0;padding:14px 20px calc(20px + env(safe-area-inset-bottom))}
 .hlu-sheet::before{content:"";display:block;width:40px;height:5px;border-radius:99px;background:color-mix(in srgb,currentColor 30%,transparent);margin:0 auto 14px}
@@ -589,7 +588,7 @@ html:has(.hw-page.hlu-on),body:has(.hw-page.hlu-on),#root:has(.hw-page.hlu-on){h
 .hlu-sheet label{font-weight:600;opacity:.7}
 .hlu-sheet input,.hlu-task-sel{font-size:16px;min-height:52px;border-radius:14px;background:color-mix(in srgb,currentColor 7%,transparent)}
 .hlu-sheet .btns button{min-height:52px;font-size:16px}
-.hlu-sheet .btns .del{background:rgba(255,69,58,.16);color:var(--helm-log-err)}
+.hlu-sheet .btns .del{background:color-mix(in srgb,var(--helm-fever) 16%,transparent);color:var(--helm-log-err)}
 .hlu-toast{left:16px;right:16px;transform:none;bottom:calc(16px + env(safe-area-inset-bottom));border-radius:16px;padding:12px 16px;background:var(--helm-log-toast-bg);color:var(--helm-on-accent);box-shadow:0 10px 32px rgba(0,0,0,.4)}
 .hlu-toast span{flex:1;min-width:0;line-height:1.4}
 .hlu-toast button{flex:0 0 auto;white-space:nowrap;min-height:44px;padding:0 4px}
