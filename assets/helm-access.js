@@ -369,14 +369,24 @@
     document.head.appendChild(s);
   }
   var posTimer = null;
-  function placeWin() {
+  var placeFrozen = false;
+  function placeWin(event) {
     if (!win) return;
+    // 捲動守衛期間凍結定位：宿主版面（左欄收合/導航重建）改變 main 幾何時，
+    // 400ms 計時器追上會讓卡片寬度跨 container 斷點、開關格換排、卡片跳位（原則11）。
+    // 真的視窗 resize（旋轉/改尺寸）不凍結，照常跟。
+    if (placeFrozen && !(event && event.type === 'resize')) return;
     var m = document.querySelector('main.workspace') || document.querySelector('main');
     if (!m) return;
     var r = m.getBoundingClientRect();
+    // ≤980 左欄是覆蓋式、開艦長頁時會收合（openCaptain 點 toggle）：若跟著 main
+    // 的 left/width，收合動畫/慢裝置下頁寬會在操作中途變寬，卡片跨 300px
+    // container 斷點由 5 欄變 6 欄，上方每卡少一排（54px）整列跳位。
+    // 此寬度艦長頁一律全寬（top 仍跟 main，保留宿主頂欄），幾何開頁即定。
+    var full = window.innerWidth <= 980;
     // 同值不重寫：400ms 定位計時器不得觸發重排把 .hc-main 捲動拉回頂（原則11）。
-    var next = { left: Math.max(0, r.left) + 'px', top: Math.max(0, r.top) + 'px', right: 'auto', bottom: 'auto',
-      width: Math.max(0, Math.min(window.innerWidth - r.left, r.width)) + 'px',
+    var next = { left: (full ? 0 : Math.max(0, r.left)) + 'px', top: Math.max(0, r.top) + 'px', right: 'auto', bottom: 'auto',
+      width: (full ? window.innerWidth : Math.max(0, Math.min(window.innerWidth - r.left, r.width))) + 'px',
       height: Math.max(0, window.innerHeight - r.top) + 'px' };
     var sc = win.querySelector('.hc-main');
     var keep = sc ? sc.scrollTop : 0;
@@ -393,7 +403,7 @@
     var t = e.target;
     if (t && t.closest && t.closest('aside.tf-nav, .tf-nav') && !t.closest('#helm-access-open')) closeWin();
   }
-  function closeWin() { if (win && win.parentNode) win.parentNode.removeChild(win); win = null; document.removeEventListener('keydown', escClose); document.removeEventListener('click', navClick, true); window.removeEventListener('resize', placeWin); if (posTimer) { clearInterval(posTimer); posTimer = null; } }
+  function closeWin() { placeFrozen = false; if (win && win.parentNode) win.parentNode.removeChild(win); win = null; document.removeEventListener('keydown', escClose); document.removeEventListener('click', navClick, true); window.removeEventListener('resize', placeWin); if (posTimer) { clearInterval(posTimer); posTimer = null; } }
   function escClose(e) { if (e.key === 'Escape') closeWin(); }
   function clickExisting(label) {
     closeWin();
@@ -550,6 +560,7 @@
       if (!scroller) return function () {};
       var stopped = false, raf = 0, timer = 0, iv = 0, wheelSum = 0, touchY = null;
       scrollGuardKeep = keepScroll;
+      placeFrozen = true;
       var armAt = Date.now() + (delayMs || 0);
       function restore() {
         // pointerdown 先守不還原：立即還原會讓開關在手指下移位、click 落空；
@@ -565,7 +576,7 @@
         scroller.removeEventListener('touchstart', touchStart, true);
         scroller.removeEventListener('touchmove', touchIntent, true);
         window.removeEventListener('keydown', keyIntent, true);
-        if (scrollGuardStop === stop) { scrollGuardStop = null; scrollGuardKeep = null; }
+        if (scrollGuardStop === stop) { scrollGuardStop = null; scrollGuardKeep = null; placeFrozen = false; }
       }
       // 使用者真的想捲才解除：tap 的手指微抖/小滾輪不算意圖，
       // 累積位移夠大才放手，不跟使用者搶、也不被微抖解除保護。
