@@ -279,20 +279,20 @@
       return tr;
     }
     var dirAvatarGradients = [
-      'linear-gradient(135deg,#0a84ff,#5e5ce6)',
-      'linear-gradient(135deg,#30d158,#0a84ff)',
-      'linear-gradient(135deg,#ff9f0a,#ff375f)',
+      'linear-gradient(135deg,var(--helm-info),#5e5ce6)',
+      'linear-gradient(135deg,var(--helm-call),var(--helm-info))',
+      'linear-gradient(135deg,var(--helm-log-orange),#ff375f)',
       'linear-gradient(135deg,#bf5af2,#ff375f)',
-      'linear-gradient(135deg,#64d2ff,#30d158)',
-      'linear-gradient(135deg,#ffd60a,#ff9f0a)'
+      'linear-gradient(135deg,#64d2ff,var(--helm-call))',
+      'linear-gradient(135deg,#ffd60a,var(--helm-log-orange))'
     ];
     function personCard(x, parts) {
       var name = x.name || '未命名';
       var hash = 0;
       for (var ci = 0; ci < name.length; ci++) hash = (hash * 31 + name.charCodeAt(ci)) >>> 0;
-      // !important: helm-ui-extras avatars() recolors every [class*=avatar] and
-      // would overwrite this per-person gradient with a single flat color.
-      var avatar = el('div', { class: 'dir-avatar', 'aria-hidden': 'true', style: 'background:' + dirAvatarGradients[hash % dirAvatarGradients.length] + ' !important;', text: Array.from(name)[0] || '?' });
+      // ui-extras avatars() skips avatars that already carry a background,
+      // so this per-person gradient needs no !important (批D同舟融合).
+      var avatar = el('div', { class: 'dir-avatar', 'aria-hidden': 'true', style: 'background:' + dirAvatarGradients[hash % dirAvatarGradients.length] + ';', text: Array.from(name)[0] || '?' });
       var nameRow = el('div', { class: 'dir-name-row' }, [el('h2', { text: name })]);
       if (x.title) {
         /* 長職稱簡短顯示不擋名字:只秀第一段(暨/兼之後省略),完整職稱放 title 提示。 */
