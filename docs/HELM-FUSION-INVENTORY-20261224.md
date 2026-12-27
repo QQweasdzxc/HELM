@@ -304,3 +304,13 @@ repo 內盤不到、列待查：
 ## 融合進度（2026-12-25 第 7 批）
 
 第 0–7 批已依序合併（PR #241–#246 與本批）。封存清單、刪除證據、結案數字與 12 項判定見 `docs/HELM-ARCHIVE-MANIFEST-20261225.md`。老實結論：程式面收斂完成，12 項定義未全達標（smoke 紅、同步後端待查、ui-extras 未碰、正式機待驗、大批舊檔封存登記未刪）；今日甲板待實機驗收與 smoke 修復後再新增。
+
+## 追記（2026-12-27 批 C 查證，不改上方 12-24 盤點快照）
+
+上方數字與逐區狀態是 PR #240 後（2026-12-24）的歷史快照，保留不改；現況以本追記與封存清單追記為準。
+
+- 融合 0–7 批後續：PR #248 小水手 v4、#250–#254 光明之眼（9 箱外 extra、左欄內建可拖曳、TDX 代理）、#255–#257 smoke 修復轉綠、#258–#260 審查批 A（海門／任務卡 gate 拆分、光明之眼 SSO＋後端開關、同步逐人查開關）、#261–#262 批 B（後端事實來源文件、共用驗證 `_shared/helm-auth.ts`、vendor/invoice/ecp 改吃共用驗證）。main 已至 PR #262；唯一 open PR 為 #119 草稿（待裁決）。
+- 數字現況（2026-12-27 查證）：index 直接載入 45 支（JS 37、CSS 8；盤點時 49 支、第 7 批 44 支，+1 為 skyeyes）；CSS 8 層＋3 段內嵌；功能開關 catalog 13 列（含 skyeyes）；repo Edge Functions 4 支＋`_shared`；`supabase/migrations/` 15 檔；根目錄 99 檔、test/candidate 65 檔未刪；`preview-ts/` 109 檔未刪。
+- 待重跑（不沿用舊數字當現況）：`!important`（1,016 為 PR #246 後值）、MutationObserver、setInterval、寫死色碼、assets 遞迴檔數／大小、各檔行數。重跑口徑照原盤點（載入檔文字出現、主包本體未計）並註明基準 PR。
+- 原「待查清單」更新：雲端 Edge Function 版本與 repo 一致性已於批 B 查證（見 `docs/HELM-BACKEND-SOURCE-OF-TRUTH.md`；雲端另有 6 支 helm-* 不在 repo，待艦長裁決）；每功能關閉後後端是否擋資料已部分補洞（批 A），逐項實機驗證未完；GitHub Pages 設定、Google／ECP 同步健康、手機主畫面 icon 仍待查，不宣稱已驗。
+- 今日甲板前置：仍待實機驗收與批 C–E 推進後再新增；週報不做（不變）。
