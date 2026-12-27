@@ -529,26 +529,49 @@
     // 點開關以外區域）立即解除，不跟使用者搶。守衛活到復原 toast 結束（約10秒），
     // 因為 CI/慢裝置上非同步後續可能在寫入完成數秒後才動版面。
     var scrollGuardStop = null;
+    var scrollGuardKeep = null;
     var pendingScroll = null;
-    function startScrollGuard(scroller, keepScroll, holdMs) {
+    // 最後穩定捲動位置：tap 前若被焦點/工具捲動瞬間拉走（click 前已歸零），
+    // pointerdown 當下擷取到的會是錯誤位置；用穩定位置當還原目標。
+    var lastStableScroll = { top: 0, at: 0 };
+    var stableTimer = 0;
+    root.addEventListener('scroll', function () {
+      clearTimeout(stableTimer);
+      stableTimer = setTimeout(function () { lastStableScroll = { top: root.scrollTop, at: Date.now() }; }, 150);
+    }, { passive: true });
+    function intendedScroll(scroller) {
+      var cur = scroller ? scroller.scrollTop : 0;
+      if (scrollGuardKeep !== null) return scrollGuardKeep;
+      if (lastStableScroll.at && Date.now() - lastStableScroll.at < 10000 && Math.abs(cur - lastStableScroll.top) > 80) return lastStableScroll.top;
+      return cur;
+    }
+    function startScrollGuard(scroller, keepScroll, holdMs, delayMs) {
       if (scrollGuardStop) scrollGuardStop();
       if (!scroller) return function () {};
-      var stopped = false, raf = 0, timer = 0;
+      var stopped = false, raf = 0, timer = 0, iv = 0, wheelSum = 0, touchY = null;
+      scrollGuardKeep = keepScroll;
+      var armAt = Date.now() + (delayMs || 0);
       function restore() {
-        if (!stopped && scroller.isConnected && Math.abs(scroller.scrollTop - keepScroll) > 1) scroller.scrollTop = keepScroll;
+        // pointerdown 先守不還原：立即還原會讓開關在手指下移位、click 落空；
+        // click 後 saveFeature 重新武裝（delay 0）才開始拉回。
+        if (!stopped && Date.now() >= armAt && scroller.isConnected && Math.abs(scroller.scrollTop - keepScroll) > 1) scroller.scrollTop = keepScroll;
       }
       function loop() { if (stopped) return; restore(); raf = requestAnimationFrame(loop); }
       function stop() {
         if (stopped) return; stopped = true;
-        cancelAnimationFrame(raf); clearTimeout(timer);
+        cancelAnimationFrame(raf); clearTimeout(timer); clearInterval(iv);
         scroller.removeEventListener('scroll', restore);
-        scroller.removeEventListener('wheel', stop, true);
-        scroller.removeEventListener('touchmove', stop, true);
-        scroller.removeEventListener('pointerdown', intent, true);
+        scroller.removeEventListener('wheel', wheelIntent, true);
+        scroller.removeEventListener('touchstart', touchStart, true);
+        scroller.removeEventListener('touchmove', touchIntent, true);
         window.removeEventListener('keydown', keyIntent, true);
-        if (scrollGuardStop === stop) scrollGuardStop = null;
+        if (scrollGuardStop === stop) { scrollGuardStop = null; scrollGuardKeep = null; }
       }
-      function intent(e) { if (!(e.target && e.target.closest && e.target.closest('.hcm-cell'))) stop(); }
+      // 使用者真的想捲才解除：tap 的手指微抖/小滾輪不算意圖，
+      // 累積位移夠大才放手，不跟使用者搶、也不被微抖解除保護。
+      function wheelIntent(e) { wheelSum += Math.abs(e.deltaY || 0); if (wheelSum > 40) stop(); }
+      function touchStart(e) { var t = e.touches && e.touches[0]; touchY = t ? t.clientY : null; }
+      function touchIntent(e) { var t = e.touches && e.touches[0]; if (t && touchY !== null && Math.abs(t.clientY - touchY) > 24) stop(); }
       function keyIntent(e) {
         var t = e.target;
         if (t && /INPUT|TEXTAREA|SELECT/.test(t.tagName || '')) return;
@@ -556,11 +579,12 @@
         if (e.key === ' ' && !(t && t.tagName === 'BUTTON')) stop();
       }
       scroller.addEventListener('scroll', restore, { passive: true });
-      scroller.addEventListener('wheel', stop, { passive: true, capture: true });
-      scroller.addEventListener('touchmove', stop, { passive: true, capture: true });
-      scroller.addEventListener('pointerdown', intent, true);
+      scroller.addEventListener('wheel', wheelIntent, { passive: true, capture: true });
+      scroller.addEventListener('touchstart', touchStart, { passive: true, capture: true });
+      scroller.addEventListener('touchmove', touchIntent, { passive: true, capture: true });
       window.addEventListener('keydown', keyIntent, true);
       raf = requestAnimationFrame(loop);
+      iv = setInterval(restore, 50); // rAF 在背景/慢裝置可能停，定時器補位
       timer = setTimeout(stop, holdMs || 10000);
       scrollGuardStop = stop;
       return stop;
@@ -586,7 +610,7 @@
       try { var ns = await rpc('list_app_user_nicknames', {}); nickMap = {}; (ns || []).forEach(function (n) { nickMap[n.subject_user_id] = n.nickname; }); }
       catch (e) { nickMap = nickMap || {}; }
       if (keep !== true) setMsg('');
-      var scroller = root.querySelector('.hc-main') || root.closest('.hc-main'); var keepScroll = scroller ? scroller.scrollTop : 0;
+      var scroller = root.querySelector('.hc-main') || root.closest('.hc-main'); var keepScroll = intendedScroll(scroller);
       if (scroller && keepScroll) startScrollGuard(scroller, keepScroll, 2500);
       list.textContent = '';
       count.textContent = rows.length + ' 位艦員 · ' + rows.filter(effectiveOn).length + ' 位已登艦';
@@ -651,7 +675,7 @@
       var scroller = root.closest('.hc-main') || root.querySelector('.hc-main');
       // pointerdown 當下擷取的位置優先：click 前的焦點/工具捲動若已把捲動拉走，
       // 用 click 後的位置會忠實守住錯誤位置。
-      var keepScroll = pendingScroll && Date.now() - pendingScroll.at < 1000 ? pendingScroll.top : (scroller ? scroller.scrollTop : 0);
+      var keepScroll = pendingScroll && Date.now() - pendingScroll.at < 1000 ? pendingScroll.top : intendedScroll(scroller);
       pendingScroll = null;
       // 原則11：寫入/讀回/狀態列展開收合都不得把捲動拉回頂；每階段後立即還原，
       // 守衛延長到復原 toast 結束，擋寫入完成數秒後的非同步版面位移。
@@ -731,7 +755,7 @@
         featCatalog.forEach(function (f) {
           var st = featureState(m, f);
           var controlKey = id + ':' + f.feature_id;
-          var toggle = el('button', { type:'button', role:'switch', class:'hcm-cell', 'data-feature-control':controlKey, 'aria-label':shown + ' 的' + f.label, title:f.label, 'aria-checked':String(st.enabled), 'aria-disabled':String(featureSaving), onpointerdown: function (e) { var sc = root.closest('.hc-main') || root.querySelector('.hc-main'); pendingScroll = { top: sc ? sc.scrollTop : 0, at: Date.now() }; e.currentTarget.focus({ preventScroll: true }); e.preventDefault(); }, onclick: function () {
+          var toggle = el('button', { type:'button', role:'switch', class:'hcm-cell', 'data-feature-control':controlKey, 'aria-label':shown + ' 的' + f.label, title:f.label, 'aria-checked':String(st.enabled), 'aria-disabled':String(featureSaving), onpointerdown: function (e) { var sc = root.closest('.hc-main') || root.querySelector('.hc-main'); var keep = intendedScroll(sc); pendingScroll = { top: keep, at: Date.now() }; if (sc) startScrollGuard(sc, keep, 12000, 300); e.currentTarget.focus({ preventScroll: true }); e.preventDefault(); }, onclick: function () {
             var cur = featureState(m, f); saveFeature(m, f, cur, !cur.enabled, controlKey, shown, false, document.activeElement === toggle);
           } }, [window.__helmRenderLineIcon(f.icon) || crewGlyph(f.icon)]);
           featBox.appendChild(toggle);
