@@ -3,6 +3,9 @@
    後端 helm_sailor_v1 查 helm_feature_allowed_v1('sailor'),同一套沒有例外。 */
 (function () {
   if (window.__helmSailor) return; window.__helmSailor = 1;
+  /* 圖表色單一來源(值與 core token 逐字相同:info=--helm-info、fever=--helm-fever、
+     med=--helm-log-orange、green=--helm-call;right 為右耳專用色,core 無對應 token) */
+  var C = { info: '#0a84ff', right: '#ff375f', med: '#ff9f0a', fever: '#ff453a', green: '#30d158' };
   var KIDS = [
     { id: 'anan', name: '安安', sub: '國二 · 8 年級', color: '#5e5ce6' },
     { id: 'kaka', name: '卡卡', sub: '國小 · 三年級', color: '#ff6482' }
@@ -82,21 +85,21 @@
     var dateStep = Math.max(1, Math.ceil(pts.length / 6));
     var dots = pts.map(function(r,i){
       var t = tempOf(r), out = '';
-      [['left','#0a84ff'],['right','#ff375f'],['legacy','#ff9f0a']].forEach(function(pair){
+      [['left',C.info],['right',C.right],['legacy',C.med]].forEach(function(pair){
         if (t[pair[0]] == null) return;
         var med = r.antipyretic;
-        out += '<circle cx="'+X(i).toFixed(1)+'" cy="'+Y(Number(t[pair[0]])).toFixed(1)+'" r="'+(med?5:3.5)+'" fill="'+(med?'#ff9f0a':pair[1])+'"><title>'+esc(fmtTime(r.recorded_at))+' '+esc(tempText(r))+(med?' · 已吃退燒藥':'')+'</title></circle>';
+        out += '<circle cx="'+X(i).toFixed(1)+'" cy="'+Y(Number(t[pair[0]])).toFixed(1)+'" r="'+(med?5:3.5)+'" fill="'+(med?C.med:pair[1])+'"><title>'+esc(fmtTime(r.recorded_at))+' '+esc(tempText(r))+(med?' · 已吃退燒藥':'')+'</title></circle>';
         if (i === pts.length - 1)
           out += '<text x="'+X(i).toFixed(1)+'" y="'+(Y(Number(t[pair[0]]))-8).toFixed(1)+'" text-anchor="middle" font-size="10" font-weight="700" fill="'+pair[1]+'">'+esc(t[pair[0]])+'</text>';
       });
-      if (r.antipyretic) out += '<text x="'+X(i).toFixed(1)+'" y="'+(Y(t.max)-20).toFixed(1)+'" text-anchor="middle" font-size="10" fill="#ff9f0a" font-weight="700">藥</text>';
+      if (r.antipyretic) out += '<text x="'+X(i).toFixed(1)+'" y="'+(Y(t.max)-20).toFixed(1)+'" text-anchor="middle" font-size="10" fill="'+C.med+'" font-weight="700">藥</text>';
       if (i === 0 || i === pts.length - 1 || i % dateStep === 0)
         out += '<text x="'+X(i).toFixed(1)+'" y="'+(H-22)+'" text-anchor="end" font-size="8.5" fill="currentColor" opacity=".6" transform="rotate(-38 '+X(i).toFixed(1)+' '+(H-22)+')">'+dlabel(r.recorded_at)+'</text>';
       return out;
     }).join('');
-    var fever = '<line x1="'+padL+'" x2="'+(W-padR)+'" y1="'+Y(38).toFixed(1)+'" y2="'+Y(38).toFixed(1)+'" stroke="#ff453a" stroke-dasharray="4 4" opacity=".7"/><text x="'+(W-padR)+'" y="'+(Y(38)-4).toFixed(1)+'" text-anchor="end" font-size="10" fill="#ff453a">38°</text>';
+    var fever = '<line x1="'+padL+'" x2="'+(W-padR)+'" y1="'+Y(38).toFixed(1)+'" y2="'+Y(38).toFixed(1)+'" stroke="'+C.fever+'" stroke-dasharray="4 4" opacity=".7"/><text x="'+(W-padR)+'" y="'+(Y(38)-4).toFixed(1)+'" text-anchor="end" font-size="10" fill="'+C.fever+'">38°</text>';
     return '<svg class="hs-chart" viewBox="0 0 '+W+' '+H+'" role="img" aria-label="體溫曲線圖（藍左耳、紅右耳）">'
-      + grid + fever + series('left','#0a84ff') + series('right','#ff375f') + dots + '</svg>'
+      + grid + fever + series('left',C.info) + series('right',C.right) + dots + '</svg>'
       + '<div class="hs-sub">藍 左耳 · 紅 右耳 · 橘 舊紀錄（未分左右）</div>';
   }
   function chart(child, key, unit, color, feverLine){
@@ -127,12 +130,12 @@
       var showVal = i === 0 || i === pts.length - 1 || i === iMax || i === iMin || med;
       var showDate = i === 0 || i === pts.length - 1 || i % dateStep === 0;
       var vy = Y(Number(r[key])) - 8;
-      return '<circle cx="'+X(i).toFixed(1)+'" cy="'+Y(Number(r[key])).toFixed(1)+'" r="'+(med?5:3.5)+'" fill="'+(med?'#ff9f0a':color)+'"><title>'+esc(fmtTime(r.recorded_at))+' '+esc(r[key])+unit+(med?' · 已吃退燒藥':'')+'</title></circle>'
+      return '<circle cx="'+X(i).toFixed(1)+'" cy="'+Y(Number(r[key])).toFixed(1)+'" r="'+(med?5:3.5)+'" fill="'+(med?C.med:color)+'"><title>'+esc(fmtTime(r.recorded_at))+' '+esc(r[key])+unit+(med?' · 已吃退燒藥':'')+'</title></circle>'
         + (showVal ? '<text x="'+X(i).toFixed(1)+'" y="'+vy.toFixed(1)+'" text-anchor="middle" font-size="10" font-weight="700" fill="'+color+'">'+esc(r[key])+'</text>' : '')
-        + (med ? '<text x="'+X(i).toFixed(1)+'" y="'+(Y(Number(r[key]))-20).toFixed(1)+'" text-anchor="middle" font-size="10" fill="#ff9f0a" font-weight="700">藥</text>' : '')
+        + (med ? '<text x="'+X(i).toFixed(1)+'" y="'+(Y(Number(r[key]))-20).toFixed(1)+'" text-anchor="middle" font-size="10" fill="'+C.med+'" font-weight="700">藥</text>' : '')
         + (showDate ? '<text x="'+X(i).toFixed(1)+'" y="'+(H-22)+'" text-anchor="end" font-size="8.5" fill="currentColor" opacity=".6" transform="rotate(-38 '+X(i).toFixed(1)+' '+(H-22)+')">'+dlabel(r.recorded_at)+'</text>' : '');
     }).join('');
-    var fever = feverLine ? '<line x1="'+padL+'" x2="'+(W-padR)+'" y1="'+Y(38).toFixed(1)+'" y2="'+Y(38).toFixed(1)+'" stroke="#ff453a" stroke-dasharray="4 4" opacity=".7"/><text x="'+(W-padR)+'" y="'+(Y(38)-4).toFixed(1)+'" text-anchor="end" font-size="10" fill="#ff453a">38°</text>' : '';
+    var fever = feverLine ? '<line x1="'+padL+'" x2="'+(W-padR)+'" y1="'+Y(38).toFixed(1)+'" y2="'+Y(38).toFixed(1)+'" stroke="'+C.fever+'" stroke-dasharray="4 4" opacity=".7"/><text x="'+(W-padR)+'" y="'+(Y(38)-4).toFixed(1)+'" text-anchor="end" font-size="10" fill="'+C.fever+'">38°</text>' : '';
     return '<svg class="hs-chart" viewBox="0 0 '+W+' '+H+'" role="img" aria-label="'+esc(unit)+'曲線圖">'
       + grid + fever
       + (pts.length > 1 ? '<polyline points="'+line+'" fill="none" stroke="'+color+'" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>' : '')
@@ -213,9 +216,9 @@
   }
   function kidCard(kid){
     return '<div class="hs-metrics">'
-      + metricRow(kid,'height_cm','身高','cm','#0a84ff',false)
+      + metricRow(kid,'height_cm','身高','cm',C.info,false)
       + metricRow(kid,'weight_kg','體重','kg',kid.color,false)
-      + metricRow(kid,'muscle_kg','骨骼肌重','kg','#30d158',false)
+      + metricRow(kid,'muscle_kg','骨骼肌重','kg',C.green,false)
       + metricRow(kid,'body_fat_pct','體脂肪率','%','#bf5af2',false)
       + tempMetricRow(kid)
       + '</div>';
@@ -253,7 +256,7 @@
     if (!root) return;
     var el = root.querySelector('[data-hs-status]');
     el.textContent = msg || '';
-    el.style.color = err ? '#ff453a' : '';
+    el.style.color = err ? C.fever : '';
   }
   async function load(){
     setStatus('讀取中…');
@@ -378,7 +381,7 @@
       + '.hs-chart-empty{padding:10px;font-size:13px;border:1px dashed var(--helm-border);border-radius:12px;margin:4px 0 8px}'
       + '.hs-list-title{margin:22px 0 8px}'
       + '.hs-title{flex:1;min-width:0}.hs-head h2{font-size:26px}'
-      + '.hs-plus{width:44px;height:44px;border-radius:50%!important;background:var(--helm-info)!important;color:var(--helm-on-accent)!important;border-color:var(--helm-info)!important;font-size:24px;font-weight:700;line-height:1}'
+      + '.hs-head .hs-plus{width:44px;height:44px;border-radius:50%;background:var(--helm-info);color:var(--helm-on-accent);border-color:var(--helm-info);font-size:24px;font-weight:700;line-height:1}'
       + '.hs-status-cards{grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px}'
       + '@media(max-width:380px){.hs-status-cards{gap:8px}.hs-status{padding:12px}}'
       + '.hs-status h3{font-size:17px}.hs-status .hs-avatar{width:40px;height:40px;flex-basis:40px;font-size:17px}'
@@ -408,7 +411,7 @@
       + '.hs-form input[type=datetime-local]{-webkit-appearance:none;appearance:none}'
       + '.hs-form-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}'
       + '.hs-form-grid .hs-wide{grid-column:1/-1}'
-      + '.hs-check{flex-direction:row!important;align-items:center;font-size:16px!important;min-height:44px}'
+      + '.hs-form .hs-check{flex-direction:row;align-items:center;font-size:16px;min-height:44px}'
       + '.hs-check input{width:26px;height:26px;min-height:26px;flex:0 0 26px;accent-color:var(--helm-info);background:var(--helm-surface);color-scheme:light dark}'
       + '.hs-fstatus{min-height:20px;color:var(--helm-fever);font-size:14px}'
       + '.hs-fbar{display:flex;gap:12px}.hs-fbar button{flex:1;min-height:48px;border-radius:14px;border:1px solid var(--helm-border);background:var(--helm-surface-muted);color:inherit;font:inherit;cursor:pointer}'
