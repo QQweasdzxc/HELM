@@ -5467,7 +5467,7 @@ await test('harbor 權限後端拒絕錨點(天眼+空橋同一套)', async () =
   const mateMig = await readFile(resolve(repo, 'supabase/migrations/20261221_mate_gate.sql'), 'utf8');
   assert.match(mateMig, /helm_feature_allowed_v1\('mate'\)/);
   assert.match(mateMig, /'mate','大副','mate',11/);
-  assert.match(index, /helm-directory\.js\?v=5/);
+  assert.match(index, /helm-directory\.js\?v=6/);
   const dirMig = await readFile(resolve(repo, 'supabase/migrations/20261221_directory_gate_import_guard.sql'), 'utf8');
   assert.ok(dirMig.split("helm_feature_allowed_v1('directory')").length - 1 >= 3, '同舟讀取/匯入/管理都接開關');
   assert.match(dirMig, /DIRECTORY_IMPORT_EMPTY/);
