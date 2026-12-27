@@ -30,7 +30,7 @@
 
   var css = ''
     /* 版面修正:外觀按鈕收進頂列、放在品牌字左邊(12/03 使用者指示:不要懸浮特大顆) */
-    + '.helm-theme-fab{position:static !important;display:inline-flex !important;align-items:center !important;justify-content:center !important;height:26px !important;min-height:0 !important;padding:0 10px !important;font-size:12px !important;line-height:1 !important;border-radius:7px !important;background:rgba(127,163,178,.12) !important;border:1px solid rgba(127,163,178,.35) !important;color:inherit !important;box-shadow:none !important;margin:0 10px 0 auto !important;cursor:pointer !important;}'
+    + '.helm-theme-fab{position:static !important;display:inline-flex !important;align-items:center !important;justify-content:center !important;height:26px !important;min-height:0 !important;padding:0 10px !important;font-size:12px !important;line-height:1 !important;border-radius:7px !important;background:color-mix(in srgb,var(--helm-board-line) 12%,transparent) !important;border:1px solid color-mix(in srgb,var(--helm-board-line) 35%,transparent) !important;color:inherit !important;box-shadow:none !important;margin:0 10px 0 auto !important;cursor:pointer !important;}'
     + '.helm-theme-panel{left:auto !important;right:14px !important;top:44px !important;bottom:auto !important;z-index:2100 !important;}'
     /* 聖誕樹移到右下,作為 AI 摘要按鈕的底座(按鈕 z-index 9000 在上,樹在下層) */
     /* 12/11 本人裁示：浮鈕是花盆底座，樹在鈕正上方、樹幹接鈕上緣、不被鈕蓋住。浮鈕 right:18/bottom:18/44px（stage59），鈕心距右 40、鈕頂距底 62；樹 SVG 樹幹已加長到 viewBox 底（y66），樹冠底 y60 在鈕上方，故 bottom = 62（樹幹底恰接鈕頂、無重疊），right = 40 - 樹寬/2。 */
@@ -48,14 +48,14 @@
     + '@media (hover:none){.helm-col-grip{opacity:.6;min-width:44px;min-height:44px;display:inline-grid;place-items:center;}}'
     + '.helm-col-menu-btn{opacity:.45;background:none;border:none;color:inherit;font-size:16px;line-height:1;padding:2px 4px;cursor:pointer;border-radius:6px;transition:opacity .15s;}'
     + '.column-header:hover .helm-col-menu-btn,.helm-col-menu-btn.is-open{opacity:.6;}'
-    + '.helm-col-menu-btn:hover{background:rgba(127,163,178,.18);}'
+    + '.helm-col-menu-btn:hover{background:color-mix(in srgb,var(--helm-board-line) 18%,transparent);}'
     + '@media (hover:none){.helm-col-menu-btn{opacity:.5;}}'
     + '.column-header{position:relative;}'
-    + '.helm-col-menu{position:absolute;top:100%;right:0;z-index:9500;min-width:180px;background:var(--surface-raised,var(--helm-board-raised));color:var(--text-primary,var(--helm-board-ink));border:1px solid var(--border-strong,rgba(127,163,178,.4));border-radius:10px;box-shadow:0 10px 30px rgba(0,0,0,.45);padding:4px;font-size:13px;}'
+    + '.helm-col-menu{position:absolute;top:100%;right:0;z-index:9500;min-width:180px;background:var(--surface-raised,var(--helm-board-raised));color:var(--text-primary,var(--helm-board-ink));border:1px solid var(--border-strong,color-mix(in srgb,var(--helm-board-line) 40%,transparent));border-radius:10px;box-shadow:0 10px 30px rgba(0,0,0,.45);padding:4px;font-size:13px;}'
     + '.helm-col-menu button{display:block;width:100%;text-align:left;background:none;border:none;color:inherit;padding:8px 10px;border-radius:7px;cursor:pointer;font-size:13px;}'
-    + '.helm-col-menu button:hover{background:rgba(127,163,178,.16);}'
+    + '.helm-col-menu button:hover{background:color-mix(in srgb,var(--helm-board-line) 16%,transparent);}'
     + '.helm-col-menu button:disabled{opacity:.45;cursor:default;}'
-    + '.helm-col-menu .helm-col-sep{height:1px;background:var(--border-strong,rgba(127,163,178,.3));margin:4px 6px;}'
+    + '.helm-col-menu .helm-col-sep{height:1px;background:var(--border-strong,color-mix(in srgb,var(--helm-board-line) 30%,transparent));margin:4px 6px;}'
     + '.helm-col-menu .helm-col-note{padding:6px 10px;font-size:12px;opacity:.65;}'
     /* 自訂欄小標記(12/03 本人定案:低調小符號,預設欄不加) */
     + '.helm-col-mark-custom{font-size:10px;line-height:1;opacity:.45;margin-left:4px;user-select:none;vertical-align:1px;}'
@@ -63,56 +63,56 @@
     + 'section.board-column.helm-col-drop-before{box-shadow:inset 3px 0 0 var(--accent,var(--helm-board-accent-fb));}'
     + 'section.board-column.helm-col-drop-after{box-shadow:inset -3px 0 0 var(--accent,var(--helm-board-accent-fb));}'
     /* 新增狀態:看板末端可見入口 + 小表單(三主題用既有變數,手機點擊區 ≥44) */
-    + '.helm-add-status-btn{flex:0 0 176px;align-self:flex-start;min-height:44px;margin:0 4px;padding:10px 14px;border:1px dashed var(--border-strong,rgba(127,163,178,.45));border-radius:12px;background:transparent;color:var(--text-secondary,inherit);font-size:13px;cursor:pointer;text-align:left;}'
-    + '.helm-add-status-btn:hover{background:rgba(127,163,178,.12);color:var(--text-primary,inherit);}'
+    + '.helm-add-status-btn{flex:0 0 176px;align-self:flex-start;min-height:44px;margin:0 4px;padding:10px 14px;border:1px dashed var(--border-strong,color-mix(in srgb,var(--helm-board-line) 45%,transparent));border-radius:12px;background:transparent;color:var(--text-secondary,inherit);font-size:13px;cursor:pointer;text-align:left;}'
+    + '.helm-add-status-btn:hover{background:color-mix(in srgb,var(--helm-board-line) 12%,transparent);color:var(--text-primary,inherit);}'
     + '.helm-status-btn-col{flex:0 0 176px;align-self:flex-start;display:flex;flex-direction:column;gap:8px;margin:0 4px;}'
     + '.helm-status-btn-col .helm-add-status-btn{flex:0 0 auto;margin:0;}'
-    + '.helm-manage-status-btn{min-height:44px;padding:10px 12px;border:1px solid var(--border-strong,rgba(127,163,178,.45));border-radius:12px;background:transparent;color:var(--text-secondary,inherit);font-size:13px;cursor:pointer;text-align:left;}'
-    + '.helm-manage-status-btn:hover{background:rgba(127,163,178,.12);color:var(--text-primary,inherit);}'
+    + '.helm-manage-status-btn{min-height:44px;padding:10px 12px;border:1px solid var(--border-strong,color-mix(in srgb,var(--helm-board-line) 45%,transparent));border-radius:12px;background:transparent;color:var(--text-secondary,inherit);font-size:13px;cursor:pointer;text-align:left;}'
+    + '.helm-manage-status-btn:hover{background:color-mix(in srgb,var(--helm-board-line) 12%,transparent);color:var(--text-primary,inherit);}'
     + '.helm-status-manage-list{display:flex;flex-direction:column;gap:4px;max-height:55vh;overflow:auto;}'
     + '.helm-status-manage-row{display:flex;align-items:center;gap:8px;min-height:44px;padding:4px 6px;border-radius:9px;}'
-    + '.helm-status-manage-row:hover{background:rgba(127,163,178,.10);}'
+    + '.helm-status-manage-row:hover{background:color-mix(in srgb,var(--helm-board-line) 10%,transparent);}'
     + '.helm-status-manage-dot{width:12px;height:12px;border-radius:999px;flex:0 0 12px;background:var(--helm-board-dot);}'
     + '.helm-status-manage-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px;}'
     + '.helm-status-manage-tag{font-size:11px;opacity:.6;flex:0 0 auto;}'
     + '.helm-status-manage-row button{min-width:44px;min-height:44px;border:none;background:none;color:inherit;cursor:pointer;border-radius:8px;font-size:15px;padding:0 6px;}'
-    + '.helm-status-manage-row button:hover{background:rgba(127,163,178,.18);}'
+    + '.helm-status-manage-row button:hover{background:color-mix(in srgb,var(--helm-board-line) 18%,transparent);}'
     + '.helm-status-manage-row button:disabled{opacity:.3;cursor:default;}'
-    + '.helm-status-dialog{border:1px solid var(--border-strong,rgba(127,163,178,.4));border-radius:16px;padding:0;width:min(360px,calc(100vw - 32px));background:var(--surface-raised,var(--helm-board-raised));color:var(--text-primary,var(--helm-board-ink));box-shadow:0 18px 50px rgba(0,0,0,.45);}'
+    + '.helm-status-dialog{border:1px solid var(--border-strong,color-mix(in srgb,var(--helm-board-line) 40%,transparent));border-radius:16px;padding:0;width:min(360px,calc(100vw - 32px));background:var(--surface-raised,var(--helm-board-raised));color:var(--text-primary,var(--helm-board-ink));box-shadow:0 18px 50px rgba(0,0,0,.45);}'
     + '.helm-status-dialog::backdrop{background:rgba(0,0,0,.45);}'
     + '.helm-status-form{display:flex;flex-direction:column;gap:12px;padding:18px;}'
     + '.helm-status-form h3{margin:0;font-size:15px;}'
     + '.helm-status-form label{display:flex;flex-direction:column;gap:6px;font-size:12px;opacity:.9;}'
-    + '.helm-status-form input[type=text],.helm-status-form select{min-height:44px;padding:8px 10px;border-radius:9px;border:1px solid var(--border-strong,rgba(127,163,178,.4));background:var(--surface,var(--helm-board-surface));color:inherit;font-size:14px;}'
+    + '.helm-status-form input[type=text],.helm-status-form select{min-height:44px;padding:8px 10px;border-radius:9px;border:1px solid var(--border-strong,color-mix(in srgb,var(--helm-board-line) 40%,transparent));background:var(--surface,var(--helm-board-surface));color:inherit;font-size:14px;}'
     + '.helm-status-colors{display:flex;gap:8px;flex-wrap:wrap;}'
     + '.helm-status-color{width:44px;height:44px;border-radius:999px;border:2px solid transparent;cursor:pointer;padding:0;}'
-    + '.helm-status-color[aria-checked=true]{border-color:var(--text-primary,var(--helm-on-accent));box-shadow:0 0 0 2px rgba(127,163,178,.5);}'
+    + '.helm-status-color[aria-checked=true]{border-color:var(--text-primary,var(--helm-on-accent));box-shadow:0 0 0 2px color-mix(in srgb,var(--helm-board-line) 50%,transparent);}'
     + '.helm-status-error{font-size:12px;color:var(--helm-board-err);min-height:1em;}'
     + '.helm-status-actions{display:flex;gap:8px;justify-content:flex-end;}'
-    + '.helm-status-actions button{min-height:44px;padding:8px 16px;border-radius:9px;border:1px solid var(--border-strong,rgba(127,163,178,.4));background:transparent;color:inherit;cursor:pointer;font-size:13px;}'
+    + '.helm-status-actions button{min-height:44px;padding:8px 16px;border-radius:9px;border:1px solid var(--border-strong,color-mix(in srgb,var(--helm-board-line) 40%,transparent));background:transparent;color:inherit;cursor:pointer;font-size:13px;}'
     + '.helm-status-actions button[type=submit]{background:var(--accent,var(--helm-board-submit));border-color:transparent;color:var(--helm-on-accent);}'
     + '.helm-status-actions button:disabled{opacity:.5;cursor:default;}'
     /* 常駐提示 toast:不自動消失、✕ 點擊區 ≥44、不搶焦點(role=status) */
     + '.helm-status-toasts{position:fixed;right:14px;bottom:14px;z-index:12000;display:flex;flex-direction:column;gap:8px;max-width:min(360px,calc(100vw - 28px));}'
-    + '.helm-status-toast{display:flex;align-items:center;gap:6px;padding:6px 6px 6px 14px;border-radius:12px;background:var(--surface-raised,var(--helm-board-raised));color:var(--text-primary,var(--helm-board-ink));border:1px solid var(--border-strong,rgba(127,163,178,.45));box-shadow:0 12px 34px rgba(0,0,0,.45);font-size:13px;line-height:1.5;}'
+    + '.helm-status-toast{display:flex;align-items:center;gap:6px;padding:6px 6px 6px 14px;border-radius:12px;background:var(--surface-raised,var(--helm-board-raised));color:var(--text-primary,var(--helm-board-ink));border:1px solid var(--border-strong,color-mix(in srgb,var(--helm-board-line) 45%,transparent));box-shadow:0 12px 34px rgba(0,0,0,.45);font-size:13px;line-height:1.5;}'
     + '.helm-status-toast.is-error{border-color:var(--helm-board-err);}'
     + '.helm-status-toast-msg{flex:1;min-width:0;}'
     + '.helm-status-toast button{min-width:44px;min-height:44px;padding:6px 10px;border:none;background:none;color:inherit;cursor:pointer;border-radius:9px;font-size:13px;flex:0 0 auto;}'
-    + '.helm-status-toast button:hover{background:rgba(127,163,178,.18);}'
-    + '.helm-status-toast .helm-status-toast-action{border:1px solid var(--border-strong,rgba(127,163,178,.45));}'
+    + '.helm-status-toast button:hover{background:color-mix(in srgb,var(--helm-board-line) 18%,transparent);}'
+    + '.helm-status-toast .helm-status-toast-action{border:1px solid var(--border-strong,color-mix(in srgb,var(--helm-board-line) 45%,transparent));}'
     /* dialog 內常駐提示(管理狀態刪除用,與 toast 二選一:管理刪除一律放 dialog 內) */
-    + '.helm-status-notice{display:flex;align-items:center;gap:6px;padding:6px 6px 6px 12px;border-radius:10px;border:1px solid var(--border-strong,rgba(127,163,178,.45));font-size:13px;line-height:1.5;}'
+    + '.helm-status-notice{display:flex;align-items:center;gap:6px;padding:6px 6px 6px 12px;border-radius:10px;border:1px solid var(--border-strong,color-mix(in srgb,var(--helm-board-line) 45%,transparent));font-size:13px;line-height:1.5;}'
     + '.helm-status-notice[hidden]{display:none;}'
     + '.helm-status-notice.is-error{border-color:var(--helm-board-err);color:var(--helm-board-err);}'
     + '.helm-status-notice-msg{flex:1;min-width:0;}'
-    + '.helm-status-notice button{min-width:44px;min-height:44px;padding:6px 10px;border:1px solid var(--border-strong,rgba(127,163,178,.45));background:none;color:inherit;cursor:pointer;border-radius:9px;font-size:13px;flex:0 0 auto;}'
+    + '.helm-status-notice button{min-width:44px;min-height:44px;padding:6px 10px;border:1px solid var(--border-strong,color-mix(in srgb,var(--helm-board-line) 45%,transparent));background:none;color:inherit;cursor:pointer;border-radius:9px;font-size:13px;flex:0 0 auto;}'
     + '.helm-status-form .helm-status-scope-note{font-size:12px;opacity:.65;line-height:1.6;}'
     + '@media (hover:none){.helm-col-menu-btn{min-width:44px;min-height:44px;}}'
     /* 搜尋無結果空狀態(p1-project):不再整片空白,給白話文案+清除搜尋入口 */
-    + '.helm-board-search-empty{flex:0 1 min(420px,calc(100vw - 36px));max-width:calc(100vw - 36px);box-sizing:border-box;grid-column:1/-1;align-self:flex-start;display:flex;flex-direction:column;align-items:flex-start;gap:8px;margin:4px;padding:20px;border:1px dashed var(--border-strong,rgba(127,163,178,.45));border-radius:14px;color:var(--text-primary,inherit);}'
+    + '.helm-board-search-empty{flex:0 1 min(420px,calc(100vw - 36px));max-width:calc(100vw - 36px);box-sizing:border-box;grid-column:1/-1;align-self:flex-start;display:flex;flex-direction:column;align-items:flex-start;gap:8px;margin:4px;padding:20px;border:1px dashed var(--border-strong,color-mix(in srgb,var(--helm-board-line) 45%,transparent));border-radius:14px;color:var(--text-primary,inherit);}'
     + '.helm-board-search-empty strong{font-size:15px;}'
     + '.helm-board-search-empty span{font-size:13px;color:var(--text-secondary,inherit);line-height:1.6;overflow-wrap:anywhere;}'
-    + '.helm-board-search-empty button{min-height:44px;padding:8px 16px;border-radius:9px;border:1px solid var(--border-strong,rgba(127,163,178,.45));background:transparent;color:inherit;cursor:pointer;font-size:13px;}';
+    + '.helm-board-search-empty button{min-height:44px;padding:8px 16px;border-radius:9px;border:1px solid var(--border-strong,color-mix(in srgb,var(--helm-board-line) 45%,transparent));background:transparent;color:inherit;cursor:pointer;font-size:13px;}';
   var st = document.createElement('style'); st.textContent = css; (document.head || document.documentElement).appendChild(st);
 
   /* 12/03: 把「外觀」按鈕從 body 移進頂列,放在品牌字左邊 */
@@ -866,7 +866,6 @@
       var prevKeys = mainSections().map(colKey).filter(Boolean);
       sec.classList.add('helm-col-drag-src'); grip.classList.add('helm-col-dragging');
       try { grip.setPointerCapture(e.pointerId); } catch (x) {}
-      var lastPreview = '';
       function move(ev) {
         if (Math.abs(ev.clientX - startX) > 4) moved = true;
         if (!moved) return;
