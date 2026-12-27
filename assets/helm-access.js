@@ -339,7 +339,7 @@
       "#helm-captain-page .hc-nav{flex:none;flex-direction:row;min-width:0;gap:8px;padding:0}",
       "#helm-captain-page .hc-tab,#helm-captain-page .hc-top .hc-btn2{min-height:44px}",
       "#helm-captain-page .hc-top .hc-nav{margin-left:auto}",
-      "#helm-captain-page .hc-main{min-height:0;min-width:0}",
+      "#helm-captain-page .hc-main{min-height:0;min-width:0;overflow-anchor:none}",
       "#helm-captain-page .hcm-toolbar{margin-bottom:6px}",
       "#helm-captain-page .hcm-config{margin-bottom:8px}",
       "#helm-captain-page .hcm-list{gap:10px}",
@@ -374,10 +374,11 @@
     var m = document.querySelector('main.workspace') || document.querySelector('main');
     if (!m) return;
     var r = m.getBoundingClientRect();
-    win.style.left = Math.max(0, r.left) + 'px'; win.style.top = Math.max(0, r.top) + 'px';
-    win.style.right = 'auto'; win.style.bottom = 'auto';
-    win.style.width = Math.max(0, Math.min(window.innerWidth - r.left, r.width)) + 'px';
-    win.style.height = Math.max(0, window.innerHeight - r.top) + 'px';
+    // 同值不重寫：400ms 定位計時器不得觸發重排把 .hc-main 捲動拉回頂（原則11）。
+    var next = { left: Math.max(0, r.left) + 'px', top: Math.max(0, r.top) + 'px', right: 'auto', bottom: 'auto',
+      width: Math.max(0, Math.min(window.innerWidth - r.left, r.width)) + 'px',
+      height: Math.max(0, window.innerHeight - r.top) + 'px' };
+    for (var k in next) if (win.style[k] !== next[k]) win.style[k] = next[k];
   }
   function navClick(e) {
     if (!win) return;
@@ -545,7 +546,7 @@
       if (!rows.length) list.appendChild(el('p', { text: '目前沒有成員。' }));
       if (featuresError) list.appendChild(el('p', { class: 'hc-err', text: '暫時無法讀取各功能開關，未更動設定。' }));
       rows.forEach(function (m) { list.appendChild(card(m)); });
-      if (scroller && keepScroll) { scroller.scrollTop = keepScroll; requestAnimationFrame(function(){ if (scroller.isConnected && Math.abs(scroller.scrollTop-keepScroll)>1) scroller.scrollTop = keepScroll; }); }
+      if (scroller && keepScroll) { var restoreLoad=function(){ if (scroller.isConnected && Math.abs(scroller.scrollTop-keepScroll)>1) scroller.scrollTop = keepScroll; }; restoreLoad(); requestAnimationFrame(restoreLoad); setTimeout(restoreLoad,60); setTimeout(restoreLoad,180); setTimeout(restoreLoad,400); }
       loading = false; refresh.disabled = featureSaving || memberSaving;
       return true;
     }
@@ -598,6 +599,8 @@
       featureSaving = true;
       var scroller = root.closest('.hc-main') || root.querySelector('.hc-main');
       var keepScroll = scroller ? scroller.scrollTop : 0;
+      // 原則11：寫入/讀回/狀態列展開收合都不得把捲動拉回頂；每階段後立即還原。
+      function restoreScroll() { if (scroller && keepScroll && scroller.isConnected && Math.abs(scroller.scrollTop - keepScroll) > 1) scroller.scrollTop = keepScroll; }
       clearUndo();
       function updateBusy(busy) {
         root.querySelectorAll('.hcm-cell').forEach(function(e){e.setAttribute('aria-disabled',String(busy));});
@@ -605,7 +608,7 @@
         var b = findToggle(control); if (b) b.setAttribute('aria-busy',String(busy));
       }
       updateBusy(true);
-      setMsg('正在' + action + shown + '的' + f.label + '…');
+      setMsg('正在' + action + shown + '的' + f.label + '…'); restoreScroll();
       try {
         await rpc('helm_feature_admin_set_v1', { p_user_id:m.applicant_user_id, p_feature_id:f.feature_id, p_enabled:next, p_revision:st.revision }, token);
         if (!root.isConnected || token !== lastToken) return;
@@ -618,7 +621,9 @@
         } else {
           setMsg(reversing ? '已復原' + shown + '的' + f.label + '。' : '');
           if (!reversing && findToggle(control)) giveUndo(m, f, st.enabled, current, control, token, shown);
+          restoreScroll();
           window.dispatchEvent(new CustomEvent('helm-feature-switch-changed'));
+          restoreScroll(); requestAnimationFrame(restoreScroll);
         }
       } catch (e) {
         if (!root.isConnected || token !== lastToken) return;
@@ -626,10 +631,10 @@
         if (!root.isConnected || token !== lastToken) return;
         if (!featuresError) syncToggleUI(m);
         var message = e.status === 403 || e.status === 401 ? '沒有調整此開關的權限。' : e.status === 409 ? '開關已被其他操作更新，沒有' + action + '。請確認目前狀態。' : '未能確認' + action + '結果，請先重新整理。';
-        setMsg(message, true);
+        setMsg(message, true); restoreScroll();
       } finally {
         featureSaving = false; updateBusy(false);
-        if (scroller && keepScroll) { var restore=function(){ if (scroller.isConnected && Math.abs(scroller.scrollTop-keepScroll)>1) scroller.scrollTop = keepScroll; }; restore(); requestAnimationFrame(restore); setTimeout(restore,60); setTimeout(restore,180); setTimeout(restore,400); }
+        if (scroller && keepScroll) { restoreScroll(); requestAnimationFrame(restoreScroll); setTimeout(restoreScroll,60); setTimeout(restoreScroll,180); setTimeout(restoreScroll,400); setTimeout(restoreScroll,800); }
         if (restoreFocus && root.isConnected) restoreToggle(control);
       }
     }
