@@ -480,7 +480,7 @@ html body aside.tf-nav :is(.helm-fn, .helm-project-link, .helm-nav-settings,
   /* display 不加 !important:功能開關/隱藏列靠 display:none,不可蓋掉 */
   display: flex;
   align-items: center !important;
-  gap: 8px !important;
+  /* gap 由 v13 圖文間距段 var(--helm-icon-text-gap) 硬壓提供（同選擇器後段覆蓋，批D8刪被遮蔽宣告） */
   border-radius: 8px !important;
   white-space: nowrap !important;
   overflow: hidden !important;
