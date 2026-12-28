@@ -73,3 +73,11 @@ Body: {"action":"heartbeat"|"read"|"upsert"|"inbox"|"claim"|"report"|"deliver"|"
   每人私人 workspace，原生卡不被其他艦員看到。
 - 原生 assignee 對照（2026-12-28 艦長裁決）：gpt→GPT、gemini→GEM-01、
   codex→CO-01、zhuge→諸葛亮（原生 agent 待原生介面建立，migration 無權代建）。
+
+## 派工看板（2026-12-28 艦長定案，上線）
+
+共同大腦派工照專案看板樣五欄：待接／進行／卡住／待拍板／已完成，
+拖卡右上角把手到其他欄即移動同一張原生卡（`helm_brain_move_v1`，艦長專用、
+brain 開關擋、revision 防覆寫）。待拍板拖到已完成＝同意、拖回進行＝退回，
+事件紀錄同拍板；同意／退回按鈕保留給寫備註。AI 仍不能直接標完成。
+已完成欄顯示最近 30 張。手機五欄橫向捲動、拖把手 touch 不捲頁。
