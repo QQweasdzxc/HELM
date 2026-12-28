@@ -34,7 +34,7 @@
     var kids = [].slice.call(a.children), si = -1, i;
     for (i = 0; i < kids.length; i++) if (kids[i].classList.contains('helm-project-search')) { si = i; break; }
     if (si < 0) return null;
-    var btns = kids.filter(function (k, idx) { return k.id === 'helm-directory-nav' || k.id === 'helm-sailor-nav' || k.id === 'helm-skyeyes-nav' || k.id === 'helm-brain-nav' || k.id === 'helm-access-open' || (idx < si && (k.tagName === 'BUTTON' || k.classList.contains('helm-erpnext-entry'))); });
+    var btns = kids.filter(function (k, idx) { return k.id === 'helm-directory-nav' || k.id === 'helm-sailor-nav' || k.id === 'helm-skyeyes-nav' || k.id === 'helm-brain-nav' || k.id === 'helm-today-nav' || k.id === 'helm-access-open' || (idx < si && (k.tagName === 'BUTTON' || k.classList.contains('helm-erpnext-entry'))); });
     var proj = kids.filter(function (k, idx) { return idx === si || (idx > si && k.matches('.helm-project-navigation, details.helm-projects')); });
     var brand = kids.filter(function (k) { return k.classList.contains('helm-brand'); });
     var foot = kids.filter(function (k) { return k.classList.contains('helm-nav-footer'); });
@@ -122,10 +122,16 @@
       var si2 = functions.indexOf('fn:小水手'), ai2 = functions.indexOf('fn:空橋');
       if (si2 >= 0 && ai2 >= 0 && si2 !== ai2 + 1) { functions.splice(si2, 1); functions.splice(functions.indexOf('fn:空橋') + 1, 0, 'fn:小水手'); }
       /* 靠港與船員第 9 箱:預設空橋後、extra(小水手/光明之眼/共同大腦)前(2026-12-28) */
+      var ti2 = functions.indexOf('fn:今日甲板');
+      if (ti2 > 0) { functions.splice(ti2, 1); functions.unshift('fn:今日甲板'); }
       var hi2 = functions.indexOf('fn:靠港與船員');
       if (hi2 >= 0 && ai2 >= 0) { functions.splice(hi2, 1); functions.splice(functions.indexOf('fn:空橋') + 1, 0, 'fn:靠港與船員'); }
-      return Array.from(new Set(legacy && legacy.blocks && legacy.blocks[0] === 'P'
+      var legacyKeys = Array.from(new Set(legacy && legacy.blocks && legacy.blocks[0] === 'P'
         ? ['projects'].concat(functions) : functions.concat('projects'))).filter(function (key) { return units.has(key); });
+      /* 今日甲板是每日入口:新功能預設左欄最上,之後可拖曳改位(2026-12-28) */
+      var lt = legacyKeys.indexOf('fn:今日甲板');
+      if (lt > 0) { legacyKeys.splice(lt, 1); legacyKeys.unshift('fn:今日甲板'); }
+      return legacyKeys;
     }
     var keys = Array.from(new Set(active.v2.units.map(currentNavKey))).filter(function (key) { return units.has(key); });
     var fresh = fns.filter(function (key) { return !keys.includes(key); });
@@ -135,7 +141,8 @@
         : key === 'fn:小水手' ? Math.max(keys.indexOf('fn:靠港與船員'), keys.indexOf('fn:空橋'))
         : key === 'fn:共同大腦' ? Math.max(keys.indexOf('fn:光明之眼'), keys.indexOf('fn:靠港與船員')) : -1;
       var lastFn = keys.reduce(function (last, k, i) { return k.startsWith('fn:') ? i : last; }, -1);
-      keys.splice((anchor >= 0 ? anchor : lastFn) + 1, 0, key);
+      if (key === 'fn:今日甲板') keys.splice(0, 0, key);
+      else keys.splice((anchor >= 0 ? anchor : lastFn) + 1, 0, key);
     });
     if (!keys.includes('projects')) keys.push('projects');
     return keys;
