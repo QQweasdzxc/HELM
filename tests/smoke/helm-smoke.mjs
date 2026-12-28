@@ -1044,7 +1044,7 @@ await test('stage128 艦長與成員各自的登出入口在桌面與手機可�
         const logout = admin ? panel.getByRole('button', { name: '離艦（登出）', exact: true }) : nav.getByRole('button', { name: label, exact: true });
         if (admin) {
           await entry.waitFor();
-          assert.equal(await nav.getByRole('button', { name: label, exact: true }).count(), 0);
+          assert.equal(await nav.getByRole('button', { name: label, exact: true }).count(), 1, 'footer 離艦艦長也顯示');
           await entry.click();
           assert.equal(await panel.getByRole('tab', { name: '艦員名單' }).count(), 1);
           await panel.getByRole('tab', { name: '全站設定' }).click();

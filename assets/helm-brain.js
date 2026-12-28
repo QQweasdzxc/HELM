@@ -103,6 +103,13 @@
       + (e.progress ? '<div class="hb-body">進度：' + esc(e.progress) + '</div>' : '')
       + (e.result ? '<div class="hb-body">成果：' + esc(e.result) + '</div>' : '')
       + (e.decision ? '<div class="hb-body">' + esc(e.decision) + '</div>' : '')
+      + ((e.body || e.progress || e.result || e.decision)
+        ? '<details style="margin-top:8px"><summary style="cursor:pointer;min-height:44px;display:flex;align-items:center">看全文</summary>'
+          + (e.body ? '<div class="hb-body" style="display:block;overflow:visible">說明：' + esc(e.body) + '</div>' : '')
+          + (e.progress ? '<div class="hb-body" style="display:block;overflow:visible">進度：' + esc(e.progress) + '</div>' : '')
+          + (e.result ? '<div class="hb-body" style="display:block;overflow:visible">成果：' + esc(e.result) + '</div>' : '')
+          + (e.decision ? '<div class="hb-body" style="display:block;overflow:visible">' + esc(e.decision) + '</div>' : '')
+          + '</details>' : '')
       + (e.status === 'pending_decision'
         ? '<div class="hb-actions"><input data-hb-note="' + esc(e.id) + '" maxlength="2000" placeholder="拍板備註（可留空）">'
           + '<button type="button" class="hb-btn hb-primary" data-hb-accept="' + esc(e.id) + '" data-hb-rev="' + esc(e.revision) + '">同意完成</button>'
@@ -264,8 +271,8 @@
         : '已移到「' + (COLUMNS.find(function (c) { return c[0] === status; }) || [])[1] + '」✓';
       render();
     } catch (e) {
-      notice = '移動未完成：' + (e && e.message ? e.message : '請稍後再試') + '。已重新讀回原狀態。';
-      await load(); render();
+      var msg = '移動未完成：' + (e && e.message ? e.message : '請稍後再試') + '。已重新讀回原狀態，拍板沒有存進去。';
+      await load(); notice = msg; render();
     }
   }
   function startDrag(ev, id) {
