@@ -220,12 +220,17 @@ async function open(width, opts = {}) {
     }
     if (p.endsWith('/rpc/helm_brain_list_v1')) {
       if (opts.brainEnabled === false) return route.fulfill({ status: 403, json: { message: '共同大腦尚未開啟' }, headers: cors });
-      return route.fulfill({ json: { entries: opts.brainEntries || [], agents: [] }, headers: cors });
+      return route.fulfill({ json: { entries: opts.brainEntries || [], dispatch: opts.brainDispatch || [], agents: [] }, headers: cors });
     }
     if (p.endsWith('/rpc/helm_brain_upsert_v1')) {
       const body = route.request().postDataJSON();
       opts.brainWrites?.push(body);
       return route.fulfill({ json: { id: 'brain-test-1', ...body.p_entry }, headers: cors });
+    }
+    if (p.endsWith('/rpc/helm_brain_dispatch_v1') || p.endsWith('/rpc/helm_brain_decide_v1')) {
+      const body = route.request().postDataJSON();
+      opts.brainWrites?.push({ rpc: p.split('/').pop(), ...body });
+      return route.fulfill({ json: { ok: true, id: 'brain-dispatch-1' }, headers: cors });
     }
     if (p.endsWith('/rpc/helm_mate_tasks_v1')) {
       if (opts.mateEnabled === false) return route.fulfill({ status: 403, json: { message: 'FEATURE_DISABLED: mate' }, headers: cors });
@@ -6227,7 +6232,8 @@ await test('光明之眼：左欄可排序單位、內建頁面、三主題、�
 await test('共同大腦：左欄內建頁面、空狀態、記一筆、開關關閉隱藏', async () => {
   const writes = [];
   const { page, errors } = await open(390, { tourDone: true, hasTouch: true, brainWrites: writes,
-    brainEntries: [{ id: 'b1', zone: 'common', kind: 'goal', title: '人生總部', body: '只存一份', status: 'doing', assignee: 'zhuge', updated_by: 'captain' }] });
+    brainEntries: [{ id: 'b1', zone: 'common', kind: 'goal', title: '人生總部', body: '只存一份', status: 'doing', assignee: 'zhuge', updated_by: 'captain' }],
+    brainDispatch: [{ id: 'd1', zone: 'code', kind: 'task', title: '修登入', body: '完成標準：可登入', progress: '已定位', result: 'PR 已開', status: 'pending_decision', assignee: 'codex', revision: 3, updated_by: 'codex' }] });
   try {
     const nav = page.locator('#helm-brain-nav');
     await nav.waitFor({ state: 'attached', timeout: 20000 });
@@ -6241,6 +6247,15 @@ await test('共同大腦：左欄內建頁面、空狀態、記一筆、開關�
     await page.waitForTimeout(600);
     assert.equal(writes.length, 1, 'brain upsert called once');
     assert.equal(writes[0].p_entry.title, '地基測試');
+    assert.match(await root.innerText(), /派工看板/);
+    assert.match(await root.innerText(), /待你拍板 1 件/);
+    await root.locator('[data-hb-dtitle]').fill('整理清單');
+    await root.locator('[data-hb-dispatch]').click();
+    await page.waitForTimeout(600);
+    assert.ok(writes.some((w) => w.rpc === 'helm_brain_dispatch_v1' && w.p_entry.title === '整理清單' && w.p_entry.assignee === 'gpt'), 'dispatch rpc called');
+    await root.locator('[data-hb-accept="d1"]').click();
+    await page.waitForTimeout(600);
+    assert.ok(writes.some((w) => w.rpc === 'helm_brain_decide_v1' && w.p_decision === 'accept' && w.p_revision === 3), 'decide rpc called');
     await page.evaluate(() => { const b = [...document.querySelectorAll('aside.tf-nav button')].find((x) => x.textContent.includes('全部任務')); if (b) b.click(); });
     await root.waitFor({ state: 'detached' });
     assert.deepEqual(errors.filter((e) => !/sessionStorage|localStorage/.test(e)), []);

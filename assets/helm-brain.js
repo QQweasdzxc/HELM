@@ -1,11 +1,12 @@
-/* HELM 共同大腦地基（2026-12-28）：9 箱外 extra 內建頁面，左欄保留。
+/* HELM 共同大腦（2026-12-28 地基＋派工層）：9 箱外 extra 內建頁面，左欄保留。
+   派工：開卡派 GPT/Codex/Gemini，接卡/回報/交成果都在同一張卡，交成果先待拍板。
    一份大腦：目標／決策／任務／進度／待拍板只存 HELM 資料庫（helm_brain_* RPC），
    本頁不另存一份；背景不自動重繪打斷輸入，只在開啟／手動重新整理／儲存後讀回。
    功能開關 brain 預設關，艦長在艦長大小事逐人開啟；關閉入口隱藏且後端 RPC 擋。 */
 (function () {
   if (window.__helmBrain) return;
   var root = null, styleEl = null, mountObserver = null, mountFrame = null;
-  var zone = 'common', entries = [], agents = [], loading = false, notice = '', newKey = '';
+  var zone = 'common', entries = [], agents = [], dispatch = [], loading = false, notice = '', newKey = '';
   var ZONES = [
     ['common', '共同'], ['work', '工作'], ['life', '生活'],
     ['creative', '創意'], ['code', '編程'], ['family', '家人']
@@ -43,6 +44,7 @@
       + '.hb-form .wide{grid-column:1/-1}.hb-form input,.hb-form select,.hb-form textarea{min-height:44px;border:1px solid var(--helm-border);border-radius:12px;background:var(--helm-surface);color:inherit;padding:8px 12px;font:inherit;box-sizing:border-box;width:100%}'
       + '.hb-form textarea{min-height:88px}.hb-primary{background:var(--helm-accent)!important;color:var(--helm-on-accent)!important;border-color:transparent!important}'
       + '.hb-notice{border:1px solid var(--helm-border);border-radius:12px;padding:12px;background:var(--helm-surface-muted)}'
+      + '.hb-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.hb-actions input{flex:1;min-width:160px;min-height:44px;border:1px solid var(--helm-border);border-radius:12px;background:var(--helm-surface);color:inherit;padding:8px 12px;font:inherit;box-sizing:border-box}'
       + '.hb-key{word-break:break-all;font-family:ui-monospace,monospace;background:var(--helm-surface-muted);border-radius:12px;padding:12px}'
       + '@media (max-width:760px){.hb-form{grid-template-columns:1fr}}';
     document.head.appendChild(styleEl);
@@ -81,17 +83,40 @@
   }
   function render() {
     if (!root) return;
-    var pending = entries.filter(function (e) { return e.status === 'pending_decision' || e.kind === 'pending'; }).length;
-    var doing = entries.filter(function (e) { return e.status === 'doing'; }).length;
-    var blocked = entries.filter(function (e) { return e.status === 'blocked'; }).length;
+    var pending = dispatch.filter(function (e) { return e.status === 'pending_decision'; }).length;
+    var doing = dispatch.filter(function (e) { return e.status === 'doing'; }).length;
+    var blocked = dispatch.filter(function (e) { return e.status === 'blocked'; }).length;
+    var todo = dispatch.filter(function (e) { return e.status === 'todo'; }).length;
     root.innerHTML = '<div class="hb-wrap">'
       + '<div class="hb-head"><div><div class="hb-sub">人生總部 · 一份大腦</div><h2>共同大腦</h2></div>'
       + '<button type="button" class="hb-btn" data-hb-refresh>重新整理</button></div>'
-      + '<div class="hb-sub">進行中 ' + doing + ' 件 · 卡住 ' + blocked + ' 件 · 待你拍板 ' + pending + ' 件</div>'
+      + '<div class="hb-sub">派工：待接 ' + todo + ' 件 · 進行中 ' + doing + ' 件 · 卡住 ' + blocked + ' 件 · 待你拍板 ' + pending + ' 件</div>'
       + '<div class="hb-zones" role="group" aria-label="大腦分區">' + ZONES.map(function (z) {
           return '<button type="button" data-hb-zone="' + z[0] + '" aria-pressed="' + (zone === z[0]) + '">' + z[1] + '</button>';
         }).join('') + '</div>'
       + (notice ? '<div class="hb-notice" role="status">' + esc(notice) + '</div>' : '')
+      + (dispatch.length ? '<section class="hb-card"><h3>派工看板</h3>' + dispatch.map(function (e) {
+          return '<article style="border-top:1px solid var(--helm-border);padding:12px 0"><h3>' + esc(e.title) + '</h3><div class="hb-meta">'
+            + '<span class="hb-pill' + (e.status === 'pending_decision' ? ' hb-pending' : '') + '">' + esc(STATUS[e.status] || e.status) + '</span>'
+            + '<span class="hb-pill">負責：' + esc(ACTORS[e.assignee] || e.assignee || '未指派') + '</span>'
+            + '<span class="hb-pill">' + esc((ZONES.find(function (z) { return z[0] === e.zone; }) || [])[1] || e.zone) + '區</span></div>'
+            + (e.body ? '<div class="hb-body">' + esc(e.body) + '</div>' : '')
+            + (e.progress ? '<div class="hb-body">進度：' + esc(e.progress) + '</div>' : '')
+            + (e.result ? '<div class="hb-body">成果：' + esc(e.result) + '</div>' : '')
+            + (e.decision ? '<div class="hb-body">' + esc(e.decision) + '</div>' : '')
+            + (e.status === 'pending_decision'
+              ? '<div class="hb-actions"><input data-hb-note="' + esc(e.id) + '" maxlength="2000" placeholder="拍板備註（可留空）">'
+                + '<button type="button" class="hb-btn hb-primary" data-hb-accept="' + esc(e.id) + '" data-hb-rev="' + esc(e.revision) + '">同意完成</button>'
+                + '<button type="button" class="hb-btn" data-hb-reject="' + esc(e.id) + '" data-hb-rev="' + esc(e.revision) + '">退回重做</button></div>'
+              : '')
+            + '</article>';
+        }).join('') + '</section>' : '')
+      + '<section class="hb-card"><h3>開卡派工</h3><div class="hb-form">'
+      + '<label>任務標題<input data-hb-dtitle maxlength="120" placeholder="例如：整理本週生活清單"></label>'
+      + '<label>派給<select data-hb-dassignee><option value="gpt">GPT（生活）</option><option value="codex">Codex（編程）</option><option value="gemini">Gemini（編程）</option><option value="zhuge">諸葛亮（總管）</option></select></label>'
+      + '<label>分區<select data-hb-dzone><option value="common">共同</option><option value="work">工作</option><option value="life">生活</option><option value="creative">創意</option><option value="code">編程</option></select></label>'
+      + '<label class="wide">任務說明<textarea data-hb-dbody maxlength="8000" placeholder="要做什麼、完成標準、證據放哪；不要放帳密金鑰。家人區不派給 AI"></textarea></label>'
+      + '<button type="button" class="hb-btn hb-primary wide" data-hb-dispatch>開卡派工</button></div></section>'
       + (loading ? '<div class="hb-card hb-empty">讀取中…</div>'
         : entries.length ? entries.map(function (e) {
             return '<article class="hb-card"><h3>' + esc(e.title) + '</h3><div class="hb-meta">'
@@ -124,6 +149,13 @@
       b.addEventListener('click', function () { zone = b.getAttribute('data-hb-zone'); load(); });
     });
     root.querySelector('[data-hb-save]').addEventListener('click', save);
+    root.querySelector('[data-hb-dispatch]').addEventListener('click', dispatchCard);
+    root.querySelectorAll('[data-hb-accept]').forEach(function (b) {
+      b.addEventListener('click', function () { decide(b.getAttribute('data-hb-accept'), 'accept', b.getAttribute('data-hb-rev')); });
+    });
+    root.querySelectorAll('[data-hb-reject]').forEach(function (b) {
+      b.addEventListener('click', function () { decide(b.getAttribute('data-hb-reject'), 'reject', b.getAttribute('data-hb-rev')); });
+    });
     root.querySelectorAll('[data-hb-agent]').forEach(function (b) {
       b.addEventListener('click', function () { makeAgent(b.getAttribute('data-hb-agent')); });
     });
@@ -134,10 +166,11 @@
     try {
       var data = await b.rpc('helm_brain_list_v1', { p_zone: zone });
       entries = (data && data.entries) || [];
+      dispatch = (data && data.dispatch) || [];
       agents = (data && data.agents) || [];
       notice = '';
     } catch (e) {
-      entries = []; agents = [];
+      entries = []; agents = []; dispatch = [];
       notice = '讀不到共同大腦：' + (e && e.message ? e.message : '請稍後再試') + '。沒有更動任何資料。';
     }
     loading = false; render();
@@ -161,6 +194,44 @@
       render();
     } catch (e) {
       notice = '儲存未完成：' + (e && e.message ? e.message : '請稍後再試') + '。輸入還在畫面上，沒有重複送出。';
+      render();
+    }
+  }
+  async function dispatchCard() {
+    var b = bridge(); if (!b || !root) return;
+    var title = root.querySelector('[data-hb-dtitle]').value.trim();
+    if (!title) { notice = '先寫任務標題再派工。'; render(); return; }
+    var payload = {
+      title: title,
+      assignee: root.querySelector('[data-hb-dassignee]').value,
+      zone: root.querySelector('[data-hb-dzone]').value,
+      body: root.querySelector('[data-hb-dbody]').value.trim()
+    };
+    try {
+      await b.rpc('helm_brain_dispatch_v1', { p_entry: payload });
+      notice = '已開卡派給 ' + (ACTORS[payload.assignee] || payload.assignee) + '，重新讀回確認中。';
+      await load();
+      notice = '已開卡派工 ✓ 對方接卡後會在派工看板回報。';
+      render();
+    } catch (e) {
+      notice = '派工未完成：' + (e && e.message ? e.message : '請稍後再試') + '。輸入還在畫面上，沒有重複送出。';
+      render();
+    }
+  }
+  async function decide(id, decision, revision) {
+    var b = bridge(); if (!b || !root) return;
+    var noteEl = root.querySelector('[data-hb-note="' + id + '"]');
+    try {
+      await b.rpc('helm_brain_decide_v1', {
+        p_id: id, p_decision: decision,
+        p_note: noteEl ? noteEl.value.trim() : '',
+        p_revision: revision ? Number(revision) : null
+      });
+      await load();
+      notice = decision === 'accept' ? '已同意完成 ✓' : '已退回重做，對方會看到你的備註。';
+      render();
+    } catch (e) {
+      notice = '拍板未完成：' + (e && e.message ? e.message : '請稍後再試') + '。';
       render();
     }
   }
