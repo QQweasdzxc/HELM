@@ -91,6 +91,43 @@ details.fold .grid{margin-bottom:16px}
 .camHead b{font-size:20px;line-height:1.35}
 #camClose{width:48px;height:48px;min-height:48px;border-radius:50%;padding:0;font-size:22px;flex:0 0 auto}
 #camStatus{margin:12px 0 0}
+
+/* ===== Dashboard(2026-12-28 原型定案):桌機地圖全幅+右欄344;手機底部抽屜;17功能五組 ===== */
+#dashBar{position:sticky;top:0;z-index:8;background:color-mix(in srgb,var(--card) 88%,transparent);backdrop-filter:blur(20px);border-bottom:1px solid var(--border);padding:10px 0 8px;margin:-16px -16px 12px;padding-left:16px;padding-right:16px}
+#dashBar h2{font-size:17px;margin:0 0 8px}
+#groupTabs{display:flex;gap:6px;overflow-x:auto;padding-bottom:2px}
+#groupTabs button{min-height:44px;padding:8px 14px;font-size:15px;flex:0 0 auto}
+#groupTabs button.on{background:var(--accent);border-color:var(--accent);color:#fff}
+#peekBar{display:none}
+#sheetHandle{display:none}
+main nav{position:static;box-shadow:none;border:0;background:transparent;backdrop-filter:none;padding:0;margin:12px 0;flex-wrap:wrap;overflow:visible;border-radius:0}
+main nav button{flex:1 1 30%;min-width:88px;border:1px solid var(--border);background:var(--card)}
+main nav button.ghide{display:none}
+@media(min-width:1024px){
+ body{display:grid;grid-template-columns:minmax(0,1fr) 344px;height:100dvh;padding:0;overflow:hidden}
+ .hero{height:100dvh;min-height:0}
+ main{height:100dvh;overflow-y:auto;padding:16px;border-left:1px solid var(--border);background:var(--bg)}
+ .grid{grid-template-columns:1fr 1fr}
+ .card{min-height:96px;padding:12px}.card .big{font-size:22px}
+ .sheet{bottom:16px}
+}
+@media(min-width:720px) and (max-width:1023px){
+ .hero{height:62dvh;min-height:420px}
+ .grid{grid-template-columns:1fr 1fr}
+}
+@media(max-width:719px){
+ body{padding:0}
+ .hero{height:100dvh;min-height:0}
+ main{position:fixed;left:0;right:0;bottom:0;z-index:40;height:78dvh;overflow-y:auto;background:var(--bg);border-top:1px solid var(--border);border-radius:24px 24px 0 0;box-shadow:0 -12px 40px rgba(0,0,0,.3);transform:translateY(calc(78dvh - 132px));transition:transform .28s ease;padding:8px 16px calc(24px + env(safe-area-inset-bottom))}
+ main.open{transform:translateY(0)}
+ #sheetHandle{display:block;width:100%;min-height:44px;border:0;background:transparent;padding:6px 0 2px}
+ #sheetHandle i{display:block;width:40px;height:5px;border-radius:999px;background:var(--muted);opacity:.55;margin:0 auto}
+ #peekBar{display:flex;gap:6px;overflow-x:auto;padding:4px 0 8px}
+ #peekBar button{min-height:44px;padding:8px 12px;font-size:15px;flex:0 0 auto}
+ .sheet{bottom:calc(144px + env(safe-area-inset-bottom))}
+ .hero .mapAttr{bottom:calc(226px + env(safe-area-inset-bottom))}
+ .grid{grid-template-columns:1fr 1fr}
+}
 </style>
 </head>
 <body>
@@ -789,6 +826,38 @@ document.querySelectorAll("nav button").forEach(b=>b.addEventListener("click",()
   setTimeout(()=>t.scrollIntoView({behavior:"smooth"}),60);
 }));
 locate();
+</script>
+
+<script>
+/* Dashboard 分組/抽屜:只搬版面,不動資料與鏡頭解析;彈窗只留右上 X(定案) */
+(function(){
+var GROUPS={"路況":["sec-cam","sec-pbs"],"環境":["sec-quake","sec-aqi","sec-rain","sec-radar","sec-wind","sec-res"],"交通":["sec-bus","sec-park","sec-flight","sec-port","sec-atc"],"生活":["sec-oil","sec-stock","sec-invoice"],"直播":["sec-live"]};
+var main=document.querySelector("main"),nav=main.querySelector("nav");
+var bar=document.createElement("div");bar.id="dashBar";
+bar.innerHTML='<button id="sheetHandle" aria-label="展開或收合資訊抽屜"><i></i></button><div id="peekBar"></div><h2>即時總覽・全部功能分五組</h2><div id="groupTabs" role="tablist" aria-label="功能分組"></div>';
+main.insertBefore(bar,main.firstChild);
+main.insertBefore(nav,bar.nextSibling);
+var tabs=bar.querySelector("#groupTabs"),peek=bar.querySelector("#peekBar");
+function setGroup(g){
+ tabs.querySelectorAll("button").forEach(function(b){b.classList.toggle("on",b.dataset.g===g)});
+ nav.querySelectorAll("button").forEach(function(b){b.classList.toggle("ghide",GROUPS[g].indexOf(b.dataset.target)<0)});
+}
+Object.keys(GROUPS).forEach(function(g){
+ var b=document.createElement("button");b.textContent=g;b.dataset.g=g;
+ b.addEventListener("click",function(){setGroup(g)});tabs.appendChild(b);
+});
+[["sec-cam","📷 路況"],["sec-bus","🚌 公車"],["sec-park","🅿️ 停車"],["sec-aqi","😷 空氣"],["sec-live","🌄 直播"]].forEach(function(x){
+ var b=document.createElement("button");b.textContent=x[1];
+ b.addEventListener("click",function(){main.classList.add("open");
+  var t=document.getElementById(x[0]),f=t.closest("details.fold");if(f)f.open=true;
+  setTimeout(function(){t.scrollIntoView({behavior:"smooth"})},320);});
+ peek.appendChild(b);
+});
+bar.querySelector("#sheetHandle").addEventListener("click",function(){main.classList.toggle("open")});
+nav.querySelectorAll("button").forEach(function(b){b.addEventListener("click",function(){main.classList.add("open")})});
+setGroup("路況");
+var cards=document.getElementById("fold-cards");if(cards)cards.open=true;
+})();
 </script>
 </body>
 </html>
