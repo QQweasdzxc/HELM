@@ -5472,7 +5472,7 @@ await test('harbor 權限後端拒絕錨點(天眼+空橋同一套)', async () =
   assert.equal(mig.split("helm_feature_allowed_v1('skyeye')").length - 1, 8);
   assert.equal(mig.split("helm_feature_allowed_v1('shortcuts')").length - 1, 4);
   const index = await readFile(resolve(repo, 'index.html'), 'utf8');
-  assert.match(index, /helm-access\.js\?v=55/);
+  assert.match(index, /helm-access\.js\?v=56/);
   assert.match(index, /helm-sailor\.js\?v=12/);
   const sailorMig = await readFile(resolve(repo, 'supabase/migrations/20261221_sailor.sql'), 'utf8');
   assert.match(sailorMig, /helm_feature_allowed_v1\('sailor'\)/);
@@ -6034,10 +6034,10 @@ await test('順序跨裝置同步:專案順序與欄位顯示順序存 helm_ui_p
   assert.match(sync, /__helmDragState/); // 拖曳/busy 共用狀態(重構第3批)
   assert.match(index, /helm-ui-extras\.js\?v=27/);
   assert.match(index, /helm-access.js\?v=55/);
-  assert.match(index, /helm-nav-order-stage64\.js\?v=26/);
+  assert.match(index, /helm-nav-order-stage64\.js\?v=27/);
   assert.match(index, /helm-vendor\.js\?v=16/);
   assert.match(index, /helm-sea-app\.js\?v=23/);
-  assert.match(index, /helm-access\.js\?v=55/);
+  assert.match(index, /helm-access\.js\?v=56/);
   assert.match(sync, /project-order-v1/);
   assert.match(sync, /board-view-v1/);
   assert.match(sync, /HelmPrefs/); // 偏好寫入單一入口(重構第2批)

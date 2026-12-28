@@ -180,7 +180,7 @@
       ic.appendChild(svg);
       row.insertBefore(ic, row.firstChild);
       /* 靠港真入口存在時 footer 標題不重複顯示;eyebrow 被重建也照樣隱藏,不與 access 搶時序(2026-12-28) */
-      row.style.display = a.querySelector('#helm-access-open') ? 'none' : 'flex';
+      if (a.querySelector('#helm-access-open')) row.style.setProperty('display', 'none', 'important'); else row.style.display = 'flex';
       row.style.alignItems = 'center'; row.style.gap = '8px';
     });
     // 「專案」第一層:補圖示與其他第一層對齊;子階層(航行設定等)不放圖示
