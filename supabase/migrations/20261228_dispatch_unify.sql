@@ -21,6 +21,7 @@ as $function$
       when i.status = 'done' then 'done'
       when i.status = 'cancelled' then 'archived'
       when i.status = 'in_review' then 'pending_decision'
+      when i.status = 'blocked' then 'blocked'
       when i.status in ('todo','backlog') then 'todo'
       when i.status = 'in_progress'
         then case when i.properties->'helm_brain'->>'status' = 'blocked' then 'blocked' else 'doing' end
@@ -294,10 +295,30 @@ begin
     if coalesce(p_payload->>'assignee', a.agent) <> a.agent then
       raise exception 'AI 不能改派給別人。' using errcode = '42501';
     end if;
+    if v_id is not null and exists (select 1 from private.helm_brain_entry_v1 e
+        where e.id = v_id and e.owner_id = a.owner_id
+          and (e.zone = 'family' or not (e.zone = any(a.zones)))) then
+      raise exception '這個 AI 不能進這一區。' using errcode = '42501';
+    end if;
     return private.helm_brain_upsert(a.owner_id, a.agent,
       p_payload || jsonb_build_object('assignee', a.agent));
   end if;
   raise exception '操作不正確。' using errcode = '22023';
+end; $function$;
+
+-- 艦長記一筆也擋 kind='task'：任務只有原生卡一張，不在大腦另建。
+create or replace function public.helm_brain_upsert_v1(p_entry jsonb)
+ returns jsonb language plpgsql security definer
+ set search_path to 'pg_catalog','private','public'
+as $function$
+begin
+  if auth.uid() is null or not private.helm_feature_allowed(auth.uid(), 'brain') then
+    raise exception '共同大腦尚未開啟，請艦長在艦長大小事開啟後再試。' using errcode = '42501';
+  end if;
+  if coalesce(p_entry->>'kind','note') = 'task' then
+    raise exception '任務卡只有原生看板一張，請用開卡派工。' using errcode = '42501';
+  end if;
+  return private.helm_brain_upsert(auth.uid(), 'captain', p_entry);
 end; $function$;
 
 revoke all on function public.helm_brain_dispatch_v1(jsonb) from anon;
