@@ -179,8 +179,8 @@
       ic.className = 'helm-ic'; ic.setAttribute('aria-hidden','true');
       ic.appendChild(svg);
       row.insertBefore(ic, row.firstChild);
-      /* 靠港真入口上線後 footer 標題由 access 隱藏;補圖示不得把 display:none 蓋回 flex(2026-12-28) */
-      if (row.style.display !== 'none') row.style.display = 'flex';
+      /* 靠港真入口存在時 footer 標題不重複顯示;eyebrow 被重建也照樣隱藏,不與 access 搶時序(2026-12-28) */
+      row.style.display = a.querySelector('#helm-access-open') ? 'none' : 'flex';
       row.style.alignItems = 'center'; row.style.gap = '8px';
     });
     // 「專案」第一層:補圖示與其他第一層對齊;子階層(航行設定等)不放圖示
