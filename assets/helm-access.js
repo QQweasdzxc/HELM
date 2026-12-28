@@ -853,12 +853,23 @@
       badge = null;
       return;
     }
+    var aside = document.querySelector('aside.tf-nav');
     var foot = document.querySelector('.helm-nav-footer');
-    if (!foot || (present && present.parentNode === foot)) return;
+    if (!aside || !foot) return;
+    /* 靠港與船員是第 9 箱真入口(2026-12-28):左欄照 9 箱順序排在空橋後、
+       小水手/光明之眼/共同大腦 extra 之前,點進艦長大小事;footer 只留帳號/離艦,
+       原「靠港與船員」標題列隱藏不重複。順序/拖曳由 nav-order 以 fn:靠港與船員 管理。 */
+    var eyebrow = foot.querySelector('.helm-eyebrow');
+    if (eyebrow && /靠港與船員/.test(eyebrow.textContent || '')) eyebrow.style.setProperty('display', 'none', 'important'); /* native-metrics footer 標籤列 display:flex !important,inline 一般值蓋不過(2026-12-28) */
+    if (present && present.parentNode === aside) return;
     if (present) present.remove();
     badge = el('span', { style: 'display:none;margin-left:8px;background:#b3261e;color:#fff;border-radius:10px;padding:0 7px;font-size:12px;' });
-    var b = el('button', { id: 'helm-access-open', onclick: openCaptain }, ['⚙　艦長大小事', badge]);
-    foot.insertBefore(b, foot.children[1] || null);
+    var b = el('button', { id: 'helm-access-open', class: 'helm-fn', onclick: openCaptain }, ['⚙　靠港與船員', badge]);
+    b.dataset.helmNavKey = 'harbor';
+    b.setAttribute('data-helm-feature', 'harbor');
+    b.title = '艦長大小事：艦員、登艦核准、功能開關、全站設定';
+    var extra = aside.querySelector('#helm-sailor-nav, #helm-skyeyes-nav, #helm-brain-nav');
+    aside.insertBefore(b, extra || foot);
     rpc('list_app_access_applications', {}).then(function (rows) { updateBadge(rows.filter(function (r) { return r.status === 'PENDING'; }).length); }).catch(function () {});
   }
   /* ---------- member feature gate (reads the same central switches; hide-only, server still enforces) ---------- */

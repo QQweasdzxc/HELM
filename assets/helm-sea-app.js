@@ -32,9 +32,12 @@
     try { if (typeof window.__helmAccessToken === 'function') { var t = await window.__helmAccessToken(); if (t) return t; } } catch (e) {}
     return '';
   }
+  function readSignal(ms){ return (typeof AbortSignal !== 'undefined' && AbortSignal.timeout) ? AbortSignal.timeout(ms) : undefined; }
   async function q(path){
     var tok = await accessToken();
-    var r = await fetch(SB + '/rest/v1/' + path, {headers:{apikey:ANON, Authorization:'Bearer '+(tok||ANON)}});
+    var r;
+    try { r = await fetch(SB + '/rest/v1/' + path, {headers:{apikey:ANON, Authorization:'Bearer '+(tok||ANON)}, signal: readSignal(12000)}); }
+    catch (e) { throw new Error(e && e.name === 'TimeoutError' ? '讀取逾時（12 秒），請稍後再試。' : '連不上服務，請檢查網路後再試。'); }
     if (r.status === 401 || r.status === 403) throw new Error('登入授權已過期，請開啟一次舊站或重新登入後再試。');
     if (!r.ok) throw new Error('讀取失敗（HTTP ' + r.status + '）');
     return r.json();
@@ -50,9 +53,13 @@
     var txt = await r.text();
     return txt ? JSON.parse(txt) : null;
   }
-  async function rpc(name, payload){
+  async function rpc(name, payload, timeoutMs){
     var tok = await accessToken();
-    var r = await fetch(SB + '/rest/v1/rpc/' + name, {method:'POST', headers:{apikey:ANON, Authorization:'Bearer '+(tok||ANON), 'Content-Type':'application/json'}, body:JSON.stringify(payload||{})});
+    var opt = {method:'POST', headers:{apikey:ANON, Authorization:'Bearer '+(tok||ANON), 'Content-Type':'application/json'}, body:JSON.stringify(payload||{})};
+    if (timeoutMs) opt.signal = readSignal(timeoutMs);
+    var r;
+    try { r = await fetch(SB + '/rest/v1/rpc/' + name, opt); }
+    catch (e) { if (timeoutMs) throw new Error(e && e.name === 'TimeoutError' ? '讀取逾時（12 秒），請稍後再試。' : '連不上服務，請檢查網路後再試。'); throw e; }
     if (!r.ok) { var t = await r.text(); throw new Error('操作失敗（HTTP ' + r.status + '）' + t.slice(0,120)); }
     return r.json();
   }
@@ -807,7 +814,7 @@
   }
   async function fetchQuotes(params){
     if (!params.length) return {};
-    var r = await fetch(SB + '/functions/v1/stock-quotes?symbols=' + encodeURIComponent(params.join(',')), {headers:{apikey:ANON}});
+    var r = await fetch(SB + '/functions/v1/stock-quotes?symbols=' + encodeURIComponent(params.join(',')), {headers:{apikey:ANON}, signal: readSignal(12000)});
     if (!r.ok) throw new Error('行情讀取失敗（HTTP ' + r.status + '）');
     var j = await r.json();
     var map = {};
@@ -1001,7 +1008,8 @@
       r = await fetch(SB + '/functions/v1/helm-invoice-bridge', {
         method:'POST',
         headers:{apikey:ANON, Authorization:'Bearer ' + (tok || ANON), 'Content-Type':'application/json'},
-        body: JSON.stringify({action:'read'})
+        body: JSON.stringify({action:'read'}),
+        signal: readSignal(12000)
       });
     } catch (e) { throw new Error('連不上發票服務，請檢查網路後再試。'); }
     if (r.status === 401 || r.status === 403) throw new Error('登入授權已過期，請重新登入後再試。');
@@ -1128,36 +1136,92 @@
     bindNav();
   }
 
-  /* 總覽:小卡一眼看完。投資/發票點進內建分頁,不跳外站。 */
+  /* 總覽:小卡一眼看完。投資/發票點進內建分頁,不跳外站。
+     載入(2026-12-28):五個來源平行抓、四張卡各自骨架先出、哪張先回來哪張先更新,
+     發票/行情慢不擋應收與訂閱;讀取逾時 12 秒白話提示。 */
   async function loadDash(root){
     var status = root.querySelector('[data-hi-status]');
     var main = root.querySelector('[data-hi-main]');
-    if (!hiQuiet) { status.textContent = '讀取中…'; main.innerHTML = '<p class="hi-status">讀取中…</p>'; }
-    var subs = [], subsError = '', tcError = '', pos = [], posError='';
-    try { pos = await q('investment_current_positions_view?select=symbol,market,quantity,invested_cost,realized_pnl,currency,position_status'); } catch(e){ posError=e.message; }
-    try { subs = await q('investment_subscriptions?select=id,active,next_renewal_on'); } catch (e) { subsError = '訂閱服務：' + e.message; }
-    var unrecvCount=0, unrecv=0, received=0, overdueCount=0;
-    try { var tcList = await rpc('helm_issue_amounts_v1', {}); tcList.forEach(function(x){ var kind=displayKind(x.amount_kind); if (x.amount==null) return; if (kind==='應收'){ received+=tcReceived(x); if (tcRemaining(x)>0){unrecvCount++; unrecv+=tcRemaining(x); if(x.created_at && (Date.now()-new Date(x.created_at).getTime())>30*86400000) overdueCount++;} } }); } catch (e) { tcError = '任務卡金額：' + e.message; }
-    var curPos = pos.filter(function(p){ return p.position_status==='current' && Number(p.quantity)>0; });
-    /* 投資卡即時市值損益:SB 持股 x 延遲行情(stock-quotes),台股紅漲綠跌 */
-    var mvTwd = null, plTwd = null, plPct = null, quotedN = 0;
-    if (!posError && curPos.length) {
+    if (hiDefer('invest', function(){ loadDash(root); })) return;
+    function tileHtml(key, icon, label, value, sub, go, cls){
+      return '<div class="hi-block ' + cls + '" data-hi-tile="' + key + '" data-hi-go="' + go + '" role="button" tabindex="0" aria-label="' + label + '"><span class="hi-ico" aria-hidden="true">' + icon + '</span><span class="hi-chev" aria-hidden="true">›</span><small>' + label + '</small><b>' + value + '</b><span>' + sub + '</span></div>';
+    }
+    function paintTile(key, icon, label, value, sub, go, cls){
+      if (!isActiveTab(root, 'dash')) return;
+      var el = main.querySelector('[data-hi-tile="' + key + '"]');
+      if (!el) return;
+      var tmp = document.createElement('div');
+      tmp.innerHTML = tileHtml(key, icon, label, value, sub, go, cls);
+      el.replaceWith(tmp.firstChild);
+    }
+    if (!hiQuiet || !main.querySelector('[data-hi-tile]')) {
+      status.textContent = '讀取中…';
+      main.innerHTML = '<div class="hi-dash hi-dash-compact" aria-busy="true">' +
+        tileHtml('recv', '↩', '還沒收到的錢', '…', '讀取中', 'recv', 'hi-b-recv') +
+        tileHtml('invest', '↗', '投資市值', '…', '讀取中', 'invest', 'hi-b-invest') +
+        tileHtml('invoice', '▤', '發票', '…', '讀取中', 'invoice', 'hi-b-invoice') +
+        tileHtml('subs', '↻', '訂閱服務', '…', '讀取中', 'subs', 'hi-b-subs') +
+      '</div>';
+      if (!main.__hiTileBound) {
+        main.__hiTileBound = true;
+        main.addEventListener('click', function(event){
+          var tile = event.target.closest && event.target.closest('[data-hi-go]');
+          if (!tile || !main.contains(tile)) return;
+          var selection = document.getSelection();
+          if (event.detail && selection && !selection.isCollapsed && selection.rangeCount && selection.getRangeAt(0).intersectsNode(tile)) return;
+          activate(root, tile.getAttribute('data-hi-go'));
+        });
+        main.addEventListener('keydown', function(event){
+          var tile = event.target.closest && event.target.closest('[data-hi-go]');
+          if (!tile || !main.contains(tile)) return;
+          if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); activate(root, tile.getAttribute('data-hi-go')); }
+        });
+      }
+    }
+    var errors = [];
+    var recvP = rpc('helm_issue_amounts_v1', {}, 12000).then(function(tcList){
+      var unrecvCount = 0, unrecv = 0, overdueCount = 0;
+      tcList.forEach(function(x){ var kind = displayKind(x.amount_kind); if (x.amount == null) return; if (kind === '應收' && tcRemaining(x) > 0){ unrecvCount++; unrecv += tcRemaining(x); if (x.created_at && (Date.now() - new Date(x.created_at).getTime()) > 30 * 86400000) overdueCount++; } });
+      paintTile('recv', '↩', '還沒收到的錢', fmt(unrecv, 0), unrecvCount + ' 筆待收' + (overdueCount ? ' · <span class="hi-warn">' + overdueCount + ' 筆逾30天</span>' : ''), 'recv', 'hi-b-recv');
+    }).catch(function(e){
+      errors.push('任務卡金額：' + e.message);
+      paintTile('recv', '↩', '還沒收到的錢', '暫時無法取得', '', 'recv', 'hi-b-recv');
+    });
+    var subsP = q('investment_subscriptions?select=id,active,next_renewal_on').then(function(subs){
+      var act = subs.filter(function(x){ return x.active; });
+      var expired = act.filter(function(x){ return daysUntil(x.next_renewal_on) < 0; }).length;
+      var soon = act.filter(function(x){ var d = daysUntil(x.next_renewal_on); return d >= 0 && d <= 30; }).length;
+      paintTile('subs', '↻', '訂閱服務', act.length + ' 個', (expired ? '<span class="hi-warn">⚠ ' + expired + ' 個已過期</span>' : '') + (expired && soon ? '<br>' : '') + (soon ? '<span class="hi-warn">⚠ ' + soon + ' 個 30 天內到期</span>' : (expired ? '' : '30 天內無到期')), 'subs', 'hi-b-subs');
+    }).catch(function(e){
+      errors.push('訂閱服務：' + e.message);
+      paintTile('subs', '↻', '訂閱服務', '暫時無法取得', '', 'subs', 'hi-b-subs');
+    });
+    var investP = q('investment_current_positions_view?select=symbol,market,quantity,invested_cost,realized_pnl,currency,position_status').then(async function(pos){
+      var curPos = pos.filter(function(p){ return p.position_status === 'current' && Number(p.quantity) > 0; });
+      paintTile('invest', '↗', '投資市值', curPos.length + ' 檔在手', '行情讀取中…', 'invest', 'hi-b-invest');
       var qparams = [], qseen = {};
-      curPos.forEach(function(x){ var prm = quoteParam(x.symbol, x.market); if (prm && !qseen[prm]) { qseen[prm]=1; qparams.push(prm); } });
+      curPos.forEach(function(x){ var prm = quoteParam(x.symbol, x.market); if (prm && !qseen[prm]) { qseen[prm] = 1; qparams.push(prm); } });
       var quotes = {};
       try { quotes = await fetchQuotes(qparams); } catch (e) { quotes = {}; }
-      var mvSum = 0, costSum = 0;
+      var mvSum = 0, costSum = 0, quotedN = 0;
       curPos.forEach(function(x){
         if ((x.currency || 'TWD') !== 'TWD') return;
         var qt = quoteFor(quotes, x);
         if (qt && qt.price != null) { quotedN++; mvSum += Number(qt.price) * Number(x.quantity || 0); costSum += Number(x.invested_cost || 0); }
       });
-      if (quotedN) { mvTwd = mvSum; plTwd = mvSum - costSum; plPct = costSum ? (plTwd / costSum * 100) : null; }
-    }
-    /* 發票卡:本期張數+中獎數(讀不到就退回對獎彙總) */
-    var invValue = '對獎彙總', invSub = '點進看本期發票與中獎';
-    try {
-      var invData = await fetchInvoices();
+      if (quotedN) {
+        var plTwd = mvSum - costSum;
+        var plPct = costSum ? (plTwd / costSum * 100) : null;
+        paintTile('invest', '↗', '投資市值', fmt(mvSum, 0),
+          '未實現 <span class="' + (plTwd > 0 ? 'hi-pl-up' : plTwd < 0 ? 'hi-pl-dn' : '') + '">' + signedFmt(plTwd) + (plPct != null ? ' (' + (plPct > 0 ? '+' : '') + plPct.toFixed(1) + '%)' : '') + '</span><br>' + curPos.length + ' 檔 · 延遲行情',
+          'invest', 'hi-b-invest');
+      } else {
+        paintTile('invest', '↗', '投資市值', curPos.length + ' 檔在手', curPos.length + ' 檔 · 行情暫缺', 'invest', 'hi-b-invest');
+      }
+    }).catch(function(e){
+      paintTile('invest', '↗', '投資市值', '暫時無法取得', '', 'invest', 'hi-b-invest');
+    });
+    var invP = fetchInvoices().then(function(invData){
       var tNow = todayTW().split('-');
       var curP = periodOf(Number(tNow[0]), Number(tNow[1]));
       var curKey = periodKey(curP);
@@ -1165,37 +1229,17 @@
       (invData.winning || []).forEach(function(w){ var wp = parsePeriod(w.period, ''); if (wp && periodKey(wp) === curKey) winCur = w; });
       var curInvs = invData.invoices.filter(function(inv){ var ip = parsePeriod(inv.period, inv.date); return ip && periodKey(ip) === curKey; });
       var winN = curInvs.filter(function(inv){ return !!(matchPrize(inv.number, winCur) || inv.win); }).length;
-      invValue = curInvs.length + ' 張';
-      invSub = periodLabel(curP) + (winCur ? (winN ? ' · <span class="hi-warn">中獎 ' + winN + ' 張</span>' : ' · 未中獎') : ' · 尚未開獎');
-    } catch (e) { /* 保持彙總文案 */ }
-    var act = subs.filter(function(x){ return x.active; });
-    var expired = act.filter(function(x){ return daysUntil(x.next_renewal_on) < 0; }).length;
-    var soon = act.filter(function(x){ var d = daysUntil(x.next_renewal_on); return d >= 0 && d <= 30; }).length;
-    if (!isActiveTab(root, 'dash')) return;
-    if (hiDefer('invest', function(){ loadDash(root); })) return;
-    function big(icon,label,value,sub,go,cls){ return '<div class="hi-block '+cls+'" data-hi-go="'+go+'" role="button" tabindex="0" aria-label="'+label+'"><span class="hi-ico" aria-hidden="true">'+icon+'</span><span class="hi-chev" aria-hidden="true">›</span><small>'+label+'</small><b>'+value+'</b><span>'+sub+'</span></div>'; }
-    var investValue = posError ? '暫時無法取得' : (mvTwd != null ? fmt(mvTwd,0) : curPos.length + ' 檔在手');
-    var investSub = posError ? '' : (plTwd != null
-      ? '未實現 <span class="' + (plTwd > 0 ? 'hi-pl-up' : plTwd < 0 ? 'hi-pl-dn' : '') + '">' + signedFmt(plTwd) + (plPct != null ? ' (' + (plPct > 0 ? '+' : '') + plPct.toFixed(1) + '%)' : '') + '</span><br>' + curPos.length + ' 檔 · 延遲行情'
-      : curPos.length + ' 檔 · 行情暫缺');
-    main.innerHTML =
-      '<div class="hi-dash hi-dash-compact">' +
-        big('↩','還沒收到的錢', tcError?'暫時無法取得':fmt(unrecv,0), tcError?'':unrecvCount+' 筆待收'+(overdueCount?' · <span class="hi-warn">'+overdueCount+' 筆逾30天</span>':''),'recv','hi-b-recv') +
-        big('↗','投資市值', investValue, investSub,'invest','hi-b-invest') +
-        big('▤','發票', invValue, invSub,'invoice','hi-b-invoice') +
-        big('↻','訂閱服務', subsError?'暫時無法取得':act.length+' 個', subsError?'':(expired?'<span class="hi-warn">⚠ '+expired+' 個已過期</span>':'')+(expired&&soon?'<br>':'')+(soon?'<span class="hi-warn">⚠ '+soon+' 個 30 天內到期</span>':(expired?'':'30 天內無到期')),'subs','hi-b-subs') +
-      '</div>';
-    status.textContent = [subsError, tcError].filter(Boolean).join(' · ') || ('已更新 · ' + new Date().toLocaleTimeString('zh-TW', {hour:'2-digit', minute:'2-digit'}));
-    Array.prototype.forEach.call(main.querySelectorAll('[data-hi-go]'), function(tile){
-      tile.addEventListener('click', function(event){
-        var selection = document.getSelection();
-        if (event.detail && selection && !selection.isCollapsed && selection.rangeCount && selection.getRangeAt(0).intersectsNode(tile)) return;
-        activate(root, tile.getAttribute('data-hi-go'));
-      });
-      tile.addEventListener('keydown', function(event){
-        if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); activate(root, tile.getAttribute('data-hi-go')); }
-      });
+      paintTile('invoice', '▤', '發票', curInvs.length + ' 張',
+        periodLabel(curP) + (winCur ? (winN ? ' · <span class="hi-warn">中獎 ' + winN + ' 張</span>' : ' · 未中獎') : ' · 尚未開獎'),
+        'invoice', 'hi-b-invoice');
+    }).catch(function(e){
+      paintTile('invoice', '▤', '發票', '對獎彙總', '點進看本期發票與中獎', 'invoice', 'hi-b-invoice');
     });
+    await Promise.allSettled([recvP, subsP, investP, invP]);
+    if (!isActiveTab(root, 'dash')) return;
+    var dash = main.querySelector('.hi-dash');
+    if (dash) dash.removeAttribute('aria-busy');
+    status.textContent = errors.join(' · ') || ('已更新 · ' + new Date().toLocaleTimeString('zh-TW', {hour:'2-digit', minute:'2-digit'}));
   }
 
   function closeDrawer(){

@@ -1294,7 +1294,7 @@ await test('sidebar autohide gives both inline pages the full workspace width', 
 });
 
 const defaultNavOrder = [
-  'fn:全部任務', 'fn:工時與日曆', 'fn:千帆名錄', 'fn:海門望潮', 'fn:空橋', 'fn:小水手', 'fn:天眼鑑庫', 'fn:同舟名錄', 'fn:光明之眼', 'projects',
+  'fn:全部任務', 'fn:工時與日曆', 'fn:千帆名錄', 'fn:海門望潮', 'fn:空橋', 'fn:靠港與船員', 'fn:小水手', 'fn:天眼鑑庫', 'fn:同舟名錄', 'fn:光明之眼', 'fn:共同大腦', 'projects',
 ];
 
 function navHandle(page, key) {
@@ -2042,31 +2042,31 @@ await test('stage116 舊側欄順序相容且載入時不寫入', async () => {
     { expected: defaultNavOrder },
     {
       old: { blocks: ['P', 'F'], fn: ['空橋', '工時與日曆', '全部任務', 'ERP 庫存設備', '廠商清單', '金銀島'] },
-      expected: ['projects', 'fn:空橋', 'fn:小水手', 'fn:工時與日曆', 'fn:全部任務', 'fn:千帆名錄', 'fn:海門望潮', 'fn:天眼鑑庫', 'fn:同舟名錄', 'fn:光明之眼'],
+      expected: ['projects', 'fn:空橋', 'fn:靠港與船員', 'fn:小水手', 'fn:工時與日曆', 'fn:全部任務', 'fn:千帆名錄', 'fn:海門望潮', 'fn:天眼鑑庫', 'fn:同舟名錄', 'fn:光明之眼', 'fn:共同大腦'],
     },
     {
       old: { blocks: ['F', 'P'], fn: ['金銀島', '空橋', '廠商清單', '工時與日曆', '全部任務'] },
-      expected: ['fn:海門望潮', 'fn:空橋', 'fn:小水手', 'fn:千帆名錄', 'fn:工時與日曆', 'fn:全部任務', 'fn:天眼鑑庫', 'fn:同舟名錄', 'fn:光明之眼', 'projects'],
+      expected: ['fn:海門望潮', 'fn:空橋', 'fn:靠港與船員', 'fn:小水手', 'fn:千帆名錄', 'fn:工時與日曆', 'fn:全部任務', 'fn:天眼鑑庫', 'fn:同舟名錄', 'fn:光明之眼', 'fn:共同大腦', 'projects'],
     },
     {
       old: { blocks: ['P', 'F'], fn: ['已移除', 'eyebrow', '廠商清單'] }, cloud: true,
-      expected: ['projects', 'fn:千帆名錄', 'fn:全部任務', 'fn:工時與日曆', 'fn:海門望潮', 'fn:空橋', 'fn:小水手', 'fn:天眼鑑庫', 'fn:同舟名錄', 'fn:光明之眼'],
+      expected: ['projects', 'fn:千帆名錄', 'fn:全部任務', 'fn:工時與日曆', 'fn:海門望潮', 'fn:空橋', 'fn:靠港與船員', 'fn:小水手', 'fn:天眼鑑庫', 'fn:同舟名錄', 'fn:光明之眼', 'fn:共同大腦'],
     },
     { legacy: '{', localV2: '{"v":2,"units":[42]}', expected: defaultNavOrder },
     {
       localV2: JSON.stringify({ v: 2, units: ['projects', 'fn:空橋', 'eyebrow', 'fn:廠商清單', 'fn:金銀島', 'fn:千帆名錄', 'fn:海門望潮'] }),
-      expected: ['projects', 'fn:空橋', 'fn:小水手', 'fn:千帆名錄', 'fn:海門望潮', 'fn:全部任務', 'fn:工時與日曆', 'fn:天眼鑑庫', 'fn:同舟名錄', 'fn:光明之眼'],
+      expected: ['projects', 'fn:空橋', 'fn:靠港與船員', 'fn:小水手', 'fn:千帆名錄', 'fn:海門望潮', 'fn:全部任務', 'fn:工時與日曆', 'fn:天眼鑑庫', 'fn:同舟名錄', 'fn:光明之眼', 'fn:共同大腦'],
     },
     {
       localV2: JSON.stringify({ v: 2, units: defaultNavOrder }),
       cloudV2: { v: 2, units: ['fn:空橋', 'eyebrow', 'fn:金銀島', 'projects', 'fn:已移除'] },
-      expected: ['fn:空橋', 'fn:小水手', 'fn:海門望潮', 'fn:全部任務', 'fn:工時與日曆', 'fn:千帆名錄', 'fn:天眼鑑庫', 'fn:同舟名錄', 'fn:光明之眼', 'projects'],
+      expected: ['fn:空橋', 'fn:靠港與船員', 'fn:小水手', 'fn:海門望潮', 'fn:全部任務', 'fn:工時與日曆', 'fn:千帆名錄', 'fn:天眼鑑庫', 'fn:同舟名錄', 'fn:光明之眼', 'fn:共同大腦', 'projects'],
     },
   ];
   for (const fixture of cases) {
     const legacy = fixture.legacy ?? (fixture.cloud ? undefined : JSON.stringify(fixture.old));
     const writes = [];
-    const { page, errors } = await open(1375, { tourDone: true, nav: {
+    const { page, errors } = await open(1375, { tourDone: true, captain: true, nav: {
       legacy, writes, localV2: fixture.localV2, cloudV1: fixture.cloud ? fixture.old : undefined, cloudV2: fixture.cloudV2,
     } });
     try {
@@ -2091,7 +2091,7 @@ await test('stage116 舊側欄順序相容且載入時不寫入', async () => {
 await test('stage116 跨組拖曳、專案整組移動與重新載入', async () => {
   const legacy = JSON.stringify({ blocks: ['P', 'F'], fn: [] });
   const writes = [];
-  const { page } = await open(1375, { tourDone: true, nav: { legacy, writes } });
+  const { page } = await open(1375, { tourDone: true, captain: true, nav: { legacy, writes } });
   try {
     assert.equal((await visibleNavOrder(page))[0], 'projects');
     const projectHandle = navHandle(page, 'projects');
@@ -2100,7 +2100,7 @@ await test('stage116 跨組拖曳、專案整組移動與重新載入', async ()
       page.waitForResponse((response) => response.request().method() === 'POST' && response.url().endsWith('/helm_ui_prefs')),
       dragNav(page, 'fn:全部任務', destination),
     ]);
-    const expected = ['fn:全部任務', 'projects', 'fn:工時與日曆', 'fn:千帆名錄', 'fn:海門望潮', 'fn:空橋', 'fn:小水手', 'fn:天眼鑑庫', 'fn:同舟名錄', 'fn:光明之眼'];
+    const expected = ['fn:全部任務', 'projects', 'fn:工時與日曆', 'fn:千帆名錄', 'fn:海門望潮', 'fn:空橋', 'fn:靠港與船員', 'fn:小水手', 'fn:天眼鑑庫', 'fn:同舟名錄', 'fn:光明之眼', 'fn:共同大腦'];
     assert.deepEqual(await visibleNavOrder(page), expected);
     assert.deepEqual(await storedNav(page), { v: 2, units: expected });
     assert.deepEqual(await page.evaluate(() => window.navStorageWrites), [navUserKey]);
@@ -2112,12 +2112,12 @@ await test('stage116 跨組拖曳、專案整組移動與重新載入', async ()
     assert.deepEqual(await visibleNavOrder(page), expected);
     assert.equal(writes.length, 1);
 
-    const last = await navHandle(page, 'fn:光明之眼').boundingBox();
+    const last = await navHandle(page, 'fn:共同大腦').boundingBox();
     await dragNav(page, 'projects', last.y + last.height);
     assert.equal((await visibleNavOrder(page)).at(-1), 'projects');
     const vendor = await navHandle(page, 'fn:千帆名錄').boundingBox();
     await dragNav(page, 'fn:空橋', vendor.y + 2);
-    const final = ['fn:全部任務', 'fn:工時與日曆', 'fn:空橋', 'fn:千帆名錄', 'fn:海門望潮', 'fn:小水手', 'fn:天眼鑑庫', 'fn:同舟名錄', 'fn:光明之眼', 'projects'];
+    const final = ['fn:全部任務', 'fn:工時與日曆', 'fn:空橋', 'fn:千帆名錄', 'fn:海門望潮', 'fn:靠港與船員', 'fn:小水手', 'fn:天眼鑑庫', 'fn:同舟名錄', 'fn:光明之眼', 'fn:共同大腦', 'projects'];
     assert.deepEqual(await visibleNavOrder(page), final);
     await page.reload();
     assert.deepEqual(await visibleNavOrder(page), final);
@@ -2127,7 +2127,7 @@ await test('stage116 跨組拖曳、專案整組移動與重新載入', async ()
     await page.locator('.hlu-cal').waitFor();
     assert.equal(writes.length, 3, 'a movement under the drag threshold remains a click');
 
-    const { page: freshPage } = await open(1375, { tourDone: true, nav: { writes, cloudV2: writes.at(-1).value } });
+    const { page: freshPage } = await open(1375, { tourDone: true, captain: true, nav: { writes, cloudV2: writes.at(-1).value } });
     try {
       await freshPage.waitForFunction(() =>
         document.querySelector('[data-nav-unit="fn:空橋"]')?.parentElement.style.order === '200',
@@ -2140,7 +2140,7 @@ await test('stage116 跨組拖曳、專案整組移動與重新載入', async ()
 });
 
 await test('stage116 手機觸控拖曳不捲動或誤觸導覽', async () => {
-  const { page } = await open(390, { hasTouch: true, tourDone: true, nav: { writes: [] } });
+  const { page } = await open(390, { hasTouch: true, tourDone: true, captain: true, nav: { writes: [] } });
   try {
     await revealSidebar(page);
     await waitNavComplete(page);
@@ -2165,7 +2165,7 @@ await test('stage116 手機觸控拖曳不捲動或誤觸導覽', async () => {
 });
 
 await test('stage116 雲端寫入失敗時仍保留本機順序', async () => {
-  const { page } = await open(1375, { tourDone: true, nav: { writes: [], fail: true } });
+  const { page } = await open(1375, { tourDone: true, captain: true, nav: { writes: [], fail: true } });
   try {
     await waitNavComplete(page);
     const first = await navHandle(page, 'fn:全部任務').boundingBox();
@@ -2182,7 +2182,7 @@ await test('stage116 雲端寫入失敗時仍保留本機順序', async () => {
 await test('stage116 相同帳號的兩個分頁同步側欄順序', async () => {
   const writes = [];
   const context = await browser.newContext({ serviceWorkers: 'block', viewport: { width: 1375, height: 900 } });
-  const opts = { context, tourDone: true, nav: { writes, cloudV2: { v: 2, units: defaultNavOrder } } };
+  const opts = { context, tourDone: true, captain: true, nav: { writes, cloudV2: { v: 2, units: defaultNavOrder } } };
   try {
     const { page: a } = await open(1375, opts);
     const { page: b } = await open(1375, opts);
@@ -2243,7 +2243,7 @@ await test('stage116 相同帳號的兩個分頁同步側欄順序', async () =>
 
 await test('stage116 同瀏覽器不同使用者的順序彼此獨立', async () => {
   const writes = [];
-  const { page } = await open(1375, { tourDone: true, nav: { writes } });
+  const { page } = await open(1375, { tourDone: true, captain: true, nav: { writes } });
   const second = 'f111a444-1111-4a11-8111-111111111112';
   async function switchUser(user) {
     await page.evaluate((sub) => sessionStorage.setItem('mockAuthUser', sub), user);
@@ -2271,7 +2271,7 @@ await test('stage116 同瀏覽器不同使用者的順序彼此獨立', async ()
 await test('stage116 三種主題的拖曳把手可見且不遮住文字與數字', async () => {
   for (const width of [1375, 1024, 390]) {
     for (const theme of ['native', 'hig-dark', 'christmas']) {
-      const { page } = await open(width, { theme, hasTouch: width === 390, isMobile: width === 390, tourDone: true, skyeyeEnabled: true });
+      const { page } = await open(width, { theme, hasTouch: width === 390, isMobile: width === 390, tourDone: true, captain: true, skyeyeEnabled: true });
       try {
         await revealSidebar(page);
         await waitNavComplete(page);
@@ -2282,7 +2282,8 @@ await test('stage116 三種主題的拖曳把手可見且不遮住文字與數�
         assert.equal(await header.count(), 1);
         assert.equal(await header.isVisible(), false, `${width}px ${theme} work header`);
         assert.equal(await header.locator('.helm-nav-handle').count(), 0);
-        assert.equal(await footer.isVisible(), true, `${width}px ${theme} footer header`);
+        assert.equal(await footer.isVisible(), false, `${width}px ${theme} footer header hidden, harbor is nav entry`);
+        assert.equal(await nav.locator('#helm-access-open').isVisible(), true, `${width}px ${theme} harbor entry visible`);
 
         const layout = await nav.evaluate((aside) => {
           const brand = aside.querySelector(':scope > .helm-brand');
@@ -4503,8 +4504,10 @@ await test('海門望潮總覽：訂閱服務讀取失敗時顯示暫時無法�
   try {
     await openNav(page, /海門望潮/);
     const block = page.locator('#helm-invest-overlay .hi-b-subs');
+    await block.getByText('暫時無法取得').waitFor();
     assert.match(await block.innerText(), /暫時無法取得/);
     assert.doesNotMatch(await block.innerText(), /個訂閱中|天內到期/);
+    await page.waitForFunction(() => /訂閱服務.*HTTP 500/.test(document.querySelector('[data-hi-status]')?.textContent || ''));
     assert.match(await page.locator('[data-hi-status]').innerText(), /訂閱服務.*HTTP 500/);
     assert.match(await page.locator('.hi-b-recv').first().innerText(), /還沒收到的錢/);
     assert.deepEqual(errors, []);
@@ -5328,9 +5331,11 @@ await test('海門望潮總覽：任務卡應收讀取失敗時大字與合計�
   try {
     await openNav(page, /海門望潮/);
     const recv = page.locator('#helm-invest-overlay .hi-b-recv');
+    await recv.getByText('暫時無法取得').waitFor();
     assert.equal(await recv.locator('b').innerText(), '暫時無法取得');
     assert.equal(await recv.locator('span:not(.hi-ico):not(.hi-chev)').innerText(), '');
     assert.doesNotMatch(await recv.innerText(), /既有登記|0 筆待收/);
+    await page.waitForFunction(() => /任務卡金額.*HTTP 500/.test(document.querySelector('[data-hi-status]')?.textContent || ''));
     assert.match(await page.locator('[data-hi-status]').innerText(), /任務卡金額.*HTTP 500/);
     assert.ok(await page.locator('#helm-invest-overlay .hi-b-invest').isVisible());
     assert.ok(await page.locator('#helm-invest-overlay .hi-b-subs').isVisible());
@@ -5467,7 +5472,7 @@ await test('harbor 權限後端拒絕錨點(天眼+空橋同一套)', async () =
   assert.equal(mig.split("helm_feature_allowed_v1('skyeye')").length - 1, 8);
   assert.equal(mig.split("helm_feature_allowed_v1('shortcuts')").length - 1, 4);
   const index = await readFile(resolve(repo, 'index.html'), 'utf8');
-  assert.match(index, /helm-access\.js\?v=54/);
+  assert.match(index, /helm-access\.js\?v=56/);
   assert.match(index, /helm-sailor\.js\?v=12/);
   const sailorMig = await readFile(resolve(repo, 'supabase/migrations/20261221_sailor.sql'), 'utf8');
   assert.match(sailorMig, /helm_feature_allowed_v1\('sailor'\)/);
@@ -6028,8 +6033,11 @@ await test('順序跨裝置同步:專案順序與欄位顯示順序存 helm_ui_p
   assert.match(index, /helm-order-sync\.js\?v=3/);
   assert.match(sync, /__helmDragState/); // 拖曳/busy 共用狀態(重構第3批)
   assert.match(index, /helm-ui-extras\.js\?v=27/);
-  assert.match(index, /helm-access.js\?v=54/);
-  assert.match(index, /helm-nav-order-stage64\.js\?v=23/);
+  assert.match(index, /helm-access.js\?v=56/);
+  assert.match(index, /helm-nav-order-stage64\.js\?v=27/);
+  assert.match(index, /helm-vendor\.js\?v=16/);
+  assert.match(index, /helm-sea-app\.js\?v=23/);
+  assert.match(index, /helm-access\.js\?v=56/);
   assert.match(sync, /project-order-v1/);
   assert.match(sync, /board-view-v1/);
   assert.match(sync, /HelmPrefs/); // 偏好寫入單一入口(重構第2批)
