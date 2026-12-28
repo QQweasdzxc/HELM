@@ -5717,9 +5717,9 @@ await test('航行日誌▸點點展開收合航行設定且重新整理保留',
         })
         .sort((a, b) => a.top - b.top);
     });
-    assert.ok(deskRows.length >= 6 && deskRows.every((r) => r.height === 44), '桌機每列同高44(左欄44定案): ' + JSON.stringify(deskRows));
+    assert.ok(deskRows.length >= 6 && deskRows.every((r) => r.height === 28), '桌機每列同高28(nav-tight改回): ' + JSON.stringify(deskRows));
     assert.ok(deskRows.every((r) => r.text !== null && Math.abs(r.text) <= 1), '桌機每列文字中心與列中心差≤1px: ' + JSON.stringify(deskRows));
-    assert.ok(deskRows.slice(1).every((r, i) => r.top - deskRows[i].top === 48), '桌機 pitch 一致48(44+4): ' + JSON.stringify(deskRows));
+    assert.ok(deskRows.slice(1).every((r, i) => r.top - deskRows[i].top === 29), '桌機 pitch 一致29(28+1): ' + JSON.stringify(deskRows));
     assert.equal(await chev.evaluate((e) => getComputedStyle(e, '::after').content), '"›"', 'HIG 列尾 chevron');
     assert.equal(await settings.isVisible(), false, '預設收合');
     await chev.click();
@@ -5749,7 +5749,7 @@ await test('航行日誌▸點點展開收合航行設定且重新整理保留',
       await page2.locator('button', { hasText: '☰' }).first().click();
     }
     const box = await page2.locator('aside.tf-nav .helm-voyage-chevron').boundingBox();
-    assert.ok(box && box.width >= 44 && box.height >= 44, '手機 chevron 點擊區≥44');
+    assert.ok(box && box.width >= 44 && box.height >= 40, '手機 chevron 點擊區寬44高40');
     const navMetrics = await page2.evaluate(() => {
       const nav = document.querySelector('aside.tf-nav');
       const cs = getComputedStyle(nav);
@@ -5791,10 +5791,10 @@ await test('航行日誌▸點點展開收合航行設定且重新整理保留',
         summaryTextLeft: summary ? textLeft(summary) : null,
       };
     });
-    assert.equal(navMetrics.gap, '4px', '導航間距4px統一(左欄44定案)');
+    assert.equal(navMetrics.gap, '1px', '導航間距1px統一(nav-tight改回)');
     assert.ok(navMetrics.rows.length >= 6, '導航列數 ' + JSON.stringify(navMetrics.rows));
-    assert.ok(navMetrics.rows.every((r) => r.height === 44), '手機每列同高44: ' + JSON.stringify(navMetrics.rows));
-    assert.ok(navMetrics.pitches.every((p) => p === 48), '手機列 pitch 一致48: ' + navMetrics.pitches.join(',') + ' ' + JSON.stringify(navMetrics.rows));
+    assert.ok(navMetrics.rows.every((r) => r.height === 40), '手機每列同高40: ' + JSON.stringify(navMetrics.rows));
+    assert.ok(navMetrics.pitches.every((p) => p === 41), '手機列 pitch 一致41(40+1): ' + navMetrics.pitches.join(',') + ' ' + JSON.stringify(navMetrics.rows));
     assert.ok(navMetrics.rows.every((r) => r.text !== null && Math.abs(r.text) <= 1), '手機每列文字中心與列中心差≤1px: ' + JSON.stringify(navMetrics.rows));
     assert.ok(navMetrics.rows.every((r) => r.icon === null || Math.abs(r.icon) <= 1), '手機每列圖示中心與列中心差≤1px: ' + JSON.stringify(navMetrics.rows));
     assert.equal(navMetrics.chevAtTrail, true, '航行日誌 chevron 在列尾');
@@ -6090,7 +6090,7 @@ await test('管理狀態:沒卡片的自訂欄列在管理清單可刪除', asyn
 });
 
 await test('nav-tight v11:導航間距階層收緊桌機28手機40子階層44', async () => {
-  for (const [width, rowH] of [[1440, 44], [390, 44]]) {
+  for (const [width, rowH] of [[1440, 28], [390, 40]]) {
     const { page, errors } = await open(width, { tourDone: true });
     try {
       const nav = page.locator('aside.tf-nav');
@@ -6109,7 +6109,7 @@ await test('nav-tight v11:導航間距階層收緊桌機28手機40子階層44', 
         };
       });
       assert.deepEqual(m.heights, [rowH], `width ${width} rows ${JSON.stringify(m)}`);
-      assert.equal(m.gap, '4px');
+      assert.equal(m.gap, '1px');
       if (m.subPad) assert.equal(m.subPad, '44px');
       if (process.env.NAV_SHOT_DIR) await page.screenshot({ path: `${process.env.NAV_SHOT_DIR}/nav-${width}.png` });
       assert.deepEqual(errors, []);
@@ -6128,10 +6128,10 @@ await test('p1-project:手機工具列兩列不遮頁籤+搜尋空狀態+點擊�
     assert.ok(!source.includes('附件與身份契約未完成'), '契約文案不可外洩');
     assert.ok(source.includes('附件清單讀取失敗，請按重試再試一次'));
   }
-  assert.match(index, /helm-native-metrics\.css\?v=19/);
+  assert.match(index, /helm-native-metrics\.css\?v=20/);
   assert.match(index, /helm-visual-stage97-v19\.css\?v=31/);
   // 批D8 硬壓預算:共用層 !important 只降不升(降了同步調低預算)
-  for (const [file, budget] of [['assets/helm-native-metrics.css', 483], ['assets/helm-visual-stage97-v19.css', 210], ['assets/helm-ui-extras.js', 67]]) {
+  for (const [file, budget] of [['assets/helm-native-metrics.css', 482], ['assets/helm-visual-stage97-v19.css', 210], ['assets/helm-ui-extras.js', 67]]) {
     const css = await readFile(resolve(repo, file), 'utf8');
     assert.ok((css.match(/!important/g) || []).length <= budget, `${file} !important 超預算 ${budget}`);
   }
