@@ -1,5 +1,5 @@
 /* HELM 共同大腦（2026-12-28 地基＋派工層）：9 箱外 extra 內建頁面，左欄保留。
-   派工：開卡派 GPT/Codex/Gemini，接卡/回報/交成果都在同一張卡，交成果先待拍板。
+   派工統一：原生看板 taskflow.issue 是唯一任務卡，派工資訊掛同一張卡；交成果先待拍板。
    一份大腦：目標／決策／任務／進度／待拍板只存 HELM 資料庫（helm_brain_* RPC），
    本頁不另存一份；背景不自動重繪打斷輸入，只在開啟／手動重新整理／儲存後讀回。
    功能開關 brain 預設關，艦長在艦長大小事逐人開啟；關閉入口隱藏且後端 RPC 擋。 */
@@ -11,7 +11,7 @@
     ['common', '共同'], ['work', '工作'], ['life', '生活'],
     ['creative', '創意'], ['code', '編程'], ['family', '家人']
   ];
-  var KINDS = { goal: '目標', decision: '決策', task: '任務', progress: '進度', idea: '想法', note: '筆記', pending: '待拍板' };
+  var KINDS = { goal: '目標', decision: '決策', progress: '進度', idea: '想法', note: '筆記', pending: '待拍板' }; // 任務只有原生卡一張，不在大腦另建
   var STATUS = { todo: '未開始', doing: '進行中', blocked: '卡住', pending_decision: '待拍板', done: '完成', archived: '封存' };
   var ACTORS = { captain: '艦長', zhuge: '諸葛亮', gpt: 'GPT', codex: 'Codex', gemini: 'Gemini' };
   function bridge() { return window.__helmAccessBridge || null; }
@@ -98,6 +98,7 @@
       + (dispatch.length ? '<section class="hb-card"><h3>派工看板</h3>' + dispatch.map(function (e) {
           return '<article style="border-top:1px solid var(--helm-border);padding:12px 0"><h3>' + esc(e.title) + '</h3><div class="hb-meta">'
             + '<span class="hb-pill' + (e.status === 'pending_decision' ? ' hb-pending' : '') + '">' + esc(STATUS[e.status] || e.status) + '</span>'
+            + (e.number ? '<span class="hb-pill">TQ-' + esc(e.number) + '</span>' : '')
             + '<span class="hb-pill">負責：' + esc(ACTORS[e.assignee] || e.assignee || '未指派') + '</span>'
             + '<span class="hb-pill">' + esc((ZONES.find(function (z) { return z[0] === e.zone; }) || [])[1] || e.zone) + '區</span></div>'
             + (e.body ? '<div class="hb-body">' + esc(e.body) + '</div>' : '')
@@ -113,9 +114,11 @@
         }).join('') + '</section>' : '')
       + '<section class="hb-card"><h3>開卡派工</h3><div class="hb-form">'
       + '<label>任務標題<input data-hb-dtitle maxlength="120" placeholder="例如：整理本週生活清單"></label>'
+      + '<label>或派到現有卡 TQ 編號<input data-hb-dnumber inputmode="numeric" placeholder="例如：269（填了就不新建卡）"></label>'
       + '<label>派給<select data-hb-dassignee><option value="gpt">GPT（生活）</option><option value="codex">Codex（編程）</option><option value="gemini">Gemini（編程）</option><option value="zhuge">諸葛亮（總管）</option></select></label>'
       + '<label>分區<select data-hb-dzone><option value="common">共同</option><option value="work">工作</option><option value="life">生活</option><option value="creative">創意</option><option value="code">編程</option></select></label>'
       + '<label class="wide">任務說明<textarea data-hb-dbody maxlength="8000" placeholder="要做什麼、完成標準、證據放哪；不要放帳密金鑰。家人區不派給 AI"></textarea></label>'
+      + '<div class="hb-sub wide">卡只有一張：新建會進原生看板（舵台輿圖專案），填 TQ 編號則派到現有卡。原生看板拖卡、這裡看進度，是同一張。</div>'
       + '<button type="button" class="hb-btn hb-primary wide" data-hb-dispatch>開卡派工</button></div></section>'
       + (loading ? '<div class="hb-card hb-empty">讀取中…</div>'
         : entries.length ? entries.map(function (e) {
@@ -200,9 +203,12 @@
   async function dispatchCard() {
     var b = bridge(); if (!b || !root) return;
     var title = root.querySelector('[data-hb-dtitle]').value.trim();
-    if (!title) { notice = '先寫任務標題再派工。'; render(); return; }
+    var number = root.querySelector('[data-hb-dnumber]').value.trim();
+    if (!title && !number) { notice = '先寫任務標題，或填現有卡 TQ 編號再派工。'; render(); return; }
+    if (number && !/^\d+$/.test(number)) { notice = 'TQ 編號只能填數字。'; render(); return; }
     var payload = {
       title: title,
+      issue_number: number || null,
       assignee: root.querySelector('[data-hb-dassignee]').value,
       zone: root.querySelector('[data-hb-dzone]').value,
       body: root.querySelector('[data-hb-dbody]').value.trim()

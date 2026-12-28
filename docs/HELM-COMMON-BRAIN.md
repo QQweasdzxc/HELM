@@ -59,3 +59,17 @@ Body: {"action":"heartbeat"|"read"|"upsert"|"inbox"|"claim"|"report"|"deliver"|"
 ## 後續
 
 1. 今日甲板：顯示層讀大腦（誰在做、卡在哪、待拍板），不另存一份。
+
+## 派工統一（2026-12-28 備齊，待觸發）
+
+- 只留一張卡：原生小杜 `taskflow.issue` 是唯一任務卡，共同大腦不再建
+  kind='task' 條目；派工資訊掛同一張卡 `properties.helm_brain`
+  （分區/負責 AI/進度/成果/拍板），原生看板與派工看板看同一張。
+- 開卡派工可新建（舵台輿圖專案、TQ 編號）或填現有卡 TQ 編號派到那張；
+  AI inbox/claim/report/deliver/ask 操作原生卡，狀態以原生卡為準
+  （待拍板=in_review、同意=done、退回=in_progress，卡住記 properties）。
+- 共同大腦只保留分區權限三層、AI 鑰匙、事件紀錄與非任務條目；
+  upsert kind='task' 硬擋，防第二套卡再生。家人區硬擋不變；
+  每人私人 workspace，原生卡不被其他艦員看到。
+- 原生 assignee 對照（2026-12-28 艦長裁決）：gpt→GPT、gemini→GEM-01、
+  codex→CO-01、zhuge→諸葛亮（原生 agent 待原生介面建立，migration 無權代建）。

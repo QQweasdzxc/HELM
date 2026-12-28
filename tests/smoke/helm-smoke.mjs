@@ -6233,7 +6233,7 @@ await test('共同大腦：左欄內建頁面、空狀態、記一筆、開關�
   const writes = [];
   const { page, errors } = await open(390, { tourDone: true, hasTouch: true, brainWrites: writes,
     brainEntries: [{ id: 'b1', zone: 'common', kind: 'goal', title: '人生總部', body: '只存一份', status: 'doing', assignee: 'zhuge', updated_by: 'captain' }],
-    brainDispatch: [{ id: 'd1', zone: 'code', kind: 'task', title: '修登入', body: '完成標準：可登入', progress: '已定位', result: 'PR 已開', status: 'pending_decision', assignee: 'codex', revision: 3, updated_by: 'codex' }] });
+    brainDispatch: [{ id: 'd1', number: 414, zone: 'code', kind: 'task', title: '修登入', body: '完成標準：可登入', progress: '已定位', result: 'PR 已開', status: 'pending_decision', assignee: 'codex', revision: 3, updated_by: 'codex' }] });
   try {
     const nav = page.locator('#helm-brain-nav');
     await nav.waitFor({ state: 'attached', timeout: 20000 });
@@ -6249,10 +6249,17 @@ await test('共同大腦：左欄內建頁面、空狀態、記一筆、開關�
     assert.equal(writes[0].p_entry.title, '地基測試');
     assert.match(await root.innerText(), /派工看板/);
     assert.match(await root.innerText(), /待你拍板 1 件/);
+    assert.match(await root.innerText(), /TQ-414/);
+    assert.ok(!(await root.locator('[data-hb-kind]').innerText()).includes('任務'), 'kind task removed');
     await root.locator('[data-hb-dtitle]').fill('整理清單');
     await root.locator('[data-hb-dispatch]').click();
     await page.waitForTimeout(600);
-    assert.ok(writes.some((w) => w.rpc === 'helm_brain_dispatch_v1' && w.p_entry.title === '整理清單' && w.p_entry.assignee === 'gpt'), 'dispatch rpc called');
+    assert.ok(writes.some((w) => w.rpc === 'helm_brain_dispatch_v1' && w.p_entry.title === '整理清單' && w.p_entry.assignee === 'gpt' && w.p_entry.issue_number === null), 'dispatch rpc called');
+    await root.locator('[data-hb-dtitle]').fill('');
+    await root.locator('[data-hb-dnumber]').fill('269');
+    await root.locator('[data-hb-dispatch]').click();
+    await page.waitForTimeout(600);
+    assert.ok(writes.some((w) => w.rpc === 'helm_brain_dispatch_v1' && w.p_entry.issue_number === '269'), 'dispatch to existing card');
     await root.locator('[data-hb-accept="d1"]').click();
     await page.waitForTimeout(600);
     assert.ok(writes.some((w) => w.rpc === 'helm_brain_decide_v1' && w.p_decision === 'accept' && w.p_revision === 3), 'decide rpc called');
