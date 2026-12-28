@@ -1,4 +1,4 @@
-# HELM 共同大腦（地基，2026-12-28）
+# HELM 共同大腦（地基＋派工層，2026-12-28）
 
 HELM 是人生總部：工作、生活、創意、想法只存一份。諸葛亮、GPT、Codex、Gemini
 開工前先讀、做完回寫；艦長在 HELM 看誰在做什麼、卡在哪、什麼待拍板。
@@ -36,14 +36,26 @@ HELM 是人生總部：工作、生活、創意、想法只存一份。諸葛亮
 ```text
 POST /functions/v1/helm-brain-gateway
 Header: x-helm-agent-key: <專屬鑰匙>
-Body: {"action":"heartbeat"|"read"|"upsert","payload":{"zone":"common", ...}}
+Body: {"action":"heartbeat"|"read"|"upsert"|"inbox"|"claim"|"report"|"deliver"|"ask","payload":{"zone":"common", ...}}
 ```
 
 - 開工前 `read` 自己區；做完 `upsert` 回寫進度／決策／證據；卡住寫 `blocked` 與原因；
   需要艦長決定寫 `pending_decision`，不自行改方向。
 - Codex 直接讀 repo 原則文件；GPT、Gemini 經閘道讀寫，不經艦長複製貼上。
 
-## 後續（不在地基批）
+## 派工層（本批）
 
-1. 派工層：諸葛亮開卡派給 GPT／Codex／Gemini，接卡、回報、交成果都在卡上。
-2. 今日甲板：顯示層讀大腦（誰在做、卡在哪、待拍板），不另存一份。
+- 開卡：艦長／諸葛亮在共同大腦頁「開卡派工」，或 `helm_brain_dispatch_v1`；
+  只能派 zhuge／gpt／codex／gemini，分區照分工擋（GPT 生活/創意、Codex/Gemini 編程，
+  家人區只給諸葛亮），新卡 `todo`。
+- 接卡回報：AI 用專屬鑰匙 `inbox` 看派給自己的卡，`claim` 接卡（todo→doing）、
+  `report` 回報進度（`blocked:true` 標卡住）、`ask` 請艦長拍板、
+  `deliver` 交成果（寫 result，進 `pending_decision`，AI 不能直接標 done）。
+- 待拍板：艦長在派工看板看進度／成果，同意完成（→done）或退回重做（→doing），
+  決定與備註留在卡上（`helm_brain_decide_v1`，revision 防覆寫）。
+- 硬擋：家人區與越區、動別人的卡、AI 改派、AI 直接 done、brain 開關關閉，
+  全在 RPC 伺服器端擋；所有動作寫 `helm_brain_event_v1` 留紀錄。
+
+## 後續
+
+1. 今日甲板：顯示層讀大腦（誰在做、卡在哪、待拍板），不另存一份。
