@@ -2,13 +2,16 @@
    名詞定案(2026-12-20):左欄第一層一共 9 個箱子(照左欄序:專案、同舟名錄、航行日誌、
    千帆名錄、海門望潮、天眼鑑庫、司庫總賬、空橋、靠港與船員),輿圖就叫 9 個箱子,
    每箱一個功能、卡片是該箱任務;完善度百分比只在輿圖看,左欄只留功能名稱與卡片數。
-   百分比邏輯:現階段% = 已完成 ÷ (已完成 + 待驗收/待決策),即時由下方清單計算,不是靜態評估值。
-   強化建議(未來可加)不拉低現階段%,另顯示「含未來%」= 已完成 ÷ 全部項目。
-   維護方式:功能上線/驗收通過就把項目從 pending 移到 done;新想法加進 future;百分比自動跟著變。
+   百分比邏輯(2026-12-28 使用者定案):% 由舵台輿圖任務卡狀態即時計算——
+   已完成卡 ÷ 計入卡(待辦/未開始/進行中/驗收中/阻礙/待繼續/已完成);
+   已取消與暫停卡(TQ-69/87/117)不計入分母。只計功能卡:標題【箱名】前綴的新卡(134張,properties.helm_box同箱名)
+   +沿用舊卡 TQ-59/75/93/267/269(與清單待驗收重疊,不重複建);其他舊工作卡不計,避免重複計算。使用者自創看板狀態
+   (待辦/未開始/進行中/驗收中/阻礙/已完成/已取消/待繼續)照狀態欄歸類。
+   下方 DATA 清單只作功能盤點參考,不再決定百分比;無卡的箱顯示「—」不冒充 100%。
    點卡片展開三區清單;「前往功能」按鈕去點左欄對應入口(找不到就提示,可能被功能開關關閉)。
    功能欄看板:欄位=箱子、卡片=該功能任務、進度=卡片標籤+篩選;
    空功能欄保留顯示(此看板例外於空欄不顯示);暫停卡 TQ-69/87/117 標暫停不算百分比;
-   每欄上方完成 x/y 與% 與上方總覽清單同一份 DATA 連動。卡片即時讀下方原看板 DOM 歸欄,
+   每欄上方完成 x/y 與% 與上方總覽同由任務卡狀態計算。卡片即時讀下方原看板 DOM 歸欄,
    不刪卡、不改正式資料;改進度在原看板拖曳/編輯,標籤自動跟著變,點卡開啟原卡片。 */
 (function () {
   'use strict';
@@ -59,17 +62,35 @@
     if (f) { d.name = f.name; d.icon = f.icon; }
   });
 
-  function pctOf(d) {
-    var cur = d.done.length + d.pending.length;
-    var all = cur + d.future.length;
+  /* 任務卡狀態即算:計入分母的狀態;已取消/暫停不計 */
+  var COUNTED_PROG = { '待辦': 1, '未開始': 1, '進行中': 1, '驗收中': 1, '阻礙': 1, '待繼續': 1, '已完成': 1 };
+  function statsOf(cards, name) {
+    var list = cards.filter(function (c) { return c.counted && c.feature === name; });
+    var counted = list.filter(function (c) { return COUNTED_PROG[c.prog]; });
+    var done = counted.filter(function (c) { return c.prog === '已完成'; }).length;
+    var byProg = {};
+    list.forEach(function (c) { byProg[c.prog] = (byProg[c.prog] || 0) + 1; });
     return {
-      now: cur ? Math.round(d.done.length / cur * 100) : 100,
-      withFuture: all ? Math.round(d.done.length / all * 100) : 100
+      total: counted.length, done: done, byProg: byProg,
+      excluded: list.length - counted.length,
+      pct: counted.length ? Math.round(done / counted.length * 100) : null
     };
   }
-  function statusOf(d) {
-    if (!d.pending.length) return '已上線';
-    return d.pending.some(function (p) { return p.indexOf('待決策') === 0; }) ? '待決策' : '待驗收';
+  function statusOfStats(st) {
+    if (!st.total) return '無卡片';
+    var order = ['阻礙', '驗收中', '進行中', '待繼續', '未開始', '待辦'];
+    for (var i = 0; i < order.length; i++) if (st.byProg[order[i]]) return order[i];
+    return '已完成';
+  }
+  function pctText(st) { return st.pct == null ? '—' : st.pct + '%'; }
+  function metaText(st) {
+    if (!st.total) return '尚無任務卡' + (st.excluded ? '（暫停/取消 ' + st.excluded + ' 不計）' : '');
+    var parts = ['卡片完成 ' + st.done + '/' + st.total];
+    ['驗收中', '進行中', '阻礙', '待繼續'].forEach(function (k) {
+      if (st.byProg[k]) parts.push(k + ' ' + st.byProg[k]);
+    });
+    if (st.excluded) parts.push('暫停/取消 ' + st.excluded + ' 不計');
+    return parts.join(' · ');
   }
 
   /* 面板全寬在看板上方:父層原本是左欄+看板的橫向 flex,面板插在看板前會被擠成左側窄欄;
@@ -118,7 +139,8 @@
     + '#helm-sitemap .hfb-prog[data-prog="進行中"]{background:rgba(56,132,255,.25);}'
     + '#helm-sitemap .hfb-prog[data-prog="暫停"]{opacity:.6;}'
     + '@media (max-width:900px){*:has(> #helm-sitemap){grid-template-columns:auto 148px minmax(0,1fr);}#helm-sitemap{width:148px;min-width:148px;max-width:148px;padding:6px 8px;}}'+ '@media (max-width:700px){#helm-sitemap{margin:0;}#helm-sitemap .hfb-col{flex-basis:78vw;}}'
-    + '#helm-sitemap .hsm-meta,#helm-sitemap .hsm-note,#helm-sitemap .hsm-icon{display:none !important;}'
+    + '#helm-sitemap .hsm-note,#helm-sitemap .hsm-icon{display:none !important;}'
+    + '#helm-sitemap .hsm-meta{font-size:11.5px;line-height:1.5;}'
     /* 星✦在「舵台輿圖」標題左邊(2026-12-22 使用者定案):按星展開/收合百分比欄,
        收合時整欄消失、不留一條白欄在導航欄右邊,看板拿回全部寬度 */
     + '*:has(> #helm-sitemap:not([open])){grid-template-columns:auto minmax(0,1fr);}'
@@ -233,7 +255,15 @@
   ];
   var filterProg = '全部';
   var boardEl = null, boardSig = '';
+  var REUSE_TQ = { 59: 1, 75: 1, 93: 1, 267: 1, 269: 1 };
+  var BOX_NAMES = DATA.map(function (d) { return d.name; });
+  function boxPrefix(title) {
+    var m = title.match(/【([^】]+)】/);
+    return (m && BOX_NAMES.indexOf(m[1]) >= 0) ? m[1] : null;
+  }
   function featureOf(title, tq) {
+    var bp = boxPrefix(title);
+    if (bp) return bp;
     if (tq && TQ_FEATURE[tq]) return TQ_FEATURE[tq];
     for (var i = 0; i < KEYWORDS.length; i++) {
       var kws = KEYWORDS[i][1];
@@ -256,7 +286,7 @@
         var prog = (tq && PAUSED_TQ[tq]) ? '暫停'
           : (STATUS_PROG[key] || CUSTOM_PROG[key] || CUSTOM_PROG[key.split('_').pop()]
             || (PROGRESS.indexOf(headText) >= 0 ? headText : '未開始'));
-        out.push({ title: raw, tq: tq, prog: prog, feature: featureOf(raw, tq), id: card.getAttribute('data-task-id') || raw });
+        out.push({ title: raw, tq: tq, prog: prog, feature: featureOf(raw, tq), counted: !!(boxPrefix(raw) || (tq && REUSE_TQ[tq])), id: card.getAttribute('data-task-id') || raw });
       });
     });
     return out;
@@ -281,17 +311,12 @@
       head.appendChild(nm);
       var meta = document.createElement('div'); meta.className = 'hfb-col-meta';
       var list = byFeature[name] || [];
-      var active = list.filter(function (c) { return c.prog !== '暫停'; });
-      var doneCards = active.filter(function (c) { return c.prog === '已完成'; }).length;
+      var st = statsOf(cards, name);
       if (d) {
-        var p = pctOf(d);
-        var pct = document.createElement('span'); pct.className = 'hfb-col-pct'; pct.textContent = p.now + '%';
+        var pct = document.createElement('span'); pct.className = 'hfb-col-pct'; pct.textContent = pctText(st);
         head.appendChild(pct);
-        meta.textContent = '清單完成 ' + d.done.length + '/' + (d.done.length + d.pending.length)
-          + ' · 卡片 ' + doneCards + '/' + active.length + (list.length > active.length ? '(暫停 ' + (list.length - active.length) + ' 不計)' : '');
-      } else {
-        meta.textContent = '卡片 ' + doneCards + '/' + active.length;
       }
+      meta.textContent = metaText(st);
       col.append(head, meta);
       var shown = list.filter(function (c) { return filterProg === '全部' || c.prog === filterProg; });
       if (!shown.length) {
@@ -321,7 +346,7 @@
     var title = document.createElement('div'); title.className = 'hfb-title';
     title.textContent = '功能艙區看板(欄位=功能艙區、進度=標籤)';
     var sub = document.createElement('p'); sub.className = 'hfb-sub';
-    sub.textContent = '現有卡片依功能歸欄,空欄保留;暫停卡不算百分比。每欄% 與上方總覽清單連動。改進度在下方原看板拖曳或編輯,標籤自動更新;點卡開啟原卡片。';
+    sub.textContent = '現有卡片依功能歸欄,空欄保留;已取消與暫停卡不計入百分比。每欄% 與上方總覽同由任務卡狀態計算。改進度在下方原看板拖曳或編輯,百分比即時跟著變;點卡開啟原卡片。';
     var filters = document.createElement('div'); filters.className = 'hfb-filters';
     ['全部'].concat(PROGRESS).forEach(function (prog) {
       var chip = document.createElement('button');
@@ -349,10 +374,11 @@
     var sum = document.createElement('summary');
     sum.textContent = '舵台輿圖 · 功能艙區完成度';
     var sub = document.createElement('p'); sub.className = 'hsm-sub';
-    sub.textContent = '9 個功能艙區,一個箱子一個功能,逐箱完善。清單驅動,即時計算:現階段% = 已完成 ÷ (已完成+待驗收/待決策)。強化建議是未來可加,不拉低現階段%,另標含未來%。點卡片展開清單;下方卡片看板照常推進。';
+    sub.textContent = '9 個功能艙區,一個箱子一個功能。百分比由任務卡狀態即時計算:已完成卡 ÷ 計入卡(已取消/暫停不計)。點卡片看卡片分布與功能清單;下方看板拖曳改狀態,百分比馬上跟著變。';
     var grid = document.createElement('div'); grid.className = 'hsm-grid';
+    var allCards = readNativeCards();
     DATA.forEach(function (d) {
-      var p = pctOf(d);
+      var st = statsOf(allCards, d.name);
       var card = document.createElement('div');
       card.className = 'hsm-card'; card.dataset.sitemapName = d.name;
       var head = document.createElement('button');
@@ -361,19 +387,19 @@
       var top = document.createElement('span'); top.className = 'hsm-top';
       var ic = document.createElement('span'); ic.className = 'hsm-icon'; ic.textContent = d.icon;
       var nm = document.createElement('span'); nm.className = 'hsm-name'; nm.textContent = d.name;
-      var pct = document.createElement('span'); pct.className = 'hsm-pct'; pct.textContent = p.now + '%';
+      var pct = document.createElement('span'); pct.className = 'hsm-pct'; pct.textContent = pctText(st);
       top.append(ic, nm, pct);
       var bar = document.createElement('span'); bar.className = 'hsm-bar';
       var fill = document.createElement('span'); fill.className = 'hsm-fill';
-      fill.style.width = Math.max(0, Math.min(100, p.now)) + '%';
+      fill.style.width = (st.pct == null ? 0 : Math.max(0, Math.min(100, st.pct))) + '%';
       bar.appendChild(fill);
       var meta = document.createElement('span'); meta.className = 'hsm-meta';
-      var tag = document.createElement('span'); tag.className = 'hsm-tag'; tag.textContent = statusOf(d);
+      var tag = document.createElement('span'); tag.className = 'hsm-tag'; tag.textContent = statusOfStats(st);
       var cnt = document.createElement('span');
-      cnt.textContent = '完成 ' + d.done.length + '/' + (d.done.length + d.pending.length) + ' · 含未來 ' + p.withFuture + '%';
+      cnt.textContent = metaText(st);
       meta.append(tag, cnt);
       var note = document.createElement('span'); note.className = 'hsm-note';
-      note.textContent = d.pending.length ? d.pending[0] : '現階段清單全完成,點開看強化建議';
+      note.textContent = metaText(st);
       head.append(top, bar, meta, note);
       head.addEventListener('click', function () {
         var wasOpen = card.classList.contains('open');
@@ -385,10 +411,11 @@
         var detail = document.createElement('div'); detail.className = 'hsm-detail';
         detail.style.display = 'block';
         var dh = document.createElement('div'); dh.className = 'hsm-sec';
-        dh.textContent = d.name + ' ' + p.now + '% · 完成 ' + d.done.length + '/' + (d.done.length + d.pending.length) + ' · 含未來 ' + p.withFuture + '% · ' + statusOf(d);
+        var stNow = statsOf(readNativeCards(), d.name);
+        dh.textContent = d.name + ' ' + pctText(stNow) + ' · ' + metaText(stNow) + ' · ' + statusOfStats(stNow);
         detail.appendChild(dh);
-        detail.appendChild(section('現有功能(已完成)', d.done));
-        if (d.pending.length) detail.appendChild(section('待驗收 / 待決策', d.pending));
+        detail.appendChild(section('功能清單參考(不決定百分比)', d.done));
+        if (d.pending.length) detail.appendChild(section('清單待驗收 / 待決策(參考)', d.pending));
         detail.appendChild(section('強化建議(未來可加,目標 95%+)', d.future));
         if (d.match.length) {
           var goBtn = document.createElement('button');
@@ -415,6 +442,24 @@
     return panel;
   }
 
+  var pctSig = '';
+  function refreshPct() {
+    if (!panel || !panel.isConnected) return;
+    var cards = readNativeCards();
+    var sig = cards.map(function (c) { return c.id + ':' + c.prog + ':' + c.feature; }).join(',');
+    if (sig === pctSig) return;
+    pctSig = sig;
+    DATA.forEach(function (d) {
+      var card = panel.querySelector('.hsm-card[data-sitemap-name="' + d.name + '"]');
+      if (!card) return;
+      var st = statsOf(cards, d.name);
+      var pct = card.querySelector('.hsm-pct'); if (pct) pct.textContent = pctText(st);
+      var fill = card.querySelector('.hsm-fill');
+      if (fill) fill.style.width = (st.pct == null ? 0 : Math.max(0, Math.min(100, st.pct))) + '%';
+      var tag = card.querySelector('.hsm-tag'); if (tag) tag.textContent = statusOfStats(st);
+      var meta = card.querySelector('.hsm-meta span:last-child'); if (meta) meta.textContent = metaText(st);
+    });
+  }
   function ensure() {
     var board = document.querySelector('section.tf-board');
     /* 只在舵台輿圖專案看板顯示:艦長大小事等覆蓋頁開啟、看板不存在/隱藏、
@@ -437,6 +482,7 @@
       boardSig = '';
     }
     ensureStar(board);
+    refreshPct();
     renderFeatureBoard();
   }
   /* 融合第6批:監看登記 HelmCore 註冊表(同key先卸載、rAF合併),core缺席退回原生。 */
