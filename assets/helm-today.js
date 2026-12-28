@@ -8,6 +8,7 @@
   if (window.__helmToday) return;
   var root = null, styleEl = null, mountObserver = null, mountFrame = null;
   var data = null, loading = false, notice = '', searchTimer = null, searchSeq = 0;
+  var quickDraft = '', quickBusy = false;
   function bridge() { return window.__helmAccessBridge || null; }
   function enabled() { var b = bridge(); return !b || b.featureEnabled('today') !== false; }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -158,8 +159,8 @@
         : stats ? '<div class="ht-stats">' + stats + '</div>'
         : '<div class="ht-card ht-empty">今天沒有要處理的提醒，或相關功能尚未開啟。</div>')
       + '<section class="ht-card"><h3>快速新增</h3><div class="ht-bar">'
-      + '<input data-ht-quick maxlength="120" placeholder="開一張任務卡：輸入標題按新增" aria-label="快速新增任務卡標題">'
-      + '<button type="button" class="ht-btn ht-primary" data-ht-quick-add>＋ 新增任務卡</button>'
+      + '<input data-ht-quick maxlength="120" placeholder="開一張任務卡：輸入標題按新增" aria-label="快速新增任務卡標題" value="' + esc(quickDraft) + '">'
+      + '<button type="button" class="ht-btn ht-primary" data-ht-quick-add' + (quickBusy ? ' disabled' : '') + '>＋ 新增任務卡</button>'
       + '<button type="button" class="ht-btn" data-ht-go="worklog">記工時</button>'
       + '<button type="button" class="ht-btn" data-ht-go="brain">開卡派工</button>'
       + '</div><div class="ht-sub" style="margin-top:8px">任務卡只有原生看板一張，新增後在專案看得到。</div></section>'
@@ -179,6 +180,7 @@
       });
     });
     var quick = root.querySelector('[data-ht-quick]');
+    quick.addEventListener('input', function () { quickDraft = quick.value; });
     root.querySelector('[data-ht-quick-add]').addEventListener('click', quickAdd);
     quick.addEventListener('keydown', function (e) { if (e.key === 'Enter') quickAdd(); });
     var search = root.querySelector('[data-ht-search]');
@@ -200,19 +202,22 @@
     loading = false; render();
   }
   async function quickAdd() {
-    var b = bridge(); if (!b || !root) return;
+    var b = bridge(); if (!b || !root || quickBusy) return;
     var input = root.querySelector('[data-ht-quick]');
     var title = (input.value || '').trim();
+    quickDraft = input.value || '';
     if (!title) { notice = '先輸入任務標題再新增。'; render(); return; }
+    quickBusy = true; render();
     try {
       var r = await b.rpc('helm_today_quick_task_v1', { p_title: title });
+      quickDraft = '';
       await load();
       notice = '已新增任務卡 TQ-' + (r && r.number) + '「' + title + '」，在專案看得到。';
       render();
     } catch (e) {
       notice = '新增未完成：' + (e && e.message ? e.message : '請稍後再試') + '。沒有建立卡片。';
-      render();
     }
+    quickBusy = false; render();
   }
   async function runSearch(q) {
     var box = root && root.querySelector('[data-ht-results]');
