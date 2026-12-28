@@ -1,0 +1,233 @@
+/* HELM 共同大腦地基（2026-12-28）：9 箱外 extra 內建頁面，左欄保留。
+   一份大腦：目標／決策／任務／進度／待拍板只存 HELM 資料庫（helm_brain_* RPC），
+   本頁不另存一份；背景不自動重繪打斷輸入，只在開啟／手動重新整理／儲存後讀回。
+   功能開關 brain 預設關，艦長在艦長大小事逐人開啟；關閉入口隱藏且後端 RPC 擋。 */
+(function () {
+  if (window.__helmBrain) return;
+  var root = null, styleEl = null, mountObserver = null, mountFrame = null;
+  var zone = 'common', entries = [], agents = [], loading = false, notice = '', newKey = '';
+  var ZONES = [
+    ['common', '共同'], ['work', '工作'], ['life', '生活'],
+    ['creative', '創意'], ['code', '編程'], ['family', '家人']
+  ];
+  var KINDS = { goal: '目標', decision: '決策', task: '任務', progress: '進度', idea: '想法', note: '筆記', pending: '待拍板' };
+  var STATUS = { todo: '未開始', doing: '進行中', blocked: '卡住', pending_decision: '待拍板', done: '完成', archived: '封存' };
+  var ACTORS = { captain: '艦長', zhuge: '諸葛亮', gpt: 'GPT', codex: 'Codex', gemini: 'Gemini' };
+  function bridge() { return window.__helmAccessBridge || null; }
+  function enabled() { var b = bridge(); return !b || b.featureEnabled('brain') !== false; }
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function observeBox(key, targets, cb, opts) {
+    if (window.HelmCore) return window.HelmCore.observe(key, targets, cb, opts);
+    var mo = new MutationObserver(cb);
+    (Array.isArray(targets) ? targets : [targets]).forEach(function (t) { if (t) mo.observe(t, opts || { childList: true, subtree: true }); });
+    return function () { mo.disconnect(); };
+  }
+  function ensureStyle() {
+    if (styleEl && styleEl.isConnected) return;
+    styleEl = document.createElement('style');
+    styleEl.id = 'helm-brain-css';
+    styleEl.textContent =
+      '#helm-brain-page{background:var(--helm-bg);color:var(--helm-text);overflow:auto;font-family:var(--helm-font);box-sizing:border-box;padding:16px 16px calc(16px + env(safe-area-inset-bottom))}'
+      + '.app-shell[data-helm-brain-open] > main.workspace{display:none}'
+      + '.app-shell > #helm-brain-page{position:relative;flex:1;min-width:0;min-height:0;max-width:100%}'
+      + '.hb-wrap{max-width:980px;margin:0 auto;display:flex;flex-direction:column;gap:16px}'
+      + '.hb-head{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.hb-head h2{margin:0;font-size:26px;flex:1}'
+      + '.hb-sub{font-size:13px;color:var(--helm-text-3)}'
+      + '.hb-zones{display:flex;gap:8px;flex-wrap:wrap}.hb-zones button,.hb-btn{min-height:44px;border:1px solid var(--helm-border);background:var(--helm-surface);color:inherit;border-radius:12px;padding:8px 14px;cursor:pointer;font:inherit}'
+      + '.hb-zones button[aria-pressed="true"]{background:var(--helm-accent);color:var(--helm-on-accent);border-color:transparent}'
+      + '.hb-card{background:var(--helm-surface);border:1px solid var(--helm-border);border-radius:16px;padding:16px;box-shadow:var(--helm-card-shadow)}'
+      + '.hb-card h3{margin:0 0 8px;font-size:17px}.hb-meta{display:flex;gap:8px;flex-wrap:wrap;font-size:12px;color:var(--helm-text-3)}'
+      + '.hb-pill{border:1px solid var(--helm-border);border-radius:999px;padding:2px 8px}.hb-pending{border-color:var(--helm-warning);color:var(--helm-warning)}'
+      + '.hb-body{white-space:pre-wrap;margin-top:8px;line-height:1.55}.hb-empty{text-align:center;color:var(--helm-text-3);padding:24px 16px}'
+      + '.hb-form{display:grid;grid-template-columns:1fr 1fr;gap:12px}.hb-form label{display:flex;flex-direction:column;gap:4px;font-size:13px}'
+      + '.hb-form .wide{grid-column:1/-1}.hb-form input,.hb-form select,.hb-form textarea{min-height:44px;border:1px solid var(--helm-border);border-radius:12px;background:var(--helm-surface);color:inherit;padding:8px 12px;font:inherit;box-sizing:border-box;width:100%}'
+      + '.hb-form textarea{min-height:88px}.hb-primary{background:var(--helm-accent)!important;color:var(--helm-on-accent)!important;border-color:transparent!important}'
+      + '.hb-notice{border:1px solid var(--helm-border);border-radius:12px;padding:12px;background:var(--helm-surface-muted)}'
+      + '.hb-key{word-break:break-all;font-family:ui-monospace,monospace;background:var(--helm-surface-muted);border-radius:12px;padding:12px}'
+      + '@media (max-width:760px){.hb-form{grid-template-columns:1fr}}';
+    document.head.appendChild(styleEl);
+  }
+  function mountPage() {
+    if (!root) return false;
+    var main = document.querySelector('.app-shell > main.workspace');
+    var shell = main ? main.parentElement : document.querySelector('.app-shell');
+    if (!shell) return false;
+    if (main) { if (root.parentElement !== shell || root.previousElementSibling !== main) main.after(root); }
+    else if (root.parentElement !== shell) shell.appendChild(root);
+    shell.setAttribute('data-helm-brain-open', '');
+    return true;
+  }
+  function watchMount() {
+    if (mountObserver) return;
+    mountObserver = observeBox('brain-mount', document.documentElement, function () {
+      if (!root || mountFrame !== null) return;
+      mountFrame = requestAnimationFrame(function () {
+        mountFrame = null;
+        if (!root) return;
+        var main = document.querySelector('.app-shell > main.workspace');
+        if (!root.isConnected || root.parentElement === document.body || (main && root.previousElementSibling !== main)) mountPage();
+      });
+    }, { childList: true, subtree: true });
+  }
+  function close() {
+    if (mountObserver) { mountObserver(); mountObserver = null; }
+    document.querySelectorAll('.app-shell[data-helm-brain-open]').forEach(function (s) { s.removeAttribute('data-helm-brain-open'); });
+    if (root) { root.remove(); root = null; }
+    document.removeEventListener('click', closeOnNav, true);
+  }
+  function closeOnNav(e) {
+    var item = e.target.closest && e.target.closest('aside.tf-nav :is(button, a)');
+    if (item && item.id !== 'helm-brain-nav') close();
+  }
+  function render() {
+    if (!root) return;
+    var pending = entries.filter(function (e) { return e.status === 'pending_decision' || e.kind === 'pending'; }).length;
+    var doing = entries.filter(function (e) { return e.status === 'doing'; }).length;
+    var blocked = entries.filter(function (e) { return e.status === 'blocked'; }).length;
+    root.innerHTML = '<div class="hb-wrap">'
+      + '<div class="hb-head"><div><div class="hb-sub">人生總部 · 一份大腦</div><h2>共同大腦</h2></div>'
+      + '<button type="button" class="hb-btn" data-hb-refresh>重新整理</button></div>'
+      + '<div class="hb-sub">進行中 ' + doing + ' 件 · 卡住 ' + blocked + ' 件 · 待你拍板 ' + pending + ' 件</div>'
+      + '<div class="hb-zones" role="group" aria-label="大腦分區">' + ZONES.map(function (z) {
+          return '<button type="button" data-hb-zone="' + z[0] + '" aria-pressed="' + (zone === z[0]) + '">' + z[1] + '</button>';
+        }).join('') + '</div>'
+      + (notice ? '<div class="hb-notice" role="status">' + esc(notice) + '</div>' : '')
+      + (loading ? '<div class="hb-card hb-empty">讀取中…</div>'
+        : entries.length ? entries.map(function (e) {
+            return '<article class="hb-card"><h3>' + esc(e.title) + '</h3><div class="hb-meta">'
+              + '<span class="hb-pill">' + esc(KINDS[e.kind] || e.kind) + '</span>'
+              + '<span class="hb-pill' + (e.status === 'pending_decision' ? ' hb-pending' : '') + '">' + esc(STATUS[e.status] || e.status) + '</span>'
+              + (e.assignee ? '<span class="hb-pill">負責：' + esc(ACTORS[e.assignee] || e.assignee) + '</span>' : '')
+              + '<span>更新：' + esc(ACTORS[e.updated_by] || e.updated_by || '') + '</span></div>'
+              + (e.body ? '<div class="hb-body">' + esc(e.body) + '</div>' : '') + '</article>';
+          }).join('')
+        : '<div class="hb-card hb-empty">這一區還沒有內容。用下面表單記第一筆，之後各 AI 開工前先讀這裡。</div>')
+      + '<section class="hb-card"><h3>記一筆</h3><div class="hb-form">'
+      + '<label>標題<input data-hb-title maxlength="120" placeholder="例如：共同大腦地基"></label>'
+      + '<label>類型<select data-hb-kind>' + Object.keys(KINDS).map(function (k) { return '<option value="' + k + '">' + KINDS[k] + '</option>'; }).join('') + '</select></label>'
+      + '<label>狀態<select data-hb-status>' + Object.keys(STATUS).map(function (k) { return '<option value="' + k + '">' + STATUS[k] + '</option>'; }).join('') + '</select></label>'
+      + '<label>負責<select data-hb-assignee><option value="">未指派</option>' + Object.keys(ACTORS).map(function (k) { return '<option value="' + k + '">' + ACTORS[k] + '</option>'; }).join('') + '</select></label>'
+      + '<label class="wide">內容<textarea data-hb-body maxlength="8000" placeholder="目標、決策、進度或卡在哪；不要放帳密金鑰"></textarea></label>'
+      + '<button type="button" class="hb-btn hb-primary wide" data-hb-save>儲存到共同大腦</button></div></section>'
+      + '<section class="hb-card"><h3>AI 鑰匙</h3><div class="hb-sub">每個 AI 一把專屬鑰匙，只能進自己的區；家人區不給任何 AI。鑰匙只顯示一次，請放進該 AI 的安全設定，不要貼聊天。</div>'
+      + '<div class="hb-zones" style="margin-top:12px">'
+      + '<button type="button" data-hb-agent="gpt">產生 GPT 鑰匙</button>'
+      + '<button type="button" data-hb-agent="codex">產生 Codex 鑰匙</button>'
+      + '<button type="button" data-hb-agent="gemini">產生 Gemini 鑰匙</button></div>'
+      + (newKey ? '<div class="hb-key" data-hb-newkey>' + esc(newKey) + '</div>' : '')
+      + (agents.length ? '<div class="hb-meta" style="margin-top:12px">' + agents.map(function (a) {
+          return '<span class="hb-pill">' + esc(ACTORS[a.agent] || a.agent) + '：' + (a.enabled ? '啟用' : '停用') + '（' + esc((a.zones || []).join('、')) + '）</span>';
+        }).join('') + '</div>' : '<div class="hb-sub" style="margin-top:12px">尚未產生任何 AI 鑰匙。</div>')
+      + '</section></div>';
+    root.querySelector('[data-hb-refresh]').addEventListener('click', load);
+    root.querySelectorAll('[data-hb-zone]').forEach(function (b) {
+      b.addEventListener('click', function () { zone = b.getAttribute('data-hb-zone'); load(); });
+    });
+    root.querySelector('[data-hb-save]').addEventListener('click', save);
+    root.querySelectorAll('[data-hb-agent]').forEach(function (b) {
+      b.addEventListener('click', function () { makeAgent(b.getAttribute('data-hb-agent')); });
+    });
+  }
+  async function load() {
+    var b = bridge(); if (!b || loading) return;
+    loading = true; render();
+    try {
+      var data = await b.rpc('helm_brain_list_v1', { p_zone: zone });
+      entries = (data && data.entries) || [];
+      agents = (data && data.agents) || [];
+      notice = '';
+    } catch (e) {
+      entries = []; agents = [];
+      notice = '讀不到共同大腦：' + (e && e.message ? e.message : '請稍後再試') + '。沒有更動任何資料。';
+    }
+    loading = false; render();
+  }
+  async function save() {
+    var b = bridge(); if (!b || !root) return;
+    var title = root.querySelector('[data-hb-title]').value.trim();
+    if (!title) { notice = '先寫標題再儲存。'; render(); return; }
+    var payload = {
+      zone: zone, title: title,
+      kind: root.querySelector('[data-hb-kind]').value,
+      status: root.querySelector('[data-hb-status]').value,
+      assignee: root.querySelector('[data-hb-assignee]').value || null,
+      body: root.querySelector('[data-hb-body]').value.trim()
+    };
+    try {
+      await b.rpc('helm_brain_upsert_v1', { p_entry: payload });
+      notice = '已儲存，重新讀回確認中。';
+      await load();
+      notice = '已儲存到共同大腦 ✓';
+      render();
+    } catch (e) {
+      notice = '儲存未完成：' + (e && e.message ? e.message : '請稍後再試') + '。輸入還在畫面上，沒有重複送出。';
+      render();
+    }
+  }
+  async function sha256Hex(text) {
+    var buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+    return Array.from(new Uint8Array(buf)).map(function (x) { return x.toString(16).padStart(2, '0'); }).join('');
+  }
+  async function makeAgent(agent) {
+    var b = bridge(); if (!b) return;
+    var scopes = { gpt: ['common', 'work', 'life', 'creative'], codex: ['common', 'work', 'code'], gemini: ['common', 'work', 'code'] };
+    var bytes = new Uint8Array(32); crypto.getRandomValues(bytes);
+    var key = 'helm_brain_' + agent + '_' + Array.from(bytes).map(function (x) { return x.toString(16).padStart(2, '0'); }).join('');
+    try {
+      await b.rpc('helm_brain_agent_admin_v1', { p_action: 'create', p_agent: { agent: agent, zones: scopes[agent], key_hash: await sha256Hex(key) } });
+      newKey = key;
+      notice = ACTORS[agent] + ' 鑰匙已產生，只顯示這一次；舊鑰匙已自動停用。';
+      await load();
+      newKey = key; render();
+    } catch (e) {
+      newKey = '';
+      notice = '鑰匙產生未完成：' + (e && e.message ? e.message : '請稍後再試');
+      render();
+    }
+  }
+  function open() {
+    if (!enabled()) return;
+    ensureStyle();
+    var backdrop = document.querySelector('button.helm-backdrop');
+    if (backdrop && backdrop.getBoundingClientRect().width > 0) backdrop.click();
+    if (root && root.isConnected) return;
+    root = document.createElement('div');
+    root.id = 'helm-brain-page';
+    if (!mountPage()) { root.remove(); root = null; return; }
+    watchMount();
+    var toggle = document.querySelector('button.tf-nav-toggle');
+    if (window.innerWidth > 980 && toggle && toggle.getAttribute('aria-expanded') === 'false') toggle.click();
+    document.addEventListener('click', closeOnNav, true);
+    render(); load();
+  }
+  function ensureNav() {
+    var aside = document.querySelector('aside.tf-nav');
+    if (!aside) return;
+    var btn = document.getElementById('helm-brain-nav');
+    if (!btn) {
+      btn = document.createElement('button');
+      btn.id = 'helm-brain-nav';
+      btn.className = 'helm-fn';
+      btn.type = 'button';
+      btn.setAttribute('data-helm-feature', 'brain');
+      btn.textContent = '共同大腦';
+      btn.dataset.helmNavKey = 'brain';
+      btn.addEventListener('click', function (e) {
+        if (!enabled()) return;
+        e.preventDefault(); e.stopPropagation();
+        open();
+      });
+      var foot = aside.querySelector('.helm-nav-footer');
+      aside.insertBefore(btn, foot || null);
+    }
+    btn.style.display = enabled() ? '' : 'none';
+    if (!enabled() && root) close();
+  }
+  var navFrame = null;
+  observeBox('brain-nav', document.documentElement, function () {
+    if (navFrame !== null) return;
+    navFrame = requestAnimationFrame(function () { navFrame = null; ensureNav(); });
+  }, { childList: true, subtree: true });
+  window.addEventListener('helm-explicit-feature-gate', ensureNav);
+  window.__helmBrain = { ensureNav: ensureNav, close: close, open: open };
+})();
