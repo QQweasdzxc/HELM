@@ -1294,7 +1294,7 @@ await test('sidebar autohide gives both inline pages the full workspace width', 
 });
 
 const defaultNavOrder = [
-  'fn:全部任務', 'fn:工時與日曆', 'fn:千帆名錄', 'fn:海門望潮', 'fn:空橋', 'fn:靠港與船員', 'fn:小水手', 'fn:天眼鑑庫', 'fn:同舟名錄', 'fn:光明之眼', 'projects',
+  'fn:全部任務', 'fn:工時與日曆', 'fn:千帆名錄', 'fn:海門望潮', 'fn:空橋', 'fn:靠港與船員', 'fn:小水手', 'fn:天眼鑑庫', 'fn:同舟名錄', 'fn:光明之眼', 'fn:共同大腦', 'projects',
 ];
 
 function navHandle(page, key) {
@@ -2042,25 +2042,25 @@ await test('stage116 舊側欄順序相容且載入時不寫入', async () => {
     { expected: defaultNavOrder },
     {
       old: { blocks: ['P', 'F'], fn: ['空橋', '工時與日曆', '全部任務', 'ERP 庫存設備', '廠商清單', '金銀島'] },
-      expected: ['projects', 'fn:空橋', 'fn:靠港與船員', 'fn:小水手', 'fn:工時與日曆', 'fn:全部任務', 'fn:千帆名錄', 'fn:海門望潮', 'fn:天眼鑑庫', 'fn:同舟名錄', 'fn:光明之眼'],
+      expected: ['projects', 'fn:空橋', 'fn:靠港與船員', 'fn:小水手', 'fn:工時與日曆', 'fn:全部任務', 'fn:千帆名錄', 'fn:海門望潮', 'fn:天眼鑑庫', 'fn:同舟名錄', 'fn:光明之眼', 'fn:共同大腦'],
     },
     {
       old: { blocks: ['F', 'P'], fn: ['金銀島', '空橋', '廠商清單', '工時與日曆', '全部任務'] },
-      expected: ['fn:海門望潮', 'fn:空橋', 'fn:靠港與船員', 'fn:小水手', 'fn:千帆名錄', 'fn:工時與日曆', 'fn:全部任務', 'fn:天眼鑑庫', 'fn:同舟名錄', 'fn:光明之眼', 'projects'],
+      expected: ['fn:海門望潮', 'fn:空橋', 'fn:靠港與船員', 'fn:小水手', 'fn:千帆名錄', 'fn:工時與日曆', 'fn:全部任務', 'fn:天眼鑑庫', 'fn:同舟名錄', 'fn:光明之眼', 'fn:共同大腦', 'projects'],
     },
     {
       old: { blocks: ['P', 'F'], fn: ['已移除', 'eyebrow', '廠商清單'] }, cloud: true,
-      expected: ['projects', 'fn:千帆名錄', 'fn:全部任務', 'fn:工時與日曆', 'fn:海門望潮', 'fn:空橋', 'fn:靠港與船員', 'fn:小水手', 'fn:天眼鑑庫', 'fn:同舟名錄', 'fn:光明之眼'],
+      expected: ['projects', 'fn:千帆名錄', 'fn:全部任務', 'fn:工時與日曆', 'fn:海門望潮', 'fn:空橋', 'fn:靠港與船員', 'fn:小水手', 'fn:天眼鑑庫', 'fn:同舟名錄', 'fn:光明之眼', 'fn:共同大腦'],
     },
     { legacy: '{', localV2: '{"v":2,"units":[42]}', expected: defaultNavOrder },
     {
       localV2: JSON.stringify({ v: 2, units: ['projects', 'fn:空橋', 'eyebrow', 'fn:廠商清單', 'fn:金銀島', 'fn:千帆名錄', 'fn:海門望潮'] }),
-      expected: ['projects', 'fn:空橋', 'fn:靠港與船員', 'fn:小水手', 'fn:千帆名錄', 'fn:海門望潮', 'fn:全部任務', 'fn:工時與日曆', 'fn:天眼鑑庫', 'fn:同舟名錄', 'fn:光明之眼'],
+      expected: ['projects', 'fn:空橋', 'fn:靠港與船員', 'fn:小水手', 'fn:千帆名錄', 'fn:海門望潮', 'fn:全部任務', 'fn:工時與日曆', 'fn:天眼鑑庫', 'fn:同舟名錄', 'fn:光明之眼', 'fn:共同大腦'],
     },
     {
       localV2: JSON.stringify({ v: 2, units: defaultNavOrder }),
       cloudV2: { v: 2, units: ['fn:空橋', 'eyebrow', 'fn:金銀島', 'projects', 'fn:已移除'] },
-      expected: ['fn:空橋', 'fn:靠港與船員', 'fn:小水手', 'fn:海門望潮', 'fn:全部任務', 'fn:工時與日曆', 'fn:千帆名錄', 'fn:天眼鑑庫', 'fn:同舟名錄', 'fn:光明之眼', 'projects'],
+      expected: ['fn:空橋', 'fn:靠港與船員', 'fn:小水手', 'fn:海門望潮', 'fn:全部任務', 'fn:工時與日曆', 'fn:千帆名錄', 'fn:天眼鑑庫', 'fn:同舟名錄', 'fn:光明之眼', 'fn:共同大腦', 'projects'],
     },
   ];
   for (const fixture of cases) {
@@ -2100,7 +2100,7 @@ await test('stage116 跨組拖曳、專案整組移動與重新載入', async ()
       page.waitForResponse((response) => response.request().method() === 'POST' && response.url().endsWith('/helm_ui_prefs')),
       dragNav(page, 'fn:全部任務', destination),
     ]);
-    const expected = ['fn:全部任務', 'projects', 'fn:工時與日曆', 'fn:千帆名錄', 'fn:海門望潮', 'fn:空橋', 'fn:靠港與船員', 'fn:小水手', 'fn:天眼鑑庫', 'fn:同舟名錄', 'fn:光明之眼'];
+    const expected = ['fn:全部任務', 'projects', 'fn:工時與日曆', 'fn:千帆名錄', 'fn:海門望潮', 'fn:空橋', 'fn:靠港與船員', 'fn:小水手', 'fn:天眼鑑庫', 'fn:同舟名錄', 'fn:光明之眼', 'fn:共同大腦'];
     assert.deepEqual(await visibleNavOrder(page), expected);
     assert.deepEqual(await storedNav(page), { v: 2, units: expected });
     assert.deepEqual(await page.evaluate(() => window.navStorageWrites), [navUserKey]);
@@ -2112,12 +2112,12 @@ await test('stage116 跨組拖曳、專案整組移動與重新載入', async ()
     assert.deepEqual(await visibleNavOrder(page), expected);
     assert.equal(writes.length, 1);
 
-    const last = await navHandle(page, 'fn:光明之眼').boundingBox();
+    const last = await navHandle(page, 'fn:共同大腦').boundingBox();
     await dragNav(page, 'projects', last.y + last.height);
     assert.equal((await visibleNavOrder(page)).at(-1), 'projects');
     const vendor = await navHandle(page, 'fn:千帆名錄').boundingBox();
     await dragNav(page, 'fn:空橋', vendor.y + 2);
-    const final = ['fn:全部任務', 'fn:工時與日曆', 'fn:空橋', 'fn:千帆名錄', 'fn:海門望潮', 'fn:靠港與船員', 'fn:小水手', 'fn:天眼鑑庫', 'fn:同舟名錄', 'fn:光明之眼', 'projects'];
+    const final = ['fn:全部任務', 'fn:工時與日曆', 'fn:空橋', 'fn:千帆名錄', 'fn:海門望潮', 'fn:靠港與船員', 'fn:小水手', 'fn:天眼鑑庫', 'fn:同舟名錄', 'fn:光明之眼', 'fn:共同大腦', 'projects'];
     assert.deepEqual(await visibleNavOrder(page), final);
     await page.reload();
     assert.deepEqual(await visibleNavOrder(page), final);
@@ -6034,7 +6034,7 @@ await test('順序跨裝置同步:專案順序與欄位顯示順序存 helm_ui_p
   assert.match(sync, /__helmDragState/); // 拖曳/busy 共用狀態(重構第3批)
   assert.match(index, /helm-ui-extras\.js\?v=27/);
   assert.match(index, /helm-access.js\?v=55/);
-  assert.match(index, /helm-nav-order-stage64\.js\?v=24/);
+  assert.match(index, /helm-nav-order-stage64\.js\?v=25/);
   assert.match(index, /helm-vendor\.js\?v=16/);
   assert.match(index, /helm-sea-app\.js\?v=23/);
   assert.match(index, /helm-access\.js\?v=55/);
