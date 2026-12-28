@@ -1,1 +1,1 @@
-function e(e,t){switch(arguments.length){case 0:break;case 1:this.range(e);break;default:this.range(t).domain(e);break}return this}export{e as t};
+// HELM 批E封存：此舊檔已停用，內容移除，歷史見 git。正式入口 index.html。
