@@ -83,6 +83,7 @@ begin
                           join public.issue_amount_entries e2 on e2.issue_id = i.id
                            and (e2.created_by = v_uid or i.creator_id = v_uid
                                 or i.assignee_id = v_uid or e2.created_by is null)
+                           and e2.amount_kind in ('應收','代墊')
                          where i.workspace_id = w and i.triage_state is null
                          group by i.id, i.number, i.title
                         having sum(greatest(e2.amount - coalesce(e2.received_amount,0), 0)) > 0
@@ -92,6 +93,7 @@ begin
       join public.issue_amount_entries e on e.issue_id = i.id
        and (e.created_by = v_uid or i.creator_id = v_uid
             or i.assignee_id = v_uid or e.created_by is null)
+       and e.amount_kind in ('應收','代墊')
      where i.workspace_id = w and i.triage_state is null;
   end if;
 
