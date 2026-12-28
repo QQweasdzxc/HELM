@@ -1,5 +1,7 @@
 /* HELM 共同大腦（2026-12-28 地基＋派工層）：9 箱外 extra 內建頁面，左欄保留。
    派工統一：原生看板 taskflow.issue 是唯一任務卡，派工資訊掛同一張卡；交成果先待拍板。
+   派工看板照專案看板樣五欄（待接/進行/卡住/待拍板/已完成），拖卡即移動同一張原生卡：
+   待拍板拖到已完成＝同意、拖回進行＝退回；按鈕保留給要寫備註時用。
    一份大腦：目標／決策／任務／進度／待拍板只存 HELM 資料庫（helm_brain_* RPC），
    本頁不另存一份；背景不自動重繪打斷輸入，只在開啟／手動重新整理／儲存後讀回。
    功能開關 brain 預設關，艦長在艦長大小事逐人開啟；關閉入口隱藏且後端 RPC 擋。 */
@@ -13,6 +15,7 @@
   ];
   var KINDS = { goal: '目標', decision: '決策', progress: '進度', idea: '想法', note: '筆記', pending: '待拍板' }; // 任務只有原生卡一張，不在大腦另建
   var STATUS = { todo: '未開始', doing: '進行中', blocked: '卡住', pending_decision: '待拍板', done: '完成', archived: '封存' };
+  var COLUMNS = [['todo', '待接'], ['doing', '進行'], ['blocked', '卡住'], ['pending_decision', '待拍板'], ['done', '已完成']];
   var ACTORS = { captain: '艦長', zhuge: '諸葛亮', gpt: 'GPT', codex: 'Codex', gemini: 'Gemini' };
   function bridge() { return window.__helmAccessBridge || null; }
   function enabled() { var b = bridge(); return !b || b.featureEnabled('brain') !== false; }
@@ -31,7 +34,7 @@
       '#helm-brain-page{background:var(--helm-bg);color:var(--helm-text);overflow:auto;font-family:var(--helm-font);box-sizing:border-box;padding:16px 16px calc(16px + env(safe-area-inset-bottom))}'
       + '.app-shell[data-helm-brain-open] > main.workspace{display:none}'
       + '.app-shell > #helm-brain-page{position:relative;flex:1;min-width:0;min-height:0;max-width:100%}'
-      + '.hb-wrap{max-width:980px;margin:0 auto;display:flex;flex-direction:column;gap:16px}'
+      + '.hb-wrap{max-width:1280px;margin:0 auto;display:flex;flex-direction:column;gap:16px}'
       + '.hb-head{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.hb-head h2{margin:0;font-size:26px;flex:1}'
       + '.hb-sub{font-size:13px;color:var(--helm-text-3)}'
       + '.hb-zones{display:flex;gap:8px;flex-wrap:wrap}.hb-zones button,.hb-btn{min-height:44px;border:1px solid var(--helm-border);background:var(--helm-surface);color:inherit;border-radius:12px;padding:8px 14px;cursor:pointer;font:inherit}'
@@ -46,7 +49,16 @@
       + '.hb-notice{border:1px solid var(--helm-border);border-radius:12px;padding:12px;background:var(--helm-surface-muted)}'
       + '.hb-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.hb-actions input{flex:1;min-width:160px;min-height:44px;border:1px solid var(--helm-border);border-radius:12px;background:var(--helm-surface);color:inherit;padding:8px 12px;font:inherit;box-sizing:border-box}'
       + '.hb-key{word-break:break-all;font-family:ui-monospace,monospace;background:var(--helm-surface-muted);border-radius:12px;padding:12px}'
-      + '@media (max-width:760px){.hb-form{grid-template-columns:1fr}}';
+      + '.hb-board{display:grid;grid-template-columns:repeat(5,minmax(210px,1fr));gap:12px;overflow-x:auto;padding-bottom:4px;scroll-snap-type:x proximity}'
+      + '.hb-col{background:var(--helm-surface-muted);border:1px solid var(--helm-border);border-radius:14px;padding:10px;min-height:160px;scroll-snap-align:start}'
+      + '.hb-col>h4{margin:2px 2px 10px;font-size:14px;display:flex;justify-content:space-between}.hb-col>h4 span{color:var(--helm-text-3)}'
+      + '.hb-col.hb-drop{outline:2px solid var(--helm-accent);outline-offset:-2px}'
+      + '.hb-task{background:var(--helm-surface);border:1px solid var(--helm-border);border-radius:12px;padding:10px;margin-bottom:10px;box-shadow:var(--helm-card-shadow)}'
+      + '.hb-task h5{margin:0;font-size:15px;line-height:1.4}.hb-task .hb-body{font-size:13px;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}'
+      + '.hb-drag{float:right;min-width:44px;min-height:44px;margin:-8px -8px 0 4px;border:0;background:transparent;color:var(--helm-text-3);cursor:grab;touch-action:none;font-size:18px;border-radius:10px}'
+      + '.hb-drag:active{cursor:grabbing}.hb-ghost{position:fixed;z-index:9999;pointer-events:none;opacity:.92;transform:rotate(2deg)}'
+      + '.hb-col-empty{text-align:center;color:var(--helm-text-3);font-size:13px;padding:18px 4px}'
+      + '@media (max-width:760px){.hb-form{grid-template-columns:1fr}.hb-board{grid-template-columns:repeat(5,78vw)}}';
     document.head.appendChild(styleEl);
   }
   function mountPage() {
@@ -81,37 +93,48 @@
     var item = e.target.closest && e.target.closest('aside.tf-nav :is(button, a)');
     if (item && item.id !== 'helm-brain-nav') close();
   }
+  function taskCard(e) {
+    return '<article class="hb-task" data-hb-task="' + esc(e.id) + '">'
+      + '<button type="button" class="hb-drag" data-hb-drag="' + esc(e.id) + '" aria-label="拖曳移動：' + esc(e.title) + '" title="拖到其他欄移動">⠿</button>'
+      + '<h5>' + esc(e.title) + '</h5><div class="hb-meta" style="margin-top:6px">'
+      + (e.number ? '<span class="hb-pill">TQ-' + esc(e.number) + '</span>' : '')
+      + '<span class="hb-pill">負責：' + esc(ACTORS[e.assignee] || e.assignee || '未指派') + '</span>'
+      + '<span class="hb-pill">' + esc((ZONES.find(function (z) { return z[0] === e.zone; }) || [])[1] || e.zone) + '區</span></div>'
+      + (e.progress ? '<div class="hb-body">進度：' + esc(e.progress) + '</div>' : '')
+      + (e.result ? '<div class="hb-body">成果：' + esc(e.result) + '</div>' : '')
+      + (e.decision ? '<div class="hb-body">' + esc(e.decision) + '</div>' : '')
+      + (e.status === 'pending_decision'
+        ? '<div class="hb-actions"><input data-hb-note="' + esc(e.id) + '" maxlength="2000" placeholder="拍板備註（可留空）">'
+          + '<button type="button" class="hb-btn hb-primary" data-hb-accept="' + esc(e.id) + '" data-hb-rev="' + esc(e.revision) + '">同意完成</button>'
+          + '<button type="button" class="hb-btn" data-hb-reject="' + esc(e.id) + '" data-hb-rev="' + esc(e.revision) + '">退回重做</button></div>'
+        : '')
+      + '</article>';
+  }
+  function boardHtml() {
+    return '<section class="hb-card"><h3>派工看板</h3>'
+      + '<div class="hb-sub" style="margin-bottom:12px">拖卡右上角 ⠿ 到其他欄就移動；待拍板拖到「已完成」＝同意、拖回「進行」＝退回。跟原生看板是同一張卡。</div>'
+      + '<div class="hb-board">' + COLUMNS.map(function (c) {
+          var cards = dispatch.filter(function (e) { return e.status === c[0]; });
+          return '<div class="hb-col" data-hb-col="' + c[0] + '"><h4>' + c[1] + '<span>' + cards.length + '</span></h4>'
+            + (cards.length ? cards.map(taskCard).join('') : '<div class="hb-col-empty">空</div>') + '</div>';
+        }).join('') + '</div></section>';
+  }
   function render() {
     if (!root) return;
     var pending = dispatch.filter(function (e) { return e.status === 'pending_decision'; }).length;
     var doing = dispatch.filter(function (e) { return e.status === 'doing'; }).length;
     var blocked = dispatch.filter(function (e) { return e.status === 'blocked'; }).length;
     var todo = dispatch.filter(function (e) { return e.status === 'todo'; }).length;
+    var done = dispatch.filter(function (e) { return e.status === 'done'; }).length;
     root.innerHTML = '<div class="hb-wrap">'
       + '<div class="hb-head"><div><div class="hb-sub">人生總部 · 一份大腦</div><h2>共同大腦</h2></div>'
       + '<button type="button" class="hb-btn" data-hb-refresh>重新整理</button></div>'
-      + '<div class="hb-sub">派工：待接 ' + todo + ' 件 · 進行中 ' + doing + ' 件 · 卡住 ' + blocked + ' 件 · 待你拍板 ' + pending + ' 件</div>'
+      + '<div class="hb-sub">派工：待接 ' + todo + ' 件 · 進行中 ' + doing + ' 件 · 卡住 ' + blocked + ' 件 · 待你拍板 ' + pending + ' 件 · 已完成 ' + done + ' 件</div>'
       + '<div class="hb-zones" role="group" aria-label="大腦分區">' + ZONES.map(function (z) {
           return '<button type="button" data-hb-zone="' + z[0] + '" aria-pressed="' + (zone === z[0]) + '">' + z[1] + '</button>';
         }).join('') + '</div>'
       + (notice ? '<div class="hb-notice" role="status">' + esc(notice) + '</div>' : '')
-      + (dispatch.length ? '<section class="hb-card"><h3>派工看板</h3>' + dispatch.map(function (e) {
-          return '<article style="border-top:1px solid var(--helm-border);padding:12px 0"><h3>' + esc(e.title) + '</h3><div class="hb-meta">'
-            + '<span class="hb-pill' + (e.status === 'pending_decision' ? ' hb-pending' : '') + '">' + esc(STATUS[e.status] || e.status) + '</span>'
-            + (e.number ? '<span class="hb-pill">TQ-' + esc(e.number) + '</span>' : '')
-            + '<span class="hb-pill">負責：' + esc(ACTORS[e.assignee] || e.assignee || '未指派') + '</span>'
-            + '<span class="hb-pill">' + esc((ZONES.find(function (z) { return z[0] === e.zone; }) || [])[1] || e.zone) + '區</span></div>'
-            + (e.body ? '<div class="hb-body">' + esc(e.body) + '</div>' : '')
-            + (e.progress ? '<div class="hb-body">進度：' + esc(e.progress) + '</div>' : '')
-            + (e.result ? '<div class="hb-body">成果：' + esc(e.result) + '</div>' : '')
-            + (e.decision ? '<div class="hb-body">' + esc(e.decision) + '</div>' : '')
-            + (e.status === 'pending_decision'
-              ? '<div class="hb-actions"><input data-hb-note="' + esc(e.id) + '" maxlength="2000" placeholder="拍板備註（可留空）">'
-                + '<button type="button" class="hb-btn hb-primary" data-hb-accept="' + esc(e.id) + '" data-hb-rev="' + esc(e.revision) + '">同意完成</button>'
-                + '<button type="button" class="hb-btn" data-hb-reject="' + esc(e.id) + '" data-hb-rev="' + esc(e.revision) + '">退回重做</button></div>'
-              : '')
-            + '</article>';
-        }).join('') + '</section>' : '')
+      + boardHtml()
       + '<section class="hb-card"><h3>開卡派工</h3><div class="hb-form">'
       + '<label>任務標題<input data-hb-dtitle maxlength="120" placeholder="例如：整理本週生活清單"></label>'
       + '<label>或派到現有卡 TQ 編號<input data-hb-dnumber inputmode="numeric" placeholder="例如：269（填了就不新建卡）"></label>'
@@ -158,6 +181,9 @@
     });
     root.querySelectorAll('[data-hb-reject]').forEach(function (b) {
       b.addEventListener('click', function () { decide(b.getAttribute('data-hb-reject'), 'reject', b.getAttribute('data-hb-rev')); });
+    });
+    root.querySelectorAll('[data-hb-drag]').forEach(function (h) {
+      h.addEventListener('pointerdown', function (ev) { startDrag(ev, h.getAttribute('data-hb-drag')); });
     });
     root.querySelectorAll('[data-hb-agent]').forEach(function (b) {
       b.addEventListener('click', function () { makeAgent(b.getAttribute('data-hb-agent')); });
@@ -223,6 +249,59 @@
       notice = '派工未完成：' + (e && e.message ? e.message : '請稍後再試') + '。輸入還在畫面上，沒有重複送出。';
       render();
     }
+  }
+  async function moveCard(id, status) {
+    var b = bridge(); if (!b) return;
+    var card = dispatch.find(function (e) { return String(e.id) === String(id); });
+    if (!card || card.status === status) return;
+    var from = card.status;
+    card.status = status; render(); // 先移動畫面，失敗再讀回還原
+    try {
+      await b.rpc('helm_brain_move_v1', { p_id: id, p_status: status, p_note: '', p_revision: card.revision != null ? Number(card.revision) : null });
+      await load();
+      notice = from === 'pending_decision' && status === 'done' ? '已同意完成 ✓'
+        : from === 'pending_decision' && status === 'doing' ? '已退回重做，對方會看到。'
+        : '已移到「' + (COLUMNS.find(function (c) { return c[0] === status; }) || [])[1] + '」✓';
+      render();
+    } catch (e) {
+      notice = '移動未完成：' + (e && e.message ? e.message : '請稍後再試') + '。已重新讀回原狀態。';
+      await load(); render();
+    }
+  }
+  function startDrag(ev, id) {
+    if (ev.button != null && ev.button !== 0) return;
+    var cardEl = root.querySelector('[data-hb-task="' + id + '"]');
+    if (!cardEl) return;
+    ev.preventDefault();
+    var startX = ev.clientX, startY = ev.clientY, ghost = null, target = null;
+    function onMove(e2) {
+      if (!ghost) {
+        if (Math.hypot(e2.clientX - startX, e2.clientY - startY) < 6) return;
+        ghost = cardEl.cloneNode(true);
+        ghost.className += ' hb-ghost';
+        ghost.style.width = cardEl.offsetWidth + 'px';
+        document.body.appendChild(ghost);
+        cardEl.style.opacity = '.35';
+      }
+      ghost.style.left = (e2.clientX - 24) + 'px';
+      ghost.style.top = (e2.clientY - 24) + 'px';
+      var under = document.elementFromPoint(e2.clientX, e2.clientY);
+      var col = under && under.closest ? under.closest('[data-hb-col]') : null;
+      if (target && target !== col) target.classList.remove('hb-drop');
+      target = col;
+      if (target) target.classList.add('hb-drop');
+    }
+    function onUp() {
+      document.removeEventListener('pointermove', onMove);
+      document.removeEventListener('pointerup', onUp);
+      document.removeEventListener('pointercancel', onUp);
+      if (ghost) ghost.remove();
+      cardEl.style.opacity = '';
+      if (target) { target.classList.remove('hb-drop'); moveCard(id, target.getAttribute('data-hb-col')); }
+    }
+    document.addEventListener('pointermove', onMove);
+    document.addEventListener('pointerup', onUp);
+    document.addEventListener('pointercancel', onUp);
   }
   async function decide(id, decision, revision) {
     var b = bridge(); if (!b || !root) return;
