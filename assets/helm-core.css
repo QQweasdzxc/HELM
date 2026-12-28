@@ -48,6 +48,9 @@
   --helm-harbor-bg:#f2f4f8;--helm-harbor-surface:#fff;--helm-harbor-label:#171b25;--helm-harbor-muted:#4b566a;
   --helm-harbor-line:#d6dbe3;--helm-harbor-accent:#165eab;--helm-harbor-on:#16643f;--helm-harbor-off:#535d6c;--helm-harbor-error:#a02636;
   --helm-harbor-mini-on-bg:#e6f4ec;--helm-harbor-mini-on-line:#a5d2bb;--helm-harbor-mini-on-ink:#145b3b;--helm-harbor-mini-off-bg:#f2f3f5;--helm-harbor-mini-off-ink:#515966;--helm-harbor-mini-dot:#217d53;--helm-harbor-mini-gold:#78540a;--helm-harbor-mini-gold-bg:#f5e9cb;
+  --helm-native-ink:#1b1b1b;--helm-native-ink-2:#374151;--helm-native-ink-3:#4b5563;
+  --helm-native-muted:#6b7280;--helm-native-line:#e5e7eb;--helm-native-line-strong:#d1d5db;
+  --helm-native-hover:#f3f4f6;
   --helm-sky-bg:var(--bg,#f6f7f9);--helm-sky-card:var(--surface,#fff);
   --helm-sky-text:var(--text-primary,var(--text,#1c1c1e));--helm-sky-muted:var(--text-tertiary,var(--muted,#6b7280));
   --helm-sky-accent:var(--accent,#2876f0);--helm-sky-border:var(--border,#e5e7eb);
