@@ -14,7 +14,7 @@
 @media(prefers-color-scheme:dark){:root{--bg:#0b1220;--card:#162033;--text:#f5f7fa;--muted:#9aa7b8;--accent:#0a84ff;--border:#26344d}}
 *{box-sizing:border-box}body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang TC",sans-serif;background:var(--bg);color:var(--text);padding:16px 16px 96px}
 h1{font-size:32px;margin:8px 0 4px;letter-spacing:-.02em}.sub{color:var(--muted);margin-bottom:16px;line-height:1.5}
-.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}@media(min-width:720px){.grid{grid-template-columns:repeat(4,1fr)}body{max-width:960px;margin:auto}}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}@media(min-width:720px){.grid{grid-template-columns:repeat(auto-fit,minmax(180px,1fr))}body{max-width:none;margin:0}main{max-width:none}}
 .card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:16px;min-height:112px}
 .card .label{color:var(--muted);font-size:14px}.card .big{font-size:28px;font-weight:700;margin:8px 0 4px}.card .note{color:var(--muted);font-size:14px;line-height:1.45}
 section{margin-top:24px}h2{font-size:22px;margin:0 0 12px}
@@ -40,7 +40,7 @@ nav{overflow-x:auto}nav button{flex:0 0 auto;min-width:76px;border:0;background:
 #camSel{margin-top:12px}
 /* Apple Maps 式:地圖全屏,資訊浮在上面,底部浮卡 */
 body{padding:0 0 96px}
-.hero{position:relative;height:100dvh;min-height:560px}
+.hero{position:relative;height:100dvh;min-height:560px;width:100%}
 .hero #mapWrap{position:absolute;inset:0;height:auto;border:0;border-radius:0}
 .topBar{position:absolute;top:calc(10px + env(safe-area-inset-top));left:12px;right:12px;z-index:6;display:flex;align-items:center;gap:10px;padding:10px 14px;border-radius:20px;background:color-mix(in srgb,var(--card) 78%,transparent);backdrop-filter:blur(20px);border:1px solid var(--border)}
 .topBar h1{font-size:22px;margin:0;white-space:nowrap}
@@ -356,7 +356,7 @@ async function getJSON(url){
         }
         showAuthGate("login");throw new Error(msg||"請先登入");
       }
-      if(!r.ok)throw new Error("HTTP "+r.status);
+      if(!r.ok){let m="";try{m=(await r.clone().json()).error||""}catch(e){}throw new Error(m||("HTTP "+r.status))}
       if(isApi)hideAuthGate();
       return await r.json();
     }catch(e){err=e;if(/FEATURE_DISABLED|請先登入|登入已過期/.test(String(e.message||e)))throw e;
@@ -493,22 +493,28 @@ async function loadCams(){
    直連優先(使用者在台灣連得到),失敗再走本站代理;黑畫面偵測+白話錯誤+換一支/重試。 */
 let camPlayIdx=-1,camHls=null,camTimer=null,camSnapTimer=null,camAttempt=0;
 const camEl=id=>document.getElementById(id);
+let camResolveError="";
 async function resolveCamUrls(cam){
-  const urls=[];const st=cam.stream||"";
-  if(/\.m3u8(\?|$)/.test(st))urls.push(st);
+  const urls=[];const st=cam.stream||"";camResolveError="";
+  if(/\.m3u8(\?|$)/.test(st)){urls.push(st);return urls.flatMap(u=>[u,proxyUrl(u)])}
+  /* 後端先解析官方框架頁並驗證 playlist+第一個分段可播(2026-12-28),
+     不再前端猜台北 bote 網址當第一順位;猜測只作直連備援(雲端被擋時台灣直連可能通)。 */
+  try{
+    const d=await getJSON("/api/cctvplay?stream="+encodeURIComponent(st));
+    if(d.play)urls.push(d.play);
+    if(d.hls&&d.hls!==d.play)urls.push(d.hls);
+    if(urls.length)return urls;
+  }catch(e){camResolveError=String(e.message||e)}
   const nt=st.match(/atis\.ntpc\.gov\.tw\/.*\/([A-Za-z0-9_-]+)\/?$/);
   if(nt){
     try{const r=await fetch("https://apiatis.ntpc.gov.tw/atis-api/device/queryCCTVURL/"+encodeURIComponent(nt[1]));
       const j=await r.json();if(j?.data?.url)urls.push(j.data.url.replace("/flv/","/hls/")+"/live.m3u8")}catch(e){}
-    if(!urls.length){try{const d=await getJSON("/api/cctvplay?stream="+encodeURIComponent(st));if(d.hls)urls.push(d.hls)}catch(e){}}
   }
   const bote=st.match(/bote\.gov\.taipei.*[?&]id=(\d+)/);
   if(bote){const id=bote[1];
     urls.push(`https://hls.bote.gov.taipei/live/${id}.m3u8`,
               `https://hls.bote.gov.taipei/hls/${id}/live.m3u8`,
               `https://hls.bote.gov.taipei/live/${id}/live.m3u8`);}
-  if(!urls.length&&st){try{const d=await getJSON("/api/cctvplay?stream="+encodeURIComponent(st));if(d.hls)urls.push(d.hls)}catch(e){}}
-  // 每個直連後面加本站代理備援
   return urls.flatMap(u=>[u,proxyUrl(u)]);
 }
 function camFail(msg){
@@ -530,7 +536,7 @@ function checkBlack(){
     const x=c.getContext("2d");x.drawImage(v,0,0,32,18);
     const d=x.getImageData(0,0,32,18).data;let sum=0,max=0;
     for(let i=0;i<d.length;i+=4){const lum=(d[i]+d[i+1]+d[i+2])/3;sum+=lum;if(lum>max)max=lum}
-    if(sum/(d.length/4)<6&&max<24)camFail("這支目前是黑畫面（可能維修或夜間無光），換下一支看看。");
+    if(sum/(d.length/4)<6&&max<24)camFail("這支目前是黑畫面（來源無畫面或夜間無光），換下一支看看。");
   }catch(e){/* 跨來源無法取樣就跳過,不誤報 */}
 }
 async function playCamUrl(urls,k){
@@ -538,18 +544,19 @@ async function playCamUrl(urls,k){
     const cam=camItems[camPlayIdx];
     if(cam&&cam.image){ // 快照備援:每 5 秒刷新一張
       const img=camEl("camSnap");camEl("camVideo").classList.add("hidden");img.classList.remove("hidden");
+      img.onerror=()=>{if(camPlayIdx>=0)camFail("即時串流與快照都連不上，換下一支看看。")};
       const tick=()=>{img.src=cam.image+(cam.image.includes("?")?"&":"?")+"t="+Date.now()};
       tick();camSnapTimer=setInterval(tick,5000);
       camEl("camStatus").textContent="即時串流連不上，先顯示每 5 秒更新的畫面。";
       camEl("camActions").classList.remove("hidden");return;
     }
-    camFail("這支監視器目前連不上（可能維修中），換下一支看看。");return;
+    camFail(camResolveError?("這支目前播不出來："+camResolveError+"。換下一支看看。"):"這支監視器目前連不上，換下一支看看。");return;
   }
   const v=camEl("camVideo"),url=urls[k],attempt=++camAttempt;
   camEl("camStatus").textContent="正在連影像…（第 "+(k+1)+" 種連法）";
   camEl("camActions").classList.add("hidden");
   clearTimeout(camTimer);
-  camTimer=setTimeout(()=>{if(attempt===camAttempt&&v.readyState<3)playCamUrl(urls,k+1)},12000);
+  camTimer=setTimeout(()=>{if(attempt===camAttempt&&v.readyState<3)playCamUrl(urls,k+1)},7000);
   const onOk=()=>{if(attempt!==camAttempt)return;clearTimeout(camTimer);
     camEl("camActions").classList.add("hidden");camEl("camStatus").textContent="● 即時影像播放中 · "+new Date().toLocaleTimeString("zh-TW",{hour12:false});
     setTimeout(()=>{if(attempt===camAttempt)checkBlack()},4000)};
@@ -584,7 +591,7 @@ function playSnap(cam){
       clearTimeout(camSnapTimer);camSnapTimer=setTimeout(tick,700)};
     pre.onerror=()=>{if(attempt!==camAttempt)return;fails++;
       clearTimeout(camSnapTimer);camSnapTimer=setTimeout(tick,1500);
-      if(!shown&&fails>=3)camFail("這支國道監視器目前連不上（可能維修中），換下一支看看。");
+      if(!shown&&fails>=3)camFail("這支國道監視器目前連不上，換下一支看看。");
       else if(shown)camEl("camStatus").textContent="畫面更新中斷，先顯示上一張，自動重試中…"};
     /* 國道主機擋雲端代理,手機在台灣直連單張截圖路徑(bmjpg->jpg)最穩;直連失敗才走代理 */
     const still=cam.stream.replace("/abs2mjpg/bmjpg","/abs2mjpg/jpg")
@@ -616,7 +623,8 @@ window.openCam=openCam;
 camEl("camClose").onclick=closeCam;
 camEl("camModal").addEventListener("click",e=>{if(e.target.id==="camModal")closeCam()});
 camEl("camRetry").onclick=()=>openCam(camPlayIdx);
-camEl("camNext").onclick=()=>openCam((camPlayIdx+1)%camItems.length);
+camEl("camNext").onclick=()=>{const v=visibleCams();const pos=v.findIndex(c=>c._i===camPlayIdx);
+  openCam(v.length?v[(pos+1+v.length)%v.length]._i:(camPlayIdx+1)%camItems.length)};
 addEventListener("keydown",e=>{if(e.key==="Escape")closeCam()});
 
 window.showCam=(btn,url)=>{

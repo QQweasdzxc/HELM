@@ -6029,7 +6029,10 @@ await test('順序跨裝置同步:專案順序與欄位顯示順序存 helm_ui_p
   assert.match(sync, /__helmDragState/); // 拖曳/busy 共用狀態(重構第3批)
   assert.match(index, /helm-ui-extras\.js\?v=27/);
   assert.match(index, /helm-access.js\?v=54/);
-  assert.match(index, /helm-nav-order-stage64\.js\?v=23/);
+  assert.match(index, /helm-nav-order-stage64\.js\?v=24/);
+  assert.match(index, /helm-vendor\.js\?v=16/);
+  assert.match(index, /helm-sea-app\.js\?v=23/);
+  assert.match(index, /helm-access\.js\?v=55/);
   assert.match(sync, /project-order-v1/);
   assert.match(sync, /board-view-v1/);
   assert.match(sync, /HelmPrefs/); // 偏好寫入單一入口(重構第2批)
