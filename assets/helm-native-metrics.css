@@ -946,17 +946,18 @@ html body .app-shell > [id$="-overlay"]{
 }
 /* nav-count v14 */
 
-/* design-struct v16:左欄44(2026-12-24使用者裁決,取代nav-tight桌機28/手機40)
-   列高統一44、gap4(4倍數)、把手44;等距等高、置中、數字不壓六點不變。 */
-html body aside.tf-nav{gap:4px !important}
-html body aside.tf-nav .helm-project-list{gap:4px !important;margin-top:4px !important}
-html body aside.tf-nav .helm-nav-footer{gap:4px !important}
+/* nav-tight revert(2026-12-28使用者裁決:改回桌機28/手機40,取代左欄44)
+   gap1、子階層縮排44不變;等距等高、置中、數字不壓六點不變。 */
+html body aside.tf-nav{--helm-nav-row:28px;gap:1px !important}
+html body aside.tf-nav .helm-project-list,html body aside.tf-nav .helm-nav-footer{gap:1px !important}
+html body aside.tf-nav .helm-project-list{margin-top:1px !important}
 html body aside.tf-nav :is(.helm-fn,.helm-project-link,.helm-nav-settings,.helm-erpnext-entry,.helm-nav-footer a,.helm-nav-footer button,.helm-projects summary,.helm-project-item),
 html body aside.tf-nav .helm-nav-footer > :not(a):not(button),
 html body aside.tf-nav .helm-project-search input{
-  height:44px !important;min-height:44px !important;max-height:44px !important;line-height:44px !important;gap:8px !important}
-html body aside.tf-nav .helm-project-grip{width:44px !important;min-width:44px !important;height:44px !important;min-height:44px !important}
-html body aside.tf-nav .helm-voyage-chevron{height:44px !important;top:0 !important;bottom:auto !important}
+  height:var(--helm-nav-row) !important;min-height:var(--helm-nav-row) !important;max-height:var(--helm-nav-row) !important;line-height:var(--helm-nav-row) !important;gap:8px !important}
+html body aside.tf-nav .helm-project-grip{width:44px !important;min-width:44px !important;height:var(--helm-nav-row) !important;min-height:var(--helm-nav-row) !important}
+html body aside.tf-nav .helm-voyage-chevron{height:var(--helm-nav-row) !important;top:0 !important;bottom:auto !important}
+@media (max-width:768px),(pointer:coarse){html body aside.tf-nav{--helm-nav-row:40px}}
 
 /* usability v17:全站可用性(2026-12-24)
    鍵盤焦點看得見、減少動態、手機輸入16防放大;不改版面數值。 */
