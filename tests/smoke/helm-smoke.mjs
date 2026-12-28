@@ -227,7 +227,7 @@ async function open(width, opts = {}) {
       opts.brainWrites?.push(body);
       return route.fulfill({ json: { id: 'brain-test-1', ...body.p_entry }, headers: cors });
     }
-    if (p.endsWith('/rpc/helm_brain_dispatch_v1') || p.endsWith('/rpc/helm_brain_decide_v1')) {
+    if (p.endsWith('/rpc/helm_brain_dispatch_v1') || p.endsWith('/rpc/helm_brain_decide_v1') || p.endsWith('/rpc/helm_brain_move_v1')) {
       const body = route.request().postDataJSON();
       opts.brainWrites?.push({ rpc: p.split('/').pop(), ...body });
       return route.fulfill({ json: { ok: true, id: 'brain-dispatch-1' }, headers: cors });
@@ -1044,7 +1044,7 @@ await test('stage128 艦長與成員各自的登出入口在桌面與手機可�
         const logout = admin ? panel.getByRole('button', { name: '離艦（登出）', exact: true }) : nav.getByRole('button', { name: label, exact: true });
         if (admin) {
           await entry.waitFor();
-          assert.equal(await nav.getByRole('button', { name: label, exact: true }).count(), 0);
+          assert.equal(await nav.getByRole('button', { name: label, exact: true }).count(), 1, 'footer 離艦艦長也顯示');
           await entry.click();
           assert.equal(await panel.getByRole('tab', { name: '艦員名單' }).count(), 1);
           await panel.getByRole('tab', { name: '全站設定' }).click();
@@ -5477,7 +5477,7 @@ await test('harbor 權限後端拒絕錨點(天眼+空橋同一套)', async () =
   assert.equal(mig.split("helm_feature_allowed_v1('skyeye')").length - 1, 8);
   assert.equal(mig.split("helm_feature_allowed_v1('shortcuts')").length - 1, 4);
   const index = await readFile(resolve(repo, 'index.html'), 'utf8');
-  assert.match(index, /helm-access\.js\?v=56/);
+  assert.match(index, /helm-access\.js\?v=57/);
   assert.match(index, /helm-sailor\.js\?v=12/);
   const sailorMig = await readFile(resolve(repo, 'supabase/migrations/20261221_sailor.sql'), 'utf8');
   assert.match(sailorMig, /helm_feature_allowed_v1\('sailor'\)/);
@@ -6040,12 +6040,12 @@ await test('順序跨裝置同步:專案順序與欄位顯示順序存 helm_ui_p
   assert.match(index, /helm-order-sync\.js\?v=3/);
   assert.match(sync, /__helmDragState/); // 拖曳/busy 共用狀態(重構第3批)
   assert.match(index, /helm-ui-extras\.js\?v=27/);
-  assert.match(index, /helm-access.js\?v=56/);
+  assert.match(index, /helm-access.js\?v=57/);
   assert.match(index, /helm-nav-order-stage64\.js\?v=27/);
   assert.match(index, /helm-vendor\.js\?v=16/);
   assert.match(index, /helm-sea-app\.js\?v=23/);
   assert.match(index, /helm-sitemap\.js\?v=18/);
-  assert.match(index, /helm-access\.js\?v=56/);
+  assert.match(index, /helm-access\.js\?v=57/);
   assert.match(sync, /project-order-v1/);
   assert.match(sync, /board-view-v1/);
   assert.match(sync, /HelmPrefs/); // 偏好寫入單一入口(重構第2批)
@@ -6233,7 +6233,7 @@ await test('共同大腦：左欄內建頁面、空狀態、記一筆、開關�
   const writes = [];
   const { page, errors } = await open(390, { tourDone: true, hasTouch: true, brainWrites: writes,
     brainEntries: [{ id: 'b1', zone: 'common', kind: 'goal', title: '人生總部', body: '只存一份', status: 'doing', assignee: 'zhuge', updated_by: 'captain' }],
-    brainDispatch: [{ id: 'd1', number: 414, zone: 'code', kind: 'task', title: '修登入', body: '完成標準：可登入', progress: '已定位', result: 'PR 已開', status: 'pending_decision', assignee: 'codex', revision: 3, updated_by: 'codex' }] });
+    brainDispatch: [{ id: 'd0', number: 413, zone: 'work', kind: 'task', title: '已完成範例', status: 'done', assignee: 'gpt', revision: 2, updated_by: 'captain' }, { id: 'd1', number: 414, zone: 'code', kind: 'task', title: '修登入', body: '完成標準：可登入', progress: '已定位', result: 'PR 已開', status: 'pending_decision', assignee: 'codex', revision: 3, updated_by: 'codex' }] });
   try {
     const nav = page.locator('#helm-brain-nav');
     await nav.waitFor({ state: 'attached', timeout: 20000 });
@@ -6251,6 +6251,23 @@ await test('共同大腦：左欄內建頁面、空狀態、記一筆、開關�
     assert.match(await root.innerText(), /待你拍板 1 件/);
     assert.match(await root.innerText(), /TQ-414/);
     assert.ok(!(await root.locator('[data-hb-kind]').innerText()).includes('任務'), 'kind task removed');
+    for (const col of ['todo', 'doing', 'blocked', 'pending_decision', 'done']) {
+      assert.equal(await root.locator('[data-hb-col="' + col + '"]').count(), 1, 'board column ' + col);
+    }
+    assert.match(await root.locator('[data-hb-col="done"]').innerText(), /已完成範例/);
+    // 拖卡：待拍板 d1 拖到已完成欄 = 同意（move rpc）
+    await page.evaluate(() => {
+      const h = document.querySelector('[data-hb-drag="d1"]');
+      const col = document.querySelector('[data-hb-col="done"]');
+      col.scrollIntoView({ block: 'center', inline: 'center' });
+      const hr = h.getBoundingClientRect(), cr = col.getBoundingClientRect();
+      const opts = (x, y) => ({ bubbles: true, button: 0, clientX: x, clientY: y, pointerId: 1 });
+      h.dispatchEvent(new PointerEvent('pointerdown', opts(hr.left + 5, hr.top + 5)));
+      document.dispatchEvent(new PointerEvent('pointermove', opts(cr.left + 40, cr.top + 60)));
+      document.dispatchEvent(new PointerEvent('pointerup', opts(cr.left + 40, cr.top + 60)));
+    });
+    await page.waitForTimeout(600);
+    assert.ok(writes.some((w) => w.rpc === 'helm_brain_move_v1' && w.p_id === 'd1' && w.p_status === 'done' && w.p_revision === 3), 'drag pending->done move rpc');
     await root.locator('[data-hb-dtitle]').fill('整理清單');
     await root.locator('[data-hb-dispatch]').click();
     await page.waitForTimeout(600);

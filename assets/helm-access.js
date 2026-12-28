@@ -847,7 +847,8 @@
     var present = document.getElementById('helm-access-open');
     applyAdminOnly();
     var logoutAction = document.getElementById(LOGOUT_ID);
-    if (logoutAction) logoutAction.style.display = isAdmin ? 'none' : '';
+    /* footer 只留帳號/離艦(2026-12-28):艦長也顯示離艦,否則 eyebrow 隱藏+管理鈕隱藏+離艦隱藏=footer 全空被壓不見 */
+    if (logoutAction) logoutAction.style.display = '';
     if (!isAdmin) {
       if (present) present.remove();
       badge = null;
