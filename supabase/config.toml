@@ -15,3 +15,7 @@ verify_jwt = true
 
 [functions.helm-invoice-bridge]
 verify_jwt = true
+
+# 共同大腦 AI 閘道：呼叫者是 AI 服務，身分靠專屬鑰匙雜湊（函式內驗證），故 false。
+[functions.helm-brain-gateway]
+verify_jwt = false
