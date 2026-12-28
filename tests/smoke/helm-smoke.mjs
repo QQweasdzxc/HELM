@@ -2282,7 +2282,8 @@ await test('stage116 三種主題的拖曳把手可見且不遮住文字與數�
         assert.equal(await header.count(), 1);
         assert.equal(await header.isVisible(), false, `${width}px ${theme} work header`);
         assert.equal(await header.locator('.helm-nav-handle').count(), 0);
-        assert.equal(await footer.isVisible(), true, `${width}px ${theme} footer header`);
+        assert.equal(await footer.isVisible(), false, `${width}px ${theme} footer header hidden, harbor is nav entry`);
+        assert.equal(await nav.locator('#helm-access-open').isVisible(), true, `${width}px ${theme} harbor entry visible`);
 
         const layout = await nav.evaluate((aside) => {
           const brand = aside.querySelector(':scope > .helm-brand');
