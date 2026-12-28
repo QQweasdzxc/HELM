@@ -1,4 +1,4 @@
-// HELM 共同大腦 AI 閘道（2026-12-28 地基）。
+// HELM 共同大腦 AI 閘道（2026-12-28 地基＋派工層）。
 // 每個 AI 一把專屬鑰匙（x-helm-agent-key），本函式只算 SHA-256 雜湊後交 RPC 比對，
 // 不記錄鑰匙原文；分區權限、brain 開關、家人區禁入全在 RPC 伺服器端擋。
 // verify_jwt=false 是刻意的：呼叫者是 AI 服務而非登入使用者，身分靠專屬鑰匙；
@@ -34,7 +34,7 @@ Deno.serve(async (request: Request) => {
     return json({ error: "內容格式不正確。" }, 400);
   }
   const action = String(body.action || "");
-  if (!["heartbeat", "read", "upsert"].includes(action)) {
+  if (!["heartbeat", "read", "upsert", "inbox", "claim", "report", "deliver", "ask"].includes(action)) {
     return json({ error: "操作不正確。" }, 400);
   }
 
@@ -47,7 +47,7 @@ Deno.serve(async (request: Request) => {
     p_payload: body.payload || {},
   });
   if (error) {
-    const denied = /鑰匙|不能進|尚未開啟/.test(error.message || "");
+    const denied = /鑰匙|不能進|尚未開啟|不是派給你的|不能直接標完成|不能改派/.test(error.message || "");
     return json({ error: error.message || "操作未完成。" }, denied ? 403 : 400);
   }
   return json(data);
