@@ -1,5 +1,7 @@
 /* HELM 千帆名錄整盒(2026-12-21):小卡片(同同舟大小)點開展開詳細+編輯/刪除。
-   艦長:Google Sheet 唯一帳本雙向編輯(bridge 寫回讀回);成員:自己帳號名錄(RPC)。後端皆查功能開關,bridge 另查艦長。 */
+   艦長:Google Sheet 唯一帳本雙向編輯(bridge 寫回讀回);成員:自己帳號名錄(RPC)。後端皆查功能開關,bridge 另查艦長。
+   載入(2026-12-28):先舊後新——有上次名冊先顯示並標更新中,背景讀到新版再換;
+   首次無舊資料顯示骨架不空白;讀取 15 秒逾時白話提示。舊資料只留記憶體不落地。 */
 (function () {
   if (window.__helmVendor) return; window.__helmVendor = 1;
   var SB = 'https://lenpbbhwxyyfwgvjcozf.supabase.co';
@@ -166,7 +168,12 @@
       return Array.isArray(mj.rows) ? mj.rows : [];
     }
     var tok = await accessToken();
-    var r = await fetch(SB + '/functions/v1/helm-vendor-bridge', {method:'POST', headers:{'Content-Type':'application/json', apikey:ANON, Authorization:'Bearer '+(tok||ANON)}, body:JSON.stringify({action:'read'})});
+    var r;
+    try {
+      r = await fetch(SB + '/functions/v1/helm-vendor-bridge', {method:'POST', headers:{'Content-Type':'application/json', apikey:ANON, Authorization:'Bearer '+(tok||ANON)}, body:JSON.stringify({action:'read'}), signal: (typeof AbortSignal !== 'undefined' && AbortSignal.timeout) ? AbortSignal.timeout(15000) : undefined});
+    } catch (e) {
+      throw new Error(e && e.name === 'TimeoutError' ? '讀取逾時（15 秒），請檢查網路後重新開啟千帆名錄。' : '連不上千帆名錄服務，請檢查網路後再試。');
+    }
     if (r.status === 401 || r.status === 403) throw new Error('登入授權已過期，請開啟一次舊站或重新登入後再試。');
     if (!r.ok) throw new Error('讀取失敗（HTTP ' + r.status + '）');
     var j = await r.json();
@@ -297,7 +304,15 @@
     var status = root.querySelector('[data-hv-status]');
     var generation=(root.__vendorReadGeneration||0)+1;root.__vendorReadGeneration=generation;
     var current=()=>root.isConnected&&root.__vendorReadGeneration===generation;
-    status.textContent = '讀取中…';
+    if (rows.length) {
+      /* 先舊後新:上次名冊立刻顯示,背景更新完再換,不空白等 Google Sheet */
+      render(root);
+      status.textContent = '更新中…（先顯示上次名冊）';
+    } else {
+      status.textContent = '讀取中…';
+      root.querySelector('[data-hv-main]').innerHTML =
+        '<div class="hv-skel" aria-busy="true" aria-label="千帆名錄讀取中"><div></div><div></div><div></div><div></div></div>';
+    }
     try {
       var next = await window.HelmRefresh.run('vendors',force?'manual':'open',()=>loadRows(status),{current});
       if(!current()||!next)return;
@@ -305,7 +320,9 @@
       status.textContent = '已更新 · ' + new Date().toLocaleTimeString('zh-TW', {hour:'2-digit', minute:'2-digit'});
       render(root);
     } catch (e) {
-      if(current())status.textContent = e.message || '讀取失敗';
+      if(current())status.textContent = rows.length
+        ? '更新失敗，先顯示上次名冊：' + (e.message || '讀取失敗')
+        : (e.message || '讀取失敗');
     }
   }
 
@@ -332,6 +349,7 @@
     var st = document.createElement('style');
     st.id = 'helm-vendor-style';
     st.textContent = ''
+      + '.hv-skel{display:grid;gap:10px;padding:4px 0}.hv-skel div{height:64px;border-radius:14px;background:var(--helm-surface-2,rgba(127,163,178,.16));opacity:.7}'
       + 'aside.tf-nav button[data-helm-vendor-current]{transition:none !important;background:rgba(0,102,204,.133) !important;color:rgb(15,104,119) !important;font-weight:650 !important}'
       + 'html[data-helm-theme=hig-dark] aside.tf-nav button[data-helm-vendor-current]{background:rgba(10,132,255,.2) !important;color:rgb(10,132,255) !important}'
       + 'html[data-helm-theme=christmas] aside.tf-nav button[data-helm-vendor-current]{background:rgba(227,179,65,.18) !important;color:rgb(227,179,65) !important}'
