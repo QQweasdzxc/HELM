@@ -215,6 +215,18 @@ async function open(width, opts = {}) {
     if (p.endsWith('/rpc/helm_feature_my_switches_v1') && opts.sailorEnabled === false) {
       return route.fulfill({ json: [{ feature_id: 'sailor', label: '小水手', icon: 'sailor', enabled: false, revision: 1 }], headers: cors });
     }
+    if (p.endsWith('/rpc/helm_feature_my_switches_v1') && opts.brainEnabled === false) {
+      return route.fulfill({ json: [{ feature_id: 'brain', label: '共同大腦', icon: 'brain', enabled: false, revision: 1 }], headers: cors });
+    }
+    if (p.endsWith('/rpc/helm_brain_list_v1')) {
+      if (opts.brainEnabled === false) return route.fulfill({ status: 403, json: { message: '共同大腦尚未開啟' }, headers: cors });
+      return route.fulfill({ json: { entries: opts.brainEntries || [], agents: [] }, headers: cors });
+    }
+    if (p.endsWith('/rpc/helm_brain_upsert_v1')) {
+      const body = route.request().postDataJSON();
+      opts.brainWrites?.push(body);
+      return route.fulfill({ json: { id: 'brain-test-1', ...body.p_entry }, headers: cors });
+    }
     if (p.endsWith('/rpc/helm_mate_tasks_v1')) {
       if (opts.mateEnabled === false) return route.fulfill({ status: 403, json: { message: 'FEATURE_DISABLED: mate' }, headers: cors });
       return route.fulfill({ json: [], headers: cors });
@@ -5455,7 +5467,7 @@ await test('harbor 權限後端拒絕錨點(天眼+空橋同一套)', async () =
   assert.equal(mig.split("helm_feature_allowed_v1('skyeye')").length - 1, 8);
   assert.equal(mig.split("helm_feature_allowed_v1('shortcuts')").length - 1, 4);
   const index = await readFile(resolve(repo, 'index.html'), 'utf8');
-  assert.match(index, /helm-access\.js\?v=53/);
+  assert.match(index, /helm-access\.js\?v=54/);
   assert.match(index, /helm-sailor\.js\?v=12/);
   const sailorMig = await readFile(resolve(repo, 'supabase/migrations/20261221_sailor.sql'), 'utf8');
   assert.match(sailorMig, /helm_feature_allowed_v1\('sailor'\)/);
@@ -6016,7 +6028,7 @@ await test('順序跨裝置同步:專案順序與欄位顯示順序存 helm_ui_p
   assert.match(index, /helm-order-sync\.js\?v=3/);
   assert.match(sync, /__helmDragState/); // 拖曳/busy 共用狀態(重構第3批)
   assert.match(index, /helm-ui-extras\.js\?v=27/);
-  assert.match(index, /helm-access.js\?v=53/);
+  assert.match(index, /helm-access.js\?v=54/);
   assert.match(index, /helm-nav-order-stage64\.js\?v=23/);
   assert.match(sync, /project-order-v1/);
   assert.match(sync, /board-view-v1/);
@@ -6199,6 +6211,35 @@ await test('光明之眼：左欄可排序單位、內建頁面、三主題、�
     const nav = page.locator('#helm-skyeyes-nav');
     assert.ok(await nav.count() === 0 || !(await nav.first().isVisible()), 'skyeyes off hides nav');
   } finally { await page.close(); }
+});
+
+await test('共同大腦：左欄內建頁面、空狀態、記一筆、開關關閉隱藏', async () => {
+  const writes = [];
+  const { page, errors } = await open(390, { tourDone: true, hasTouch: true, brainWrites: writes,
+    brainEntries: [{ id: 'b1', zone: 'common', kind: 'goal', title: '人生總部', body: '只存一份', status: 'doing', assignee: 'zhuge', updated_by: 'captain' }] });
+  try {
+    const nav = page.locator('#helm-brain-nav');
+    await nav.waitFor({ state: 'attached', timeout: 20000 });
+    await openNav(page, /共同大腦/);
+    const root = page.locator('#helm-brain-page');
+    await root.waitFor();
+    assert.ok(await page.evaluate(() => !!document.querySelector('.app-shell > #helm-brain-page')), 'embedded page, sidebar kept');
+    assert.match(await root.innerText(), /人生總部/);
+    await root.locator('[data-hb-title]').fill('地基測試');
+    await root.locator('[data-hb-save]').click();
+    await page.waitForTimeout(600);
+    assert.equal(writes.length, 1, 'brain upsert called once');
+    assert.equal(writes[0].p_entry.title, '地基測試');
+    await page.evaluate(() => { const b = [...document.querySelectorAll('aside.tf-nav button')].find((x) => x.textContent.includes('全部任務')); if (b) b.click(); });
+    await root.waitFor({ state: 'detached' });
+    assert.deepEqual(errors.filter((e) => !/sessionStorage|localStorage/.test(e)), []);
+  } finally { await page.close(); }
+  const off = await open(390, { tourDone: true, brainEnabled: false });
+  try {
+    await off.page.waitForTimeout(3000);
+    const nav = off.page.locator('#helm-brain-nav');
+    assert.ok(await nav.count() === 0 || !(await nav.first().isVisible()), 'brain off hides nav');
+  } finally { await off.page.close(); }
 });
 
 await browser.close();

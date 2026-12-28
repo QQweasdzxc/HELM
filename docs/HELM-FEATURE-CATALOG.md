@@ -1,14 +1,14 @@
-# HELM 功能清單登記表（批C 對齊，2026-12-27）
+# HELM 功能清單登記表（批C 對齊、共同大腦地基更新，2026-12-28）
 
 原則第 6 條「功能清單只有一份」的操作定義：清單分兩層，各有一個事實來源，本文件是對照登記、不是第三份來源。
 
-- **開關層（13 項）**：事實來源是後端 `private.helm_feature_catalog_v1()`（函式、非資料表）。
+- **開關層（14 項）**：事實來源是後端 `private.helm_feature_catalog_v1()`（函式、非資料表）。
   艦長大小事開關 UI（`helm_feature_admin_read_v1` 回傳 catalog 渲染）、成員自己的開關
   （`helm_feature_my_switches_v1`）、後端判定（`private.helm_feature_allowed` 查 catalog＋
   `private.helm_feature_switch` 逐人列）全部讀它。新增/改名開關只改這支函式（整份重建的 migration 慣例）。
-- **導航箱層（11 項）**：事實來源是 `assets/helm-core.js` 的 `FEATURES`（9 箱＋小水手＋光明之眼 extra），
+- **導航箱層（12 項）**：事實來源是 `assets/helm-core.js` 的 `FEATURES`（9 箱＋小水手＋光明之眼＋共同大腦 extra），
   每箱 `switchId` 指回開關層；不是箱子的 3 個子開關登記在同檔 `SUB_SWITCHES`。
-  `FEATURES` 的 switchId（10 個非 null）＋`SUB_SWITCHES`（3 個）＝catalog 13 項。
+  `FEATURES` 的 switchId（11 個非 null）＋`SUB_SWITCHES`（3 個）＝catalog 14 項。
 - **測試副本**：`assets/helm-access.js` 的 `mockCatalog`（`?gate_test=` 模式）是唯一允許的副本，
   須與 catalog 逐項一致（含 sort 序與預設關標記）。
 
@@ -29,13 +29,14 @@
 | 11 | mate | 大副 | 子開關（靠港與船員內） | SUB_SWITCHES | 有 | helm-mate featureEnabled('mate') | helm_mate_tasks_v1 RPC | 開 |
 | 12 | sailor | 小水手 | extra（9 箱外家人區） | sailor | 有 | FEATURE_SET | helm_sailor_v1 RPC | **關** |
 | 13 | skyeyes | 光明之眼 | extra（9 箱外） | skyeyes | 有 | FEATURE_SET | skyeye-nearby Worker 驗 helm_feature_allowed_v1('skyeyes')（批A） | 開 |
+| 14 | brain | 共同大腦 | extra（9 箱外） | brain | 有 | FEATURE_SET | helm_brain_* RPC＋helm-brain-gateway 驗 helm_feature_allowed（地基） | **關** |
 
 靠港與船員（core key=harbor）是管理入口本身、無開關（switchId=null），艦長大小事在它裡面；
 它的子功能大副另有 mate 開關。注意 skyeye（天眼鑑庫）與 skyeyes（光明之眼）只差一個 s，勿混。
 
 ## 預設值規則（單一判定點）
 
-`private.helm_feature_allowed`：無逐人列時，`month_close`、`sailor` 預設關，其餘預設開；
+`private.helm_feature_allowed`：無逐人列時，`month_close`、`sailor`、`brain` 預設關，其餘預設開；
 同時要求登艦核准（app_access_effective_allowed）且 feature_id 存在於 catalog（查無恆 false）。
 艦長大小事顯示預設須與此一致：`helm_feature_admin_read_v1` 對預設關項目回 `default_enabled:false`。
 
