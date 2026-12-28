@@ -1,15 +1,1 @@
-import{n as e}from"./36-chunk-Y2CYZVJY-DsF7k-Jl.js";var t=e(()=>`
-  /* Font Awesome icon styling - consolidated */
-  .label-icon {
-    display: inline-block;
-    height: 1em;
-    overflow: visible;
-    vertical-align: -0.125em;
-  }
-  
-  .node .label-icon path {
-    fill: currentColor;
-    stroke: revert;
-    stroke-width: revert;
-  }
-`,`getIconStyles`);export{t};
+// HELM 批E封存：此舊檔已停用，內容移除，歷史見 git。正式入口 index.html。
