@@ -2066,7 +2066,7 @@ await test('stage116 舊側欄順序相容且載入時不寫入', async () => {
   for (const fixture of cases) {
     const legacy = fixture.legacy ?? (fixture.cloud ? undefined : JSON.stringify(fixture.old));
     const writes = [];
-    const { page, errors } = await open(1375, { tourDone: true, nav: {
+    const { page, errors } = await open(1375, { tourDone: true, captain: true, nav: {
       legacy, writes, localV2: fixture.localV2, cloudV1: fixture.cloud ? fixture.old : undefined, cloudV2: fixture.cloudV2,
     } });
     try {
@@ -2091,7 +2091,7 @@ await test('stage116 舊側欄順序相容且載入時不寫入', async () => {
 await test('stage116 跨組拖曳、專案整組移動與重新載入', async () => {
   const legacy = JSON.stringify({ blocks: ['P', 'F'], fn: [] });
   const writes = [];
-  const { page } = await open(1375, { tourDone: true, nav: { legacy, writes } });
+  const { page } = await open(1375, { tourDone: true, captain: true, nav: { legacy, writes } });
   try {
     assert.equal((await visibleNavOrder(page))[0], 'projects');
     const projectHandle = navHandle(page, 'projects');
@@ -2127,7 +2127,7 @@ await test('stage116 跨組拖曳、專案整組移動與重新載入', async ()
     await page.locator('.hlu-cal').waitFor();
     assert.equal(writes.length, 3, 'a movement under the drag threshold remains a click');
 
-    const { page: freshPage } = await open(1375, { tourDone: true, nav: { writes, cloudV2: writes.at(-1).value } });
+    const { page: freshPage } = await open(1375, { tourDone: true, captain: true, nav: { writes, cloudV2: writes.at(-1).value } });
     try {
       await freshPage.waitForFunction(() =>
         document.querySelector('[data-nav-unit="fn:空橋"]')?.parentElement.style.order === '200',
@@ -2140,7 +2140,7 @@ await test('stage116 跨組拖曳、專案整組移動與重新載入', async ()
 });
 
 await test('stage116 手機觸控拖曳不捲動或誤觸導覽', async () => {
-  const { page } = await open(390, { hasTouch: true, tourDone: true, nav: { writes: [] } });
+  const { page } = await open(390, { hasTouch: true, tourDone: true, captain: true, nav: { writes: [] } });
   try {
     await revealSidebar(page);
     await waitNavComplete(page);
@@ -2165,7 +2165,7 @@ await test('stage116 手機觸控拖曳不捲動或誤觸導覽', async () => {
 });
 
 await test('stage116 雲端寫入失敗時仍保留本機順序', async () => {
-  const { page } = await open(1375, { tourDone: true, nav: { writes: [], fail: true } });
+  const { page } = await open(1375, { tourDone: true, captain: true, nav: { writes: [], fail: true } });
   try {
     await waitNavComplete(page);
     const first = await navHandle(page, 'fn:全部任務').boundingBox();
@@ -2182,7 +2182,7 @@ await test('stage116 雲端寫入失敗時仍保留本機順序', async () => {
 await test('stage116 相同帳號的兩個分頁同步側欄順序', async () => {
   const writes = [];
   const context = await browser.newContext({ serviceWorkers: 'block', viewport: { width: 1375, height: 900 } });
-  const opts = { context, tourDone: true, nav: { writes, cloudV2: { v: 2, units: defaultNavOrder } } };
+  const opts = { context, tourDone: true, captain: true, nav: { writes, cloudV2: { v: 2, units: defaultNavOrder } } };
   try {
     const { page: a } = await open(1375, opts);
     const { page: b } = await open(1375, opts);
@@ -2243,7 +2243,7 @@ await test('stage116 相同帳號的兩個分頁同步側欄順序', async () =>
 
 await test('stage116 同瀏覽器不同使用者的順序彼此獨立', async () => {
   const writes = [];
-  const { page } = await open(1375, { tourDone: true, nav: { writes } });
+  const { page } = await open(1375, { tourDone: true, captain: true, nav: { writes } });
   const second = 'f111a444-1111-4a11-8111-111111111112';
   async function switchUser(user) {
     await page.evaluate((sub) => sessionStorage.setItem('mockAuthUser', sub), user);
@@ -2271,7 +2271,7 @@ await test('stage116 同瀏覽器不同使用者的順序彼此獨立', async ()
 await test('stage116 三種主題的拖曳把手可見且不遮住文字與數字', async () => {
   for (const width of [1375, 1024, 390]) {
     for (const theme of ['native', 'hig-dark', 'christmas']) {
-      const { page } = await open(width, { theme, hasTouch: width === 390, isMobile: width === 390, tourDone: true, skyeyeEnabled: true });
+      const { page } = await open(width, { theme, hasTouch: width === 390, isMobile: width === 390, tourDone: true, captain: true, skyeyeEnabled: true });
       try {
         await revealSidebar(page);
         await waitNavComplete(page);
@@ -4504,8 +4504,10 @@ await test('海門望潮總覽：訂閱服務讀取失敗時顯示暫時無法�
   try {
     await openNav(page, /海門望潮/);
     const block = page.locator('#helm-invest-overlay .hi-b-subs');
+    await block.getByText('暫時無法取得').waitFor();
     assert.match(await block.innerText(), /暫時無法取得/);
     assert.doesNotMatch(await block.innerText(), /個訂閱中|天內到期/);
+    await page.waitForFunction(() => /訂閱服務.*HTTP 500/.test(document.querySelector('[data-hi-status]')?.textContent || ''));
     assert.match(await page.locator('[data-hi-status]').innerText(), /訂閱服務.*HTTP 500/);
     assert.match(await page.locator('.hi-b-recv').first().innerText(), /還沒收到的錢/);
     assert.deepEqual(errors, []);
@@ -5329,9 +5331,11 @@ await test('海門望潮總覽：任務卡應收讀取失敗時大字與合計�
   try {
     await openNav(page, /海門望潮/);
     const recv = page.locator('#helm-invest-overlay .hi-b-recv');
+    await recv.getByText('暫時無法取得').waitFor();
     assert.equal(await recv.locator('b').innerText(), '暫時無法取得');
     assert.equal(await recv.locator('span:not(.hi-ico):not(.hi-chev)').innerText(), '');
     assert.doesNotMatch(await recv.innerText(), /既有登記|0 筆待收/);
+    await page.waitForFunction(() => /任務卡金額.*HTTP 500/.test(document.querySelector('[data-hi-status]')?.textContent || ''));
     assert.match(await page.locator('[data-hi-status]').innerText(), /任務卡金額.*HTTP 500/);
     assert.ok(await page.locator('#helm-invest-overlay .hi-b-invest').isVisible());
     assert.ok(await page.locator('#helm-invest-overlay .hi-b-subs').isVisible());
