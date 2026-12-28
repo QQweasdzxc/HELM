@@ -1,1 +1,1 @@
-import{n as e}from"./36-chunk-Y2CYZVJY-DsF7k-Jl.js";var t=class{constructor(e){this.init=e,this.records=this.init()}static{e(this,`ImperativeState`)}reset(){this.records=this.init()}};export{t};
+// HELM 批E封存：此舊檔已停用，內容移除，歷史見 git。正式入口 index.html。
