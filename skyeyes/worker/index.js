@@ -122,9 +122,33 @@ const tdxPending=()=>out({configured:false,items:[],note:"TDX 金鑰待設定：
    台北 bote:框架頁內找 m3u8;找不到再試常見路徑。其他縣市:.m3u8 直連或框架頁找 m3u8。 */
 const CCTV_HOSTS=/(^|\.)(gov\.tw|gov\.taipei|taipei)$/;
 function cctvOk(u){try{const x=new URL(u);return x.protocol==="https:"&&CCTV_HOSTS.test(x.hostname)}catch{return false}}
+/* Referer 依來源主機給,不再全部冒充新北 atis(台北來源可能因此被擋,2026-12-28) */
+function cctvReferer(u){try{const h=new URL(u).hostname;
+  if(/atis\.ntpc\.gov\.tw$/.test(h)||/apiatis/.test(h))return "https://atis.ntpc.gov.tw/";
+  if(/bote\.gov\.taipei$/.test(h))return "https://hls.bote.gov.taipei/";
+  return new URL(u).origin+"/"}catch{return "https://atis.ntpc.gov.tw/"}}
+/* 驗證 playlist 真的是 HLS 且第一個分段/子清單抓得到,才回傳可播(2026-12-28) */
+async function cctvValidate(hls,depth){
+  depth=depth||0;
+  const r=await fetch(hls,{headers:{...UA,Referer:cctvReferer(hls)},signal:AbortSignal.timeout(8000),redirect:"follow"});
+  if(!r.ok)throw new Error("影像來源回應異常（HTTP "+r.status+"）");
+  const body=await r.text();
+  if(!body.includes("#EXTM3U"))throw new Error("影像來源沒有回傳可播放的串流");
+  const lines=body.split("\n").map(x=>x.trim()).filter(x=>x&&!x.startsWith("#"));
+  if(!lines.length)throw new Error("影像串流目前沒有畫面分段");
+  const first=new URL(lines[0],r.url||hls).href;
+  if(/\.m3u8(\?|$)/.test(first)){
+    if(depth>=2)throw new Error("影像串流層級異常");
+    return cctvValidate(first,depth+1);
+  }
+  const seg=await fetch(first,{headers:{...UA,Referer:cctvReferer(first),Range:"bytes=0-1023"},signal:AbortSignal.timeout(8000),redirect:"follow"});
+  try{await seg.body?.cancel()}catch{}
+  if(!seg.ok&&seg.status!==206)throw new Error("影像分段暫時抓不到（HTTP "+seg.status+"）");
+  return hls;
+}
 async function cctvResolve(stream){
   if(!cctvOk(stream))throw new Error("這支監視器來源不在允許清單");
-  if(/\.m3u8(\?|$)/.test(stream))return stream;
+  if(/\.m3u8(\?|$)/.test(stream))return cctvValidate(stream);
   if(/mjpg|mjpeg/i.test(stream))throw new Error("國道影像改用截圖刷新"); // MJPEG 串流永不結束,不可當框架頁抓
   const nt=stream.match(/atis\.ntpc\.gov\.tw\/.*\/([A-Za-z0-9_-]+)\/?$/);
   if(nt){
@@ -132,23 +156,23 @@ async function cctvResolve(stream){
       {headers:{...UA,Referer:"https://atis.ntpc.gov.tw/"},signal:AbortSignal.timeout(15000)});
     if(!r.ok)throw new Error("新北影像服務暫時連不上（HTTP "+r.status+"）");
     const j=await r.json(),url=j?.data?.url;
-    if(!url)throw new Error("這支新北監視器目前沒有影像（可能維修中）");
-    return url.replace("/flv/","/hls/")+"/live.m3u8";
+    if(!url)throw new Error("這支新北監視器目前沒有影像");
+    return cctvValidate(url.replace("/flv/","/hls/")+"/live.m3u8");
   }
   // 通用框架頁:抓頁面找 m3u8(相對路徑補完)
-  const r=await fetch(stream,{headers:UA,signal:AbortSignal.timeout(15000),redirect:"follow"});
+  const r=await fetch(stream,{headers:{...UA,Referer:cctvReferer(stream)},signal:AbortSignal.timeout(10000),redirect:"follow"});
   if(!r.ok)throw new Error("影像頁暫時連不上（HTTP "+r.status+"）");
   const html=await r.text();
   const found=[...html.matchAll(/["'`]([^"'` ]+\.m3u8[^"'` ]*)["'`]/g)].map(m=>m[1]);
-  for(const f of found){try{const abs=new URL(f,r.url).href;if(cctvOk(abs))return abs}catch{}}
+  let lastErr=null;
+  for(const f of found){try{const abs=new URL(f,r.url).href;if(cctvOk(abs))return await cctvValidate(abs)}catch(e){lastErr=e}}
   // 台北 bote 頁面若由 JS 組路徑,試 id 型常見路徑
   const id=new URL(stream).searchParams.get("id");
   if(id&&/bote\.gov\.taipei/.test(stream)){
     for(const cand of [`https://hls.bote.gov.taipei/live/${id}.m3u8`,`https://hls.bote.gov.taipei/hls/${id}/live.m3u8`,`https://hls.bote.gov.taipei/live/${id}/live.m3u8`]){
-      try{const t=await fetch(cand,{headers:UA,signal:AbortSignal.timeout(8000)});
-        if(t.ok&&(await t.text()).includes("#EXTM3U"))return cand}catch{}}
+      try{return await cctvValidate(cand)}catch(e){lastErr=e}}
   }
-  throw new Error("這支監視器沒有可直接播放的影像格式");
+  throw lastErr||new Error("這支監視器沒有可直接播放的影像格式");
 }
 /* 國道 MJPEG 截圖代理:串流永不結束,iPhone 直接播黑畫面。
    讀串流抓第一張完整 JPEG(SOI..EOI)就回,前端每 3 秒刷新。 */
@@ -169,16 +193,17 @@ async function cctvSnap(u){
         return new Response(buf.slice(soi,i+2),{headers:{"Content-Type":"image/jpeg","Cache-Control":"no-store","X-Content-Type-Options":"nosniff"}});
     }
   }finally{try{await reader.cancel()}catch{}}
-  return out({error:"這支監視器目前沒有畫面（可能維修中），換一支看看"},502);
+  return out({error:"這支監視器目前沒有畫面，換一支看看"},502);
 }
 async function cctvProxy(u,ticket){
   if(!cctvOk(u))return out({error:"來源不在允許清單"},400);
-  const r=await fetch(u,{headers:{...UA,Referer:"https://atis.ntpc.gov.tw/",Origin:"https://atis.ntpc.gov.tw"},signal:AbortSignal.timeout(20000),redirect:"follow"});
+  const ref=cctvReferer(u);
+  const r=await fetch(u,{headers:{...UA,Referer:ref,Origin:new URL(ref).origin},signal:AbortSignal.timeout(15000),redirect:"follow"});
   if(!r.ok)return out({error:"影像暫時連不上（HTTP "+r.status+"），換一支看看"},502);
   const ct=r.headers.get("content-type")||"";
   if(/mpegurl|m3u8/.test(ct)||/\.m3u8(\?|$)/.test(u)){
     let body=await r.text();
-    if(!body.includes("#EXTM3U"))return out({error:"這支監視器目前沒有畫面（可能維修中），換一支看看"},502);
+    if(!body.includes("#EXTM3U"))return out({error:"這支監視器目前沒有畫面，換一支看看"},502);
     body=body.split("\n").map(line=>{
       const t=line.trim();
       if(t&&!t.startsWith("#")){try{return "/api/cctvproxy?u="+encodeURIComponent(new URL(t,r.url||u).href)+(ticket?"&t="+encodeURIComponent(ticket):"")}catch{return line}}
@@ -284,9 +309,11 @@ const api={
    return out({configured:true,city,items:(data.CongestionLevels||data||[]).slice(0,30),note:"交通部 TDX 路況壅塞"})}
 
  ,async cctvplay(q,env){const stream=q.get("stream")||"";
-   const hls=await cctvResolve(stream);
+   let hls;
+   try{hls=await cctvResolve(stream)}
+   catch(e){return out({ok:false,kind:"resolve_failed",error:String(e.message||e).slice(0,120)},502)}
    const ticket=await mintTicket(env);
-   return out({ok:true,hls,play:"/api/cctvproxy?u="+encodeURIComponent(hls)+(ticket?"&t="+encodeURIComponent(ticket):""),note:"經本站代理播放,不另開新頁"})}
+   return out({ok:true,hls,play:"/api/cctvproxy?u="+encodeURIComponent(hls)+(ticket?"&t="+encodeURIComponent(ticket):""),note:"後端已解析並驗證串流,經本站代理播放,不另開新頁"})}
  ,async cctvticket(q,env){const ticket=await mintTicket(env);
    if(!ticket)return out({error:"監視器代理票券未設定（SKYEYES_TICKET_SECRET）"},503);
    return out({ok:true,ticket,expires_in:900})}
