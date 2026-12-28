@@ -608,6 +608,7 @@ async function openCam(i){
   camPlayIdx=i;selectCam(i,false);
   camEl("camTitle").textContent=(KIND_ICON[cam.kind]||"📷")+" "+cam.label;
   camEl("camDist").textContent="距離約 "+fmtKm(cam.dist)+(cam.source?" · "+cam.source:"");
+  updateCamNext();
   camEl("camModal").classList.add("open");
   document.body.style.overflow="hidden";
   stopCam();
@@ -623,8 +624,17 @@ window.openCam=openCam;
 camEl("camClose").onclick=closeCam;
 camEl("camModal").addEventListener("click",e=>{if(e.target.id==="camModal")closeCam()});
 camEl("camRetry").onclick=()=>openCam(camPlayIdx);
-camEl("camNext").onclick=()=>{const v=visibleCams();const pos=v.findIndex(c=>c._i===camPlayIdx);
-  openCam(v.length?v[(pos+1+v.length)%v.length]._i:(camPlayIdx+1)%camItems.length)};
+/* 換下一支=目前篩選(kindFilter)內、依距離排序的次近一支;到最後繞回最近一支。
+   按鈕直接寫下一支路名+距離,按之前就知道換去哪。 */
+function nextCam(){const v=visibleCams();if(v.length<2)return null;
+  const pos=v.findIndex(c=>c._i===camPlayIdx);
+  return v[(pos+1+v.length)%v.length]}
+function updateCamNext(){const b=camEl("camNext"),n=nextCam();
+  if(!n){b.textContent="換下一支 ›";b.disabled=true;b.title="目前篩選內沒有其他監視器";return}
+  b.disabled=false;
+  b.textContent="換下一支："+n.label+" · "+fmtKm(n.dist)+" ›";
+  b.title="目前篩選內距離次近："+n.label+"（距離約 "+fmtKm(n.dist)+"）"}
+camEl("camNext").onclick=()=>{const n=nextCam();if(n)openCam(n._i)};
 addEventListener("keydown",e=>{if(e.key==="Escape")closeCam()});
 
 window.showCam=(btn,url)=>{
