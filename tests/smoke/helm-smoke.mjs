@@ -6100,7 +6100,13 @@ await test('p1-project:手機工具列兩列不遮頁籤+搜尋空狀態+點擊�
     assert.ok(!source.includes('附件與身份契約未完成'), '契約文案不可外洩');
     assert.ok(source.includes('附件清單讀取失敗，請按重試再試一次'));
   }
-  assert.match(index, /helm-native-metrics\.css\?v=18/);
+  assert.match(index, /helm-native-metrics\.css\?v=19/);
+  assert.match(index, /helm-visual-stage97-v19\.css\?v=31/);
+  // 批D8 硬壓預算:共用層 !important 只降不升(降了同步調低預算)
+  for (const [file, budget] of [['assets/helm-native-metrics.css', 483], ['assets/helm-visual-stage97-v19.css', 210], ['assets/helm-ui-extras.js', 67]]) {
+    const css = await readFile(resolve(repo, file), 'utf8');
+    assert.ok((css.match(/!important/g) || []).length <= budget, `${file} !important 超預算 ${budget}`);
+  }
   assert.match(index, /helm-mate\.js\?v=3/);
   {
     const { page, errors } = await open(390, { locale: 'zh-TW', tourDone: true });
