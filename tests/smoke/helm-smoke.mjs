@@ -575,7 +575,7 @@ async function open(width, opts = {}) {
         { work_date: '2026-12-02', title: '出差-台中 與智勝討論文字雲', ecp_task_name_snapshot: '', event_type: 'WORK', user_uuid: 'ac5afcc7-f045-41a9-8827-eaf085a04c0d', started_at: '2026-12-02T09:00:00Z' },
       ];
     }
-    else if (p.includes('display_config')) json = opts.displayConfig ?? { workspace_id: 'ws', projects: [{ id: 'p1', title: '測試專案' }], statuses: [{ key: 'todo', name: '待辦', category: 'todo' }, { key: 'done', name: '完成', category: 'done' }] };
+    else if (p.includes('display_config')) json = opts.displayConfig ?? { workspace_id: 'ws', projects: [{ id: 'p1', title: '測試專案' }], statuses: [{ key: 'todo', name: '待辦', category: 'todo' }, { key: 'in_review', name: '驗收中', category: 'in_review' }, { key: 'done', name: '完成', category: 'done' }] };
     else if (p.includes('investment_current_positions_view')) json = [{ symbol: '2330', name: '台積電', market: 'TWSE', asset_type: 'stock', quantity: 100, avg_cost: 500, invested_cost: 50000, realized_pnl: 1200, currency: 'TWD', position_status: 'current' }];
     else if (p.includes('investment_receivables')) {
       opts.log?.push({ kind: 'legacyReceivables' });
@@ -5836,7 +5836,9 @@ await test('舵台輿圖:Ai Board 專案頁完成度總覽、點卡前往功能'
   const aiBoardId = '4ec9b2ba-91cc-4de8-92de-50b7030f49e0';
   const { page, errors } = await open(1440, {
     path: '/?project=' + aiBoardId,
-    issues: [{ id: 'sitemap-1', number: 1, title: '測試任務', status: 'todo', priority: 'medium', labels: [], revision: 1, project_id: aiBoardId, created_at: '2026-12-01T00:00:00Z' }],
+    issues: [{ id: 'sitemap-1', number: 1, title: '測試任務', status: 'todo', priority: 'medium', labels: [], revision: 1, project_id: aiBoardId, created_at: '2026-12-01T00:00:00Z' },
+      ...Array.from({ length: 8 }, (_, i) => ({ id: 'sitemap-sikuo-done-' + i, number: 300 + i, title: '【司庫總賬】功能卡' + i, status: 'done', priority: 'none', labels: [], revision: 1, project_id: aiBoardId, created_at: '2026-12-01T00:00:00Z' })),
+      ...Array.from({ length: 2 }, (_, i) => ({ id: 'sitemap-sikuo-review-' + i, number: 310 + i, title: '【司庫總賬】待驗收卡' + i, status: 'in_review', priority: 'none', labels: [], revision: 1, project_id: aiBoardId, created_at: '2026-12-01T00:00:00Z' }))],
     displayConfig: { workspace_id: 'ws', projects: [{ id: aiBoardId, title: '舵台輿圖' }], statuses: [{ key: 'todo', name: '待辦', category: 'todo' }, { key: 'done', name: '完成', category: 'done' }] },
   });
   try {
@@ -5845,15 +5847,15 @@ await test('舵台輿圖:Ai Board 專案頁完成度總覽、點卡前往功能'
     assert.equal(await cards.count(), 9, '功能卡數量:9 箱');
     assert.deepEqual(await cards.evaluateAll((els) => els.map((e) => e.dataset.sitemapName)),
       ['專案', '同舟名錄', '航行日誌', '千帆名錄', '海門望潮', '天眼鑑庫', '司庫總賬', '空橋', '靠港與船員'], '9 箱照左欄序');
-    assert.match(await page.locator('#helm-sitemap').evaluate((e) => e.textContent), /清單驅動/);
+    assert.match(await page.locator('#helm-sitemap').evaluate((e) => e.textContent), /任務卡狀態即時計算/, '百分比由任務卡狀態算,不再清單驅動');
     assert.match(await page.locator('#helm-sitemap').evaluate((e) => e.textContent), /9 個功能艙區/, '輿圖 9 箱統稱功能艙區');
-    assert.match(await cards.filter({ hasText: '航行日誌' }).first().innerText(), /\d+%/);
+    assert.match(await cards.filter({ hasText: '航行日誌' }).first().innerText(), /—/, '無功能卡的箱顯示—,不冒充百分比');
     /* 輿圖清單須跟上現況:司庫是上傳產出工具、海門四區、天眼已盤點(2026-12-22 全站掃描 P1) */
     const sitemapText = await page.locator('#helm-sitemap').evaluate((e) => e.textContent);
     assert.match(sitemapText, /小水手是家人功能/, '輿圖提及小水手(9箱外)');
     await cards.filter({ hasText: '司庫總賬' }).first().locator('.hsm-head').click();
     const sikuoDetail = await page.locator('#helm-sitemap .hsm-detail-box').innerText();
-    assert.match(sikuoDetail, /司庫總賬 80%/, '司庫百分比依現行清單計算: ' + sikuoDetail.slice(0, 80));
+    assert.match(sikuoDetail, /司庫總賬 80% · 卡片完成 8\/10/, '司庫百分比依功能卡狀態計算(8已完成/2驗收中): ' + sikuoDetail.slice(0, 80));
     assert.match(sikuoDetail, /一頁上傳→產出→下載01\/02/);
     assert.doesNotMatch(sikuoDetail, /交易紀錄|應收款篩選/, '司庫舊清單不得殘留');
     await cards.filter({ hasText: '天眼鑑庫' }).first().locator('.hsm-head').click();
@@ -5874,7 +5876,7 @@ await test('舵台輿圖:Ai Board 專案頁完成度總覽、點卡前往功能'
     assert.deepEqual(await fbCols.evaluateAll((els) => els.map((e) => e.dataset.feature)),
       ['專案', '同舟名錄', '航行日誌', '千帆名錄', '海門望潮', '天眼鑑庫', '司庫總賬', '空橋', '靠港與船員', '未歸類'],
       '功能欄 9 箱照左欄序+未歸類(測試任務對不到關鍵字)');
-    assert.match(await fbCols.filter({ hasText: '航行日誌' }).first().innerText(), /清單完成 \d+\/\d+/);
+    assert.match(await fbCols.filter({ hasText: '司庫總賬' }).first().innerText(), /卡片完成 8\/10/);
     assert.ok(await page.locator('#helm-sitemap .hfb-empty').count() >= 1, '空功能欄保留顯示');
     assert.equal(await page.locator('#helm-sitemap .hfb-chip').count(), 10, '進度篩選:全部+九種進度');
     await page.locator('#helm-sitemap .hfb-chip', { hasText: '暫停' }).click();
@@ -6037,6 +6039,7 @@ await test('順序跨裝置同步:專案順序與欄位顯示順序存 helm_ui_p
   assert.match(index, /helm-nav-order-stage64\.js\?v=27/);
   assert.match(index, /helm-vendor\.js\?v=16/);
   assert.match(index, /helm-sea-app\.js\?v=23/);
+  assert.match(index, /helm-sitemap\.js\?v=18/);
   assert.match(index, /helm-access\.js\?v=56/);
   assert.match(sync, /project-order-v1/);
   assert.match(sync, /board-view-v1/);
