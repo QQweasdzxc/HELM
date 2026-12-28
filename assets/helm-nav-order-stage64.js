@@ -131,7 +131,8 @@
     var fresh = fns.filter(function (key) { return !keys.includes(key); });
     // 新功能預設照左欄順序:靠港與船員(第9箱)排空橋後、extra 前;小水手同錨點;共同大腦排光明之眼後
     fresh.forEach(function (key) {
-      var anchor = key === 'fn:小水手' || key === 'fn:靠港與船員' ? keys.indexOf('fn:空橋')
+      var anchor = key === 'fn:靠港與船員' ? keys.indexOf('fn:空橋')
+        : key === 'fn:小水手' ? Math.max(keys.indexOf('fn:靠港與船員'), keys.indexOf('fn:空橋'))
         : key === 'fn:共同大腦' ? Math.max(keys.indexOf('fn:光明之眼'), keys.indexOf('fn:靠港與船員')) : -1;
       var lastFn = keys.reduce(function (last, k, i) { return k.startsWith('fn:') ? i : last; }, -1);
       keys.splice((anchor >= 0 ? anchor : lastFn) + 1, 0, key);
