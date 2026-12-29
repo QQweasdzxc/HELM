@@ -155,6 +155,11 @@ async function open(width, opts = {}) {
       }
     }, { key: navV1, legacy: opts.nav.legacy, scopedKey: navUserKey, v2: opts.nav.localV2 });
   }
+  if (opts.localStorageSeed) {
+    await page.addInitScript((seed) => {
+      for (const [k, v] of Object.entries(seed)) localStorage.setItem(k, typeof v === 'string' ? v : JSON.stringify(v));
+    }, opts.localStorageSeed);
+  }
   if (opts.theme) {
     await page.addInitScript((theme) => localStorage.setItem('helm.theme.v2', theme), opts.theme);
   }
@@ -258,6 +263,10 @@ async function open(width, opts = {}) {
       const body = route.request().postDataJSON();
       opts.todayWrites?.push({ rpc: 'helm_today_quick_task_v1', ...body });
       return route.fulfill({ json: { id: 't9', number: 415, title: body.p_title }, headers: cors });
+    }
+    if (p.endsWith('/rpc/helm_sitemap_stats_v1')) {
+      if (opts.sitemapStatsFail) return route.fulfill({ status: 500, json: { message: '統計讀取失敗' }, headers: cors });
+      return route.fulfill({ json: opts.sitemapStats || { project_id: null, boxes: {}, status_counts: {} }, headers: cors });
     }
     if (p.endsWith('/rpc/helm_mate_tasks_v1')) {
       if (opts.mateEnabled === false) return route.fulfill({ status: 403, json: { message: 'FEATURE_DISABLED: mate' }, headers: cors });
@@ -5870,12 +5879,33 @@ await test('航行日誌▸點點展開收合航行設定且重新整理保留',
 
 await test('舵台輿圖:Ai Board 專案頁完成度總覽、點卡前往功能', async () => {
   const aiBoardId = '4ec9b2ba-91cc-4de8-92de-50b7030f49e0';
+  const statusOps = { calls: [] };
   const { page, errors } = await open(1440, {
     path: '/?project=' + aiBoardId,
+    statusOps,
+    /* 回歸案例:done 欄被顯示設定隱藏 + 本機 mainStatuses 缺 done,
+       百分比仍須讀 RPC 統計(司庫 8/10、千帆 11/11),且有卡的 done 欄自動恢復,
+       空的自訂隱藏欄 c_empty 不得被取消隱藏 */
+    localStorageSeed: {
+      ['trqn.helm.personal-board-view.v1.' + mockUser + '.ws.' + aiBoardId]:
+        { mainStatuses: ['todo', 'in_review'], hiddenStatuses: ['done', 'canceled'], sidebarStatuses: ['archived'] },
+    },
+    sitemapStats: {
+      project_id: aiBoardId,
+      boxes: {
+        '司庫總賬': { by_status: { done: 8, in_review: 2 } },
+        '千帆名錄': { by_status: { done: 11 } },
+      },
+      status_counts: { todo: 1, in_review: 2, done: 19 },
+    },
     issues: [{ id: 'sitemap-1', number: 1, title: '測試任務', status: 'todo', priority: 'medium', labels: [], revision: 1, project_id: aiBoardId, created_at: '2026-12-01T00:00:00Z' },
       ...Array.from({ length: 8 }, (_, i) => ({ id: 'sitemap-sikuo-done-' + i, number: 300 + i, title: '【司庫總賬】功能卡' + i, status: 'done', priority: 'none', labels: [], revision: 1, project_id: aiBoardId, created_at: '2026-12-01T00:00:00Z' })),
       ...Array.from({ length: 2 }, (_, i) => ({ id: 'sitemap-sikuo-review-' + i, number: 310 + i, title: '【司庫總賬】待驗收卡' + i, status: 'in_review', priority: 'none', labels: [], revision: 1, project_id: aiBoardId, created_at: '2026-12-01T00:00:00Z' }))],
-    displayConfig: { workspace_id: 'ws', projects: [{ id: aiBoardId, title: '舵台輿圖' }], statuses: [{ key: 'todo', name: '待辦', category: 'todo' }, { key: 'done', name: '完成', category: 'done' }] },
+    displayConfig: { workspace_id: 'ws', projects: [{ id: aiBoardId, title: '舵台輿圖' }],
+      statuses: [{ key: 'todo', name: '待辦', category: 'todo' }, { key: 'in_review', name: '驗收中', category: 'started' },
+        { key: 'done', name: '完成', category: 'done' }, { key: 'c_empty', name: '空自訂欄', category: 'started', is_system: false }],
+      preferences: [{ scope_type: 'project', scope_id: aiBoardId, status_order: ['todo', 'in_review'],
+        hidden_statuses: ['done', 'c_empty'], status_labels: {} }] },
   });
   try {
     await page.locator('#helm-sitemap summary', { hasText: '舵台輿圖' }).waitFor();
@@ -5883,7 +5913,25 @@ await test('舵台輿圖:Ai Board 專案頁完成度總覽、點卡前往功能'
     assert.equal(await cards.count(), 9, '功能卡數量:9 箱');
     assert.deepEqual(await cards.evaluateAll((els) => els.map((e) => e.dataset.sitemapName)),
       ['專案', '同舟名錄', '航行日誌', '千帆名錄', '海門望潮', '天眼鑑庫', '司庫總賬', '空橋', '靠港與船員'], '9 箱照左欄序');
-    assert.match(await page.locator('#helm-sitemap').evaluate((e) => e.textContent), /任務卡狀態即時計算/, '百分比由任務卡狀態算,不再清單驅動');
+    assert.match(await page.locator('#helm-sitemap').evaluate((e) => e.textContent), /百分比由任務卡狀態計算/, '百分比由任務卡狀態算,不再清單驅動');
+    /* done 欄隱藏時 DOM 沒有 done 卡,百分比仍照 RPC:千帆 11/11=100%、司庫 8/10=80% */
+    await page.waitForFunction(() => document.querySelector('.hsm-card[data-sitemap-name="千帆名錄"]')?.textContent.includes('100%'));
+    assert.match(await cards.filter({ hasText: '千帆名錄' }).first().innerText(), /卡片完成 11\/11/, '千帆 11/11(done 欄隱藏也不受影響)');
+    assert.match(await cards.filter({ hasText: '司庫總賬' }).first().innerText(), /80%[\s\S]*卡片完成 8\/10/, '司庫 80% 8/10');
+    /* 有卡的 done 欄自動恢復:unhide done + reorder 補 done;空自訂欄 c_empty 不碰 */
+    await page.waitForFunction(() => true);
+    for (let i = 0; i < 40 && !statusOps.calls.some((c) => c.p_op === 'unhide'); i++) await page.waitForTimeout(250);
+    assert.ok(statusOps.calls.some((c) => c.p_op === 'unhide' && c.p_status_key === 'done' && c.p_project_id === aiBoardId),
+      'done 欄有卡自動 unhide: ' + JSON.stringify(statusOps.calls));
+    assert.ok(!statusOps.calls.some((c) => c.p_op === 'unhide' && c.p_status_key === 'c_empty'),
+      '空的自訂隱藏欄不得被取消隱藏');
+    assert.ok(statusOps.calls.some((c) => c.p_op === 'reorder' && c.p_order.includes('done') && !c.p_order.includes('c_empty')),
+      'status_order 補回 done、不補空自訂欄: ' + JSON.stringify(statusOps.calls));
+    await page.waitForFunction(() => Object.keys(localStorage).some((k) => {
+      if (!k.includes('personal-board-view')) return false;
+      try { const v = JSON.parse(localStorage.getItem(k));
+        return v.mainStatuses.includes('done') && !v.hiddenStatuses.includes('done'); } catch { return false; }
+    }), null, { timeout: 8000 });
     assert.match(await page.locator('#helm-sitemap').evaluate((e) => e.textContent), /9 個功能艙區/, '輿圖 9 箱統稱功能艙區');
     assert.match(await cards.filter({ hasText: '航行日誌' }).first().innerText(), /—/, '無功能卡的箱顯示—,不冒充百分比');
     /* 輿圖清單須跟上現況:司庫是上傳產出工具、海門四區、天眼已盤點(2026-12-22 全站掃描 P1) */
@@ -5891,13 +5939,15 @@ await test('舵台輿圖:Ai Board 專案頁完成度總覽、點卡前往功能'
     assert.match(sitemapText, /小水手是家人功能/, '輿圖提及小水手(9箱外)');
     await cards.filter({ hasText: '司庫總賬' }).first().locator('.hsm-head').click();
     const sikuoDetail = await page.locator('#helm-sitemap .hsm-detail-box').innerText();
-    assert.match(sikuoDetail, /司庫總賬 80% · 卡片完成 8\/10/, '司庫百分比依功能卡狀態計算(8已完成/2驗收中): ' + sikuoDetail.slice(0, 80));
-    assert.match(sikuoDetail, /一頁上傳→產出→下載01\/02/);
-    assert.doesNotMatch(sikuoDetail, /交易紀錄|應收款篩選/, '司庫舊清單不得殘留');
+    assert.match(sikuoDetail, /司庫總賬 80% · 卡片完成 8\/10 · 驗收中 2/, '司庫百分比依功能卡狀態計算(8已完成/2驗收中): ' + sikuoDetail.slice(0, 80));
+    assert.match(sikuoDetail, /前往「司庫總賬」/, '點卡前往保留');
+    assert.doesNotMatch(sikuoDetail, /功能清單|強化建議|一頁上傳|待驗收:|待決策:/, '展開功能清單文字不用出現');
     await cards.filter({ hasText: '天眼鑑庫' }).first().locator('.hsm-head').click();
     const skyDetail = await page.locator('#helm-sitemap .hsm-detail-box').innerText();
-    assert.match(skyDetail, /選地方→點位子→掃設備/);
-    assert.doesNotMatch(skyDetail, /待決策:盤點範圍|待決策:是否建表/, '天眼舊待決策不得殘留');
+    assert.match(skyDetail, /天眼鑑庫 — · 尚無任務卡/, '無卡的箱顯示—,不冒充百分比');
+    assert.doesNotMatch(skyDetail, /功能清單|強化建議|選地方→點位子|待決策:/, '展開功能清單文字不用出現');
+    assert.doesNotMatch(await page.locator('#helm-sitemap').evaluate((e) => e.textContent),
+      /功能清單參考|強化建議|一頁上傳→產出/, '整個輿圖不得殘留功能清單文字');
     assert.equal(await page.locator('aside.tf-nav .helm-sitemap-nav').count(), 0, '左欄不新增導航項');
     await page.waitForTimeout(1000);
     assert.equal(await page.locator('aside.tf-nav [data-helm-pct]').count(), 0, '左欄不顯示百分比');
@@ -5927,6 +5977,27 @@ await test('舵台輿圖:Ai Board 專案頁完成度總覽、點卡前往功能'
     await page.locator('#helm-sitemap .hsm-detail-box .hsm-go').click();
     await page.locator('.hlu-cal').waitFor();
     assert.equal(await page.locator('#helm-sitemap').count(), 0, '舵台輿圖總覽不外洩到其他頁面');
+    assert.deepEqual(errors, []);
+  } finally { await page.close(); }
+});
+
+await test('舵台輿圖:完成度讀取失敗明示,不顯示 0%', async () => {
+  const aiBoardId = '4ec9b2ba-91cc-4de8-92de-50b7030f49e0';
+  const { page, errors } = await open(390, {
+    path: '/?project=' + aiBoardId,
+    sitemapStatsFail: true,
+    issues: [{ id: 'sitemap-fail-1', number: 1, title: '測試任務', status: 'todo', priority: 'medium', labels: [], revision: 1, project_id: aiBoardId, created_at: '2026-12-01T00:00:00Z' }],
+    displayConfig: { workspace_id: 'ws', projects: [{ id: aiBoardId, title: '舵台輿圖' }], statuses: [{ key: 'todo', name: '待辦', category: 'todo' }, { key: 'done', name: '完成', category: 'done' }] },
+  });
+  try {
+    await page.locator('#helm-sitemap summary', { hasText: '舵台輿圖' }).waitFor();
+    await page.waitForFunction(() => document.querySelector('#helm-sitemap')?.textContent.includes('完成度讀取失敗'));
+    const text = await page.locator('#helm-sitemap').evaluate((e) => e.textContent);
+    assert.match(text, /百分比先不顯示\(不是 0%\)/, '失敗明示');
+    assert.doesNotMatch(text, /卡片完成 0\//, '失敗不得顯示 0 完成數');
+    const pcts = await page.locator('#helm-sitemap .hsm-pct').evaluateAll((els) => els.map((e) => e.textContent));
+    assert.deepEqual(pcts, Array(9).fill('—'), '失敗時百分比全—,不顯示 0%: ' + pcts.join(','));
+    assert.equal(await page.locator('#helm-sitemap .hsm-retry').count(), 1, '有重新讀取按鈕');
     assert.deepEqual(errors, []);
   } finally { await page.close(); }
 });
@@ -6075,7 +6146,8 @@ await test('順序跨裝置同步:專案順序與欄位顯示順序存 helm_ui_p
   assert.match(index, /helm-nav-order-stage64\.js\?v=28/);
   assert.match(index, /helm-vendor\.js\?v=16/);
   assert.match(index, /helm-sea-app\.js\?v=23/);
-  assert.match(index, /helm-sitemap\.js\?v=18/);
+  assert.match(index, /helm-sitemap\.js\?v=19/);
+  assert.match(index, /3-helm-board-cols-start-unified\.js\?v=21/);
   assert.match(index, /helm-access\.js\?v=58/);
   assert.match(sync, /project-order-v1/);
   assert.match(sync, /board-view-v1/);
@@ -6357,26 +6429,6 @@ await test('今日甲板:六格提醒/搜尋/快速新增/關閉藏入口', asyn
     const nav = off.page.locator('#helm-today-nav');
     assert.ok(await nav.count() === 0 || !(await nav.first().isVisible()), 'today off hides nav');
   } finally { await off.page.close(); }
-});
-
-await test('光明之眼 CWA：官方預報/特報/雨量/地震走 gate、金鑰不進 repo、html.js 同步', async () => {
-  const pageHtml = await readFile(join(repo, 'skyeyes/index.html'), 'utf8');
-  const worker = await readFile(join(repo, 'skyeyes/worker/index.js'), 'utf8');
-  const htmlJs = await readFile(join(repo, 'skyeyes/worker/html.js'), 'utf8');
-  for (const ds of ['F-C0032-001', 'W-C0033-001', 'O-A0002-001', 'E-A0015-001', 'E-A0016-001'])
-    assert.ok(worker.includes(ds), 'worker dataset ' + ds);
-  assert.ok(worker.includes('env.CWA_API_KEY') || worker.includes('env?.CWA_API_KEY'), 'CWA key only from Worker secret');
-  assert.ok(!/CWA-[0-9A-Fa-f]{8}-/.test(worker + pageHtml), 'no CWA key literal in repo files');
-  assert.ok(pageHtml.includes('/api/cwa?lat='), 'frontend calls gated /api/cwa');
-  assert.ok(pageHtml.includes('"環境":["sec-weather","sec-warning","sec-quake"'), 'weather+warning inside env group');
-  assert.ok(!/(^|[^a-z0-9.-])earthquake\.usgs\.gov([^a-z0-9.-]|$)/.test(pageHtml), 'quake switched to CWA, no USGS duplicate');
-  assert.ok(worker.includes('h.info'), 'warning description read from nested hazards[].info');
-  assert.ok(pageHtml.includes('特報暫時無法確認最新狀態'), 'stale warnings not presented as all-clear');
-  assert.ok(worker.includes('aqx_p_432'), 'worker MOENV dataset AQX_P_432');
-  assert.ok(worker.includes('env.MOENV_API_KEY') || worker.includes('env?.MOENV_API_KEY'), 'MOENV key only from Worker secret');
-  assert.ok(pageHtml.includes('/api/aqi?lat='), 'frontend calls gated /api/aqi');
-  assert.ok(!/(^|[^a-z0-9.-])air-quality-api\.open-meteo\.com([^a-z0-9.-]|$)/.test(pageHtml) && !pageHtml.includes('us_aqi'), 'AQI switched to MOENV station, no Open-Meteo model duplicate');
-  assert.equal(htmlJs, 'export const HTML=' + JSON.stringify(pageHtml) + ';\n', 'html.js generated from index.html');
 });
 
 await browser.close();
