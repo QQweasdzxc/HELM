@@ -2667,18 +2667,19 @@ for (const width of [1440, 390]) {
       await goVoyage(page);
       await openNav(page, '航行設定');
       await page.locator('#helm-settings h2', { hasText: '知識庫' }).waitFor();
-      for (const title of ['職務', 'ECP 設定', 'ECP 匯入檔', 'Google 日曆連結']) {
+      for (const title of ['職務', 'ECP 設定', 'Google 日曆連結']) {
         assert.equal(await page.locator('#helm-settings h2').filter({ hasText: title }).count(), 1, title);
       }
       assert.doesNotMatch(await page.locator('#helm-settings').innerText(), /月報/);
-      /* ECP 瀏覽器直連面板:無語言欄、同步鈕啟用(不打真 ECP) */
-      const ecpLogin = page.locator('#helm-settings .hs-ecp-login');
-      await ecpLogin.waitFor();
-      assert.equal(await ecpLogin.locator('select').count(), 0, 'ECP 登入無語言欄(select)');
-      assert.doesNotMatch(await ecpLogin.innerText(), /語言/, 'ECP 登入無語言欄文字');
-      assert.doesNotMatch(await ecpLogin.innerText(), /本機中繼/, 'ECP 直連無中繼文字');
-      assert.equal(await ecpLogin.locator('.el-go').isDisabled(), false, '直連同步鈕啟用');
-      assert.match(await ecpLogin.locator('.el-go').innerText(), /同步 ECP/, '同步鈕文字');
+      /* ECP 改匯入檔:匯入區併入 ECP 設定卡、無帳密輸入/登入面板 */
+      const ecpImport = page.locator('#helm-settings .hs-ecp-import');
+      await ecpImport.waitFor();
+      assert.equal(await ecpImport.count(), 1, 'ECP 匯入區只有一份');
+      assert.match(await ecpImport.innerText(), /ECP 匯入檔/, '匯入區標題');
+      assert.equal(await ecpImport.locator('button', { hasText: '下載 ECP 匯入檔' }).count(), 1, '下載匯入檔鈕');
+      assert.equal(await page.locator('#helm-settings .hs-ecp-login').count(), 0, '無 ECP 登入面板');
+      assert.equal(await page.locator('#helm-settings input[type="password"]').count(), 0, '無密碼輸入框');
+      assert.doesNotMatch(await page.locator('#helm-settings').innerText(), /連不到 ECP|同步 ECP/, '無直連失敗文案/同步鈕');
       assert.deepEqual(errors, []);
     } finally { await page.close(); }
   });
