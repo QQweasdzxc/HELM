@@ -5529,7 +5529,7 @@ await test('harbor 權限後端拒絕錨點(天眼+空橋同一套)', async () =
   const mateMig = await readFile(resolve(repo, 'supabase/migrations/20261221_mate_gate.sql'), 'utf8');
   assert.match(mateMig, /helm_feature_allowed_v1\('mate'\)/);
   assert.match(mateMig, /'mate','大副','mate',11/);
-  assert.match(index, /helm-directory\.js\?v=6/);
+  assert.match(index, /helm-directory\.js\?v=7/);
   const dirMig = await readFile(resolve(repo, 'supabase/migrations/20261221_directory_gate_import_guard.sql'), 'utf8');
   assert.ok(dirMig.split("helm_feature_allowed_v1('directory')").length - 1 >= 3, '同舟讀取/匯入/管理都接開關');
   assert.match(dirMig, /DIRECTORY_IMPORT_EMPTY/);
@@ -6021,6 +6021,11 @@ await test('同舟名錄:沒分機且沒手機的列完全隱藏(列表與搜尋
     await page.locator('#helm-directory .dir-search input').fill('無聯絡丙');
     await page.waitForFunction(() => !document.querySelector('#helm-directory').textContent.includes('無聯絡丙'));
     assert.match(await page.locator('#helm-directory').innerText(), /沒有符合的資料/);
+    await page.locator('#helm-directory .dir-search input').fill('');
+    await page.waitForFunction(() => document.querySelectorAll('#helm-directory .dir-avatar').length >= 3);
+    await page.waitForTimeout(900);
+    const avatarBgs = await page.evaluate(() => [...document.querySelectorAll('#helm-directory .dir-avatar')].map((a) => getComputedStyle(a).backgroundImage + '|' + getComputedStyle(a).backgroundColor));
+    assert.ok(avatarBgs.length >= 3 && avatarBgs.every((b) => b.includes('linear-gradient') && !b.includes('rgb(127, 212, 168)')), '同舟頭像維持彩色漸層不變綠: ' + avatarBgs.join(','));
     assert.deepEqual(errors, []);
   } finally { await page.close(); }
   const mobile = await open(390, { directoryEntries, locale: 'zh-TW', tourDone: true });
@@ -6141,7 +6146,7 @@ await test('順序跨裝置同步:專案順序與欄位顯示順序存 helm_ui_p
   const index = await readFile(join(repo, 'index.html'), 'utf8');
   assert.match(index, /helm-order-sync\.js\?v=3/);
   assert.match(sync, /__helmDragState/); // 拖曳/busy 共用狀態(重構第3批)
-  assert.match(index, /helm-ui-extras\.js\?v=27/);
+  assert.match(index, /helm-ui-extras\.js\?v=28/);
   assert.match(index, /helm-access.js\?v=58/);
   assert.match(index, /helm-nav-order-stage64\.js\?v=28/);
   assert.match(index, /helm-vendor\.js\?v=16/);
