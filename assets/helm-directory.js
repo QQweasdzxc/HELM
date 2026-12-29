@@ -290,9 +290,10 @@
       var name = x.name || '未命名';
       var hash = 0;
       for (var ci = 0; ci < name.length; ci++) hash = (hash * 31 + name.charCodeAt(ci)) >>> 0;
-      // ui-extras avatars() skips avatars that already carry a background,
-      // so this per-person gradient needs no !important (批D同舟融合).
-      var avatar = el('div', { class: 'dir-avatar', 'aria-hidden': 'true', style: 'background:' + dirAvatarGradients[hash % dirAvatarGradients.length] + ';', text: Array.from(name)[0] || '?' });
+      // 用 background-image 長寫法:background 簡寫含 var() 時 CSSOM 讀回
+      // backgroundImage 為空,ui-extras avatars() 會誤判無背景蓋成薄荷綠
+      // (2026-12-29 實機:彩色頭像一下變綠,純 hex 粉色漸層倖存)。
+      var avatar = el('div', { class: 'dir-avatar', 'aria-hidden': 'true', style: 'background-image:' + dirAvatarGradients[hash % dirAvatarGradients.length] + ';', text: Array.from(name)[0] || '?' });
       var nameRow = el('div', { class: 'dir-name-row' }, [el('h2', { text: name })]);
       if (x.title) {
         /* 長職稱簡短顯示不擋名字:只秀第一段(暨/兼之後省略),完整職稱放 title 提示。 */
