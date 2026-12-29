@@ -5525,12 +5525,12 @@ await test('harbor 權限後端拒絕錨點(天眼+空橋同一套)', async () =
   assert.equal(mig.split("helm_feature_allowed_v1('shortcuts')").length - 1, 4);
   const index = await readFile(resolve(repo, 'index.html'), 'utf8');
   assert.match(index, /helm-access\.js\?v=58/);
-  assert.match(index, /helm-sailor\.js\?v=12/);
+  assert.match(index, /helm-sailor\.js\?v=13/);
   const sailorMig = await readFile(resolve(repo, 'supabase/migrations/20261221_sailor.sql'), 'utf8');
   assert.match(sailorMig, /helm_feature_allowed_v1\('sailor'\)/);
   assert.match(sailorMig, /'sailor','小水手','sailor',12/);
   assert.match(sailorMig, /NOT IN \('month_close','sailor'\)/);
-  assert.match(index, /helm-shortcuts\.js\?v=6/);
+  assert.match(index, /helm-shortcuts\.js\?v=7/);
   assert.match(index, /helm-mate\.js\?v=3/);
   assert.ok(!index.includes('2-helm-shortcuts-stage52') && !index.includes('2-helm-ai-summary-stage59'), 'old stage files archived');
   const mateMig = await readFile(resolve(repo, 'supabase/migrations/20261221_mate_gate.sql'), 'utf8');
@@ -6470,11 +6470,11 @@ await test('ECP 登入本機中繼:無語言欄/無雲端 helm-ecp-sync/登入�
     readFile(join(repo, 'index.html'), 'utf8'),
   ]);
   assert.match(index, /helm-voyage-gcal-drive1\.js\?v=15/, 'voyage v15');
-  assert.match(index, /helm-skyeyes\.js\?v=5/, 'skyeyes v5 未覆蓋');
+  assert.match(index, /helm-skyeyes\.js\?v=6/, 'skyeyes v6 氣象未覆蓋');
   assert.match(index, /helm-directory\.js\?v=7/, 'directory v7 未覆蓋');
   assert.match(index, /helm-ui-extras\.js\?v=28/, 'ui-extras v28 未覆蓋');
   assert.match(index, /helm-sitemap\.js\?v=19/, 'sitemap v19 未覆蓋');
-  assert.match(index, /helm-today\.js\?v=1/, 'today v1 未覆蓋');
+  assert.match(index, /helm-today\.js\?v=2/, 'today v2');
   assert.ok(!voyage.includes('helm-ecp-sync'), 'voyage 無雲端 helm-ecp-sync 呼叫');
   assert.ok(!index.includes('helm-ecp-sync'), 'index 無雲端 helm-ecp-sync');
   const panel = voyage.slice(voyage.indexOf('ECP 本機中繼登入'), voyage.indexOf('function ecpCard()'));

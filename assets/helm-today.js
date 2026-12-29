@@ -28,8 +28,8 @@
     styleEl.id = 'helm-today-css';
     styleEl.textContent =
       '#helm-today-page{background:var(--helm-bg);color:var(--helm-text);overflow:auto;font-family:var(--helm-font);box-sizing:border-box;padding:16px 16px calc(16px + env(safe-area-inset-bottom))}'
-      + '.app-shell[data-helm-today-open] > main.workspace{display:none}'
-      + '.app-shell > #helm-today-page{position:relative;flex:1;min-width:0;min-height:0;max-width:100%}'
+      + '[data-helm-today-open] > main.workspace{display:none}'
+      + '#helm-today-page{position:relative;flex:1;min-width:0;min-height:0;max-width:100%}'
       + '.ht-wrap{max-width:1100px;margin:0 auto;display:flex;flex-direction:column;gap:16px}'
       + '.ht-head{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.ht-head h2{margin:0;font-size:26px;flex:1}'
       + '.ht-sub{font-size:13px;color:var(--helm-text-3)}'
@@ -59,8 +59,8 @@
   }
   function mountPage() {
     if (!root) return false;
-    var main = document.querySelector('.app-shell > main.workspace');
-    var shell = main ? main.parentElement : document.querySelector('.app-shell');
+    var main = document.querySelector('main.workspace');
+    var shell = main ? main.parentElement : (document.querySelector('.app-shell,.tf-sb-root') || (document.querySelector('aside.tf-nav')||{}).parentElement || document.body);
     if (!shell) return false;
     if (main) { if (root.parentElement !== shell || root.previousElementSibling !== main) main.after(root); }
     else if (root.parentElement !== shell) shell.appendChild(root);
@@ -74,14 +74,14 @@
       mountFrame = requestAnimationFrame(function () {
         mountFrame = null;
         if (!root) return;
-        var main = document.querySelector('.app-shell > main.workspace');
+        var main = document.querySelector('main.workspace');
         if (!root.isConnected || root.parentElement === document.body || (main && root.previousElementSibling !== main)) mountPage();
       });
     }, { childList: true, subtree: true });
   }
   function close() {
     if (mountObserver) { mountObserver(); mountObserver = null; }
-    document.querySelectorAll('.app-shell[data-helm-today-open]').forEach(function (s) { s.removeAttribute('data-helm-today-open'); });
+    document.querySelectorAll('[data-helm-today-open]').forEach(function (s) { s.removeAttribute('data-helm-today-open'); });
     if (root) { root.remove(); root = null; }
     document.removeEventListener('click', closeOnNav, true);
   }

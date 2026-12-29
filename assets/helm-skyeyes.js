@@ -50,8 +50,8 @@
     /* 三主題:用 HELM 主題變數(原生白/Apple深色/聖誕由全站變數切換),不寫死顏色 */
     styleEl.textContent =
       '#helm-skyeyes-page{background:var(--helm-bg);color:var(--helm-text);overflow:hidden;font-family:inherit;box-sizing:border-box;display:flex;flex-direction:column}'
-      + '.app-shell[data-helm-skyeyes-open] > main.workspace{display:none}'
-      + '.app-shell > #helm-skyeyes-page{position:relative;flex:1;min-width:0;min-height:0;max-width:100%}'
+      + '[data-helm-skyeyes-open] > main.workspace{display:none}'
+      + '#helm-skyeyes-page{position:relative;flex:1;min-width:0;min-height:0;max-width:100%}'
       + '.hse-head{display:flex;align-items:center;gap:12px;padding:14px 18px;border-bottom:1px solid var(--helm-border);background:var(--helm-bg)}'
       + '.hse-head h2{margin:0;font-size:26px;flex:1;white-space:nowrap}'
       + '.hse-sub{font-size:12px;opacity:.6}'
@@ -61,8 +61,8 @@
   }
   function mountPage(){
     if (!root) return false;
-    var main = document.querySelector('.app-shell > main.workspace');
-    var shell = main ? main.parentElement : document.querySelector('.app-shell');
+    var main = document.querySelector('main.workspace');
+    var shell = main ? main.parentElement : (document.querySelector('.app-shell,.tf-sb-root') || (document.querySelector('aside.tf-nav')||{}).parentElement || document.body);
     if (!shell) return false;
     if (main) { if (root.parentElement !== shell || root.previousElementSibling !== main) main.after(root); }
     else if (root.parentElement !== shell) shell.appendChild(root);
@@ -76,7 +76,7 @@
       mountFrame = requestAnimationFrame(function(){
         mountFrame = null;
         if (!root) return;
-        var main = document.querySelector('.app-shell > main.workspace');
+        var main = document.querySelector('main.workspace');
         if (!root.isConnected || root.parentElement === document.body ||
             (main && root.previousElementSibling !== main)) mountPage();
       });
@@ -84,7 +84,7 @@
   }
   function close(){
     if (mountObserver) { mountObserver(); mountObserver = null; }
-    document.querySelectorAll('.app-shell[data-helm-skyeyes-open]').forEach(function(s){ s.removeAttribute('data-helm-skyeyes-open'); });
+    document.querySelectorAll('[data-helm-skyeyes-open]').forEach(function(s){ s.removeAttribute('data-helm-skyeyes-open'); });
     if (root) { root.remove(); root = null; }
     document.removeEventListener('click', closeOnNav, true);
   }

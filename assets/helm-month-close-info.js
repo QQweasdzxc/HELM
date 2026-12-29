@@ -588,7 +588,7 @@
 
   // ---------- UI（內建頁面：內容區、左欄保留） ----------
   const css=`
-.app-shell[data-helm-sikuo-open] > main.workspace{display:none}
+[data-helm-sikuo-open] > main.workspace{display:none}
 #${ROOT}{--bg:var(--helm-surface);--page:var(--helm-surface);--ink:var(--helm-text);--edge:var(--helm-border);--accent:var(--helm-sikuo-accent);--quiet:var(--helm-sikuo-quiet);--soft:var(--helm-sikuo-soft);--alert:var(--helm-sikuo-alert);flex:1;min-width:0;min-height:0;overflow-y:auto;overflow-x:hidden;background:var(--page);color:var(--ink);font:15px/1.55 system-ui,sans-serif;box-sizing:border-box}
 html[data-theme="dark"] #${ROOT}{--accent:#b5daff;--quiet:#c2cad7;--soft:#28384e;--alert:#ffc0af}
 html[data-helm-theme="christmas"] #${ROOT}{--accent:var(--helm-sikuo-accent);--quiet:var(--helm-sikuo-quiet);--soft:var(--helm-sikuo-soft)}
@@ -824,7 +824,7 @@ html[data-helm-theme="christmas"] #${ROOT}{--accent:var(--helm-sikuo-accent);--q
     if(res&&state.result)res.scrollIntoView({behavior:'smooth',block:'start'});
   }
   function close(){
-    document.querySelectorAll('.app-shell[data-helm-sikuo-open]').forEach(el=>el.removeAttribute('data-helm-sikuo-open'));
+    document.querySelectorAll('[data-helm-sikuo-open]').forEach(el=>el.removeAttribute('data-helm-sikuo-open'));
     if(root){root.remove();root=null;}
     document.removeEventListener('click',closeOnNav,true);
   }
@@ -843,7 +843,7 @@ html[data-helm-theme="christmas"] #${ROOT}{--accent:var(--helm-sikuo-accent);--q
     if(!state)state=fresh();
     root=document.createElement('section');root.id=ROOT;root.setAttribute('aria-label',LABEL);
     root.innerHTML='<div class="hmt-wrap"><div class="hmt-view"></div></div>';
-    const main=document.querySelector('.app-shell > main.workspace');
+    const main=document.querySelector('main.workspace');
     if(main){main.after(root);main.parentElement.setAttribute('data-helm-sikuo-open','');}
     else document.body.append(root);
     document.addEventListener('click',closeOnNav,true);
