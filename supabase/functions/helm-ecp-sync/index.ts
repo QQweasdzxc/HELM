@@ -107,6 +107,50 @@ export function rsaPkcs1EncryptB64(publicKeyB64OrPem: string, plain: string): st
 // ---------- ECP client ----------
 class EcpError extends Error { code: string; constructor(code: string, msg: string) { super(msg); this.code = code; } }
 
+// ---------- 離線佇列：失敗分類＋退避（2026-12-29 VPN 備案）----------
+// blocked=連不上/被擋（VPN、閘道、逾時）：資料排隊，慢速重試，絕不一直登入。
+// credential=帳密/TOTP：熔斷，更新帳密前不再嘗試登入（防鎖帳）。
+// fault=ECP 故障/未知：指數退避，上限 1 小時。
+export function classifyEcpError(e: unknown): "blocked" | "credential" | "fault" {
+  const code = (e as any)?.code || "";
+  const msg = String((e as any)?.message || e || "");
+  if (code === "login_failed" || code === "totp") return "credential";
+  if (code === "blocked") return "blocked";
+  if (/fetch failed|network|timed? ?out|abort|ECONN|ENOTFOUND|EAI_AGAIN|socket|TLS|certificate/i.test(msg)) return "blocked";
+  if (/VPN|請先登入.*VPN|來源.*不允許|access denied|forbidden/i.test(msg)) return "blocked";
+  return "fault";
+}
+export function retryDelayMs(cls: string, consecutive: number): number | null {
+  if (cls === "credential") return null; // 熔斷：不自動重試
+  const n = Math.max(1, consecutive);
+  if (cls === "blocked") return Math.min(30 * 60_000 * 2 ** (n - 1), 2 * 3600_000); // 30分→1時→2時封頂
+  return Math.min(5 * 60_000 * 2 ** (n - 1), 3600_000); // fault 5分起、1時封頂
+}
+export function queueKey(userId: string, entryId: string, version: string): string {
+  return `ecp:${userId}:${entryId}:${version}`;
+}
+export function entryVersion(e: any): string {
+  // 內容版本：任一欄位改了就換鍵，舊佇列作廢，避免送舊快照
+  return [e.title || "", e.work_date || "", e.started_at || "", e.ended_at || "",
+    e.hours || "", e.event_type || "", e.ecp_task_name_snapshot || ""].join("|");
+}
+export function exportCsv(rows: any[]): string {
+  const esc = (v: unknown) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+  const head = ["冪等鍵(勿改)", "日期", "開始", "結束", "小時", "名稱", "ECP任務", "類型", "操作"];
+  const lines = rows.map((r) => {
+    const q = r.payload || {};
+    return [r.idempotency_key, q.work_date, q.start, q.end, q.hours,
+      String(q.title || "").slice(0, 50), q.task || "", q.event_type || "", r.op === "delete" ? "刪除" : "新增/更新"]
+      .map(esc).join(",");
+  });
+  return "\ufeff" + [head.map(esc).join(","), ...lines].join("\r\n") + "\r\n";
+}
+const HEALTH_MSG: Record<string, string> = {
+  blocked: "目前連不到 ECP（可能被 VPN／網路管控擋下），工時已排隊保存，連通後自動補送；也可匯出清單在公司電腦手動補登。",
+  credential: "ECP 帳密需要更新，已停止自動登入避免鎖帳；請在航行設定更新帳密後再同步，工時都還在佇列裡。",
+  fault: "ECP 目前回應異常，工時已排隊，系統會自動慢速重試。",
+};
+
 export function buildActivityPayload(e: {
   title: string; start: string; end: string; hours: number;
   userId: string; userName: string; deptId: string; deptName: string;
@@ -204,8 +248,14 @@ class Ecp {
     });
     this.takeCookies(r);
     const t = await r.text();
-    let j: any = null; try { j = JSON.parse(t); } catch { /* html = session invalid */ }
-    if (!j) throw new EcpError("session", "ECP 登入狀態失效，請更新帳密後再試");
+    if ([403, 407, 502, 503, 504].includes(r.status))
+      throw new EcpError("blocked", HEALTH_MSG.blocked);
+    let j: any = null; try { j = JSON.parse(t); } catch { /* html = session invalid / gateway page */ }
+    if (!j) {
+      if (/vpn|forbidden|access denied/i.test(t.slice(0, 2000)))
+        throw new EcpError("blocked", HEALTH_MSG.blocked);
+      throw new EcpError("session", "ECP 登入狀態失效，請更新帳密後再試");
+    }
     if (j._failed === true || j.success === false || j.errorMessage) {
       const code = String(j.code || "");
       const raw = String(j.errorMessage || j.message || "");
@@ -219,7 +269,11 @@ class Ecp {
     return j.json ?? j;
   }
   async login(loginName: string, password: string) {
-    const page = await fetch(ECP + "Qs.OnlineUser.Login.page", { redirect: "manual" });
+    let page: Response;
+    try { page = await fetch(ECP + "Qs.OnlineUser.Login.page", { redirect: "manual" }); }
+    catch { throw new EcpError("blocked", HEALTH_MSG.blocked); }
+    if ([403, 407, 502, 503, 504].includes(page.status))
+      throw new EcpError("blocked", HEALTH_MSG.blocked);
     this.takeCookies(page); await page.text();
     const { publicKey } = await this.call("Qs.Misc.getLoginPublicKey", null, "Qs.OnlineUser.Login");
     const encB64 = rsaPkcs1EncryptB64(String(publicKey), password);
@@ -230,7 +284,7 @@ class Ecp {
         totpCode: "", extraArgs: null, checkRelogin: true,
       }, "Qs.OnlineUser.Login");
     } catch (e) {
-      if (e instanceof EcpError && e.code === "login_failed") throw e;
+      if (e instanceof EcpError && (e.code === "login_failed" || e.code === "blocked" || e.code === "totp")) throw e;
       if (e instanceof EcpError) throw new EcpError("login_failed", "ECP 登入失敗，帳號或密碼可能已變更，請在航行設定更新 ECP 帳密");
       throw e;
     }
@@ -424,6 +478,16 @@ async function refreshEcpProfile(userId: string, conn: any, tasks: { id: string;
 }
 
 async function syncEntries(userId: string, conn: any, entryIds?: string[]) {
+  // 先把待同步工時入佇列再登入：被 VPN 擋下時資料已排隊，不靠記憶體
+  try {
+    const fromMonth0 = /^\d{4}-\d{2}$/.test(conn.sync_from_month || "") ? conn.sync_from_month : "2026-12";
+    const bound0 = await db(`helm_ecp_sync_bindings?user_uuid=eq.${userId}&select=entry_id`);
+    const boundIds = new Set((bound0 || []).map((b: any) => b.entry_id));
+    let q0 = `work_entries?user_uuid=eq.${userId}&select=id,title,work_date,started_at,ended_at,hours,status,event_type,ecp_task_name_snapshot&work_date=gte.${fromMonth0}-01&deleted_at=is.null`;
+    if (entryIds?.length) q0 += `&id=in.(${entryIds.join(",")})`;
+    const all0 = (await db(q0) || []).filter((e: any) => e.status !== "deleted");
+    await enqueuePending(userId, all0, boundIds);
+  } catch { /* 佇列降級不擋同步 */ }
   const pw = await decryptPw(conn.password_cipher, conn.password_iv);
   const ecp = new Ecp();
   const loginRet = await ecp.login(conn.login_name, pw);
@@ -795,6 +859,80 @@ async function suggestionCards(userId:string, conn:any){
   return {cards,source,fromMonth};
 }
 
+// ---------- 佇列與健康狀態（service role；表不存在時降級不擋同步）----------
+async function recordHealth(userId: string, cls: "ok" | "blocked" | "credential" | "fault", err?: unknown) {
+  try {
+    const cur = (await db(`helm_ecp_connections?user_uuid=eq.${userId}&select=health_class,consecutive_failures`))?.[0] || {};
+    const now = new Date();
+    if (cls === "ok") {
+      await db(`helm_ecp_connections?user_uuid=eq.${userId}`, "PATCH",
+        { health_class: "ok", health_since: now.toISOString(), consecutive_failures: 0,
+          next_attempt_at: null, credential_blocked_at: null }, "return=minimal");
+      return;
+    }
+    const n = (cur.health_class === cls ? Number(cur.consecutive_failures) || 0 : 0) + 1;
+    const delay = retryDelayMs(cls, n);
+    await db(`helm_ecp_connections?user_uuid=eq.${userId}`, "PATCH", {
+      health_class: cls, health_since: now.toISOString(), consecutive_failures: n,
+      next_attempt_at: delay ? new Date(now.getTime() + delay).toISOString() : null,
+      credential_blocked_at: cls === "credential" ? now.toISOString() : null,
+      last_status: cls, last_error: HEALTH_MSG[cls], last_result: HEALTH_MSG[cls],
+      last_result_at: now.toISOString(), updated_at: now.toISOString(),
+    }, "return=minimal");
+  } catch { /* migration 未套時不擋原同步 */ }
+}
+function gateByHealth(conn: any, force = false): string | null {
+  if (conn.credential_blocked_at) return "credential_blocked";
+  if (!force && conn.next_attempt_at && new Date(conn.next_attempt_at) > new Date()) return "backoff";
+  return null;
+}
+async function enqueuePending(userId: string, entries: any[], boundIds: Set<string>) {
+  // 未綁定（未進 ECP）工時入佇列；冪等鍵含內容版本，重跑不重複排
+  const rows = entries.filter((e) => !boundIds.has(e.id)).map((e) => {
+    const start = e.started_at ? new Date(e.started_at) : new Date(`${e.work_date}T09:00:00+08:00`);
+    const hours = Math.max(0.5, Number(e.hours) || 1);
+    const end = e.ended_at && new Date(e.ended_at) > start ? new Date(e.ended_at) : new Date(start.getTime() + hours * 36e5);
+    return {
+      user_uuid: userId, entry_id: e.id, op: "upsert",
+      idempotency_key: queueKey(userId, e.id, entryVersion(e)),
+      payload: { title: e.title || "工時", work_date: e.work_date, start: fmtTpe(start),
+        end: fmtTpe(end), hours, task: e.ecp_task_name_snapshot || "", event_type: e.event_type || "" },
+      status: "pending", updated_at: new Date().toISOString(),
+    };
+  });
+  if (!rows.length) return 0;
+  try {
+    await db("helm_ecp_sync_queue?on_conflict=idempotency_key", "POST", rows,
+      "resolution=ignore-duplicates,return=minimal");
+    // 同 entry 舊版本作廢（只留最新鍵）
+    for (const r of rows)
+      await db(`helm_ecp_sync_queue?user_uuid=eq.${userId}&entry_id=eq.${r.entry_id}&status=in.(pending,blocked,failed,exported)&idempotency_key=neq.${encodeURIComponent(r.idempotency_key)}`,
+        "PATCH", { status: "superseded", updated_at: new Date().toISOString() }, "return=minimal").catch(() => {});
+    return rows.length;
+  } catch { return 0; }
+}
+async function queueMark(userId: string, cls: "done" | "blocked" | "credential" | "failed", err?: unknown) {
+  try {
+    const now = new Date().toISOString();
+    if (cls === "done") {
+      await db(`helm_ecp_sync_queue?user_uuid=eq.${userId}&status=in.(pending,blocked,failed,exported)`,
+        "PATCH", { status: "done", done_at: now, updated_at: now }, "return=minimal");
+    } else {
+      await db(`helm_ecp_sync_queue?user_uuid=eq.${userId}&status=in.(pending,blocked,failed)`,
+        "PATCH", { status: cls === "failed" ? "failed" : cls, last_error_class: cls === "failed" ? "fault" : cls,
+          last_error: HEALTH_MSG[cls === "failed" ? "fault" : cls], updated_at: now }, "return=minimal");
+    }
+  } catch { /* 降級 */ }
+}
+async function queueSummary(userId: string) {
+  try {
+    const rows = await db(`helm_ecp_sync_queue?user_uuid=eq.${userId}&status=in.(pending,blocked,credential,failed,exported)&select=status,exported_at,created_at&order=created_at.asc`) || [];
+    const by = (st: string) => rows.filter((r: any) => r.status === st).length;
+    return { pending: by("pending") + by("blocked") + by("failed") + by("credential"),
+      exported: by("exported"), oldestAt: rows[0]?.created_at || null };
+  } catch { return { pending: 0, exported: 0, oldestAt: null }; }
+}
+
 async function acquireSyncLock(userId: string) {
   const until = new Date(Date.now() + 10 * 60_000).toISOString();
   const rows = await db(`helm_ecp_connections?user_uuid=eq.${userId}&or=(sync_lock_until.is.null,sync_lock_until.lt.${new Date().toISOString()})`, "PATCH", { sync_lock_until: until }, "return=representation").catch(() => null);
@@ -825,10 +963,17 @@ Deno.serve(async (req) => {
           continue;
         }
         const diag: string[] = [];
+        const gate = gateByHealth(conn);
+        if (gate) { results.push({ user: conn.user_uuid.slice(0, 8), skipped: gate }); continue; }
         try {
           const r = await checkPunch(conn.user_uuid, conn, diag);
+          await recordHealth(conn.user_uuid, "ok");
           results.push({ user: conn.user_uuid.slice(0, 8), ...r, ...(cronBody.diag ? { diag } : {}) });
-        } catch (e) { results.push({ user: conn.user_uuid.slice(0, 8), error: e instanceof Error ? e.message : String(e), ...(cronBody.diag ? { diag } : {}) }); }
+        } catch (e) {
+          const cls = classifyEcpError(e);
+          await recordHealth(conn.user_uuid, cls, e);
+          results.push({ user: conn.user_uuid.slice(0, 8), errorClass: cls, error: HEALTH_MSG[cls], ...(cronBody.diag ? { diag } : {}) });
+        }
       }
       return json({ ok: true, results });
     }
@@ -856,6 +1001,8 @@ Deno.serve(async (req) => {
           results.push({ user: conn.user_uuid.slice(0, 8), skipped: "feature_disabled" });
           continue;
         }
+        const gate = gateByHealth(conn, !!cronBody.force && conn.health_class === "blocked");
+        if (gate) { results.push({ user: conn.user_uuid.slice(0, 8), skipped: gate }); continue; }
         try {
           if (!cronBody.force) {
             const recent = await db(`work_entries?user_uuid=eq.${conn.user_uuid}&select=updated_at&order=updated_at.desc&limit=1&deleted_at=is.null`) || [];
@@ -867,8 +1014,15 @@ Deno.serve(async (req) => {
           let r: any;
           try { r = await syncEntries(conn.user_uuid, conn, Array.isArray(cronBody.entryIds) ? cronBody.entryIds : undefined); }
           finally { await releaseSyncLock(conn.user_uuid); }
+          await recordHealth(conn.user_uuid, r.failed ? "fault" : "ok");
+          if (!r.failed) await queueMark(conn.user_uuid, "done");
           results.push({ user: conn.user_uuid.slice(0, 8), synced: r.synced, pulled: r.pulled, adopted: r.adopted, mirrorUpdated: r.mirrorUpdated, mirrorDeleted: r.mirrorDeleted, total: r.total, skipped: r.skipped, failed: r.failed, errors: r.errors?.slice(0,5), message: r.message });
-        } catch (e) { results.push({ user: conn.user_uuid.slice(0, 8), error: e instanceof Error ? e.message : String(e) }); }
+        } catch (e) {
+          const cls = classifyEcpError(e);
+          await recordHealth(conn.user_uuid, cls, e);
+          await queueMark(conn.user_uuid, cls === "fault" ? "failed" : cls, e);
+          results.push({ user: conn.user_uuid.slice(0, 8), errorClass: cls, error: HEALTH_MSG[cls] });
+        }
       }
       return json({ ok: true, force: !!cronBody.force, results });
     }
@@ -890,6 +1044,8 @@ Deno.serve(async (req) => {
         connected: true, loginName: conn.login_name, enabled: conn.enabled,
         ecpUserName: conn.ecp_user_name, ecpDepartmentName: conn.ecp_department_name, ecpTasks: conn.ecp_tasks || [], ecpFetchedAt: conn.ecp_fetched_at || null, lastStatus: conn.last_status,
         lastError: String(conn.last_error || "").startsWith("DIAG") ? null : conn.last_error, lastSyncedAt: conn.last_synced_at, lastResult: conn.last_result || null, lastResultAt: conn.last_result_at || null, syncFromMonth: conn.sync_from_month || '2026-12', syncDirection: ['two_way','mirror'].includes(conn.sync_direction) ? conn.sync_direction : 'one_way',
+        healthClass: conn.health_class || null, healthMessage: conn.health_class && conn.health_class !== "ok" ? HEALTH_MSG[conn.health_class] : null,
+        nextAttemptAt: conn.next_attempt_at || null, queue: await queueSummary(user.id),
       } : { connected: false });
     }
     if (body.action === "save_credentials") {
@@ -900,6 +1056,7 @@ Deno.serve(async (req) => {
       await db("helm_ecp_connections", "POST", {
         user_uuid: user.id, login_name: loginName, password_cipher: cipher, password_iv: iv,
         enabled: true, last_status: null, last_error: null, updated_at: new Date().toISOString(),
+        health_class: null, consecutive_failures: 0, next_attempt_at: null, credential_blocked_at: null,
       }, "resolution=merge-duplicates,return=minimal");
       return json({ ok: true });
     }
@@ -947,11 +1104,55 @@ Deno.serve(async (req) => {
       const r = await checkPunch(user.id, conn, diag);
       return json({ ...r, ...(body.diag ? { diag } : {}) });
     }
+    if (body.action === "export_pending") {
+      // 匯出保底：先入佇列再匯出，CSV 帶冪等鍵；匯出不刪佇列，補登後按確認才結案
+      const fromMonth = /^\d{4}-\d{2}$/.test(conn.sync_from_month || "") ? conn.sync_from_month : "2026-12";
+      const bound = await db(`helm_ecp_sync_bindings?user_uuid=eq.${user.id}&select=entry_id`);
+      const boundIds = new Set((bound || []).map((b: any) => b.entry_id));
+      const all = (await db(`work_entries?user_uuid=eq.${user.id}&select=id,title,work_date,started_at,ended_at,hours,status,event_type,ecp_task_name_snapshot&work_date=gte.${fromMonth}-01&deleted_at=is.null&order=work_date.asc,started_at.asc`) || [])
+        .filter((e: any) => e.status !== "deleted");
+      await enqueuePending(user.id, all, boundIds);
+      const rows = await db(`helm_ecp_sync_queue?user_uuid=eq.${user.id}&status=in.(pending,blocked,credential,failed,exported)&select=*&order=created_at.asc`) || [];
+      const now = new Date().toISOString();
+      if (rows.length)
+        await db(`helm_ecp_sync_queue?user_uuid=eq.${user.id}&status=in.(pending,blocked,credential,failed)`,
+          "PATCH", { status: "exported", exported_at: now, updated_at: now }, "return=minimal").catch(() => {});
+      return json({ ok: true, count: rows.length, csv: exportCsv(rows),
+        filename: `ecp-待補登-${now.slice(0, 10)}.csv`,
+        message: rows.length ? `共 ${rows.length} 筆待補登。請在公司電腦依清單補進 ECP，補完回來按「已手動補登」結案，避免之後自動同步重複。` : "沒有待補登的工時。" });
+    }
+    if (body.action === "confirm_exported") {
+      // 手動補登結案：寫 binding（status=manual）擋自動重送；冪等鍵核對防誤按
+      const keys: string[] = Array.isArray(body.keys) ? body.keys.map(String) : [];
+      const rows = await db(`helm_ecp_sync_queue?user_uuid=eq.${user.id}&status=eq.exported&select=*`) || [];
+      const target = keys.length ? rows.filter((r: any) => keys.includes(r.idempotency_key)) : rows;
+      let done = 0;
+      for (const r of target) {
+        if (r.entry_id && r.op === "upsert")
+          await db("helm_ecp_sync_bindings", "POST",
+            { entry_id: r.entry_id, user_uuid: user.id, ecp_entity_id: null, status: "manual", task_state: r.payload?.task ? "applied:" + r.payload.task : "none" },
+            "resolution=merge-duplicates,return=minimal").catch(() => {});
+        await db(`helm_ecp_sync_queue?id=eq.${r.id}`, "PATCH",
+          { status: "done", done_at: new Date().toISOString(), updated_at: new Date().toISOString() }, "return=minimal").catch(() => {});
+        done++;
+      }
+      return json({ ok: true, done, message: `已結案 ${done} 筆，之後自動同步不會重複送這幾筆。` });
+    }
     if (body.action === "sync") {
       if (!conn.enabled) return json({ error: "ECP 同步已關閉" }, 400);
+      if (conn.credential_blocked_at) return json({ error: HEALTH_MSG.credential, code: "credential" }, 400);
       if (!await acquireSyncLock(user.id)) return json({ error: "同步進行中，請稍後再試" }, 409);
-      try { return json(await syncEntries(user.id, conn, body.entryIds)); }
-      finally { await releaseSyncLock(user.id); }
+      try {
+        const r = await syncEntries(user.id, conn, body.entryIds);
+        await recordHealth(user.id, r.failed ? "fault" : "ok");
+        if (!r.failed) await queueMark(user.id, "done");
+        return json(r);
+      } catch (e) {
+        const cls = classifyEcpError(e);
+        await recordHealth(user.id, cls, e);
+        await queueMark(user.id, cls === "fault" ? "failed" : cls, e);
+        throw new EcpError(cls, HEALTH_MSG[cls]);
+      } finally { await releaseSyncLock(user.id); }
     }
     return json({ error: "不支援的操作" }, 400);
   } catch (e) {

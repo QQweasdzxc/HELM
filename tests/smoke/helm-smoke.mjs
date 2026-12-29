@@ -6147,6 +6147,7 @@ await test('順序跨裝置同步:專案順序與欄位顯示順序存 helm_ui_p
   assert.match(index, /helm-vendor\.js\?v=16/);
   assert.match(index, /helm-sea-app\.js\?v=23/);
   assert.match(index, /helm-sitemap\.js\?v=19/);
+  assert.match(index, /helm-voyage-gcal-drive1\.js\?v=15/);
   assert.match(index, /3-helm-board-cols-start-unified\.js\?v=21/);
   assert.match(index, /helm-access\.js\?v=58/);
   assert.match(sync, /project-order-v1/);

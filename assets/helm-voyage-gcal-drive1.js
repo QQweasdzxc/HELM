@@ -499,6 +499,9 @@
       card.appendChild(h('p', { cls: 'hs-desc', text: '已設定帳號：' + st.loginName + (st.ecpUserName ? '（' + st.ecpUserName + '）' : '') + (st.lastSyncedAt ? '，最近同步 ' + fmtWhen(st.lastSyncedAt) : '') }));
       if (st.lastError) card.appendChild(h('p', { cls: 'hs-msg hs-err', text: st.lastError }));
       if (st.lastResult) card.appendChild(h('p', { cls: 'hs-msg', text: '上次同步結果' + (st.lastResultAt ? '（' + fmtWhen(st.lastResultAt) + '）' : '') + '：' + st.lastResult }));
+      if (st.healthMessage) card.appendChild(h('p', { cls: 'hs-msg hs-err', text: st.healthMessage + (st.nextAttemptAt ? '（下次自動重試 ' + fmtWhen(st.nextAttemptAt) + '）' : '') }));
+      if (st.queue && (st.queue.pending || st.queue.exported))
+        card.appendChild(h('p', { cls: 'hs-msg', text: '待同步佇列 ' + st.queue.pending + ' 筆' + (st.queue.exported ? '、已匯出待確認 ' + st.queue.exported + ' 筆' : '') + (st.queue.oldestAt ? '（最早 ' + fmtWhen(st.queue.oldestAt) + '）' : '') + '。資料都在，不會遺失。' }));
     } else card.appendChild(h('p', { cls: 'hs-desc', text: '尚未設定。' }));
     var inName = h('input', { type: 'text', placeholder: 'ECP 帳號', value: st.loginName || '', autocomplete: 'username' });
     var inPw = h('input', { type: 'password', placeholder: st.connected ? '新密碼（更新時填）' : 'ECP 密碼', autocomplete: 'current-password' });
@@ -540,7 +543,27 @@
     if (st.connected) card.appendChild(h('div', { cls: 'hs-add' }, h('span', { text: '同步方向' }), dirBtn('one_way', '單向（HELM→ECP）'), dirBtn('two_way', '雙向（ECP 也拉回）')));
     var g = S.gcal || {};
     card.appendChild(h('p', { cls: 'hs-desc', text: '一對二同步：Google 日曆' + (g.status === 'connected' ? '已連結（' + (g.calendarName || '') + '），背景自動同步' + (g.lastSyncedAt ? '，最近 ' + fmtWhen(g.lastSyncedAt) : '') : '尚未連結（到上方 Google 日曆連結卡連結）') + '；ECP 工時儲存後停手約 1 分鐘自動合併同步，每天早上補漏一次，也可按下方按鈕手動同步，結果常駐顯示在上方。' }));
-    if (st.connected) card.appendChild(h('div', { cls: 'hs-add' }, btnTest, btnSync));
+    var btnExport = h('button', { cls: 'hs-btn hs-sub', text: '匯出待補登清單', on: { click: function () {
+      busy('產生清單中…');
+      ecpCall({ action: 'export_pending' }).then(function (j) {
+        if (j.count) {
+          var a = document.createElement('a');
+          a.href = URL.createObjectURL(new Blob([j.csv], { type: 'text/csv;charset=utf-8' }));
+          a.download = j.filename || 'ecp-待補登.csv'; document.body.appendChild(a); a.click(); a.remove();
+          setTimeout(function () { URL.revokeObjectURL(a.href); }, 4000);
+        }
+        busy(j.message || '沒有待補登的工時。');
+        return loadEcp().then(render);
+      }).catch(fail);
+    } } });
+    var btnConfirm = h('button', { cls: 'hs-btn hs-sub', text: '已手動補登', on: { click: function () {
+      busy('結案中…');
+      ecpCall({ action: 'confirm_exported' }).then(function (j) {
+        busy(j.message || '已結案。');
+        return loadEcp().then(render);
+      }).catch(fail);
+    } } });
+    if (st.connected) card.appendChild(h('div', { cls: 'hs-add' }, btnTest, btnSync, btnExport, btnConfirm));
     card.appendChild(msg);
     return card;
   }
