@@ -154,13 +154,14 @@ main nav button.ghide{display:none}
 <details class="fold" id="fold-cards"><summary>周邊資訊總覽</summary>
 
 <div class="grid" style="margin-top:16px">
-  <div class="card"><div class="label">🌦️ 天氣</div><div class="big" id="weatherBig">—</div><div class="note" id="weatherNote">載入中</div></div>
+  <div class="card"><div class="label">🌦️ 天氣（氣象署預報）</div><div class="big" id="weatherBig">—</div><div class="note" id="weatherNote">載入中</div></div>
+  <div class="card"><div class="label">⚠️ 天氣特報（氣象署）</div><div class="big" id="warnBig">—</div><div class="note" id="warnNote">載入中</div></div>
   <div class="card"><div class="label">📷 附近監視器</div><div class="big" id="camBig">—</div><div class="note" id="camNote">載入中</div></div>
   <div class="card"><div class="label">✈️ 飛機</div><div class="big" id="flightBig">—</div><div class="note" id="flightNote">載入中</div></div>
-  <div class="card"><div class="label">🌏 地震</div><div class="big" id="quakeBig">—</div><div class="note" id="quakeNote">載入中</div></div>
+  <div class="card"><div class="label">🌏 地震（氣象署）</div><div class="big" id="quakeBig">—</div><div class="note" id="quakeNote">載入中</div></div>
   <div class="card"><div class="label">🌀 颱風</div><div class="big" id="typhoonBig">—</div><div class="note" id="typhoonNote">載入中</div></div>
-  <div class="card"><div class="label">😷 空氣 AQI</div><div class="big" id="aqiBig">—</div><div class="note" id="aqiNote">載入中</div></div>
-  <div class="card"><div class="label">🌧️ 雨量</div><div class="big" id="rainBig">—</div><div class="note" id="rainNote">載入中</div></div>
+  <div class="card"><div class="label">😷 空氣 AQI（環境部測站）</div><div class="big" id="aqiBig">—</div><div class="note" id="aqiNote">載入中</div></div>
+  <div class="card"><div class="label">🌧️ 雨量（氣象署測站）</div><div class="big" id="rainBig">—</div><div class="note" id="rainNote">載入中</div></div>
   <div class="card"><div class="label">🚌 公車到站</div><div class="big" id="busBig">—</div><div class="note" id="busNote">載入中</div></div>
   <div class="card"><div class="label">🅿️ 停車空位</div><div class="big" id="parkBig">—</div><div class="note" id="parkNote">載入中</div></div>
   <div class="card"><div class="label">⛽ 油價 95</div><div class="big" id="oilBig">—</div><div class="note" id="oilNote">載入中</div></div>
@@ -193,21 +194,33 @@ main nav button.ghide{display:none}
   <p class="small">資料：adsb.lol 社群 ADS-B。瀏覽器直接連會被 CORS 擋；經本站代理取得。</p>
 </section>
 
+<section id="sec-weather">
+  <h2>天氣預報（中央氣象署）</h2>
+  <div class="list" id="weatherList"><div class="item">載入中…</div></div>
+  <p class="small">資料：中央氣象署今明 36 小時縣市預報（F-C0032-001），縣市依定位選最近縣市中心、非行政區判定。總覽卡的「現在約幾度」是 Open-Meteo 即時模式值，與官方預報分開標示、不混算。</p>
+</section>
+
+<section id="sec-warning">
+  <h2>天氣警特報（中央氣象署）</h2>
+  <div class="list" id="warnList"><div class="item">載入中…</div></div>
+  <p class="small">資料：中央氣象署各縣市天氣警特報（W-C0033-001）。沒有特報不代表沒有天氣風險，正式公告以氣象署為準。</p>
+</section>
+
 <section id="sec-quake">
-  <h2>台灣附近地震（近 7 天）</h2>
+  <h2>地震報告（中央氣象署）</h2>
   <div class="list" id="quakeList"><div class="item">載入中…</div></div>
-  <p class="small">資料：USGS。規模與位置以官方發布為準。</p>
+  <p class="small">資料：中央氣象署顯著有感（E-A0015-001）與小區域有感（E-A0016-001）地震報告，合併依時間排序；這是事後報告、不是地震預警。</p>
 </section>
 
 
 <section id="sec-typhoon"><h2>颱風（國際警報）</h2><div class="list" id="typhoonList"><div class="item">載入中…</div></div>
-<p class="small">資料：GDACS 免金鑰。台灣官方颱風警報以中央氣象署為準；氣象署 API 需申請 Key（未串）。</p></section>
+<p class="small">資料：GDACS 免金鑰。台灣官方颱風警報以中央氣象署為準；縣市警特報見環境組「特報」。</p></section>
 
-<section id="sec-aqi"><h2>空氣品質</h2><div class="list" id="aqiList"><div class="item">載入中…</div></div>
-<p class="small">資料：Open-Meteo 空氣品質（免金鑰，模式值）。環境部官方測站 AQI 需申請 Key（未串）。</p></section>
+<section id="sec-aqi"><h2>空氣品質（環境部測站）</h2><div class="list" id="aqiList"><div class="item">載入中…</div></div>
+<p class="small">資料：環境部環境資料開放平臺「空氣品質指標 AQI」（AQX_P_432，每小時更新，經本站後端查詢，金鑰不進前端），顯示離你最近的官方測站實測、不是你所在位置的數值；狀態為官方原文。</p></section>
 
 <section id="sec-rain"><h2>雨量與水位</h2><div class="list" id="rainList"><div class="item">載入中…</div></div>
-<p class="small">雨量：Open-Meteo（免金鑰）。河川即時水位：水利署開放資料站台擋程式存取、且原始資料無站名座標對照，目前老實標示未串；氣象署雨量站需 Key。</p>
+<p class="small">雨量：中央氣象署自動雨量站（O-A0002-001，逐 10 分鐘），顯示離你最近的測站、不是你所在位置的實測。河川即時水位未串（見水利署官方頁）。</p>
 <div class="row"><a class="btn" href="https://fhy.wra.gov.tw/fhyv2/monitor/river" target="_blank" rel="noopener">水利署水位官方頁</a></div></section>
 
 <section id="sec-bus"><h2>附近公車到站 · 捷運</h2><div class="list" id="busList"><div class="item">載入中…</div></div>
@@ -264,11 +277,13 @@ main nav button.ghide{display:none}
 <div class="row"><a class="btn" href="https://www.forest.gov.tw/0010156/0010156" target="_blank" rel="noopener">小笠原官方頁</a>
 <a class="btn" href="https://www.forest.gov.tw/0010155/0010155" target="_blank" rel="noopener">林業鐵路官方頁</a></div></section>
 </details>
-<p class="small" style="margin-top:24px">天氣：Open-Meteo。定位只在你的手機瀏覽器裡算距離，不上傳到我們的伺服器；查詢天氣／飛機時，座標會送到該資料源。</p>
+<p class="small" style="margin-top:24px">天氣預報／特報／雨量／地震：中央氣象署開放資料；空氣 AQI：環境部官方測站（皆經本站後端查詢，金鑰不進前端）；即時溫度與風場：Open-Meteo 模式值。定位座標會送到本站後端與資料源查詢附近資訊。</p>
 
 <nav>
   <button data-target="sec-cam" class="active">📷 路況</button>
   <button data-target="sec-flight">✈️ 飛機</button>
+  <button data-target="sec-weather">🌦️ 天氣</button>
+  <button data-target="sec-warning">⚠️ 特報</button>
   <button data-target="sec-quake">🌏 地震</button>
   <button data-target="sec-bus">🚌 公車</button>
   <button data-target="sec-park">🅿️ 停車</button>
@@ -397,13 +412,28 @@ async function getJSON(url){
   throw err;
 }
 
+let omNow=null,cwaData=null;
+function renderWeatherCard(){
+  const f=cwaData&&cwaData.forecast&&cwaData.forecast.ok?cwaData.forecast.periods[0]:null;
+  if(f){
+    $("weatherBig").textContent=(f.min_t??"—")+"–"+(f.max_t??"—")+"°";
+    $("weatherNote").textContent=`${cwaData.county.name} ${f.wx||""} · 降雨機率 ${f.pop??"—"}%`
+      +(omNow?` · 現在約 ${omNow.temp}°（Open-Meteo 即時）`:"");
+  }else if(omNow){
+    $("weatherBig").textContent=omNow.temp+"°";
+    $("weatherNote").textContent=`現在約 ${omNow.temp}° · 體感 ${omNow.apparent}°（Open-Meteo 即時）· 氣象署預報暫時拿不到`;
+  }else if(cwaData){
+    $("weatherBig").textContent="查不到";
+    $("weatherNote").innerHTML='<span class="err">氣象署預報暫時拿不到，稍後再試。</span>';
+  }
+}
 async function loadWeather(){
   try{
     const u=`https://api.open-meteo.com/v1/forecast?latitude=${center.lat}&longitude=${center.lon}&current=temperature_2m,apparent_temperature,precipitation,weather_code,wind_speed_10m&hourly=precipitation_probability&forecast_days=1&timezone=Asia%2FTaipei`;
     const d=await getJSON(u),c=d.current;
-    $("weatherBig").textContent=Math.round(c.temperature_2m)+"°";
-    $("weatherNote").textContent=`體感 ${Math.round(c.apparent_temperature)}° · 風速 ${Math.round(c.wind_speed_10m)} km/h · 雨量 ${c.precipitation} mm`;
-  }catch(e){$("weatherBig").textContent="查不到";$("weatherNote").innerHTML='<span class="err">天氣資料源連不上，稍後再試。</span>'}
+    omNow={temp:Math.round(c.temperature_2m),apparent:Math.round(c.apparent_temperature)};
+  }catch(e){omNow=null}
+  renderWeatherCard();
 }
 
 
@@ -678,42 +708,93 @@ async function loadFlights(){
     :'<div class="item">附近目前沒有收到飛機訊號。</div>';
 }
 
-async function loadQuakes(){
-  try{
-    const end=new Date(),start=new Date(Date.now()-7*864e5);
-    const iso=d=>d.toISOString().slice(0,10);
-    const u=`https://earthquake.usgs.gov/fdsnws/event/1/query?format=geojson&starttime=${iso(start)}&endtime=${iso(end)}&minlatitude=21&maxlatitude=26.5&minlongitude=119&maxlongitude=123&orderby=time`;
-    const d=await getJSON(u);
-    const qs=d.features.map(f=>({mag:f.properties.mag,place:f.properties.place,time:f.properties.time,lon:f.geometry.coordinates[0],lat:f.geometry.coordinates[1]}))
-      .map(q=>({...q,dist:km(center.lat,center.lon,q.lat,q.lon)}));
-    $("quakeBig").textContent=qs.length+" 起";
-    $("quakeNote").textContent=qs.length?("最近一起 M"+qs[0].mag.toFixed(1)):"近 7 天無紀錄";
-    $("quakeList").innerHTML=qs.length?qs.slice(0,6).map(q=>`
-      <div class="item"><b>M ${q.mag.toFixed(1)}</b> · ${q.place}
-      <div class="small">${new Date(q.time).toLocaleString("zh-TW")} · 距離約 ${fmtKm(q.dist)}</div></div>`).join("")
-      :'<div class="item">近 7 天台灣附近沒有 USGS 地震紀錄。</div>';
-  }catch(e){
-    $("quakeBig").textContent="查不到";$("quakeNote").textContent="USGS 連不上";
-    $("quakeList").innerHTML='<div class="item"><span class="err">地震資料載入失敗，稍後再試。</span></div>';
+const fmtT=t=>t?String(t).replace("T"," ").slice(5,16):"";
+function cwaFail(big,note,list,msg){
+  $(big).textContent="查不到";$(note).textContent=msg;
+  $(list).innerHTML=`<div class="item"><span class="err">${esc(msg)}，稍後再試；其他卡片不受影響。</span></div>`;
+}
+async function loadCwa(){
+  let d;
+  try{d=await getJSON(`/api/cwa?lat=${center.lat}&lon=${center.lon}`)}
+  catch(e){
+    cwaData={forecast:{ok:false}};
+    renderWeatherCard();
+    $("weatherList").innerHTML='<div class="item"><span class="err">氣象署預報暫時連不上，稍後再試。</span></div>';
+    cwaFail("warnBig","warnNote","warnList","氣象署特報暫時連不上");
+    cwaFail("rainBig","rainNote","rainList","氣象署雨量站暫時連不上");
+    cwaFail("quakeBig","quakeNote","quakeList","氣象署地震報告暫時連不上");
+    return;
   }
+  cwaData=d;
+  if(!d.configured){
+    renderWeatherCard();
+    const msg=d.note||"氣象署金鑰待設定";
+    $("weatherList").innerHTML=`<div class="item">${esc(msg)}</div>`;
+    for(const[big,note,list]of[["warnBig","warnNote","warnList"],["rainBig","rainNote","rainList"],["quakeBig","quakeNote","quakeList"]]){
+      $(big).textContent="待設定";$(note).textContent="氣象署金鑰待設定";
+      $(list).innerHTML=`<div class="item">${esc(msg)}</div>`;
+    }
+    return;
+  }
+  renderWeatherCard();
+  const county=d.county.name;
+  if(d.forecast.ok){
+    $("weatherList").innerHTML=`<div class="item small">${esc(county)}（${esc(d.county.basis)}，中心約 ${d.county.dist_km} km）${d.forecast.stale?" · 暫用稍早快取":""}</div>`
+      +d.forecast.periods.map(p=>`<div class="item"><b>${esc(fmtT(p.start))} – ${esc(fmtT(p.end))}</b> ${esc(p.wx||"")}
+        <div class="small">溫度 ${esc(p.min_t??"—")}–${esc(p.max_t??"—")}° · 降雨機率 ${esc(p.pop??"—")}%${p.ci?" · "+esc(p.ci):""}</div></div>`).join("");
+  }else{
+    $("weatherList").innerHTML=`<div class="item"><span class="err">${esc(d.forecast.error||"氣象署預報暫時拿不到")}，稍後再試。</span></div>`;
+  }
+  if(d.warnings.ok){
+    const items=d.warnings.items,staleWarn=!!d.warnings.stale;
+    $("warnBig").textContent=items.length?items.length+" 項":(staleWarn?"待確認":"無");
+    $("warnNote").textContent=(items.length?county+" "+items.map(i=>i.phenomena+i.significance).join("、")
+      :staleWarn?county+" 特報暫時無法確認最新狀態":county+" 目前無警特報")+(staleWarn?" · 暫用稍早快取":"");
+    $("warnList").innerHTML=(staleWarn?'<div class="item small">氣象署特報暫時連不上，先顯示上次取得的結果；最新警特報請以氣象署公告為準。</div>':"")
+      +(items.length?items.map(i=>`<div class="item"><b>⚠️ ${esc(county)} ${esc(i.phenomena)}${esc(i.significance)}</b>
+      <div class="small">有效 ${esc(fmtT(i.start))} – ${esc(fmtT(i.end))} · 以氣象署公告為準</div></div>`).join("")
+      :staleWarn?`<div class="item">上次取得時 ${esc(county)} 沒有生效中的天氣警特報，但目前無法確認是否已有新特報。</div>`
+      :`<div class="item">${esc(county)} 目前沒有生效中的天氣警特報。沒有特報不代表沒有天氣風險。</div>`);
+  }else cwaFail("warnBig","warnNote","warnList",d.warnings.error||"氣象署特報暫時拿不到");
+  if(d.rain.ok){
+    const st=d.rain.stations[0];
+    $("rainBig").textContent=st.today_mm==null?"—":st.today_mm+" mm";
+    $("rainNote").textContent=`${st.name}站 · 距離約 ${fmtKm(st.dist_km)} · 今日累計${d.rain.stale?" · 暫用稍早快取":""}`;
+    $("rainList").innerHTML=(d.rain.stale?'<div class="item small">氣象署雨量站暫時連不上，先顯示上次取得的測站資料。</div>':"")+d.rain.stations.map(x=>`<div class="item"><b>${esc(x.name)}站</b> ${esc(x.county||"")}${esc(x.town||"")}
+      <div class="small">距離約 ${fmtKm(x.dist_km)} · 今日 ${x.today_mm??"—"} mm · 近1小時 ${x.past1hr_mm??"—"} mm · 近24小時 ${x.past24hr_mm??"—"} mm · 觀測 ${esc(fmtT(x.obs_time))}</div></div>`).join("")
+      +'<div class="item small">最近測站的實測值，不是你所在位置的雨量；「—」表示該站該時段無資料。</div>';
+  }else cwaFail("rainBig","rainNote","rainList",d.rain.error||"氣象署雨量站暫時拿不到");
+  if(d.quakes.ok){
+    const qs=d.quakes.items;
+    $("quakeBig").textContent=qs.length?"M "+(qs[0].magnitude??"—"):"無";
+    $("quakeNote").textContent=(qs.length?("最近一起 "+fmtT(qs[0].origin_time)):"目前無地震報告")+(d.quakes.stale?" · 暫用稍早快取":"");
+    $("quakeList").innerHTML=(d.quakes.stale?'<div class="item small">氣象署地震報告暫時連不上，先顯示上次取得的報告。</div>':"")
+      +(d.quakes.error?`<div class="item small">${esc(d.quakes.error)}</div>`:"")
+      +(qs.length?qs.map(q=>`<div class="item"><b>M ${esc(q.magnitude??"—")}</b> · ${esc(q.location||"")}
+        <div class="small">${esc(q.kind)} · ${esc(fmtT(q.origin_time))} · 深度 ${esc(q.depth_km??"—")} km · 距離約 ${q.dist_km==null?"—":fmtKm(q.dist_km)}${q.county_intensity?" · "+esc(county)+"最大震度 "+esc(q.county_intensity):""}</div></div>`).join("")
+        :'<div class="item">目前沒有氣象署地震報告。</div>');
+  }else cwaFail("quakeBig","quakeNote","quakeList",d.quakes.error||"氣象署地震報告暫時拿不到");
 }
 
 
 const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 async function loadAQI(){
-  try{const d=await getJSON(`https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${center.lat}&longitude=${center.lon}&current=us_aqi,pm2_5,pm10&timezone=Asia%2FTaipei`);
-    const c=d.current,aqi=Math.round(c.us_aqi);
-    const label=aqi<=50?"良好":aqi<=100?"普通":aqi<=150?"對敏感族群不健康":aqi<=200?"不健康":"非常不健康";
-    $("aqiBig").textContent=aqi;$("aqiNote").textContent=label+" · PM2.5 "+Math.round(c.pm2_5);
-    $("aqiList").innerHTML=`<div class="item"><b>AQI ${aqi}（${label}）</b><div class="small">PM2.5 ${c.pm2_5} μg/m³ · PM10 ${c.pm10} μg/m³ · ${esc(c.time)}</div></div>`;
-  }catch(e){$("aqiBig").textContent="查不到";$("aqiNote").textContent="資料源連不上";$("aqiList").innerHTML='<div class="item"><span class="err">空氣資料載入失敗。</span></div>'}
-}
-async function loadRain(){
-  try{const d=await getJSON(`https://api.open-meteo.com/v1/forecast?latitude=${center.lat}&longitude=${center.lon}&current=precipitation,rain&hourly=precipitation,precipitation_probability&forecast_days=1&timezone=Asia%2FTaipei`);
-    const today=d.hourly.precipitation.reduce((a,b)=>a+(b||0),0);
-    $("rainBig").textContent=d.current.precipitation+" mm";$("rainNote").textContent="今日累計約 "+today.toFixed(1)+" mm";
-    $("rainList").innerHTML=`<div class="item"><b>目前雨量 ${d.current.precipitation} mm</b><div class="small">今日模式累計約 ${today.toFixed(1)} mm · 水位未串（見下方說明）</div></div>`;
-  }catch(e){$("rainBig").textContent="查不到";$("rainNote").textContent="資料源連不上"}
+  try{const d=await getJSON(`/api/aqi?lat=${center.lat}&lon=${center.lon}`);
+    if(d.configured===false){
+      $("aqiBig").textContent="待設定";$("aqiNote").textContent="環境部金鑰待設定";
+      $("aqiList").innerHTML=`<div class="item"><span class="err">${esc(d.note||"環境部金鑰待設定，設定後自動啟用官方測站 AQI。")}</span></div>`;
+      return;
+    }
+    if(!d.ok||!d.station)throw new Error(d.error||"環境部空氣資料暫時拿不到，稍後再試");
+    const st=d.station;
+    $("aqiBig").textContent=st.aqi??"—";
+    $("aqiNote").textContent=`${st.status||"狀態暫無資料"} · ${st.county||""}${st.name||""}站 ${fmtKm(st.dist_km)} · PM2.5 ${st.pm25??"—"}`;
+    $("aqiList").innerHTML=(d.stale?'<div class="item small">環境部暫時連不上，先顯示上次取得的測站資料。</div>':"")
+      +d.stations.map(x=>`<div class="item"><b>${esc(x.county||"")}${esc(x.name||"")}站 AQI ${esc(x.aqi??"—")}（${esc(x.status||"狀態暫無資料")}）</b>
+        <div class="small">距離約 ${fmtKm(x.dist_km)} · PM2.5 ${esc(x.pm25??"—")} μg/m³ · PM10 ${esc(x.pm10??"—")} μg/m³${x.pollutant?" · 主要污染物 "+esc(x.pollutant):""} · 發布 ${esc(fmtT(x.publish_time))}</div></div>`).join("")
+      +'<div class="item small">最近測站的官方實測值，不是你所在位置的空氣；「—」表示該站該項暫無資料。</div>';
+  }catch(e){$("aqiBig").textContent="查不到";$("aqiNote").textContent="環境部資料暫時拿不到";
+    $("aqiList").innerHTML=`<div class="item"><span class="err">${esc(e.message||"環境部空氣資料暫時拿不到，稍後再試")}；其他卡片不受影響。</span></div>`}
 }
 async function loadServer(path,big,note,list,render){
   try{const d=await getJSON(path);render(d)}
@@ -789,7 +870,7 @@ function loadReservoir(){loadServer(`/api/reservoir`,"resBig","resNote","resList
 
 function refreshAll(){$("locStatus").dataset.updated=new Date().toLocaleTimeString("zh-TW");
   if(center.name!=="我的位置")$("locStatus").textContent=`中心：${center.name}`;
-  loadWeather();loadCams();loadFlights();loadQuakes();loadTyphoon();loadAQI();loadRain();loadBus();loadPark();loadOil();loadInvoice();loadStock();loadPorts();loadWind();loadRadar();loadReservoir();
+  loadWeather();loadCwa();loadCams();loadFlights();loadTyphoon();loadAQI();loadBus();loadPark();loadOil();loadInvoice();loadStock();loadPorts();loadWind();loadRadar();loadReservoir();
 }
 let watchId=null,lastLoadPos=null,lastLoadAt=0;
 function onPos(p,first){
@@ -831,7 +912,7 @@ locate();
 <script>
 /* Dashboard 分組/抽屜:只搬版面,不動資料與鏡頭解析;彈窗只留右上 X(定案) */
 (function(){
-var GROUPS={"路況":["sec-cam","sec-pbs"],"環境":["sec-quake","sec-aqi","sec-rain","sec-radar","sec-wind","sec-res"],"交通":["sec-bus","sec-park","sec-flight","sec-port","sec-atc"],"生活":["sec-oil","sec-stock","sec-invoice"],"直播":["sec-live"]};
+var GROUPS={"路況":["sec-cam","sec-pbs"],"環境":["sec-weather","sec-warning","sec-quake","sec-aqi","sec-rain","sec-radar","sec-wind","sec-res"],"交通":["sec-bus","sec-park","sec-flight","sec-port","sec-atc"],"生活":["sec-oil","sec-stock","sec-invoice"],"直播":["sec-live"]};
 var main=document.querySelector("main"),nav=main.querySelector("nav");
 var bar=document.createElement("div");bar.id="dashBar";
 bar.innerHTML='<button id="sheetHandle" aria-label="展開或收合資訊抽屜"><i></i></button><div id="peekBar"></div><h2>即時總覽・全部功能分五組</h2><div id="groupTabs" role="tablist" aria-label="功能分組"></div>';
