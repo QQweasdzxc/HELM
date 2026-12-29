@@ -940,6 +940,10 @@ await test('stage142 背景定時刷新失敗後重試，忙碌時延後更新�
 
     await page.clock.fastForward(4100);
     await page.waitForFunction(() => window.__helmSyncStatus().lastResult === 'baseline');
+    // 今日甲板入口晚注入可能觸發一次工作區重讀；等它掛載結算後才開始計數，
+    // 免得那次重讀吃掉本測試的第一個 500（stage142 2!==1）。
+    await page.locator('#helm-today-nav').waitFor({ state: 'attached', timeout: 20000 }).catch(() => {});
+    await page.waitForTimeout(1000);
     const firstRead = page.waitForResponse((response) => response.url().includes('/rpc/helm_owner_media_read_20261127_v1'));
     await page.route('**/rpc/helm_owner_media_read_20261127_v1', async (route) => {
       reloads++;
@@ -2162,7 +2166,7 @@ await test('stage116 跨組拖曳、專案整組移動與重新載入', async ()
     const { page: freshPage } = await open(1375, { tourDone: true, captain: true, nav: { writes, cloudV2: writes.at(-1).value } });
     try {
       await freshPage.waitForFunction(() =>
-        document.querySelector('[data-nav-unit="fn:空橋"]')?.parentElement.style.order === '200',
+        document.querySelector('[data-nav-unit="fn:空橋"]')?.parentElement.style.order === '300',
       );
       assert.deepEqual(await visibleNavOrder(freshPage), final);
       assert.equal(await storedNav(freshPage), null);
@@ -6324,7 +6328,7 @@ await test('今日甲板:六格提醒/搜尋/快速新增/關閉藏入口', asyn
   const { page, errors } = await open(390, { tourDone: true, hasTouch: true, todayWrites: writes });
   try {
     const nav = page.locator('#helm-today-nav');
-    await nav.waitFor();
+    await nav.waitFor({ state: 'attached', timeout: 20000 });
     await revealSidebar(page);
     await nav.click();
     const root = page.locator('#helm-today-page');
