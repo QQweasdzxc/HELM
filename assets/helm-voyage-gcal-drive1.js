@@ -783,32 +783,110 @@
     });
     return card;
   }
+
+  /* ECP 本機中繼：登入＋逐筆同步（帳密只送 127.0.0.1，不進雲端） */
+  var ECP_RELAY='http://127.0.0.1:8765';
+  function relayFetch(path,opts){
+    opts=opts||{};var ctl=window.AbortController?new AbortController():null;
+    var timer=ctl?setTimeout(function(){ctl.abort();},opts.timeout||3000):null;
+    var init={method:opts.method||'GET',headers:{'X-HELM-ECP-Relay':'1'},credentials:'omit',cache:'no-store',referrerPolicy:'no-referrer',signal:ctl?ctl.signal:undefined};
+    if(opts.body){init.headers['Content-Type']='application/json';init.body=JSON.stringify(opts.body);}
+    try{init.targetAddressSpace='local';}catch(e){}
+    return fetch(ECP_RELAY+path,init).then(function(r){if(timer)clearTimeout(timer);
+      return r.json().catch(function(){return null;}).then(function(j){
+        if(!j)throw new Error('本機中繼回應異常');
+        if(!r.ok&&!(j.done&&j.done.length))throw new Error(j.message||('本機中繼回應 '+r.status));
+        return j;});},function(e){if(timer)clearTimeout(timer);throw e;});
+  }
+  function fmtTpe(iso){
+    var p=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Taipei',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false}).formatToParts(new Date(iso));
+    var g=function(t){return p.find(function(x){return x.type===t;}).value;};
+    return g('year')+'-'+g('month')+'-'+g('day')+' '+g('hour')+':'+g('minute');
+  }
+  function buildRelayPanel(){
+    var card=document.createElement('div');card.className='hs-ecp-import';card.id='helm-ecp-relay';
+    card.innerHTML='<p class="hs-desc"><b>ECP 登入同步（本機中繼）</b></p>'+
+      '<p class="hs-desc">帳密只送這台電腦的背景中繼、只放記憶體，不進雲端；公司內網才登入。工時逐筆送出，失敗立即停。</p>';
+    var row=document.createElement('div');row.className='hs-add';
+    var u=document.createElement('input');u.type='text';u.placeholder='ECP 登入名稱';u.autocomplete='username';
+    try{u.value=localStorage.getItem('helm-ecp-username')||'';}catch(e){}
+    var pw=document.createElement('input');pw.type='password';pw.placeholder='密碼';pw.autocomplete='current-password';
+    var login=document.createElement('button');login.type='button';login.className='hs-btn hs-go hw-primary';login.textContent='登入 ECP';
+    var sync=document.createElement('button');sync.type='button';sync.className='hs-btn hs-go hw-primary';sync.textContent='同步工時到 ECP';
+    var msg=document.createElement('p');msg.className='hs-msg';
+    row.appendChild(u);row.appendChild(pw);row.appendChild(login);row.appendChild(sync);
+    card.appendChild(row);card.appendChild(msg);
+    function say(t,err){msg.className='hs-msg'+(err?' hs-err':'');msg.textContent=t;}
+    function check(){relayFetch('/status').then(function(st){
+      say(st.intranet?(st.has_credential?'公司內網 · 已登入，可同步。':'公司內網 · 請輸入帳密登入。'):'不在公司內網，不登入、不同步。',!st.intranet);
+    }).catch(function(){say('未連上本機中繼：請先雙擊「安裝背景執行.command」。',true);});}
+    login.addEventListener('click',function(){
+      if(!u.value.trim()||!pw.value){say('登入名稱與密碼都要填。',true);return;}
+      try{localStorage.setItem('helm-ecp-username',u.value.trim());}catch(e){}
+      login.disabled=true;say('登入中…');
+      relayFetch('/login',{method:'POST',timeout:20000,body:{u:u.value.trim(),p:pw.value}})
+        .then(function(j){say((j.message||'登入完成。')+' 背景同步啟動…');setTimeout(function(){sync.click();},300);})
+        .catch(function(e){say('登入未完成：'+String(e.message||e)+'。已停止，不會自動重試。',true);})
+        .then(function(){login.disabled=false;pw.value='';});
+    });
+    sync.addEventListener('click',function(){
+      var sess=session(true);if(!sess){say('HELM 登入已過期，請重新整理。',true);return;}
+      sync.disabled=true;say('讀取待同步工時…');
+      Promise.all([
+        api('work_entries?user_uuid=eq.'+sess.u+'&work_date=gte.2026-12-01&deleted_at=is.null&status=neq.deleted&select=id,title,work_date,started_at,ended_at,hours,event_type,ecp_task_name_snapshot&order=work_date.asc,started_at.asc&limit=500'),
+        api('helm_ecp_sync_bindings?user_uuid=eq.'+sess.u+'&select=entry_id')
+      ]).then(function(res){
+        var done={};(res[1]||[]).forEach(function(b){done[b.entry_id]=1;});
+        var pending=(res[0]||[]).filter(function(e){return !done[e.id];}).slice(0,200).map(function(e){
+          var start=e.started_at||(e.work_date+'T09:00:00+08:00');
+          var hours=Math.max(0.5,Number(e.hours)||1);
+          var end=e.ended_at&&new Date(e.ended_at)>new Date(start)?e.ended_at:new Date(new Date(start).getTime()+hours*36e5).toISOString();
+          return {id:e.id,title:e.title||'工時',start:fmtTpe(start),end:fmtTpe(end),hours:hours,event_type:e.event_type||'',task_name:e.ecp_task_name_snapshot||''};
+        });
+        if(!pending.length){say('沒有待同步工時，都已同步過。');sync.disabled=false;return;}
+        say('逐筆同步中（共 '+pending.length+' 筆，每秒 1 筆）…');
+        return relayFetch('/sync',{method:'POST',timeout:pending.length*3000+30000,body:{entries:pending}}).then(function(j){
+          var writes=(j.done||[]).map(function(d){
+            return api('helm_ecp_sync_bindings',{method:'POST',prefer:'resolution=merge-duplicates,return=minimal',
+              body:{entry_id:d.entry_id,user_uuid:sess.u,ecp_entity_id:d.ecp_entity_id,status:'synced',task_state:d.task_state}});
+          });
+          return Promise.all(writes).then(function(){
+            say(j.message+((j.failed&&j.failed.length)?'；失敗：'+j.failed[0].error:'')+'。重新整理航行日誌看百分比。',!!(j.failed&&j.failed.length));
+          });
+        });
+      }).catch(function(e){say('同步未完成：'+String(e.message||e)+'。已停止，不會自動重試。',true);})
+      .then(function(){sync.disabled=false;});
+    });
+    check();
+    return card;
+  }
+
+
+  function buildFloatingEcp(){
+    if(document.getElementById('helm-ecp-fab'))return;
+    var fab=document.createElement('button');fab.id='helm-ecp-fab';fab.type='button';
+    fab.textContent='ECP';fab.title='ECP 登入同步';
+    fab.style.cssText='position:fixed;right:76px;bottom:18px;z-index:9998;width:52px;height:52px;border-radius:50%;border:1px solid var(--helm-border,#444);background:var(--helm-surface,#1c1c1e);color:var(--helm-text,#fff);font-weight:700;box-shadow:0 8px 24px rgba(0,0,0,.35);cursor:pointer';
+    var box=document.createElement('div');box.id='helm-ecp-float';box.hidden=true;
+    box.style.cssText='position:fixed;right:18px;bottom:80px;z-index:9998;width:min(380px,calc(100vw - 36px));max-height:70vh;overflow:auto;border-radius:16px;box-shadow:0 16px 48px rgba(0,0,0,.4)';
+    fab.addEventListener('click',function(){if(!box.firstChild)box.appendChild(buildRelayPanel());box.hidden=!box.hidden;});
+    document.body.appendChild(box);document.body.appendChild(fab);
+  }
+
   function updateExportCard() {
     var r = document.getElementById('helm-settings');
     if (!r) return;
     var ex = r.querySelector('#hig91-ecp');
-    if (ex) { if (!ex.querySelector('.hig91-msg').textContent) setLine(ex); return; }
+    if (ex) { if (!ex.querySelector('.hig91-msg').textContent) setLine(ex); if (!r.querySelector('#helm-ecp-relay') && ex.parentElement) ex.parentElement.appendChild(buildRelayPanel()); return; }
     var hs = r.querySelectorAll('h2'), ecp = null;
     for (var i = 0; i < hs.length; i++) if (hs[i].textContent.trim() === copy.exportSettings) { ecp = hs[i].closest('section'); break; }
     if (!ecp || !ecp.parentElement) return;
     var c = buildCard(); setLine(c);
     ecp.appendChild(c);
+    if (!r.querySelector('#helm-ecp-relay')) ecp.appendChild(buildRelayPanel());
   }
 
-  /* ECP 改匯入檔後（2026-12-29）：隱藏 ECP 同步百分比膠囊與日曆打卡小錨；
-     Google 膠囊保留。只隱藏顯示，不刪打卡/同步綁定資料。 */
-  function hideEcpSyncUi() {
-    if (!document.getElementById('helm-ecp-hide-style')) {
-      var st = document.createElement('style'); st.id = 'helm-ecp-hide-style';
-      st.textContent = '.helm-punch-mark,.hlu-day .a,.hlu-mday .a{display:none!important}';
-      document.head.appendChild(st);
-    }
-    document.querySelectorAll('.hlu-sync .hlu-pct').forEach(function (chip) {
-      if ((chip.textContent || '').trim().indexOf('ECP') === 0) {
-        chip.style.display = 'none'; chip.setAttribute('aria-hidden', 'true');
-      }
-    });
-  }
+  /* ECP 本機中繼同步已接通（2026-12-29）：百分比膠囊與打卡小錨恢復顯示。 */
 
   var worklogSelector = '.hw-page';
   var dialogSelector = 'dialog.hw-dialog';
@@ -882,7 +960,6 @@
         });
         updateSyncStatus();
         updateExportCard();
-        hideEcpSyncUi();
       }
       dialogs.forEach(function (dialog) {
         if (!dialog.isConnected || !dialog.open) return;
@@ -934,5 +1011,6 @@
   }
   window.addEventListener('pagehide', stop);
   window.addEventListener('pageshow', function (event) { if (event.persisted) start(); });
+  buildFloatingEcp();
   start();
 })();
