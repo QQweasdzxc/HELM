@@ -4262,6 +4262,8 @@ await test('山海圖閣：父開關關閉整區不出現、開啟可展開調�
   const on = await open(390, { tourDone: true, atlasEnabled: true });
   try {
     const nav = on.page.locator('#helm-atlas-nav');
+    await nav.waitFor({ state: 'attached', timeout: 20000 });
+    await on.page.locator('button', { hasText: '☰' }).first().click().catch(() => {});
     await nav.waitFor({ state: 'visible', timeout: 20000 });
     await nav.click();
     const child = on.page.locator('#helm-atlas-transfer-nav');
