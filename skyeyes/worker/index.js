@@ -264,8 +264,11 @@ function cwaWarnings(body){
   const loc=body?.records?.location?.[0];
   const raw=loc?.hazardConditions?.hazards;
   const arr=Array.isArray(raw)?raw:raw?[raw]:[];
-  return arr.map(h=>({phenomena:h.phenomena||h.phenomenon||"天氣特報",significance:h.significance||"",
-    start:h.validTime?.startTime||h.startTime||null,end:h.validTime?.endTime||h.endTime||null}))
+  return arr.map(h=>{const info=h.info||{}; // 官方形狀 hazards[].info.phenomena/significance,validTime 在 hazards[] 層
+    return{phenomena:info.phenomena||info.phenomenon||h.phenomena||h.phenomenon||"天氣特報",
+    significance:info.significance||h.significance||"",
+    start:h.validTime?.startTime||info.validTime?.startTime||h.startTime||null,
+    end:h.validTime?.endTime||info.validTime?.endTime||h.endTime||null}})
     .filter(h=>h.phenomena);
 }
 function cwaRain(body,lat,lon){

@@ -746,26 +746,30 @@ async function loadCwa(){
     $("weatherList").innerHTML=`<div class="item"><span class="err">${esc(d.forecast.error||"氣象署預報暫時拿不到")}，稍後再試。</span></div>`;
   }
   if(d.warnings.ok){
-    const items=d.warnings.items;
-    $("warnBig").textContent=items.length?items.length+" 項":"無";
-    $("warnNote").textContent=items.length?county+" "+items.map(i=>i.phenomena+i.significance).join("、"):county+" 目前無警特報";
-    $("warnList").innerHTML=items.length?items.map(i=>`<div class="item"><b>⚠️ ${esc(county)} ${esc(i.phenomena)}${esc(i.significance)}</b>
+    const items=d.warnings.items,staleWarn=!!d.warnings.stale;
+    $("warnBig").textContent=items.length?items.length+" 項":(staleWarn?"待確認":"無");
+    $("warnNote").textContent=(items.length?county+" "+items.map(i=>i.phenomena+i.significance).join("、")
+      :staleWarn?county+" 特報暫時無法確認最新狀態":county+" 目前無警特報")+(staleWarn?" · 暫用稍早快取":"");
+    $("warnList").innerHTML=(staleWarn?'<div class="item small">氣象署特報暫時連不上，先顯示上次取得的結果；最新警特報請以氣象署公告為準。</div>':"")
+      +(items.length?items.map(i=>`<div class="item"><b>⚠️ ${esc(county)} ${esc(i.phenomena)}${esc(i.significance)}</b>
       <div class="small">有效 ${esc(fmtT(i.start))} – ${esc(fmtT(i.end))} · 以氣象署公告為準</div></div>`).join("")
-      :`<div class="item">${esc(county)} 目前沒有生效中的天氣警特報。沒有特報不代表沒有天氣風險。</div>`;
+      :staleWarn?`<div class="item">上次取得時 ${esc(county)} 沒有生效中的天氣警特報，但目前無法確認是否已有新特報。</div>`
+      :`<div class="item">${esc(county)} 目前沒有生效中的天氣警特報。沒有特報不代表沒有天氣風險。</div>`);
   }else cwaFail("warnBig","warnNote","warnList",d.warnings.error||"氣象署特報暫時拿不到");
   if(d.rain.ok){
     const st=d.rain.stations[0];
     $("rainBig").textContent=st.today_mm==null?"—":st.today_mm+" mm";
-    $("rainNote").textContent=`${st.name}站 · 距離約 ${fmtKm(st.dist_km)} · 今日累計`;
-    $("rainList").innerHTML=d.rain.stations.map(x=>`<div class="item"><b>${esc(x.name)}站</b> ${esc(x.county||"")}${esc(x.town||"")}
+    $("rainNote").textContent=`${st.name}站 · 距離約 ${fmtKm(st.dist_km)} · 今日累計${d.rain.stale?" · 暫用稍早快取":""}`;
+    $("rainList").innerHTML=(d.rain.stale?'<div class="item small">氣象署雨量站暫時連不上，先顯示上次取得的測站資料。</div>':"")+d.rain.stations.map(x=>`<div class="item"><b>${esc(x.name)}站</b> ${esc(x.county||"")}${esc(x.town||"")}
       <div class="small">距離約 ${fmtKm(x.dist_km)} · 今日 ${x.today_mm??"—"} mm · 近1小時 ${x.past1hr_mm??"—"} mm · 近24小時 ${x.past24hr_mm??"—"} mm · 觀測 ${esc(fmtT(x.obs_time))}</div></div>`).join("")
       +'<div class="item small">最近測站的實測值，不是你所在位置的雨量；「—」表示該站該時段無資料。</div>';
   }else cwaFail("rainBig","rainNote","rainList",d.rain.error||"氣象署雨量站暫時拿不到");
   if(d.quakes.ok){
     const qs=d.quakes.items;
     $("quakeBig").textContent=qs.length?"M "+(qs[0].magnitude??"—"):"無";
-    $("quakeNote").textContent=qs.length?("最近一起 "+fmtT(qs[0].origin_time)):"目前無地震報告";
-    $("quakeList").innerHTML=(d.quakes.error?`<div class="item small">${esc(d.quakes.error)}</div>`:"")
+    $("quakeNote").textContent=(qs.length?("最近一起 "+fmtT(qs[0].origin_time)):"目前無地震報告")+(d.quakes.stale?" · 暫用稍早快取":"");
+    $("quakeList").innerHTML=(d.quakes.stale?'<div class="item small">氣象署地震報告暫時連不上，先顯示上次取得的報告。</div>':"")
+      +(d.quakes.error?`<div class="item small">${esc(d.quakes.error)}</div>`:"")
       +(qs.length?qs.map(q=>`<div class="item"><b>M ${esc(q.magnitude??"—")}</b> · ${esc(q.location||"")}
         <div class="small">${esc(q.kind)} · ${esc(fmtT(q.origin_time))} · 深度 ${esc(q.depth_km??"—")} km · 距離約 ${q.dist_km==null?"—":fmtKm(q.dist_km)}${q.county_intensity?" · "+esc(county)+"最大震度 "+esc(q.county_intensity):""}</div></div>`).join("")
         :'<div class="item">目前沒有氣象署地震報告。</div>');
