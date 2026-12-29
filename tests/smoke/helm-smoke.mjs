@@ -2671,13 +2671,14 @@ for (const width of [1440, 390]) {
         assert.equal(await page.locator('#helm-settings h2').filter({ hasText: title }).count(), 1, title);
       }
       assert.doesNotMatch(await page.locator('#helm-settings').innerText(), /月報/);
-      /* ECP 本機中繼登入面板:無語言欄、未連中繼全停用(不打真 ECP) */
+      /* ECP 瀏覽器直連面板:無語言欄、同步鈕啟用(不打真 ECP) */
       const ecpLogin = page.locator('#helm-settings .hs-ecp-login');
       await ecpLogin.waitFor();
       assert.equal(await ecpLogin.locator('select').count(), 0, 'ECP 登入無語言欄(select)');
       assert.doesNotMatch(await ecpLogin.innerText(), /語言/, 'ECP 登入無語言欄文字');
-      await ecpLogin.locator('.el-status', { hasText: '未連上本機中繼' }).waitFor();
-      assert.equal(await ecpLogin.locator('.el-go').isDisabled(), true, '未連本機中繼登入停用');
+      assert.doesNotMatch(await ecpLogin.innerText(), /本機中繼/, 'ECP 直連無中繼文字');
+      assert.equal(await ecpLogin.locator('.el-go').isDisabled(), false, '直連同步鈕啟用');
+      assert.match(await ecpLogin.locator('.el-go').innerText(), /同步 ECP/, '同步鈕文字');
       assert.deepEqual(errors, []);
     } finally { await page.close(); }
   });
