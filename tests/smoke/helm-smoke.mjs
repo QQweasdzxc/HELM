@@ -193,6 +193,7 @@ async function open(width, opts = {}) {
     if (url.origin === origin) {
       return route.continue();
     }
+    if (url.hostname === '127.0.0.1') return route.fulfill({ json: { intranet: true, has_credential: false }, headers: cors });
     if (!url.hostname.endsWith('.supabase.co')) return route.abort();
     const p = url.pathname;
     let json = [];
@@ -2671,14 +2672,15 @@ for (const width of [1440, 390]) {
         assert.equal(await page.locator('#helm-settings h2').filter({ hasText: title }).count(), 1, title);
       }
       assert.doesNotMatch(await page.locator('#helm-settings').innerText(), /月報/);
-      /* ECP 瀏覽器直連面板:無語言欄、同步鈕啟用(不打真 ECP) */
-      const ecpLogin = page.locator('#helm-settings .hs-ecp-login');
+      /* ECP 本機中繼面板:無語言欄、登入+同步鈕(不打真 ECP) */
+      const ecpLogin = page.locator('#helm-settings #helm-ecp-relay');
       await ecpLogin.waitFor();
       assert.equal(await ecpLogin.locator('select').count(), 0, 'ECP 登入無語言欄(select)');
       assert.doesNotMatch(await ecpLogin.innerText(), /語言/, 'ECP 登入無語言欄文字');
-      assert.doesNotMatch(await ecpLogin.innerText(), /本機中繼/, 'ECP 直連無中繼文字');
-      assert.equal(await ecpLogin.locator('.el-go').isDisabled(), false, '直連同步鈕啟用');
-      assert.match(await ecpLogin.locator('.el-go').innerText(), /同步 ECP/, '同步鈕文字');
+      assert.match(await ecpLogin.innerText(), /本機中繼/, 'ECP 本機中繼文字');
+      assert.match(await ecpLogin.innerText(), /登入 ECP/, '登入鈕文字');
+      assert.match(await ecpLogin.innerText(), /同步工時到 ECP/, '同步鈕文字');
+      await page.locator('#helm-ecp-fab').waitFor();
       assert.deepEqual(errors, []);
     } finally { await page.close(); }
   });
@@ -5526,12 +5528,12 @@ await test('harbor 權限後端拒絕錨點(天眼+空橋同一套)', async () =
   assert.equal(mig.split("helm_feature_allowed_v1('shortcuts')").length - 1, 4);
   const index = await readFile(resolve(repo, 'index.html'), 'utf8');
   assert.match(index, /helm-access\.js\?v=58/);
-  assert.match(index, /helm-sailor\.js\?v=12/);
+  assert.match(index, /helm-sailor\.js\?v=13/);
   const sailorMig = await readFile(resolve(repo, 'supabase/migrations/20261221_sailor.sql'), 'utf8');
   assert.match(sailorMig, /helm_feature_allowed_v1\('sailor'\)/);
   assert.match(sailorMig, /'sailor','小水手','sailor',12/);
   assert.match(sailorMig, /NOT IN \('month_close','sailor'\)/);
-  assert.match(index, /helm-shortcuts\.js\?v=6/);
+  assert.match(index, /helm-shortcuts\.js\?v=7/);
   assert.match(index, /helm-mate\.js\?v=3/);
   assert.ok(!index.includes('2-helm-shortcuts-stage52') && !index.includes('2-helm-ai-summary-stage59'), 'old stage files archived');
   const mateMig = await readFile(resolve(repo, 'supabase/migrations/20261221_mate_gate.sql'), 'utf8');
@@ -6465,29 +6467,32 @@ await test('光明之眼 CWA：官方預報/特報/雨量/地震走 gate、金�
 });
 
 
-await test('ECP 瀏覽器直連:無語言欄/無雲端 helm-ecp-sync/無本機中繼/帳密不儲存(voyage v16)', async () => {
+await test('ECP 本機中繼背景同步+浮動小視窗:百分比小錨恢復(voyage v18)', async () => {
   const [voyage, index] = await Promise.all([
     readFile(join(repo, 'assets/helm-voyage-gcal-drive1.js'), 'utf8'),
     readFile(join(repo, 'index.html'), 'utf8'),
   ]);
-  assert.match(index, /helm-voyage-gcal-drive1\.js\?v=16/, 'voyage v16');
-  assert.match(index, /helm-skyeyes\.js\?v=5/, 'skyeyes v5 未覆蓋');
+  assert.match(index, /helm-voyage-gcal-drive1\.js\?v=18/, 'voyage v18');
+  assert.match(index, /helm-skyeyes\.js\?v=6/, 'skyeyes v6 extra-nav未覆蓋');
   assert.match(index, /helm-directory\.js\?v=7/, 'directory v7 未覆蓋');
   assert.match(index, /helm-ui-extras\.js\?v=28/, 'ui-extras v28 未覆蓋');
   assert.match(index, /helm-sitemap\.js\?v=19/, 'sitemap v19 未覆蓋');
-  assert.match(index, /helm-today\.js\?v=1/, 'today v1 未覆蓋');
+  assert.match(index, /helm-today\.js\?v=2/, 'today v2 extra-nav未覆蓋');
+  assert.match(index, /helm-brain\.js\?v=5/, 'brain v5 extra-nav未覆蓋');
+  assert.match(index, /helm-sailor\.js\?v=13/, 'sailor v13 extra-nav未覆蓋');
+  assert.match(index, /helm-shortcuts\.js\?v=7/, 'shortcuts v7 extra-nav未覆蓋');
+  assert.match(index, /helm-month-close-info\.js\?v=10/, 'month-close v10 extra-nav未覆蓋');
+  assert.match(index, /6-3-entry-formal-r1\.js\?v=27/, 'erp v27 extra-nav未覆蓋');
   assert.ok(!voyage.includes('helm-ecp-sync'), 'voyage 無雲端 helm-ecp-sync 呼叫');
-  assert.ok(!index.includes('helm-ecp-sync'), 'index 無雲端 helm-ecp-sync');
-  assert.ok(!voyage.includes('127.0.0.1'), 'voyage 無本機中繼殘留');
-  assert.ok(!index.includes('127.0.0.1'), 'index CSP 無本機中繼殘留');
-  assert.match(voyage, /econtact\.chainsea\.com\.tw/, '直連 ECP 網域');
-  assert.match(index, /connect-src[^"]*https:\/\/econtact\.chainsea\.com\.tw/, 'CSP 放行 ECP 直連');
-  const panel = voyage.slice(voyage.indexOf('ECP 瀏覽器直連同步'), voyage.indexOf('function ecpCard()'));
-  assert.ok(panel.length > 0, 'ECP 直連面板存在');
-  assert.ok(!/localStorage\.(setItem|getItem)/.test(panel), 'ECP 面板帳密不進 localStorage');
-  assert.ok(!panel.includes('語言'), 'ECP 登入無語言欄');
+  assert.ok(index.includes('http://127.0.0.1:8765'), 'CSP 放行本機中繼');
+  assert.ok(!index.includes('econtact.chainsea.com.tw'), 'CSP 無 ECP 直連網域');
+  assert.ok(voyage.includes('ECP 登入同步（本機中繼）'), '中繼登入面板');
+  assert.ok(voyage.includes('同步工時到 ECP'), '逐筆同步鈕');
+  assert.ok(voyage.includes('helm-ecp-fab') && voyage.includes('buildFloatingEcp'), '右下浮動 ECP 小視窗');
+  assert.ok(!voyage.includes('hideEcpSyncUi'), '百分比膠囊與小錨恢復顯示');
+  const ecpCard = voyage.slice(voyage.indexOf('function ecpCard()'), voyage.indexOf('function saveIdentity'));
+  assert.ok(ecpCard.includes('card.appendChild(buildCard())'), '匯入檔區在 ECP 設定卡內');
 });
-
 await browser.close();
 server.close();
 console.log(results.every(([, r]) => r === 'PASS') ? 'ALL PASS' : 'FAILURES');
