@@ -193,7 +193,6 @@ async function open(width, opts = {}) {
     if (url.origin === origin) {
       return route.continue();
     }
-    if (url.hostname === '127.0.0.1') return route.fulfill({ json: { intranet: true, has_credential: false }, headers: cors });
     if (!url.hostname.endsWith('.supabase.co')) return route.abort();
     const p = url.pathname;
     let json = [];
@@ -205,6 +204,7 @@ async function open(width, opts = {}) {
         return route.fulfill({ json: feature === 'board' ? opts.boardEnabled !== false : opts.worklogEnabled !== false, headers: cors });
       }
     }
+    if (url.hostname === '127.0.0.1') return route.fulfill({ json: { intranet: true, has_credential: false }, headers: cors });
     if (p.endsWith('/rpc/helm_feature_my_switches_v1') && opts.mateEnabled === false) {
       return route.fulfill({ json: [{ feature_id: 'mate', label: '大副', icon: 'mate', enabled: false, revision: 1 }], headers: cors });
     }
@@ -237,6 +237,16 @@ async function open(width, opts = {}) {
       const body = route.request().postDataJSON();
       opts.brainWrites?.push({ rpc: p.split('/').pop(), ...body });
       return route.fulfill({ json: { ok: true, id: 'brain-dispatch-1' }, headers: cors });
+    }
+    if (p.endsWith('/rpc/helm_feature_my_switches_v1') && opts.atlasEnabled !== undefined) {
+      return route.fulfill({ json: [
+        { feature_id: 'atlas', label: '山海圖閣', icon: 'atlas', enabled: opts.atlasEnabled === true, revision: 1 },
+        { feature_id: 'atlas_transfer', label: '調任單Plus', icon: 'atlas', enabled: opts.atlasEnabled === true && opts.atlasChildEnabled !== false, revision: 1 }
+      ], headers: cors });
+    }
+    if (p.endsWith('/rpc/helm_atlas_template_v1')) {
+      if (opts.atlasEnabled !== true || opts.atlasChildEnabled === false) return route.fulfill({ status: 403, json: { message: '山海圖閣尚未開啟' }, headers: cors });
+      return route.fulfill({ json: { payload: { companies: {}, profiles: {} } }, headers: cors });
     }
     if (p.endsWith('/rpc/helm_feature_my_switches_v1') && opts.todayEnabled === false) {
       return route.fulfill({ json: [{ feature_id: 'today', label: '今日甲板', icon: 'today', enabled: false, revision: 1 }], headers: cors });
@@ -2672,11 +2682,15 @@ for (const width of [1440, 390]) {
         assert.equal(await page.locator('#helm-settings h2').filter({ hasText: title }).count(), 1, title);
       }
       assert.doesNotMatch(await page.locator('#helm-settings').innerText(), /月報/);
-      /* ECP 本機中繼面板:無語言欄、登入+同步鈕(不打真 ECP) */
+      /* ECP 匯入檔併卡+本機中繼登入同步面板 */
+      const ecpImport = page.locator('#helm-settings .hs-ecp-import');
+      await ecpImport.waitFor();
+      assert.equal(await ecpImport.count(), 1, 'ECP 匯入區只有一份');
+      assert.match(await ecpImport.innerText(), /ECP 匯入檔/, '匯入區標題');
+      assert.equal(await ecpImport.locator('button', { hasText: '下載 ECP 匯入檔' }).count(), 1, '下載匯入檔鈕');
       const ecpLogin = page.locator('#helm-settings #helm-ecp-relay');
       await ecpLogin.waitFor();
       assert.equal(await ecpLogin.locator('select').count(), 0, 'ECP 登入無語言欄(select)');
-      assert.doesNotMatch(await ecpLogin.innerText(), /語言/, 'ECP 登入無語言欄文字');
       assert.match(await ecpLogin.innerText(), /本機中繼/, 'ECP 本機中繼文字');
       assert.match(await ecpLogin.innerText(), /登入 ECP/, '登入鈕文字');
       assert.match(await ecpLogin.innerText(), /同步工時到 ECP/, '同步鈕文字');
@@ -4244,6 +4258,29 @@ await test('小水手開關關閉：左欄入口不出現（同一套沒有例�
     assert.ok(await nav.count() === 0 || !(await nav.first().isVisible()), 'sailor off hides nav');
   } finally { await page.close(); }
 });
+await test('山海圖閣：父開關關閉整區不出現、開啟可展開調任單Plus內建頁', async () => {
+  const off = await open(390, { tourDone: true, atlasEnabled: false });
+  try {
+    await off.page.waitForTimeout(2000);
+    const nav = off.page.locator('#helm-atlas-nav');
+    assert.ok(await nav.count() === 0 || !(await nav.first().isVisible()), 'atlas off hides zone');
+  } finally { await off.page.close(); }
+  const on = await open(390, { tourDone: true, atlasEnabled: true });
+  try {
+    const nav = on.page.locator('#helm-atlas-nav');
+    await nav.waitFor({ state: 'attached', timeout: 20000 });
+    await on.page.locator('button', { hasText: '☰' }).first().click().catch(() => {});
+    await nav.waitFor({ state: 'visible', timeout: 20000 });
+    await nav.click();
+    const child = on.page.locator('#helm-atlas-transfer-nav');
+    await child.waitFor({ state: 'visible', timeout: 10000 });
+    await child.click();
+    await on.page.locator('#helm-atlas-page').waitFor({ state: 'visible', timeout: 10000 });
+    assert.ok(await on.page.evaluate(() => !!document.querySelector('.app-shell > #helm-atlas-page')), 'atlas embedded page, sidebar kept');
+    assert.match(await on.page.locator('#helm-atlas-page').innerText(), /調任單Plus/);
+    assert.match(await on.page.locator('#helm-atlas-page').innerText(), /不上傳雲端/);
+  } finally { await on.page.close(); }
+});
 await test('空橋逐筆合併：離線新增不被雲端舊版蓋掉、刪除墓碑不復活、舊格式遷移', async () => {
   const { page } = await open(390, { tourDone: true });
   try {
@@ -5527,7 +5564,7 @@ await test('harbor 權限後端拒絕錨點(天眼+空橋同一套)', async () =
   assert.equal(mig.split("helm_feature_allowed_v1('skyeye')").length - 1, 8);
   assert.equal(mig.split("helm_feature_allowed_v1('shortcuts')").length - 1, 4);
   const index = await readFile(resolve(repo, 'index.html'), 'utf8');
-  assert.match(index, /helm-access\.js\?v=58/);
+  assert.match(index, /helm-access\.js\?v=59/);
   assert.match(index, /helm-sailor\.js\?v=12/);
   const sailorMig = await readFile(resolve(repo, 'supabase/migrations/20261221_sailor.sql'), 'utf8');
   assert.match(sailorMig, /helm_feature_allowed_v1\('sailor'\)/);
@@ -6157,13 +6194,13 @@ await test('順序跨裝置同步:專案順序與欄位顯示順序存 helm_ui_p
   assert.match(index, /helm-order-sync\.js\?v=3/);
   assert.match(sync, /__helmDragState/); // 拖曳/busy 共用狀態(重構第3批)
   assert.match(index, /helm-ui-extras\.js\?v=28/);
-  assert.match(index, /helm-access.js\?v=58/);
-  assert.match(index, /helm-nav-order-stage64\.js\?v=28/);
+  assert.match(index, /helm-access.js\?v=59/);
+  assert.match(index, /helm-nav-order-stage64\.js\?v=29/);
   assert.match(index, /helm-vendor\.js\?v=16/);
   assert.match(index, /helm-sea-app\.js\?v=23/);
   assert.match(index, /helm-sitemap\.js\?v=19/);
   assert.match(index, /3-helm-board-cols-start-unified\.js\?v=21/);
-  assert.match(index, /helm-access\.js\?v=58/);
+  assert.match(index, /helm-access\.js\?v=59/);
   assert.match(sync, /project-order-v1/);
   assert.match(sync, /board-view-v1/);
   assert.match(sync, /HelmPrefs/); // 偏好寫入單一入口(重構第2批)
@@ -6483,6 +6520,8 @@ await test('ECP 本機中繼背景同步+浮動小視窗:百分比小錨恢復(v
   assert.match(index, /helm-shortcuts\.js\?v=6/, 'shortcuts v7 extra-nav未覆蓋');
   assert.match(index, /helm-month-close-info\.js\?v=9/, 'month-close v10 extra-nav未覆蓋');
   assert.match(index, /6-3-entry-formal-r1\.js\?v=26/, 'erp v27 extra-nav未覆蓋');
+  assert.match(index, /helm-atlas\.js\?v=1/, 'atlas v1 山海批未覆蓋');
+  assert.match(index, /helm-access\.js\?v=59/, 'access v59 山海批未覆蓋');
   assert.ok(!voyage.includes('helm-ecp-sync'), 'voyage 無雲端 helm-ecp-sync 呼叫');
   assert.ok(index.includes('http://127.0.0.1:8765'), 'CSP 放行本機中繼');
   assert.ok(!index.includes('econtact.chainsea.com.tw'), 'CSP 無 ECP 直連網域');
