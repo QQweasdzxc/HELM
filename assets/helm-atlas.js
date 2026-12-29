@@ -80,7 +80,7 @@
     if (root && root.isConnected) return;
     root = document.createElement('div');
     root.id = 'helm-atlas-page';
-    root.innerHTML = "\n<div class=\"wrap\">\n  <h1>\u8abf\u4efb\u55aePlus</h1>\n  <p class=\"summary\" id=\"atlas-topSummary\"></p>\n  <div class=\"segmented\" role=\"tablist\">\n    <button type=\"button\" id=\"atlas-modeBatch\" class=\"active\">\u6279\u6b21</button>\n    <button type=\"button\" id=\"atlas-modeSingle\">\u55ae\u4eba</button>\n  </div>\n\n  <!-- \u6279\u6b21 -->\n  <div id=\"atlas-batchMode\">\n    <h2>\u4eba\u54e1</h2>\n    <div class=\"group\" style=\"margin-bottom:14px\">\n      <div class=\"row upload-row\" id=\"atlas-rosterRow\"><span class=\"lab\">\u8abf\u4efb\u540d\u518a</span><span class=\"val\" id=\"atlas-rosterStatus\">\u672a\u532f\u5165</span></div>\n      <div class=\"row upload-row\" id=\"atlas-salaryRow\"><span class=\"lab\">\u85aa\u8cc7\u4f86\u6e90</span><span class=\"val\" id=\"atlas-salaryStatus\">\u672a\u532f\u5165</span></div>\n      <div class=\"psub\" id=\"atlas-uploadMsg\" hidden></div>\n      <div class=\"row\">\n        <button type=\"button\" class=\"textbtn\" id=\"atlas-downloadSamplesBtn\">\u4e0b\u8f09\u7bc4\u4f8b</button>\n        \n      </div>\n    </div>\n    <input type=\"file\" id=\"atlas-rosterFile\" accept=\".xlsx,.csv,.xls\" hidden>\n    <input type=\"file\" id=\"atlas-salaryFile\" accept=\".xlsx,.csv,.xls\" hidden>\n    <div class=\"searchrow\">\n      <input type=\"search\" id=\"atlas-batchSearch\" placeholder=\"\u641c\u5c0b\">\n      <button type=\"button\" class=\"textbtn\" id=\"atlas-batchSelectAll\">\u5168\u9078</button>\n    </div>\n    <div class=\"group\" id=\"atlas-batchRoster\"></div>\n\n    <div id=\"atlas-batchEditWrap\" hidden>\n      <h2>\u5fae\u8abf\u30fb<span id=\"atlas-batchEditName\"></span></h2>\n      <div class=\"group\">\n        <div class=\"row\"><span class=\"lab\">\u65b0\u8077\u7a31</span><input type=\"text\" id=\"atlas-eNewTitle\"></div>\n        <div class=\"row\"><span class=\"lab\">\u8077\u7b49\u8077\u7d1a</span><input type=\"text\" id=\"atlas-eNewGrade\"></div>\n      </div>\n      <h2>\u85aa\u8cc7</h2>\n      <div class=\"group\">\n        <div class=\"amt-head\"><span class=\"sp\"></span><span>\u539f\u91d1\u984d</span><span>\u65b0\u91d1\u984d</span></div>\n        <div id=\"atlas-eSalaryBody\"></div>\n      </div>\n      <h2>\u6587\u5b57</h2>\n      <div class=\"group\">\n        <div class=\"ta-row\"><label>\u8abf\u4efb\u7406\u7531</label><textarea id=\"atlas-eReason\"></textarea></div>\n        <div class=\"ta-row\"><label>\u73fe\u8077\u4e3b\u8981\u5de5\u4f5c</label><textarea id=\"atlas-eCurrentWork\"></textarea></div>\n        <div class=\"ta-row\"><label>\u8abf\u4efb\u5f8c\u4e3b\u8981\u5de5\u4f5c</label><textarea id=\"atlas-eNewWork\"></textarea></div>\n        <div class=\"ta-row\"><label>\u6703\u8fa6\u610f\u898b</label><textarea id=\"atlas-eOpinions\"></textarea></div>\n      </div>\n      <div class=\"group\" style=\"margin-top:14px\">\n        <button type=\"button\" class=\"row rowbtn\" id=\"atlas-batchEditClose\">\u5b8c\u6210</button>\n        <button type=\"button\" class=\"row rowbtn\" id=\"atlas-batchEditClear\"><span class=\"red\">\u6e05\u9664\u5fae\u8abf</span></button>\n      </div>\n    </div>\n\n    <h2>\u5171\u540c\u8a2d\u5b9a <span id=\"atlas-applyNote\"></span></h2>\n    <div class=\"group\">\n      <div class=\"row\"><span class=\"lab\">\u8abf\u4efb\u65e5\u671f</span><input type=\"date\" id=\"atlas-bTransferDate\"></div>\n      <div class=\"row\"><span class=\"lab\">\u539f\u516c\u53f8</span><select id=\"atlas-bOrigCompany\"></select></div>\n      <div class=\"row\"><span class=\"lab\">\u65b0\u516c\u53f8</span><select id=\"atlas-bNewCompany\"></select></div>\n      <div class=\"row\"><span class=\"lab\">\u65b0\u90e8\u9580</span><input type=\"text\" id=\"atlas-bNewDept\"></div>\n      <div class=\"row\"><span class=\"lab\">\u6558\u85aa\u7532\u65b9 <span class=\"mode-note\" id=\"atlas-bPartyAMode\"></span></span><select id=\"atlas-bPartyA\"></select></div>\n      <div class=\"row\"><span class=\"lab\">\u85aa\u8cc7\u8abf\u6574 <span class=\"mode-note\" id=\"atlas-salaryApplyNote\"></span></span>\n        <div class=\"seg-small\" id=\"atlas-bSalaryRuleSeg\">\n          <button type=\"button\" data-rule=\"none\">\u4e0d\u8b8a</button>\n          <button type=\"button\" data-rule=\"add\">\uff0b\u91d1\u984d</button>\n          <button type=\"button\" data-rule=\"percent\">\uff0b%</button>\n        </div>\n      </div>\n      <div class=\"row\" id=\"atlas-bSalaryValueRow\"><span class=\"lab\" id=\"atlas-bSalaryValueLab\">\u91d1\u984d</span><input type=\"text\" id=\"atlas-bSalaryValue\" inputmode=\"decimal\"></div>\n      <button type=\"button\" class=\"row rowbtn\" id=\"atlas-pasteAdjustBtn\">\u8cbc\u4e0a\u6279\u6b21\u8abf\u6574<span class=\"chev\" id=\"atlas-pasteAdjustChev\">\u203a</span></button>\n      <div class=\"subrows\" id=\"atlas-pasteAdjustWrap\" hidden>\n        <div class=\"ta-row\"><label>\u5f9e Excel \u8907\u88fd\u8cbc\u4e0a\uff0c\u4e00\u5217\u4e00\u4eba\uff1a\u7de8\u865f\u6216\u59d3\u540d\u3001\u65b0\u85aa\u8cc7\u3001\u65b0\u8077\u7a31\u3001\u8077\u7b49\u8077\u7d1a\uff08Tab \u5206\u9694\uff09</label>\n        <textarea id=\"atlas-pasteAdjustText\" placeholder=\"DEMO001&#9;46000&#9;\u8cc7\u6df1\u5c08\u54e1&#9;\u516d\u8077\u7b49 2\u7d1a\"></textarea></div>\n        <div class=\"psub\" id=\"atlas-pasteAdjustMsg\" hidden></div>\n        <button type=\"button\" class=\"row rowbtn\" id=\"atlas-pasteAdjustApply\"><span style=\"color:var(--accent)\">\u5957\u7528\u5230\u9019\u4e9b\u4eba</span></button>\n      </div>\n      <button type=\"button\" class=\"row rowbtn\" id=\"atlas-batchMoreBtn\">\u66f4\u591a<span class=\"chev\" id=\"atlas-batchMoreChev\">\u203a</span></button>\n      <div class=\"subrows\" id=\"atlas-batchMore\" hidden>\n        <div class=\"row\"><span class=\"lab\">\u5c08\u6848</span><input type=\"text\" id=\"atlas-bProject\"></div>\n        <div class=\"row\"><span class=\"lab\">\u539f\u90e8\u9580</span><input type=\"text\" id=\"atlas-bOrigDept\" placeholder=\"\u5404\u4eba\u539f\u90e8\u9580\"></div>\n        <div class=\"row\"><span class=\"lab\">\u7533\u8acb\u55ae\uff0f\u8abf\u4efb\u55ae\u516c\u53f8 <span class=\"mode-note\" id=\"atlas-bDocMode\"></span></span><select id=\"atlas-bDocCompany\"></select></div>\n        <button type=\"button\" class=\"row rowbtn\" id=\"atlas-bPartyAReset\">\u7532\u65b9\u6062\u5fa9\u9810\u8a2d</button>\n      </div>\n    </div>\n\n    <h2>\u6838\u5c0d</h2>\n    <div class=\"group\">\n      <div class=\"row\"><span class=\"lab\">\u4eba\u6578</span><span class=\"val\" id=\"atlas-batchTotalCount\">\u2013</span></div>\n      <div class=\"row\"><span class=\"lab\">\u539f\u5408\u8a08</span><span class=\"val\" id=\"atlas-batchOrigSum\">\u2013</span></div>\n      <div class=\"row\"><span class=\"lab\">\u65b0\u5408\u8a08</span><span class=\"val\" id=\"atlas-batchNewSum\">\u2013</span></div>\n      <div class=\"row\"><span class=\"lab\">\u5dee\u984d</span><span class=\"val\" id=\"atlas-batchDiffSum\">\u2013</span></div>\n      <div id=\"atlas-batchAnomalies\"></div>\n      <button type=\"button\" class=\"row rowbtn\" id=\"atlas-batchDetailBtn\">\u9010\u4eba\u660e\u7d30<span class=\"chev\" id=\"atlas-batchDetailChev\">\u203a</span></button>\n      <div class=\"subrows\" id=\"atlas-batchDetail\" hidden></div>\n    </div>\n  </div>\n\n  <!-- \u55ae\u4eba -->\n  <div id=\"atlas-singleMode\" hidden>\n    <h2>\u4eba\u54e1</h2>\n    <div class=\"group\">\n      <div class=\"row\"><span class=\"lab\">\u4eba\u54e1</span><select id=\"atlas-person\"></select></div>\n      <div class=\"row\"><span class=\"lab\">\u90e8\u9580\u30fb\u8077\u7a31</span><span class=\"val\" id=\"atlas-infoDept\"></span></div>\n      <div class=\"row\"><span class=\"lab\">\u6700\u9ad8\u5b78\u6b77</span><span class=\"val\" id=\"atlas-infoEdu\"></span></div>\n      <div class=\"row\"><span class=\"lab\">\u5e74\u9f61</span><span class=\"val\" id=\"atlas-infoAge\"></span></div>\n    </div>\n\n    <h2>\u8a2d\u5b9a</h2>\n    <div class=\"group\">\n      <div class=\"row\"><span class=\"lab\">\u8abf\u4efb\u65e5\u671f</span><input type=\"date\" id=\"atlas-transferDate\"></div>\n      <div class=\"row\"><span class=\"lab\">\u539f\u516c\u53f8</span><select id=\"atlas-origCompany\"></select></div>\n      <div class=\"row\"><span class=\"lab\">\u539f\u90e8\u9580</span><input type=\"text\" id=\"atlas-origDept\"></div>\n      <div class=\"row\"><span class=\"lab\">\u65b0\u516c\u53f8</span><select id=\"atlas-newCompany\"></select></div>\n      <div class=\"row\"><span class=\"lab\">\u65b0\u90e8\u9580</span><input type=\"text\" id=\"atlas-newDept\"></div>\n      <div class=\"row\"><span class=\"lab\">\u65b0\u8077\u7a31</span><input type=\"text\" id=\"atlas-newTitle\"></div>\n      <div class=\"row\"><span class=\"lab\">\u8077\u7b49\u8077\u7d1a</span><input type=\"text\" id=\"atlas-newGrade\"></div>\n      <div class=\"row\"><span class=\"lab\">\u6558\u85aa\u7532\u65b9 <span class=\"mode-note\" id=\"atlas-partyAMode\"></span></span><select id=\"atlas-partyA\"></select></div>\n      <button type=\"button\" class=\"row rowbtn\" id=\"atlas-singleMoreBtn\">\u66f4\u591a<span class=\"chev\" id=\"atlas-singleMoreChev\">\u203a</span></button>\n      <div class=\"subrows\" id=\"atlas-singleMore\" hidden>\n        <div class=\"row\"><span class=\"lab\">\u5c08\u6848</span><input type=\"text\" id=\"atlas-project\"></div>\n        <div class=\"row\"><span class=\"lab\">\u7533\u8acb\u55ae\u516c\u53f8 <span class=\"mode-note\" id=\"atlas-applyMode\"></span></span><select id=\"atlas-applyCompany\"></select></div>\n        <div class=\"row\"><span class=\"lab\">\u8abf\u4efb\u55ae\u516c\u53f8 <span class=\"mode-note\" id=\"atlas-transferMode\"></span></span><select id=\"atlas-transferCompany\"></select></div>\n        <button type=\"button\" class=\"row rowbtn\" id=\"atlas-partyAReset\">\u7532\u65b9\u6062\u5fa9\u9810\u8a2d</button>\n        <button type=\"button\" class=\"row rowbtn\" id=\"atlas-applyReset\">\u7533\u8acb\u55ae\u516c\u53f8\u6062\u5fa9\u9810\u8a2d</button>\n        <button type=\"button\" class=\"row rowbtn\" id=\"atlas-transferReset\">\u8abf\u4efb\u55ae\u516c\u53f8\u6062\u5fa9\u9810\u8a2d</button>\n        <div class=\"ta-row\"><label>\u8abf\u4efb\u7406\u7531</label><textarea id=\"atlas-reason\"></textarea></div>\n        <div class=\"ta-row\"><label>\u73fe\u8077\u4e3b\u8981\u5de5\u4f5c</label><textarea id=\"atlas-currentWork\"></textarea></div>\n        <div class=\"ta-row\"><label>\u8abf\u4efb\u5f8c\u4e3b\u8981\u5de5\u4f5c</label><textarea id=\"atlas-newWork\"></textarea></div>\n        <div class=\"ta-row\"><label>\u6703\u8fa6\u610f\u898b</label><textarea id=\"atlas-opinions\"></textarea></div>\n      </div>\n    </div>\n\n    <h2>\u85aa\u8cc7</h2>\n    <div class=\"group\">\n      <div class=\"amt-head\"><span class=\"sp\"></span><span>\u539f\u91d1\u984d</span><span>\u65b0\u91d1\u984d</span></div>\n      <div id=\"atlas-salaryBody\"></div>\n      <div class=\"row\"><span class=\"lab\">\u539f\u5408\u8a08</span><span class=\"val\" id=\"atlas-origTotal\">\u2013</span></div>\n      <div class=\"row\"><span class=\"lab\">\u65b0\u5408\u8a08</span><span class=\"val\" id=\"atlas-newTotal\">\u2013</span></div>\n      <div class=\"row\"><span class=\"lab\">\u5dee\u984d</span><span class=\"val\" id=\"atlas-diffTotal\">\u2013</span></div>\n    </div>\n\n    <div id=\"atlas-checkWrap\" hidden>\n      <h2>\u5f85\u88dc</h2>\n      <div class=\"group\" id=\"atlas-checkList\"></div>\n    </div>\n\n    <div class=\"group\" style=\"margin-top:30px\">\n      <button type=\"button\" class=\"row rowbtn\" id=\"atlas-previewBtn\">\u9810\u89bd\u56db\u5f35\u55ae<span class=\"chev\" id=\"atlas-previewChev\">\u203a</span></button>\n    </div>\n    <div id=\"atlas-docs\" hidden></div>\n  </div>\n\n  <p class=\"footnote\">\u85aa\u8cc7\u500b\u8cc7\u53ea\u5728\u672c\u6a5f\u700f\u89bd\u5668\u8655\u7406\u30fb\u4e0d\u4e0a\u50b3\u96f2\u7aef\u30fb\u4e0d\u5b58\u6b77\u53f2\u30fb\u91cd\u65b0\u6574\u7406\u5373\u6e05\u7a7a</p>\n</div>\n\n<div class=\"bottombar\"><div class=\"inner\">\n  <div class=\"status\" id=\"atlas-bottomStatus\"></div>\n  <button type=\"button\" class=\"primary\" id=\"atlas-batchDownload\">\u7522\u51fa Word</button>\n  <button type=\"button\" class=\"primary\" id=\"atlas-download\" hidden>\u7522\u51fa Word</button>\n</div></div>\n\n";
+    root.innerHTML = "\n<div class=\"wrap\">\n  <h1>\u8abf\u4efb\u55aePlus</h1>\n  <p class=\"summary\" id=\"atlas-topSummary\"></p>\n  <div class=\"segmented\" role=\"tablist\">\n    <button type=\"button\" id=\"atlas-modeBatch\" class=\"active\">\u6279\u6b21</button>\n    <button type=\"button\" id=\"atlas-modeSingle\">\u55ae\u4eba</button>\n  </div>\n\n  <!-- \u6279\u6b21 -->\n  <div id=\"atlas-batchMode\">\n    <h2>\u4eba\u54e1</h2>\n    <div class=\"group\" style=\"margin-bottom:14px\">\n      <div class=\"row upload-row\" id=\"atlas-rosterRow\"><span class=\"lab\">\u8abf\u4efb\u540d\u518a</span><span class=\"val\" id=\"atlas-rosterStatus\">\u672a\u532f\u5165</span></div>\n      <div class=\"row upload-row\" id=\"atlas-salaryRow\"><span class=\"lab\">\u85aa\u8cc7\u4f86\u6e90</span><span class=\"val\" id=\"atlas-salaryStatus\">\u672a\u532f\u5165</span></div>\n      <div class=\"psub\" id=\"atlas-uploadMsg\" hidden></div><div class=\"psub\" id=\"atlas-pairMode\" hidden></div>\n      <div class=\"row\">\n        <button type=\"button\" class=\"textbtn\" id=\"atlas-downloadSamplesBtn\">\u4e0b\u8f09\u7bc4\u4f8b</button>\n        \n      </div>\n    </div>\n    <input type=\"file\" id=\"atlas-rosterFile\" accept=\".xlsx,.csv,.xls\" hidden>\n    <input type=\"file\" id=\"atlas-salaryFile\" accept=\".xlsx,.csv,.xls\" hidden>\n    <div class=\"searchrow\">\n      <input type=\"search\" id=\"atlas-batchSearch\" placeholder=\"\u641c\u5c0b\">\n      <button type=\"button\" class=\"textbtn\" id=\"atlas-batchSelectAll\">\u5168\u9078</button>\n    </div>\n    <div class=\"group\" id=\"atlas-batchRoster\"></div>\n\n    <div id=\"atlas-batchEditWrap\" hidden>\n      <h2>\u5fae\u8abf\u30fb<span id=\"atlas-batchEditName\"></span></h2>\n      <div class=\"group\">\n        <div class=\"row\"><span class=\"lab\">\u65b0\u8077\u7a31</span><input type=\"text\" id=\"atlas-eNewTitle\"></div>\n        <div class=\"row\"><span class=\"lab\">\u8077\u7b49\u8077\u7d1a</span><input type=\"text\" id=\"atlas-eNewGrade\"></div>\n      </div>\n      <h2>\u85aa\u8cc7</h2>\n      <div class=\"group\">\n        <div class=\"amt-head\"><span class=\"sp\"></span><span>\u539f\u91d1\u984d</span><span>\u65b0\u91d1\u984d</span></div>\n        <div id=\"atlas-eSalaryBody\"></div>\n      </div>\n      <h2>\u6587\u5b57</h2>\n      <div class=\"group\">\n        <div class=\"ta-row\"><label>\u8abf\u4efb\u7406\u7531</label><textarea id=\"atlas-eReason\"></textarea></div>\n        <div class=\"ta-row\"><label>\u73fe\u8077\u4e3b\u8981\u5de5\u4f5c</label><textarea id=\"atlas-eCurrentWork\"></textarea></div>\n        <div class=\"ta-row\"><label>\u8abf\u4efb\u5f8c\u4e3b\u8981\u5de5\u4f5c</label><textarea id=\"atlas-eNewWork\"></textarea></div>\n        <div class=\"ta-row\"><label>\u6703\u8fa6\u610f\u898b</label><textarea id=\"atlas-eOpinions\"></textarea></div>\n      </div>\n      <div class=\"group\" style=\"margin-top:14px\">\n        <button type=\"button\" class=\"row rowbtn\" id=\"atlas-batchEditClose\">\u5b8c\u6210</button>\n        <button type=\"button\" class=\"row rowbtn\" id=\"atlas-batchEditClear\"><span class=\"red\">\u6e05\u9664\u5fae\u8abf</span></button>\n      </div>\n    </div>\n\n    <h2>\u5171\u540c\u8a2d\u5b9a <span id=\"atlas-applyNote\"></span></h2>\n    <div class=\"group\">\n      <div class=\"row\"><span class=\"lab\">\u8abf\u4efb\u65e5\u671f</span><input type=\"date\" id=\"atlas-bTransferDate\"></div>\n      <div class=\"row\"><span class=\"lab\">\u539f\u516c\u53f8</span><select id=\"atlas-bOrigCompany\"></select></div>\n      <div class=\"row\"><span class=\"lab\">\u65b0\u516c\u53f8</span><select id=\"atlas-bNewCompany\"></select></div>\n      <div class=\"row\"><span class=\"lab\">\u65b0\u90e8\u9580</span><input type=\"text\" id=\"atlas-bNewDept\"></div>\n      <div class=\"row\"><span class=\"lab\">\u6558\u85aa\u7532\u65b9 <span class=\"mode-note\" id=\"atlas-bPartyAMode\"></span></span><select id=\"atlas-bPartyA\"></select></div>\n      <div class=\"row\"><span class=\"lab\">\u85aa\u8cc7\u8abf\u6574 <span class=\"mode-note\" id=\"atlas-salaryApplyNote\"></span></span>\n        <div class=\"seg-small\" id=\"atlas-bSalaryRuleSeg\">\n          <button type=\"button\" data-rule=\"none\">\u4e0d\u8b8a</button>\n          <button type=\"button\" data-rule=\"add\">\uff0b\u91d1\u984d</button>\n          <button type=\"button\" data-rule=\"percent\">\uff0b%</button>\n        </div>\n      </div>\n      <div class=\"row\" id=\"atlas-bSalaryValueRow\"><span class=\"lab\" id=\"atlas-bSalaryValueLab\">\u91d1\u984d</span><input type=\"text\" id=\"atlas-bSalaryValue\" inputmode=\"decimal\"></div>\n      <button type=\"button\" class=\"row rowbtn\" id=\"atlas-pasteAdjustBtn\">\u8cbc\u4e0a\u6279\u6b21\u8abf\u6574<span class=\"chev\" id=\"atlas-pasteAdjustChev\">\u203a</span></button>\n      <div class=\"subrows\" id=\"atlas-pasteAdjustWrap\" hidden>\n        <div class=\"ta-row\"><label>\u5f9e Excel \u8907\u88fd\u8cbc\u4e0a\uff0c\u4e00\u5217\u4e00\u4eba\uff1a\u7de8\u865f\u6216\u59d3\u540d\u3001\u65b0\u85aa\u8cc7\u3001\u65b0\u8077\u7a31\u3001\u8077\u7b49\u8077\u7d1a\uff08Tab \u5206\u9694\uff09</label>\n        <textarea id=\"atlas-pasteAdjustText\" placeholder=\"DEMO001&#9;46000&#9;\u8cc7\u6df1\u5c08\u54e1&#9;\u516d\u8077\u7b49 2\u7d1a\"></textarea></div>\n        <div class=\"psub\" id=\"atlas-pasteAdjustMsg\" hidden></div>\n        <button type=\"button\" class=\"row rowbtn\" id=\"atlas-pasteAdjustApply\"><span style=\"color:var(--accent)\">\u5957\u7528\u5230\u9019\u4e9b\u4eba</span></button>\n      </div>\n      <button type=\"button\" class=\"row rowbtn\" id=\"atlas-batchMoreBtn\">\u66f4\u591a<span class=\"chev\" id=\"atlas-batchMoreChev\">\u203a</span></button>\n      <div class=\"subrows\" id=\"atlas-batchMore\" hidden>\n        <div class=\"row\"><span class=\"lab\">\u5c08\u6848</span><input type=\"text\" id=\"atlas-bProject\"></div>\n        <div class=\"row\"><span class=\"lab\">\u539f\u90e8\u9580</span><input type=\"text\" id=\"atlas-bOrigDept\" placeholder=\"\u5404\u4eba\u539f\u90e8\u9580\"></div>\n        <div class=\"row\"><span class=\"lab\">\u7533\u8acb\u55ae\uff0f\u8abf\u4efb\u55ae\u516c\u53f8 <span class=\"mode-note\" id=\"atlas-bDocMode\"></span></span><select id=\"atlas-bDocCompany\"></select></div>\n        <button type=\"button\" class=\"row rowbtn\" id=\"atlas-bPartyAReset\">\u7532\u65b9\u6062\u5fa9\u9810\u8a2d</button>\n      </div>\n    </div>\n\n    <h2>\u6838\u5c0d</h2>\n    <div class=\"group\">\n      <div class=\"row\"><span class=\"lab\">\u4eba\u6578</span><span class=\"val\" id=\"atlas-batchTotalCount\">\u2013</span></div>\n      <div class=\"row\"><span class=\"lab\">\u539f\u5408\u8a08</span><span class=\"val\" id=\"atlas-batchOrigSum\">\u2013</span></div>\n      <div class=\"row\"><span class=\"lab\">\u65b0\u5408\u8a08</span><span class=\"val\" id=\"atlas-batchNewSum\">\u2013</span></div>\n      <div class=\"row\"><span class=\"lab\">\u5dee\u984d</span><span class=\"val\" id=\"atlas-batchDiffSum\">\u2013</span></div>\n      <div id=\"atlas-batchAnomalies\"></div>\n      <button type=\"button\" class=\"row rowbtn\" id=\"atlas-batchDetailBtn\">\u9010\u4eba\u660e\u7d30<span class=\"chev\" id=\"atlas-batchDetailChev\">\u203a</span></button>\n      <div class=\"subrows\" id=\"atlas-batchDetail\" hidden></div>\n    </div>\n  </div>\n\n  <!-- \u55ae\u4eba -->\n  <div id=\"atlas-singleMode\" hidden>\n    <h2>\u4eba\u54e1</h2>\n    <div class=\"group\">\n      <div class=\"row\"><span class=\"lab\">\u4eba\u54e1</span><select id=\"atlas-person\"></select></div>\n      <div class=\"row\"><span class=\"lab\">\u90e8\u9580\u30fb\u8077\u7a31</span><span class=\"val\" id=\"atlas-infoDept\"></span></div>\n      <div class=\"row\"><span class=\"lab\">\u6700\u9ad8\u5b78\u6b77</span><span class=\"val\" id=\"atlas-infoEdu\"></span></div>\n      <div class=\"row\"><span class=\"lab\">\u5e74\u9f61</span><span class=\"val\" id=\"atlas-infoAge\"></span></div>\n    </div>\n\n    <h2>\u8a2d\u5b9a</h2>\n    <div class=\"group\">\n      <div class=\"row\"><span class=\"lab\">\u8abf\u4efb\u65e5\u671f</span><input type=\"date\" id=\"atlas-transferDate\"></div>\n      <div class=\"row\"><span class=\"lab\">\u539f\u516c\u53f8</span><select id=\"atlas-origCompany\"></select></div>\n      <div class=\"row\"><span class=\"lab\">\u539f\u90e8\u9580</span><input type=\"text\" id=\"atlas-origDept\"></div>\n      <div class=\"row\"><span class=\"lab\">\u65b0\u516c\u53f8</span><select id=\"atlas-newCompany\"></select></div>\n      <div class=\"row\"><span class=\"lab\">\u65b0\u90e8\u9580</span><input type=\"text\" id=\"atlas-newDept\"></div>\n      <div class=\"row\"><span class=\"lab\">\u65b0\u8077\u7a31</span><input type=\"text\" id=\"atlas-newTitle\"></div>\n      <div class=\"row\"><span class=\"lab\">\u8077\u7b49\u8077\u7d1a</span><input type=\"text\" id=\"atlas-newGrade\"></div>\n      <div class=\"row\"><span class=\"lab\">\u6558\u85aa\u7532\u65b9 <span class=\"mode-note\" id=\"atlas-partyAMode\"></span></span><select id=\"atlas-partyA\"></select></div>\n      <button type=\"button\" class=\"row rowbtn\" id=\"atlas-singleMoreBtn\">\u66f4\u591a<span class=\"chev\" id=\"atlas-singleMoreChev\">\u203a</span></button>\n      <div class=\"subrows\" id=\"atlas-singleMore\" hidden>\n        <div class=\"row\"><span class=\"lab\">\u5c08\u6848</span><input type=\"text\" id=\"atlas-project\"></div>\n        <div class=\"row\"><span class=\"lab\">\u7533\u8acb\u55ae\u516c\u53f8 <span class=\"mode-note\" id=\"atlas-applyMode\"></span></span><select id=\"atlas-applyCompany\"></select></div>\n        <div class=\"row\"><span class=\"lab\">\u8abf\u4efb\u55ae\u516c\u53f8 <span class=\"mode-note\" id=\"atlas-transferMode\"></span></span><select id=\"atlas-transferCompany\"></select></div>\n        <button type=\"button\" class=\"row rowbtn\" id=\"atlas-partyAReset\">\u7532\u65b9\u6062\u5fa9\u9810\u8a2d</button>\n        <button type=\"button\" class=\"row rowbtn\" id=\"atlas-applyReset\">\u7533\u8acb\u55ae\u516c\u53f8\u6062\u5fa9\u9810\u8a2d</button>\n        <button type=\"button\" class=\"row rowbtn\" id=\"atlas-transferReset\">\u8abf\u4efb\u55ae\u516c\u53f8\u6062\u5fa9\u9810\u8a2d</button>\n        <div class=\"ta-row\"><label>\u8abf\u4efb\u7406\u7531</label><textarea id=\"atlas-reason\"></textarea></div>\n        <div class=\"ta-row\"><label>\u73fe\u8077\u4e3b\u8981\u5de5\u4f5c</label><textarea id=\"atlas-currentWork\"></textarea></div>\n        <div class=\"ta-row\"><label>\u8abf\u4efb\u5f8c\u4e3b\u8981\u5de5\u4f5c</label><textarea id=\"atlas-newWork\"></textarea></div>\n        <div class=\"ta-row\"><label>\u6703\u8fa6\u610f\u898b</label><textarea id=\"atlas-opinions\"></textarea></div>\n      </div>\n    </div>\n\n    <h2>\u85aa\u8cc7</h2>\n    <div class=\"group\">\n      <div class=\"amt-head\"><span class=\"sp\"></span><span>\u539f\u91d1\u984d</span><span>\u65b0\u91d1\u984d</span></div>\n      <div id=\"atlas-salaryBody\"></div>\n      <div class=\"row\"><span class=\"lab\">\u539f\u5408\u8a08</span><span class=\"val\" id=\"atlas-origTotal\">\u2013</span></div>\n      <div class=\"row\"><span class=\"lab\">\u65b0\u5408\u8a08</span><span class=\"val\" id=\"atlas-newTotal\">\u2013</span></div>\n      <div class=\"row\"><span class=\"lab\">\u5dee\u984d</span><span class=\"val\" id=\"atlas-diffTotal\">\u2013</span></div>\n    </div>\n\n    <div id=\"atlas-checkWrap\" hidden>\n      <h2>\u5f85\u88dc</h2>\n      <div class=\"group\" id=\"atlas-checkList\"></div>\n    </div>\n\n    <div class=\"group\" style=\"margin-top:30px\">\n      <button type=\"button\" class=\"row rowbtn\" id=\"atlas-previewBtn\">\u9810\u89bd\u56db\u5f35\u55ae<span class=\"chev\" id=\"atlas-previewChev\">\u203a</span></button>\n    </div>\n    <div id=\"atlas-docs\" hidden></div>\n  </div>\n\n  <p class=\"footnote\">\u85aa\u8cc7\u500b\u8cc7\u53ea\u5728\u672c\u6a5f\u700f\u89bd\u5668\u8655\u7406\u30fb\u4e0d\u4e0a\u50b3\u96f2\u7aef\u30fb\u4e0d\u5b58\u6b77\u53f2\u30fb\u91cd\u65b0\u6574\u7406\u5373\u6e05\u7a7a</p>\n</div>\n\n<div class=\"bottombar\"><div class=\"inner\">\n  <div class=\"status\" id=\"atlas-bottomStatus\"></div>\n  <button type=\"button\" class=\"primary\" id=\"atlas-batchDownload\">\u7522\u51fa Word</button>\n  <button type=\"button\" class=\"primary\" id=\"atlas-download\" hidden>\u7522\u51fa Word</button>\n</div></div>\n\n";
     if (!mountPage()) { root.remove(); root = null; return; }
     initAtlasUI(root);
     watchMount();
@@ -447,21 +447,20 @@ function parseRosterRows(rows){
     title:headerIndex(head,["職稱名稱","職稱"]),
     gradeCode:headerIndex(head,["職等代號","職等"]),
     levelCode:headerIndex(head,["職級代號","職級"]),
-    eduLevel:headerIndex(head,["最高學歷名稱","最高學歷","教育程度"])
+    eduLevel:headerIndex(head,["最高學歷名稱","最高學歷","教育程度","最高學歷名稱(教育程度)","最高學歷名稱（教育程度）"])
   };
   const missing=[];
-  if(idx.id<0)missing.push("員工編號");
   if(idx.name<0)missing.push("員工姓名");
   if(missing.length)throw new Error("調任名冊缺少欄位："+missing.join("、")+"。請補上後再匯入。");
   const schools=[1,2,3].map(i=>({
-    school:headerIndex(head,["學校名稱"+i,"學校"+i]),
-    dept:headerIndex(head,["科系名稱"+i,"科系"+i])
+    school:headerIndex(head,["學校名稱"+i,"學校名稱_"+i,"學校"+i,"學校_"+i]),
+    dept:headerIndex(head,["科系名稱"+i,"科系名稱_"+i,"科系"+i,"科系_"+i])
   }));
   const list=[];
   rows.slice(1).forEach(r=>{
-    const id=cellText(r[idx.id]),name=cellText(r[idx.name]);
+    const id=idx.id>=0?cellText(r[idx.id]):"",name=cellText(r[idx.name]);
     if(!id&&!name)return;
-    if(!id)throw new Error("調任名冊有一列缺員工編號（姓名："+(name||"未填")+"），請補上後再匯入。");
+    if(!name)throw new Error("調任名冊有一列缺員工姓名，請補上後再匯入。");
     const edu=[];
     schools.forEach(s=>{
       const school=s.school>=0?cellText(r[s.school]):"";
@@ -479,6 +478,7 @@ function parseRosterRows(rows){
       dept:idx.dept>=0?cellText(r[idx.dept]):"",
       title:idx.title>=0?cellText(r[idx.title]):"",
       grade:[gradeCode,levelCode].filter(Boolean).join(" "),
+      gradeCode:[gradeCode,levelCode].filter(Boolean).join(" "),
       education:edu});
   });
   if(!list.length)throw new Error("調任名冊沒有讀到任何人員，請確認檔案內容。");
@@ -518,18 +518,41 @@ function parseSalaryRows(rows){
   return list;
 }
 function mergeImported(roster,salary){
-  const salById={};salary.forEach(s=>salById[s.id]=s);
-  const rosterIds=new Set(roster.map(r=>r.id));
-  const people=roster.map(r=>{
-    const s=salById[r.id];
-    if(!s)return Object.assign({},r,{salary:[],presetNew:{},matched:false,
-      unmatchedReason:"薪資來源找不到員工編號 "+r.id+"（名冊與薪資未配對）"});
-    return {id:r.id,name:r.name||s.name,birth:r.birth,hire:r.hire,
-      dept:r.dept||s.dept,title:r.title||s.title,grade:r.grade||s.grade,
-      education:r.education,salary:s.salary,presetNew:{},matched:true};
+  const salById={};salary.forEach(x=>salById[x.id]=x);
+  const countBy=(list,key)=>{const m={};list.forEach(x=>{const k=key(x);if(k)m[k]=(m[k]||0)+1;});return m;};
+  const rosterNameCount=countBy(roster,r=>r.name);
+  const salaryNameCount=countBy(salary,x=>x.name);
+  const salByName={};salary.forEach(x=>{if(x.name&&salaryNameCount[x.name]===1)salByName[x.name]=x;});
+  const consumed=new Set();
+  let idMode=0,nameMode=0;
+  const people=roster.map((r,i)=>{
+    let sal=null,reason="";
+    if(r.id){
+      idMode++;
+      sal=salById[r.id]||null;
+      if(!sal)reason="薪資來源找不到員工編號 "+r.id+"（名冊與薪資未配對）";
+    }else{
+      nameMode++;
+      if(rosterNameCount[r.name]>1||salaryNameCount[r.name]>1)
+        reason="姓名重複，無法用姓名配對，請補員工編號";
+      else{
+        sal=salByName[r.name]||null;
+        if(!sal)reason="薪資來源找不到姓名 "+r.name+"（名冊與薪資未配對）";
+      }
+    }
+    if(!sal)return Object.assign({},r,{id:r.id||("name:"+r.name+"#"+i),salary:[],presetNew:{},
+      matched:false,unmatchedReason:reason,eduMulti:(r.education||[]).length>1});
+    consumed.add(sal);
+    return {id:sal.id,name:r.name||sal.name,birth:r.birth,hire:r.hire,
+      dept:r.dept||sal.dept,title:r.title||sal.title,
+      grade:sal.grade||r.grade,gradeCode:r.gradeCode||r.grade||"",
+      education:r.education,salary:sal.salary,presetNew:{},matched:true,
+      eduMulti:(r.education||[]).length>1};
   });
-  const salaryOnly=salary.filter(s=>!rosterIds.has(s.id)).map(s=>({id:s.id,name:s.name}));
-  return {people:people,salaryOnly:salaryOnly,matchedCount:people.filter(p=>p.matched).length};
+  const salaryOnly=salary.filter(x=>!consumed.has(x)).map(x=>({id:x.id,name:x.name}));
+  const pairMode=idMode&&nameMode?"員工編號／姓名配對":(nameMode?"姓名配對":"員工編號配對");
+  return {people:people,salaryOnly:salaryOnly,pairMode:pairMode,
+    matchedCount:people.filter(x=>x.matched).length};
 }
 /* xlsx 讀取：ZIP 目錄解析＋sheet XML */
 function parseZipEntries(bytes){
@@ -621,6 +644,169 @@ async function readXlsxRows(bytes){
     Object.keys(entries).filter(n=>/^xl\/worksheets\/[^/]+\.xml$/.test(n)).sort()[0];
   if(!sheetName)throw new Error("Excel 裡找不到工作表，請確認檔案內容。");
   return parseSheetXml(dec.decode(await inflateEntry(entries[sheetName])),shared);
+}
+/* xls(BIFF8)本機解析:OLE2 容器+SST/LABELSST/NUMBER/RK/MULRK/LABEL,不引外部庫 */
+function readXlsRows(bytes){
+  const sig=[0xD0,0xCF,0x11,0xE0,0xA1,0xB1,0x1A,0xE1];
+  if(bytes.length<512||sig.some((b,i)=>bytes[i]!==b))
+    throw new Error("檔案格式不對，讀不到舊版 .xls 內容。請確認檔案沒壞，或另存 .xlsx 再匯入。");
+  const dv=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);
+  const u16=o=>dv.getUint16(o,true),u32=o=>dv.getUint32(o,true);
+  const sectorSize=1<<u16(30),miniSize=1<<u16(32),cutoff=u32(56);
+  const sectorOff=id=>512+id*sectorSize;
+  const fatSectors=[];
+  for(let i=0;i<109;i++){const id=u32(76+i*4);if(id<0xFFFFFFFA)fatSectors.push(id);}
+  let difat=u32(68),guard=0;
+  while(difat<0xFFFFFFFA&&guard++<1000){
+    const off=sectorOff(difat),per=sectorSize/4-1;
+    for(let i=0;i<per;i++){const id=u32(off+i*4);if(id<0xFFFFFFFA)fatSectors.push(id);}
+    difat=u32(off+per*4);
+  }
+  const fat=[];
+  fatSectors.forEach(id=>{const off=sectorOff(id);
+    for(let i=0;i<sectorSize/4;i++)fat.push(u32(off+i*4));});
+  function chain(start,table,size){
+    const parts=[];let id=start,g=0;
+    while(id<0xFFFFFFFA&&g++<100000){
+      const off=table===fat?sectorOff(id):id*miniSize;
+      parts.push(table===fat?bytes.subarray(off,off+sectorSize):miniStream.subarray(off,off+miniSize));
+      id=table[id];
+    }
+    const total=parts.reduce((a,x)=>a+x.length,0);
+    const out=new Uint8Array(total);let pos=0;
+    parts.forEach(x=>{out.set(x,pos);pos+=x.length;});
+    return size!=null?out.subarray(0,size):out;
+  }
+  const dirBytes=chain(u32(48),fat);
+  const ddv=new DataView(dirBytes.buffer,dirBytes.byteOffset,dirBytes.byteLength);
+  let root=null,workbook=null;
+  for(let o=0;o+128<=dirBytes.length;o+=128){
+    const nameLen=ddv.getUint16(o+64,true);
+    if(nameLen<2)continue;
+    let name="";
+    for(let i=0;i<nameLen-2;i+=2)name+=String.fromCharCode(ddv.getUint16(o+i,true));
+    const type=dirBytes[o+66];
+    const entry={name:name,type:type,start:ddv.getUint32(o+116,true),size:ddv.getUint32(o+120,true)};
+    if(type===5)root=entry;
+    if(type===2&&/^(Workbook|Book)$/i.test(name))workbook=entry;
+  }
+  if(!workbook)throw new Error("舊版 .xls 裡找不到工作表內容，請另存 .xlsx 再匯入。");
+  let miniStream=new Uint8Array(0),miniFat=[];
+  if(root&&root.size>0){
+    miniStream=chain(root.start,fat,root.size);
+    const mfBytes=chain(u32(60),fat);
+    const mdv=new DataView(mfBytes.buffer,mfBytes.byteOffset,mfBytes.byteLength);
+    for(let i=0;i+4<=mfBytes.length;i+=4)miniFat.push(mdv.getUint32(i,true));
+  }
+  const wb=(workbook.size<cutoff&&miniFat.length)
+    ?chain(workbook.start,miniFat,workbook.size)
+    :chain(workbook.start,fat,workbook.size);
+  const wdv=new DataView(wb.buffer,wb.byteOffset,wb.byteLength);
+  const sheets=[];let sstSegs=null;
+  for(let o=0;o+4<=wb.length;){
+    const id=wdv.getUint16(o,true),len=wdv.getUint16(o+2,true),data=o+4;
+    if(id===0x0085&&len>=8)sheets.push({offset:wdv.getUint32(data,true),type:wb[data+5]});
+    else if(id===0x00FC){sstSegs=[wb.subarray(data,data+len)];}
+    else if(id===0x003C&&sstSegs)sstSegs.push(wb.subarray(data,data+len));
+    else if(id===0x000A&&sheets.length)break;
+    o=data+len;
+  }
+  const sst=[];
+  if(sstSegs){
+    let si=0,pos=0;
+    const seg=()=>sstSegs[si];
+    function readByte(){
+      while(si<sstSegs.length&&pos>=seg().length){si++;pos=0;}
+      return si<sstSegs.length?seg()[pos++]:0;
+    }
+    function readU16(){const a=readByte(),b=readByte();return a|(b<<8);}
+    function readU32(){return (readU16()|(readU16()<<16))>>>0;}
+    function skip(n){for(let i=0;i<n;i++)readByte();}
+    function readChars(cch,is16){
+      let out="",left=cch;
+      while(left>0){
+        if(si>=sstSegs.length)break;
+        if(pos>=seg().length){si++;pos=0;if(si>=sstSegs.length)break;is16=(readByte()&1)===1;continue;}
+        const avail=seg().length-pos;
+        const take=Math.min(left,is16?Math.floor(avail/2):avail);
+        if(take<=0){si++;pos=0;if(si<sstSegs.length)is16=(readByte()&1)===1;continue;}
+        for(let i=0;i<take;i++){
+          if(is16){out+=String.fromCharCode(seg()[pos]|(seg()[pos+1]<<8));pos+=2;}
+          else{out+=String.fromCharCode(seg()[pos]);pos+=1;}
+        }
+        left-=take;
+      }
+      return out;
+    }
+    readU32();const unique=readU32();
+    for(let i=0;i<unique;i++){
+      const cch=readU16(),flags=readByte();
+      const cRun=(flags&0x08)?readU16():0;
+      const cbExt=(flags&0x04)?readU32():0;
+      sst.push(readChars(cch,(flags&1)===1));
+      skip(cRun*4+cbExt);
+    }
+  }
+  const sheet=sheets.find(x=>x.type===0)||sheets[0];
+  if(!sheet)throw new Error("舊版 .xls 裡找不到工作表，請另存 .xlsx 再匯入。");
+  function rkValue(rk){
+    let v;
+    if(rk&2)v=(rk|0)>>2;
+    else{
+      const buf=new ArrayBuffer(8),bd=new DataView(buf);
+      bd.setUint32(4,(rk&~3)>>>0,false);v=bd.getFloat64(0,false);
+    }
+    return (rk&1)?v/100:v;
+  }
+  function labelText(data,len){
+    const cch=wdv.getUint16(data+6,true),flags=wb[data+8];
+    let out="",pos=data+9;
+    for(let i=0;i<cch&&pos<len;i++){
+      if(flags&1){out+=String.fromCharCode(wdv.getUint16(pos,true));pos+=2;}
+      else{out+=String.fromCharCode(wb[pos]);pos+=1;}
+    }
+    return out;
+  }
+  const rowsMap={};
+  function setCell(r,c,v){
+    if(!rowsMap[r])rowsMap[r]=[];
+    rowsMap[r][c]=v;
+  }
+  let pendingFormula=null;
+  for(let o=sheet.offset;o+4<=wb.length;){
+    const id=wdv.getUint16(o,true),len=wdv.getUint16(o+2,true),data=o+4;
+    if(id===0x000A)break;
+    if(len>=6&&(id===0x00FD||id===0x0203||id===0x027E||id===0x0204||id===0x00D6||id===0x0006)){
+      const r=wdv.getUint16(data,true),c=wdv.getUint16(data+2,true);
+      if(id===0x00FD)setCell(r,c,sst[wdv.getUint32(data+6,true)]||"");
+      else if(id===0x0203)setCell(r,c,wdv.getFloat64(data+6,true));
+      else if(id===0x027E)setCell(r,c,rkValue(wdv.getUint32(data+6,true)));
+      else if(id===0x0204||id===0x00D6)setCell(r,c,labelText(data,data+len));
+      else if(id===0x0006){
+        if(wb[data+12]===0xFF&&wb[data+13]===0xFF)pendingFormula={r:r,c:c};
+        else setCell(r,c,wdv.getFloat64(data+6,true));
+      }
+    }else if(id===0x00BD&&len>=6){
+      const r=wdv.getUint16(data,true),c0=wdv.getUint16(data+2,true);
+      const c1=wdv.getUint16(data+len-2,true);
+      for(let c=c0;c<=c1;c++){
+        const off=data+4+(c-c0)*6;
+        if(off+6<=data+len-2)setCell(r,c,rkValue(wdv.getUint32(off+2,true)));
+      }
+    }else if(id===0x0207&&pendingFormula){
+      setCell(pendingFormula.r,pendingFormula.c,labelText(data-6,data+len));
+      pendingFormula=null;
+    }
+    o=data+len;
+  }
+  const maxRow=Math.max(-1,...Object.keys(rowsMap).map(Number));
+  const rows=[];
+  for(let r=0;r<=maxRow;r++){
+    const cells=rowsMap[r]||[];
+    for(let i=0;i<cells.length;i++)if(cells[i]==null)cells[i]="";
+    rows.push(cells);
+  }
+  return rows.filter(r=>r.some(c=>String(c).trim()!==""));
 }
 /* 範例 xlsx 產生（inlineStr） */
 function colIndexToLetters(i){
@@ -960,7 +1146,7 @@ function initAtlasUI(rootEl){
 
   /* ===== 批次 ===== */
   let bs=defaultBatchState(), editingId=null;
-  let importState={roster:null,salary:null,salaryOnly:[]};
+  let importState={roster:null,salary:null,salaryOnly:[],pairMode:""};
   ["bOrigCompany","bNewCompany","bPartyA","bDocCompany"].forEach(id=>fillCompanySelect($(id),true));
   $("bTransferDate").value=bs.transferDate;$("bProject").value=bs.project;
   $("bOrigCompany").value=bs.origCompany;$("bNewCompany").value=bs.newCompany;
@@ -976,7 +1162,7 @@ function initAtlasUI(rootEl){
       if(!p.matched){
         return '<div class="row"><input type="checkbox" class="circle" disabled>'
           +'<div class="pmain"><div class="pname">'+esc(p.name)+'</div>'
-          +'<div class="psub red">未配對・薪資來源找不到員工編號</div></div></div>';
+          +'<div class="psub red">未配對・'+esc(p.unmatchedReason||"名冊與薪資未配對")+'</div></div></div>';
       }
       return '<div class="row person" data-person-row="'+p.id+'">'
         +'<input type="checkbox" class="circle" data-batch-check="'+p.id+'" '+(checked?"checked":"")+'>'
@@ -1019,6 +1205,11 @@ function initAtlasUI(rootEl){
     ds.className="val"+(diff>0?" diff pos":(diff<0?" diff neg":""));
     $("batchAnomalies").innerHTML=bad.map(m=>
       '<div class="row"><span class="red">'+esc(m.person.name)+"："+esc(m.errors.join("；"))+"</span></div>").join("")
+      +(PEOPLE.some(p=>p.matched&&p.eduMulti)
+        ?'<div class="row"><span class="psub">學歷學校請確認：'
+          +esc(PEOPLE.filter(p=>p.matched&&p.eduMulti).map(p=>p.name).join("、"))
+          +"（多組學校未標等級，產出用最高學歷名稱配第一組）</span></div>"
+        :"")
       +(importState.salaryOnly.length
         ?'<div class="row"><span class="psub">薪資來源有 '+importState.salaryOnly.length+" 人不在名冊："
           +esc(importState.salaryOnly.map(x=>x.name+"（"+x.id+"）").join("、"))+"</span></div>"
@@ -1026,7 +1217,8 @@ function initAtlasUI(rootEl){
     $("batchDetail").innerHTML=models.map(m=>
       '<div class="row"><div class="pmain"><div class="pname">'+esc(m.person.name)+"</div>"
       +'<div class="psub'+(m.errors.length?" red":"")+'">'
-      +(m.errors.length?esc(m.errors.join("；")):"甲方 "+esc(m.partyA||"未定")+"・"+fmt(m.totals.origTotal)+" → "+fmt(m.totals.newTotal))
+      +(m.errors.length?esc(m.errors.join("；")):"甲方 "+esc(m.partyA||"未定")+"・"+fmt(m.totals.origTotal)+" → "+fmt(m.totals.newTotal)
+        +(m.person.gradeCode&&m.person.gradeCode!==m.person.grade?"・名冊職等代號 "+esc(m.person.gradeCode):""))
       +'</div></div><span class="'+diffClass(m.totals.diff)+'">'+signed(m.totals.diff)+"</span></div>"
     ).join("")||'<div class="row"><span class="val" style="margin:0">尚未選人</span></div>';
     const btn=$("batchDownload");
@@ -1141,11 +1333,12 @@ function initAtlasUI(rootEl){
     const label=kind==="roster"?"調任名冊":"薪資來源";
     try{
       const ext=(file.name.split(".").pop()||"").toLowerCase();
-      if(ext==="xls")throw new Error(label+"是舊版 .xls 格式，請在 Excel 另存為 .xlsx 後再匯入。");
-      if(ext!=="xlsx"&&ext!=="csv")throw new Error(label+"只收 .xlsx 或 .csv 檔，你選的是 ."+ext+"。");
+      const bytes=new Uint8Array(await file.arrayBuffer());
       let rows;
-      if(ext==="csv")rows=parseCsv(await file.text());
-      else rows=await readXlsxRows(new Uint8Array(await file.arrayBuffer()));
+      if(bytes[0]===0x50&&bytes[1]===0x4B)rows=await readXlsxRows(bytes);
+      else if(bytes[0]===0xD0&&bytes[1]===0xCF&&bytes[2]===0x11&&bytes[3]===0xE0)rows=readXlsRows(bytes);
+      else if(ext==="csv")rows=parseCsv(new TextDecoder().decode(bytes));
+      else throw new Error(label+"只收 .xls、.xlsx 或 .csv 檔，你選的是 ."+ext+"。");
       const parsed=kind==="roster"?parseRosterRows(rows):parseSalaryRows(rows);
       importState[kind]=parsed;
       $(kind==="roster"?"rosterStatus":"salaryStatus").textContent="已匯入 "+parsed.length+" 人";
@@ -1153,6 +1346,10 @@ function initAtlasUI(rootEl){
         const merged=mergeImported(importState.roster,importState.salary);
         PEOPLE=merged.people;
         importState.salaryOnly=merged.salaryOnly;
+        importState.pairMode=merged.pairMode;
+        const pm=$("pairMode");
+        pm.hidden=false;pm.textContent="配對方式："+merged.pairMode;
+        pm.style.padding="0 16px 12px";
         refreshAfterPeopleChange();
         uploadMsg("已匯入 "+merged.people.length+" 人，配對成功 "+merged.matchedCount+" 人"+
           (merged.people.length>merged.matchedCount?"，未配對 "+(merged.people.length-merged.matchedCount)+" 人已擋下":"")+"。",false);
