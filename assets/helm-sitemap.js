@@ -90,7 +90,12 @@
     var sig = pid + '|' + JSON.stringify(statsState.statusCounts);
     if (sig === restoreTriedFor) return;
     restoreTriedFor = sig;
-    try { window.__helmRestoreColumnsWithCards(pid, statsState.statusCounts); } catch (e) {}
+    try {
+      var r = window.__helmRestoreColumnsWithCards(pid, statsState.statusCounts);
+      if (r && typeof r.then === 'function') r.then(function (res) {
+        if (!res || res.ok === false) restoreTriedFor = '';
+      }, function () { restoreTriedFor = ''; });
+    } catch (e) { restoreTriedFor = ''; }
   }
   /* 首次讀取可能搶在登入 token 就緒前:失敗自動重試至多 3 次(間隔 3 秒),
      之後留錯誤明示+手動重試,不無限打 RPC */
