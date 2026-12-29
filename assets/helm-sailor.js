@@ -349,8 +349,8 @@
     styleEl.id = 'helm-sailor-css';
     styleEl.textContent =
       '#helm-sailor-overlay{background:var(--helm-bg);color:var(--helm-text);overflow-y:auto;overflow-x:hidden;font-family:inherit;box-sizing:border-box}'
-      + '.app-shell[data-helm-sailor-open] > main.workspace{display:none}'
-      + '.app-shell > #helm-sailor-overlay{position:relative;flex:1;min-width:0;min-height:0;max-width:100%}'
+      + '[data-helm-sailor-open] > main.workspace{display:none}'
+      + '#helm-sailor-overlay{position:relative;flex:1;min-width:0;min-height:0;max-width:100%}'
       + '#helm-sailor-overlay *{box-sizing:border-box;max-width:100%}'
       + '.hs-head{display:flex;align-items:center;gap:12px;padding:14px 18px;border-bottom:1px solid var(--helm-border);position:sticky;top:0;background:var(--helm-bg);z-index:2}'
       + '.hs-head h2{margin:0;font-size:22px;flex:1;white-space:nowrap}'
@@ -421,7 +421,7 @@
   function close(){
     closeForm();
     if (mountObserver) { mountObserver(); mountObserver = null; }
-    document.querySelectorAll('.app-shell[data-helm-sailor-open]').forEach(function(s){ s.removeAttribute('data-helm-sailor-open'); });
+    document.querySelectorAll('[data-helm-sailor-open]').forEach(function(s){ s.removeAttribute('data-helm-sailor-open'); });
     if (root) { root.remove(); root = null; }
     document.removeEventListener('click', closeOnNav, true);
   }
@@ -442,8 +442,8 @@
   var mountObserver = null, mountFrame = null;
   function mountOverlay(){
     if (!root) return false;
-    var main = document.querySelector('.app-shell > main.workspace');
-    var shell = main ? main.parentElement : document.querySelector('.app-shell');
+    var main = document.querySelector('main.workspace');
+    var shell = main ? main.parentElement : (document.querySelector('.app-shell,.tf-sb-root') || (document.querySelector('aside.tf-nav')||{}).parentElement || document.body);
     if (!shell) return false;
     if (main) { if (root.parentElement !== shell || root.previousElementSibling !== main) main.after(root); }
     else if (root.parentElement !== shell) shell.appendChild(root);
@@ -457,7 +457,7 @@
       mountFrame = requestAnimationFrame(function(){
         mountFrame = null;
         if (!root) return;
-        var main = document.querySelector('.app-shell > main.workspace');
+        var main = document.querySelector('main.workspace');
         if (!root.isConnected || root.parentElement === document.body ||
             (main && root.previousElementSibling !== main)) mountOverlay();
       });
