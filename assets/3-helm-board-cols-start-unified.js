@@ -4,6 +4,7 @@
    目標專案,新欄位以 reorder 寫入該專案順序才會在該專案顯示(空欄位在聚合看板本來就會顯示)。
    後端:public.ownboard_owner_status_op_20261203_v1(create/rename/recolor/reorder/hide/unhide/delete,
    簽名含 p_color,2026-12-18 已查證)。表單用 <dialog>,背景刷新不打斷輸入(原則第 11 條)。
+   有卡的狀態欄被隱藏時自動恢復(__helmRestoreColumnsWithCards,空欄/已取消不碰)。
    寫入後不整頁重整:讀回驗證後走 refreshBoard(存/還原捲動+fetchCfg+__helmReloadWorkspace
    silent 刷新),結果用常駐 toast 提示(不自動消失、不搶焦點);hook 不存在時不自動 reload,
    改在提示附「重新整理」按鈕由使用者決定。管理狀態刪除保留 dialog 開啟,提示放 dialog 內。 */
@@ -721,6 +722,108 @@
     if (key === 'backlog') return hid.indexOf('todo') >= 0;
     return false;
   }
+
+  /* 有卡的狀態欄自動恢復顯示(2026-12-29):建卡前空欄被隱藏、之後 DB 塞入
+     已完成卡,欄位沒跟著取消隱藏,使用者看不到 done 欄還被迫自己建。
+     既有規則本來就禁止隱藏有卡的欄(欄位選單 n>0 擋),所以有卡卻被隱藏
+     一律自動 unhide + 補回個人顯示設定 mainStatuses,不叫使用者自建。
+     只處理呼叫端給的 statusCounts>0 的狀態:空的自訂隱藏欄不碰;
+     已取消/已封存是系統刻意收起,不自動恢復。呼叫端目前只有舵台輿圖
+     (helm-sitemap 讀 helm_sitemap_stats_v1 後觸發),其他專案不受影響。 */
+  var restoreBusy = {}, restoreDone = {}, restoreFailedAt = {};
+  function localViewKey(pid) {
+    var prefix = 'trqn.helm.personal-board-view.v1.';
+    try {
+      for (var i = 0; i < localStorage.length; i++) {
+        var k = localStorage.key(i);
+        if (k && k.indexOf(prefix) === 0 && k.slice(-(pid.length + 1)) === '.' + pid) return k;
+      }
+    } catch (e) {}
+    return null;
+  }
+  function readLocalView(pid) {
+    var key = localViewKey(pid);
+    if (!key) return null;
+    try { return { key: key, view: JSON.parse(localStorage.getItem(key) || 'null') }; } catch (e) { return null; }
+  }
+  /* 把缺的狀態依預設欄序插入既有順序(done 在 cancelled 前),自訂欄放 cancelled 前 */
+  function insertByDefOrder(order, keys) {
+    var out = order.slice();
+    keys.forEach(function (k) {
+      if (out.indexOf(k) >= 0) return;
+      var di = DEF_COLS.indexOf(k);
+      var at = -1;
+      for (var i = 0; i < out.length; i++) {
+        var oi = DEF_COLS.indexOf(out[i]);
+        if (di >= 0 && oi > di) { at = i; break; }
+        if (di < 0 && out[i] === 'cancelled') { at = i; break; }
+      }
+      if (at < 0) out.push(k); else out.splice(at, 0, k);
+    });
+    return out;
+  }
+  window.__helmRestoreColumnsWithCards = function (pid, counts) {
+    if (!isUuid(pid) || !counts || typeof counts !== 'object') return Promise.resolve({ ok: false, restored: [] });
+    var keys = Object.keys(counts).filter(function (k) {
+      return Number(counts[k]) > 0 && k !== 'cancelled' && k !== 'canceled' && k !== 'archived';
+    });
+    if (!keys.length) return Promise.resolve({ ok: true, restored: [] });
+    var sig = pid + '|' + keys.sort().join(',');
+    if (restoreBusy[sig] || restoreDone[sig]) return Promise.resolve({ ok: true, restored: [], skipped: true });
+    if (restoreFailedAt[sig] && Date.now() - restoreFailedAt[sig] < 60000) return Promise.resolve({ ok: false, restored: [], skipped: true });
+    restoreBusy[sig] = 1;
+    return fetchCfg(false).then(function (cfg) {
+      var pref = prefOf(cfg, pid);
+      var hiddenKeys = keys.filter(function (k) { return hiddenIncludes(pref, k); });
+      var local = readLocalView(pid);
+      var localView = local && local.view && Array.isArray(local.view.mainStatuses) ? local.view : null;
+      var missingLocal = localView ? keys.filter(function (k) {
+        return localView.mainStatuses.indexOf(k) < 0
+          || (Array.isArray(localView.hiddenStatuses) && localView.hiddenStatuses.indexOf(k) >= 0);
+      }) : [];
+      var orderMissing = (pref && Array.isArray(pref.status_order) && pref.status_order.length)
+        ? keys.filter(function (k) { return pref.status_order.indexOf(k) < 0; }) : [];
+      if (!hiddenKeys.length && !missingLocal.length && !orderMissing.length) {
+        restoreDone[sig] = 1;
+        return { ok: true, restored: [] };
+      }
+      var labels = (pref && pref.status_labels) || {};
+      var restoredNames = keys.filter(function (k) {
+        return hiddenKeys.indexOf(k) >= 0 || missingLocal.indexOf(k) >= 0 || orderMissing.indexOf(k) >= 0;
+      }).map(function (k) { return SYS_ZH[k] || labels[k] || k; });
+      var chain = Promise.resolve();
+      hiddenKeys.forEach(function (k) {
+        chain = chain.then(function () { return statusOp('unhide', { p_status_key: k, p_project_id: pid }); });
+      });
+      return chain.then(function () {
+        if (!orderMissing.length) return null;
+        return statusOp('reorder', { p_project_id: pid, p_order: insertByDefOrder(pref.status_order, orderMissing) });
+      }).then(function () { return fetchCfg(true); }).then(function (cfg2) {
+        var pref2 = prefOf(cfg2, pid);
+        var stillHidden = hiddenKeys.filter(function (k) { return hiddenIncludes(pref2, k); });
+        if (stillHidden.length) throw { error: 'readback' };
+        if (localView) {
+          var order = insertByDefOrder(localView.mainStatuses, keys);
+          writeLocalViewOrder(pid, order, cfg2);
+          var after = readLocalView(pid);
+          if (after && after.view && Array.isArray(after.view.hiddenStatuses)) {
+            after.view.hiddenStatuses = after.view.hiddenStatuses.filter(function (k) { return keys.indexOf(k) < 0; });
+            try { localStorage.setItem(after.key, JSON.stringify(after.view)); } catch (e) {}
+          }
+        }
+        restoreDone[sig] = 1;
+        return refreshBoard({ message: '已恢復顯示「' + restoredNames.join('、') + '」欄位(欄內有卡片,不用自己建)。' })
+          .then(function () { return { ok: true, restored: restoredNames }; });
+      });
+    }).catch(function (e) {
+      restoreFailedAt[sig] = Date.now();
+      showToast('有卡的欄位自動恢復顯示失敗,請稍後重新整理再試。', 'error');
+      return { ok: false, restored: [] };
+    }).then(function (res) {
+      delete restoreBusy[sig];
+      return res;
+    });
+  };
 
   function openColMenu(sec, btn) {
     closeMenu();
