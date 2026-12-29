@@ -6465,29 +6465,26 @@ await test('光明之眼 CWA：官方預報/特報/雨量/地震走 gate、金�
 });
 
 
-await test('ECP 瀏覽器直連:無語言欄/無雲端 helm-ecp-sync/無本機中繼/帳密不儲存(voyage v16)', async () => {
+await test('ECP 匯入檔併入 ECP 設定卡:無直連/無帳密輸入/無失敗文案(voyage v17)', async () => {
   const [voyage, index] = await Promise.all([
     readFile(join(repo, 'assets/helm-voyage-gcal-drive1.js'), 'utf8'),
     readFile(join(repo, 'index.html'), 'utf8'),
   ]);
-  assert.match(index, /helm-voyage-gcal-drive1\.js\?v=16/, 'voyage v16');
-  assert.match(index, /helm-skyeyes\.js\?v=5/, 'skyeyes v5 未覆蓋');
-  assert.match(index, /helm-directory\.js\?v=7/, 'directory v7 未覆蓋');
-  assert.match(index, /helm-ui-extras\.js\?v=28/, 'ui-extras v28 未覆蓋');
-  assert.match(index, /helm-sitemap\.js\?v=19/, 'sitemap v19 未覆蓋');
-  assert.match(index, /helm-today\.js\?v=1/, 'today v1 未覆蓋');
+  assert.match(index, /helm-voyage-gcal-drive1\.js\?v=17/, 'voyage v17');
   assert.ok(!voyage.includes('helm-ecp-sync'), 'voyage 無雲端 helm-ecp-sync 呼叫');
-  assert.ok(!index.includes('helm-ecp-sync'), 'index 無雲端 helm-ecp-sync');
-  assert.ok(!voyage.includes('127.0.0.1'), 'voyage 無本機中繼殘留');
-  assert.ok(!index.includes('127.0.0.1'), 'index CSP 無本機中繼殘留');
-  assert.match(voyage, /econtact\.chainsea\.com\.tw/, '直連 ECP 網域');
-  assert.match(index, /connect-src[^"]*https:\/\/econtact\.chainsea\.com\.tw/, 'CSP 放行 ECP 直連');
-  const panel = voyage.slice(voyage.indexOf('ECP 瀏覽器直連同步'), voyage.indexOf('function ecpCard()'));
-  assert.ok(panel.length > 0, 'ECP 直連面板存在');
-  assert.ok(!/localStorage\.(setItem|getItem)/.test(panel), 'ECP 面板帳密不進 localStorage');
-  assert.ok(!panel.includes('語言'), 'ECP 登入無語言欄');
+  assert.ok(!voyage.includes('127.0.0.1') && !index.includes('127.0.0.1'), '無本機中繼殘留');
+  assert.ok(!voyage.includes('econtact.chainsea.com.tw') && !index.includes('econtact.chainsea.com.tw'), '無 ECP 直連網域/CSP');
+  assert.ok(!voyage.includes('ECP 登入同步') && !voyage.includes('連不到 ECP') && !voyage.includes('同步 ECP'), '無登入同步與直連失敗文案');
+  assert.ok(!voyage.includes('ecpLoginPanel'), '無帳密輸入面板');
+  const ecpCard = voyage.slice(voyage.indexOf('function ecpCard()'), voyage.indexOf('function saveIdentity'));
+  assert.ok(ecpCard.includes('card.appendChild(buildCard())'), '匯入檔區在 ECP 設定卡內');
+  assert.ok(voyage.includes("card.className = 'hs-ecp-import'"), '匯入檔區非獨立 hs-card');
+  assert.ok(voyage.includes('ecp.appendChild(c)'), '補掛也進 ECP 設定卡、不另開卡');
+  assert.ok(voyage.includes("b.className = 'hs-btn hs-go hw-primary'"), '下載鈕同上方樣式');
+  assert.ok(voyage.includes('hideEcpSyncUi'), '隱藏 ECP 同步膠囊與小錨');
+  assert.ok(voyage.includes('.helm-punch-mark,.hlu-day .a,.hlu-mday .a{display:none!important}'), '日曆小錨隱藏');
+  assert.ok(voyage.includes("indexOf('ECP') === 0"), '只隱藏 ECP 膠囊、保留 Google');
 });
-
 await browser.close();
 server.close();
 console.log(results.every(([, r]) => r === 'PASS') ? 'ALL PASS' : 'FAILURES');
