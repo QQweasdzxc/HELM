@@ -927,7 +927,9 @@ if(document.body)start();else document.addEventListener('DOMContentLoaded',start
     $$('[class*=avatar],[class*=Avatar]').forEach(function (a) {
       // Skip avatars that already carry their own background (e.g. 同舟名錄
       // per-person gradients); this pass only colors uncolored avatars.
-      if (a.__ava81 || a.querySelector('img') || !a.offsetParent || a.style.backgroundImage || a.style.backgroundColor) return;
+      // 同舟頭像一律不碰(獨立箱子);另 background 簡寫含 var() 時
+      // backgroundImage 讀回為空,須連 cssText 一起查,免誤蓋彩色漸層。
+      if (a.__ava81 || a.classList.contains('dir-avatar') || a.querySelector('img') || !a.offsetParent || a.style.backgroundImage || a.style.backgroundColor || /background\s*:/.test(a.style.cssText)) return;
       a.__ava81 = 1;
       var card = a.closest('.task-card,[class*=row],[class*=Row]');
       var nm = '';
