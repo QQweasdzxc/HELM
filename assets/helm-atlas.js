@@ -96,10 +96,12 @@
       var foot = aside.querySelector('.helm-nav-footer');
       aside.insertBefore(btn, foot || null);
     }
-    btn.style.display = '';
+    if (btn.style.display !== '') btn.style.display = '';
     var chev = btn.querySelector('.helm-atlas-chev');
-    if (chev) chev.textContent = expanded ? '⌄' : '›';
-    btn.setAttribute('aria-expanded', expanded ? 'true' : 'false');
+    var chevText = expanded ? '⌄' : '›';
+    if (chev && chev.textContent !== chevText) chev.textContent = chevText;
+    var exp = expanded ? 'true' : 'false';
+    if (btn.getAttribute('aria-expanded') !== exp) btn.setAttribute('aria-expanded', exp);
     if (!child) {
       child = document.createElement('button');
       child.id = 'helm-atlas-transfer-nav';
@@ -117,8 +119,10 @@
     }
     if (child.previousElementSibling !== btn) btn.after(child);
     var po = parseInt(btn.style.order || '0', 10);
-    if (!isNaN(po) && po > 0) child.style.order = String(po + 1); else child.style.order = '';
-    child.style.display = (expanded && childEnabled()) ? '' : 'none';
+    var wantOrder = (!isNaN(po) && po > 0) ? String(po + 1) : '';
+    if (child.style.order !== wantOrder) child.style.order = wantOrder;
+    var wantDisplay = (expanded && childEnabled()) ? '' : 'none';
+    if (child.style.display !== wantDisplay) child.style.display = wantDisplay;
     if (!childEnabled() && root) close();
   }
   var navFrame = null;
