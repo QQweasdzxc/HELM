@@ -32,8 +32,8 @@
     styleEl.id = 'helm-brain-css';
     styleEl.textContent =
       '#helm-brain-page{background:var(--helm-bg);color:var(--helm-text);overflow:auto;font-family:var(--helm-font);box-sizing:border-box;padding:16px 16px calc(16px + env(safe-area-inset-bottom))}'
-      + '.app-shell[data-helm-brain-open] > main.workspace{display:none}'
-      + '.app-shell > #helm-brain-page{position:relative;flex:1;min-width:0;min-height:0;max-width:100%}'
+      + '[data-helm-brain-open] > main.workspace{display:none}'
+      + '#helm-brain-page{position:relative;flex:1;min-width:0;min-height:0;max-width:100%}'
       + '.hb-wrap{max-width:1280px;margin:0 auto;display:flex;flex-direction:column;gap:16px}'
       + '.hb-head{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.hb-head h2{margin:0;font-size:26px;flex:1}'
       + '.hb-sub{font-size:13px;color:var(--helm-text-3)}'
@@ -63,8 +63,8 @@
   }
   function mountPage() {
     if (!root) return false;
-    var main = document.querySelector('.app-shell > main.workspace');
-    var shell = main ? main.parentElement : document.querySelector('.app-shell');
+    var main = document.querySelector('main.workspace');
+    var shell = main ? main.parentElement : (document.querySelector('.app-shell,.tf-sb-root') || (document.querySelector('aside.tf-nav')||{}).parentElement || document.body);
     if (!shell) return false;
     if (main) { if (root.parentElement !== shell || root.previousElementSibling !== main) main.after(root); }
     else if (root.parentElement !== shell) shell.appendChild(root);
@@ -78,14 +78,14 @@
       mountFrame = requestAnimationFrame(function () {
         mountFrame = null;
         if (!root) return;
-        var main = document.querySelector('.app-shell > main.workspace');
+        var main = document.querySelector('main.workspace');
         if (!root.isConnected || root.parentElement === document.body || (main && root.previousElementSibling !== main)) mountPage();
       });
     }, { childList: true, subtree: true });
   }
   function close() {
     if (mountObserver) { mountObserver(); mountObserver = null; }
-    document.querySelectorAll('.app-shell[data-helm-brain-open]').forEach(function (s) { s.removeAttribute('data-helm-brain-open'); });
+    document.querySelectorAll('[data-helm-brain-open]').forEach(function (s) { s.removeAttribute('data-helm-brain-open'); });
     if (root) { root.remove(); root = null; }
     document.removeEventListener('click', closeOnNav, true);
   }
