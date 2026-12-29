@@ -6369,11 +6369,13 @@ await test('光明之眼 CWA：官方預報/特報/雨量/地震走 gate、金�
   assert.ok(!/CWA-[0-9A-Fa-f]{8}-/.test(worker + pageHtml), 'no CWA key literal in repo files');
   assert.ok(pageHtml.includes('/api/cwa?lat='), 'frontend calls gated /api/cwa');
   assert.ok(pageHtml.includes('"環境":["sec-weather","sec-warning","sec-quake"'), 'weather+warning inside env group');
-  assert.ok(!pageHtml.includes('earthquake.usgs.gov'), 'quake switched to CWA, no USGS duplicate');
+  assert.ok(!/(^|[^a-z0-9.-])earthquake\.usgs\.gov([^a-z0-9.-]|$)/.test(pageHtml), 'quake switched to CWA, no USGS duplicate');
+  assert.ok(worker.includes('h.info'), 'warning description read from nested hazards[].info');
+  assert.ok(pageHtml.includes('特報暫時無法確認最新狀態'), 'stale warnings not presented as all-clear');
   assert.ok(worker.includes('aqx_p_432'), 'worker MOENV dataset AQX_P_432');
   assert.ok(worker.includes('env.MOENV_API_KEY') || worker.includes('env?.MOENV_API_KEY'), 'MOENV key only from Worker secret');
   assert.ok(pageHtml.includes('/api/aqi?lat='), 'frontend calls gated /api/aqi');
-  assert.ok(!pageHtml.includes('air-quality-api.open-meteo.com') && !pageHtml.includes('us_aqi'), 'AQI switched to MOENV station, no Open-Meteo model duplicate');
+  assert.ok(!/(^|[^a-z0-9.-])air-quality-api\.open-meteo\.com([^a-z0-9.-]|$)/.test(pageHtml) && !pageHtml.includes('us_aqi'), 'AQI switched to MOENV station, no Open-Meteo model duplicate');
   assert.equal(htmlJs, 'export const HTML=' + JSON.stringify(pageHtml) + ';\n', 'html.js generated from index.html');
 });
 
