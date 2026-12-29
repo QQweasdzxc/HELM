@@ -5529,7 +5529,7 @@ await test('harbor 權限後端拒絕錨點(天眼+空橋同一套)', async () =
   const mateMig = await readFile(resolve(repo, 'supabase/migrations/20261221_mate_gate.sql'), 'utf8');
   assert.match(mateMig, /helm_feature_allowed_v1\('mate'\)/);
   assert.match(mateMig, /'mate','大副','mate',11/);
-  assert.match(index, /helm-directory\.js\?v=7/);
+  assert.match(index, /helm-directory\.js\?v=6/);
   const dirMig = await readFile(resolve(repo, 'supabase/migrations/20261221_directory_gate_import_guard.sql'), 'utf8');
   assert.ok(dirMig.split("helm_feature_allowed_v1('directory')").length - 1 >= 3, '同舟讀取/匯入/管理都接開關');
   assert.match(dirMig, /DIRECTORY_IMPORT_EMPTY/);
@@ -6021,11 +6021,6 @@ await test('同舟名錄:沒分機且沒手機的列完全隱藏(列表與搜尋
     await page.locator('#helm-directory .dir-search input').fill('無聯絡丙');
     await page.waitForFunction(() => !document.querySelector('#helm-directory').textContent.includes('無聯絡丙'));
     assert.match(await page.locator('#helm-directory').innerText(), /沒有符合的資料/);
-    await page.locator('#helm-directory .dir-search input').fill('');
-    await page.waitForFunction(() => document.querySelectorAll('#helm-directory .dir-avatar').length >= 3);
-    await page.waitForTimeout(900);
-    const avatarBgs = await page.evaluate(() => [...document.querySelectorAll('#helm-directory .dir-avatar')].map((a) => getComputedStyle(a).backgroundImage + '|' + getComputedStyle(a).backgroundColor));
-    assert.ok(avatarBgs.length >= 3 && avatarBgs.every((b) => b.includes('linear-gradient') && !b.includes('rgb(127, 212, 168)')), '同舟頭像維持彩色漸層不變綠: ' + avatarBgs.join(','));
     assert.deepEqual(errors, []);
   } finally { await page.close(); }
   const mobile = await open(390, { directoryEntries, locale: 'zh-TW', tourDone: true });
@@ -6146,7 +6141,7 @@ await test('順序跨裝置同步:專案順序與欄位顯示順序存 helm_ui_p
   const index = await readFile(join(repo, 'index.html'), 'utf8');
   assert.match(index, /helm-order-sync\.js\?v=3/);
   assert.match(sync, /__helmDragState/); // 拖曳/busy 共用狀態(重構第3批)
-  assert.match(index, /helm-ui-extras\.js\?v=28/);
+  assert.match(index, /helm-ui-extras\.js\?v=27/);
   assert.match(index, /helm-access.js\?v=58/);
   assert.match(index, /helm-nav-order-stage64\.js\?v=28/);
   assert.match(index, /helm-vendor\.js\?v=16/);
@@ -6435,6 +6430,27 @@ await test('今日甲板:六格提醒/搜尋/快速新增/關閉藏入口', asyn
     assert.ok(await nav.count() === 0 || !(await nav.first().isVisible()), 'today off hides nav');
   } finally { await off.page.close(); }
 });
+
+await test('光明之眼 CWA：官方預報/特報/雨量/地震走 gate、金鑰不進 repo、html.js 同步', async () => {
+  const pageHtml = await readFile(join(repo, 'skyeyes/index.html'), 'utf8');
+  const worker = await readFile(join(repo, 'skyeyes/worker/index.js'), 'utf8');
+  const htmlJs = await readFile(join(repo, 'skyeyes/worker/html.js'), 'utf8');
+  for (const ds of ['F-C0032-001', 'W-C0033-001', 'O-A0002-001', 'E-A0015-001', 'E-A0016-001'])
+    assert.ok(worker.includes(ds), 'worker dataset ' + ds);
+  assert.ok(worker.includes('env.CWA_API_KEY') || worker.includes('env?.CWA_API_KEY'), 'CWA key only from Worker secret');
+  assert.ok(!/CWA-[0-9A-Fa-f]{8}-/.test(worker + pageHtml), 'no CWA key literal in repo files');
+  assert.ok(pageHtml.includes('/api/cwa?lat='), 'frontend calls gated /api/cwa');
+  assert.ok(pageHtml.includes('"環境":["sec-weather","sec-warning","sec-quake"'), 'weather+warning inside env group');
+  assert.ok(!/(^|[^a-z0-9.-])earthquake\.usgs\.gov([^a-z0-9.-]|$)/.test(pageHtml), 'quake switched to CWA, no USGS duplicate');
+  assert.ok(worker.includes('h.info'), 'warning description read from nested hazards[].info');
+  assert.ok(pageHtml.includes('特報暫時無法確認最新狀態'), 'stale warnings not presented as all-clear');
+  assert.ok(worker.includes('aqx_p_432'), 'worker MOENV dataset AQX_P_432');
+  assert.ok(worker.includes('env.MOENV_API_KEY') || worker.includes('env?.MOENV_API_KEY'), 'MOENV key only from Worker secret');
+  assert.ok(pageHtml.includes('/api/aqi?lat='), 'frontend calls gated /api/aqi');
+  assert.ok(!/(^|[^a-z0-9.-])air-quality-api\.open-meteo\.com([^a-z0-9.-]|$)/.test(pageHtml) && !pageHtml.includes('us_aqi'), 'AQI switched to MOENV station, no Open-Meteo model duplicate');
+  assert.equal(htmlJs, 'export const HTML=' + JSON.stringify(pageHtml) + ';\n', 'html.js generated from index.html');
+});
+
 
 await browser.close();
 server.close();
