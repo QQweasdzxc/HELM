@@ -2683,7 +2683,7 @@ for (const width of [1440, 390]) {
       }
       assert.doesNotMatch(await page.locator('#helm-settings').innerText(), /月報/);
       /* ECP 匯入檔併卡+本機中繼登入同步面板 */
-      const ecpImport = page.locator('#helm-settings .hs-ecp-import');
+      const ecpImport = page.locator('#helm-settings #hig91-ecp');
       await ecpImport.waitFor();
       assert.equal(await ecpImport.count(), 1, 'ECP 匯入區只有一份');
       assert.match(await ecpImport.innerText(), /ECP 匯入檔/, '匯入區標題');
