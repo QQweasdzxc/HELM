@@ -34,7 +34,7 @@
     var kids = [].slice.call(a.children), si = -1, i;
     for (i = 0; i < kids.length; i++) if (kids[i].classList.contains('helm-project-search')) { si = i; break; }
     if (si < 0) return null;
-    var btns = kids.filter(function (k, idx) { return k.id === 'helm-directory-nav' || k.id === 'helm-sailor-nav' || k.id === 'helm-skyeyes-nav' || k.id === 'helm-brain-nav' || k.id === 'helm-today-nav' || k.id === 'helm-access-open' || (idx < si && (k.tagName === 'BUTTON' || k.classList.contains('helm-erpnext-entry'))); });
+    var btns = kids.filter(function (k, idx) { return k.id === 'helm-directory-nav' || k.id === 'helm-sailor-nav' || k.id === 'helm-skyeyes-nav' || k.id === 'helm-brain-nav' || k.id === 'helm-today-nav' || k.id === 'helm-atlas-nav' || k.id === 'helm-access-open' || (idx < si && (k.tagName === 'BUTTON' || k.classList.contains('helm-erpnext-entry'))); });
     var proj = kids.filter(function (k, idx) { return idx === si || (idx > si && k.matches('.helm-project-navigation, details.helm-projects')); });
     var brand = kids.filter(function (k) { return k.classList.contains('helm-brand'); });
     var foot = kids.filter(function (k) { return k.classList.contains('helm-nav-footer'); });
@@ -139,7 +139,8 @@
     fresh.forEach(function (key) {
       var anchor = key === 'fn:靠港與船員' ? keys.indexOf('fn:空橋')
         : key === 'fn:小水手' ? Math.max(keys.indexOf('fn:靠港與船員'), keys.indexOf('fn:空橋'))
-        : key === 'fn:共同大腦' ? Math.max(keys.indexOf('fn:光明之眼'), keys.indexOf('fn:靠港與船員')) : -1;
+        : key === 'fn:共同大腦' ? Math.max(keys.indexOf('fn:光明之眼'), keys.indexOf('fn:靠港與船員'))
+        : key === 'fn:山海圖閣' ? Math.max(keys.indexOf('fn:共同大腦'), keys.indexOf('fn:光明之眼'), keys.indexOf('fn:靠港與船員')) : -1;
       var lastFn = keys.reduce(function (last, k, i) { return k.startsWith('fn:') ? i : last; }, -1);
       if (key === 'fn:今日甲板') keys.splice(0, 0, key);
       else keys.splice((anchor >= 0 ? anchor : lastFn) + 1, 0, key);
