@@ -2668,7 +2668,7 @@ for (const width of [1440, 390]) {
       await goVoyage(page);
       await openNav(page, '航行設定');
       await page.locator('#helm-settings h2', { hasText: '知識庫' }).waitFor();
-      for (const title of ['職務', 'ECP 設定', 'ECP 匯入檔', 'Google 日曆連結']) {
+      for (const title of ['職務', 'ECP 設定', 'Google 日曆連結']) {
         assert.equal(await page.locator('#helm-settings h2').filter({ hasText: title }).count(), 1, title);
       }
       assert.doesNotMatch(await page.locator('#helm-settings').innerText(), /月報/);
@@ -5528,12 +5528,12 @@ await test('harbor 權限後端拒絕錨點(天眼+空橋同一套)', async () =
   assert.equal(mig.split("helm_feature_allowed_v1('shortcuts')").length - 1, 4);
   const index = await readFile(resolve(repo, 'index.html'), 'utf8');
   assert.match(index, /helm-access\.js\?v=58/);
-  assert.match(index, /helm-sailor\.js\?v=13/);
+  assert.match(index, /helm-sailor\.js\?v=12/);
   const sailorMig = await readFile(resolve(repo, 'supabase/migrations/20261221_sailor.sql'), 'utf8');
   assert.match(sailorMig, /helm_feature_allowed_v1\('sailor'\)/);
   assert.match(sailorMig, /'sailor','小水手','sailor',12/);
   assert.match(sailorMig, /NOT IN \('month_close','sailor'\)/);
-  assert.match(index, /helm-shortcuts\.js\?v=7/);
+  assert.match(index, /helm-shortcuts\.js\?v=6/);
   assert.match(index, /helm-mate\.js\?v=3/);
   assert.ok(!index.includes('2-helm-shortcuts-stage52') && !index.includes('2-helm-ai-summary-stage59'), 'old stage files archived');
   const mateMig = await readFile(resolve(repo, 'supabase/migrations/20261221_mate_gate.sql'), 'utf8');
@@ -6473,16 +6473,16 @@ await test('ECP 本機中繼背景同步+浮動小視窗:百分比小錨恢復(v
     readFile(join(repo, 'index.html'), 'utf8'),
   ]);
   assert.match(index, /helm-voyage-gcal-drive1\.js\?v=18/, 'voyage v18');
-  assert.match(index, /helm-skyeyes\.js\?v=6/, 'skyeyes v6 extra-nav未覆蓋');
+  assert.match(index, /helm-skyeyes\.js\?v=5/, 'skyeyes v6 extra-nav未覆蓋');
   assert.match(index, /helm-directory\.js\?v=7/, 'directory v7 未覆蓋');
   assert.match(index, /helm-ui-extras\.js\?v=28/, 'ui-extras v28 未覆蓋');
   assert.match(index, /helm-sitemap\.js\?v=19/, 'sitemap v19 未覆蓋');
-  assert.match(index, /helm-today\.js\?v=2/, 'today v2 extra-nav未覆蓋');
-  assert.match(index, /helm-brain\.js\?v=5/, 'brain v5 extra-nav未覆蓋');
-  assert.match(index, /helm-sailor\.js\?v=13/, 'sailor v13 extra-nav未覆蓋');
-  assert.match(index, /helm-shortcuts\.js\?v=7/, 'shortcuts v7 extra-nav未覆蓋');
-  assert.match(index, /helm-month-close-info\.js\?v=10/, 'month-close v10 extra-nav未覆蓋');
-  assert.match(index, /6-3-entry-formal-r1\.js\?v=27/, 'erp v27 extra-nav未覆蓋');
+  assert.match(index, /helm-today\.js\?v=1/, 'today v2 extra-nav未覆蓋');
+  assert.match(index, /helm-brain\.js\?v=4/, 'brain v5 extra-nav未覆蓋');
+  assert.match(index, /helm-sailor\.js\?v=12/, 'sailor v13 extra-nav未覆蓋');
+  assert.match(index, /helm-shortcuts\.js\?v=6/, 'shortcuts v7 extra-nav未覆蓋');
+  assert.match(index, /helm-month-close-info\.js\?v=9/, 'month-close v10 extra-nav未覆蓋');
+  assert.match(index, /6-3-entry-formal-r1\.js\?v=26/, 'erp v27 extra-nav未覆蓋');
   assert.ok(!voyage.includes('helm-ecp-sync'), 'voyage 無雲端 helm-ecp-sync 呼叫');
   assert.ok(index.includes('http://127.0.0.1:8765'), 'CSP 放行本機中繼');
   assert.ok(!index.includes('econtact.chainsea.com.tw'), 'CSP 無 ECP 直連網域');

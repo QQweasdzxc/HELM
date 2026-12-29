@@ -866,9 +866,9 @@
     if(document.getElementById('helm-ecp-fab'))return;
     var fab=document.createElement('button');fab.id='helm-ecp-fab';fab.type='button';
     fab.textContent='ECP';fab.title='ECP 登入同步';
-    fab.style.cssText='position:fixed;right:18px;bottom:18px;z-index:9998;width:52px;height:52px;border-radius:50%;border:1px solid var(--helm-border,#444);background:var(--helm-surface,#1c1c1e);color:var(--helm-text,#fff);font-weight:700;box-shadow:0 8px 24px rgba(0,0,0,.35);cursor:pointer';
+    fab.style.cssText='position:fixed;right:18px;bottom:76px;z-index:9998;width:52px;height:52px;border-radius:50%;border:1px solid var(--helm-border,#444);background:var(--helm-surface,#1c1c1e);color:var(--helm-text,#fff);font-weight:700;box-shadow:0 8px 24px rgba(0,0,0,.35);cursor:pointer';
     var box=document.createElement('div');box.id='helm-ecp-float';box.hidden=true;
-    box.style.cssText='position:fixed;right:18px;bottom:80px;z-index:9998;width:min(380px,calc(100vw - 36px));max-height:70vh;overflow:auto;border-radius:16px;box-shadow:0 16px 48px rgba(0,0,0,.4)';
+    box.style.cssText='position:fixed;right:18px;bottom:138px;z-index:9998;width:min(380px,calc(100vw - 36px));max-height:70vh;overflow:auto;border-radius:16px;box-shadow:0 16px 48px rgba(0,0,0,.4)';
     fab.addEventListener('click',function(){if(!box.firstChild)box.appendChild(buildRelayPanel());box.hidden=!box.hidden;});
     document.body.appendChild(box);document.body.appendChild(fab);
   }
