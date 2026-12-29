@@ -143,9 +143,8 @@
 
   var CSS = ''
     + '.helm-shortcuts-panel{color:var(--helm-text);max-width:960px;width:100%;min-width:0;margin:0 auto;overflow-x:hidden;padding:28px 22px;font-family:inherit;box-sizing:border-box;background:none;border:none;border-radius:0;box-shadow:none;max-height:none}'
-    + '.app-shell[data-helm-shortcuts-open] > main.workspace{display:none}'
-    + '.app-shell > #helm-shortcuts-overlay{position:relative;flex:1;min-width:0;min-height:0;overflow-y:auto;overflow-x:hidden;background:var(--helm-bg)}'
-    + 'body > #helm-shortcuts-overlay{display:none}'
+    + '[data-helm-shortcuts-open] > main.workspace{display:none}'
+    + '#helm-shortcuts-overlay{position:relative;flex:1;min-width:0;min-height:0;overflow-y:auto;overflow-x:hidden;background:var(--helm-bg)}'
     + '.helm-shortcuts-empty{color:var(--helm-text-2);font-size:14px;margin:0 0 14px;overflow-wrap:anywhere}'
     + '.helm-shortcut-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:12px;margin-bottom:12px}'
     + '.helm-shortcut-tile{position:relative;display:flex;flex-direction:column;align-items:center;gap:8px;padding:14px 6px 10px;border-radius:12px;min-width:0}'
@@ -302,8 +301,8 @@
   var mountObserver = null;
   function mountOverlay(){
     if (!overlay) return false;
-    var main = document.querySelector('.app-shell > main.workspace');
-    var shell = main ? main.parentElement : document.querySelector('.app-shell');
+    var main = document.querySelector('main.workspace');
+    var shell = main ? main.parentElement : (document.querySelector('.app-shell,.tf-sb-root') || (document.querySelector('aside.tf-nav')||{}).parentElement || document.body);
     if (!shell) return false;
     if (main) { if (overlay.parentElement !== shell || overlay.previousElementSibling !== main) main.after(overlay); }
     else if (overlay.parentElement !== shell) shell.appendChild(overlay);
@@ -312,16 +311,16 @@
   }
   function watchMount(){
     if (mountObserver) return;
-    var shell0 = document.querySelector('.app-shell');
+    var shell0 = (document.querySelector('.app-shell,.tf-sb-root') || (document.querySelector('aside.tf-nav')||{}).parentElement || document.body);
     mountObserver = observeBox('shortcuts-mount', [document.body, shell0], function(){
       if (!overlay || overlay.style.display === 'none') return;
-      var main = document.querySelector('.app-shell > main.workspace');
+      var main = document.querySelector('main.workspace');
       if (main && (overlay.parentElement !== main.parentElement || !overlay.isConnected)) mountOverlay();
       else if (!overlay.isConnected) mountOverlay();
     }, { childList: true });
   }
   function closePage(){
-    document.querySelectorAll('.app-shell[data-helm-shortcuts-open]').forEach(function(s){ s.removeAttribute('data-helm-shortcuts-open'); });
+    document.querySelectorAll('[data-helm-shortcuts-open]').forEach(function(s){ s.removeAttribute('data-helm-shortcuts-open'); });
     if (overlay) overlay.style.display = 'none';
     if (mountObserver) { mountObserver(); mountObserver = null; }
   }
