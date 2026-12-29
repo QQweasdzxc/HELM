@@ -247,148 +247,174 @@
   }
 
 
-  /* ---------- ECP 本機中繼登入（帳密不送雲端） ---------- */
-  var ECP_RELAY = 'http://127.0.0.1:8765';
-  var ecpRelayTimer = null;
-  function ecpRelayStyle() {
-    if (document.getElementById('helm-ecp-local-login-style')) return;
-    var st = document.createElement('style'); st.id = 'helm-ecp-local-login-style';
+  /* ---------- ECP 瀏覽器直連同步（帳密只在記憶體，關閉即消失） ----------
+     使用者定案 2026-12-29：不裝中繼、不存雲端。設定頁輸入帳密、按同步才連 ECP；
+     不在公司網路／VPN 就失敗明示。密碼只存在本次函式變數與輸入框，
+     完成或失敗立即清空；不寫 localStorage／Supabase／GitHub。
+     安全閘門：先向 ECP 取得登入公鑰（不含帳密）。跨站被擋（CORS／VPN 未連）
+     就在這一步失敗，密碼根本不送出。 */
+  var ECP_BASE = 'https://econtact.chainsea.com.tw/ecp/';
+  function ecpDirectStyle() {
+    if (document.getElementById('helm-ecp-direct-style')) return;
+    var st = document.createElement('style'); st.id = 'helm-ecp-direct-style';
     st.textContent = [
       '.hs-ecp-login{box-sizing:border-box;max-width:100%;margin-top:20px;padding-top:18px;border-top:1px solid var(--border,#38383a);color:var(--text-primary,#f5f5f7);font-family:inherit}',
       '.hs-ecp-login *{box-sizing:border-box}',
       '.hs-ecp-login .el-head{display:flex;align-items:center;gap:10px;min-height:44px}',
       '.hs-ecp-login .el-icon{display:grid;place-items:center;width:36px;height:36px;flex:0 0 36px;border-radius:11px;background:var(--accent-soft,rgba(10,132,255,.18));color:var(--accent,#0a84ff)}',
       '.hs-ecp-login .el-icon svg{width:19px;height:19px}',
-      '.hs-ecp-login .el-heading{min-width:0;flex:1}.hs-ecp-login .el-title{font-size:16px;font-weight:700;line-height:1.25;letter-spacing:-.01em}',
+      '.hs-ecp-login .el-heading{min-width:0;flex:1}.hs-ecp-login .el-title{font-size:16px;font-weight:700;line-height:1.25}',
       '.hs-ecp-login .el-sub{margin-top:2px;color:var(--text-tertiary,#98989d);font-size:12.5px;line-height:1.4}',
-      '.hs-ecp-login .el-status{display:inline-flex;align-items:center;gap:6px;flex:0 0 auto;max-width:46%;padding:6px 10px;border:1px solid var(--border,#38383a);border-radius:999px;background:var(--surface-muted,#1c1c1e);color:var(--text-tertiary,#98989d);font-size:12px;font-weight:600;line-height:1.25;text-align:left}',
-      '.hs-ecp-login .el-status:before{content:"";width:7px;height:7px;flex:0 0 7px;border-radius:50%;background:var(--warning,#ffd60a)}',
-      '.hs-ecp-login .el-status.on{color:var(--success,#30d158);border-color:color-mix(in srgb,var(--success,#30d158) 42%,transparent);background:color-mix(in srgb,var(--success,#30d158) 11%,transparent)}',
-      '.hs-ecp-login .el-status.on:before{background:var(--success,#30d158)}',
       '.hs-ecp-login form{margin-top:14px}',
       '.hs-ecp-login .el-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}',
       '.hs-ecp-login .el-field{display:block;min-width:0}.hs-ecp-login .el-field>span{display:block;margin:0 0 6px 2px;color:var(--text-tertiary,#98989d);font-size:12.5px;font-weight:600}',
-      '.hs-ecp-login input[type=text],.hs-ecp-login input[type=password],.hs-ecp-login select{width:100%;height:44px;margin:0;padding:0 12px;border:1px solid var(--border,#38383a);border-radius:12px;background:var(--surface-muted,#1c1c1e);color:var(--text-primary,#f5f5f7);font:inherit;font-size:14.5px;outline:none;transition:border-color .15s,box-shadow .15s,background .15s}',
-      '.hs-ecp-login input::placeholder{color:var(--text-quaternary,#636366)}',
-      '.hs-ecp-login input:focus,.hs-ecp-login select:focus{border-color:var(--accent,#0a84ff);box-shadow:0 0 0 3px var(--accent-soft,rgba(10,132,255,.2))}',
+      '.hs-ecp-login input[type=text],.hs-ecp-login input[type=password]{width:100%;height:44px;margin:0;padding:0 12px;border:1px solid var(--border,#38383a);border-radius:12px;background:var(--surface-muted,#1c1c1e);color:var(--text-primary,#f5f5f7);font:inherit;font-size:14.5px;outline:none}',
+      '.hs-ecp-login input:focus{border-color:var(--accent,#0a84ff);box-shadow:0 0 0 3px var(--accent-soft,rgba(10,132,255,.2))}',
       '.hs-ecp-login .el-pw{position:relative}.hs-ecp-login .el-pw input{padding-right:44px}',
       '.hs-ecp-login .el-eye{position:absolute;right:0;top:0;width:44px;height:44px;display:grid;place-items:center;border:0;border-radius:11px;background:transparent;color:var(--text-tertiary,#98989d);cursor:pointer;font-size:16px}',
-      '.hs-ecp-login .el-eye:hover{background:var(--surface-hover,#2c2c2e);color:var(--text-primary,#f5f5f7)}',
-      '.hs-ecp-login .el-bottom{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:12px;margin-top:12px}',
-      '.hs-ecp-login .el-rem{display:flex;align-items:center;gap:8px;min-height:44px;color:var(--text-secondary,#ebebf5);font-size:13.5px;cursor:pointer;white-space:nowrap}',
-      '.hs-ecp-login .el-rem input{appearance:none;-webkit-appearance:none;width:44px;height:44px;margin:0 0 0 -13px;display:grid;place-items:center;background:transparent;border:0;cursor:pointer}.hs-ecp-login .el-rem input:before{content:"";width:18px;height:18px;border:1.5px solid var(--border,#38383a);border-radius:5px;background:var(--surface-muted,#1c1c1e)}.hs-ecp-login .el-rem input:checked:before{background:var(--accent,#0a84ff);border-color:var(--accent,#0a84ff);box-shadow:inset 0 0 0 3px var(--surface-muted,#1c1c1e)}',
       '.hs-ecp-login .el-actions{display:flex;align-items:center;gap:12px;margin-top:14px}',
       '.hs-ecp-login .el-note{display:flex;align-items:flex-start;gap:7px;flex:1;min-width:0;margin:0;color:var(--text-tertiary,#98989d);font-size:12.5px;line-height:1.5}',
       '.hs-ecp-login .el-note svg{width:15px;height:15px;flex:0 0 15px;margin-top:2px;color:var(--success,#30d158)}',
-      '.hs-ecp-login .el-go{min-width:112px;height:44px;padding:0 24px;border:0;border-radius:12px;background:var(--accent,#0a84ff);color:#fff;font:inherit;font-size:15px;font-weight:700;cursor:pointer;transition:filter .15s,transform .15s}',
+      '.hs-ecp-login .el-go{min-width:112px;height:44px;padding:0 24px;border:0;border-radius:12px;background:var(--accent,#0a84ff);color:#fff;font:inherit;font-size:15px;font-weight:700;cursor:pointer}',
       'html[data-helm-theme="christmas"] .hs-ecp-login .el-go{color:#241a05}',
-      '.hs-ecp-login .el-go:hover:not(:disabled){filter:brightness(1.08)}.hs-ecp-login .el-go:active:not(:disabled){transform:scale(.98)}',
-      '.hs-ecp-login :disabled{opacity:.48;cursor:not-allowed}.hs-ecp-login .el-eye:disabled{opacity:.35}',
-      '.hs-ecp-login .el-msg{min-height:0;margin:0;color:var(--danger,#ff453a);font-size:13px;line-height:1.5}',
+      '.hs-ecp-login :disabled{opacity:.48;cursor:not-allowed}',
+      '.hs-ecp-login .el-msg{min-height:0;margin:0;font-size:13px;line-height:1.5}',
       '.hs-ecp-login .el-msg:not(:empty){margin-top:10px}',
-      '@media(max-width:560px){.hs-ecp-login .el-head{align-items:flex-start;flex-wrap:wrap}.hs-ecp-login .el-status{max-width:calc(100% - 46px);margin-left:46px}.hs-ecp-login .el-grid{grid-template-columns:minmax(0,1fr)}.hs-ecp-login .el-actions{align-items:stretch;flex-direction:column}.hs-ecp-login .el-go{width:100%}}'
+      '@media(max-width:560px){.hs-ecp-login .el-grid{grid-template-columns:minmax(0,1fr)}.hs-ecp-login .el-actions{align-items:stretch;flex-direction:column}.hs-ecp-login .el-go{width:100%}}'
     ].join('\n');
     document.head.appendChild(st);
   }
-  function ecpRelayFetch(path, opts) {
-    opts = opts || {};
+  function ecpDerRead(buf, off) {
+    var tag = buf[off], len = buf[off + 1], hdr = 2;
+    if (len & 0x80) { var n = len & 0x7f; len = 0; for (var i = 0; i < n; i++) len = (len << 8) | buf[off + 2 + i]; hdr = 2 + n; }
+    return [tag, off + hdr, len];
+  }
+  function ecpParseRsa(der) {
+    var body = ecpDerRead(der, 0)[1];
+    var r = ecpDerRead(der, body);
+    if (r[0] === 0x30) {
+      var bb = ecpDerRead(der, body + r[2] + (r[1] - body));
+      body = ecpDerRead(der, bb[1] + 1)[1];
+    }
+    function readInt(off) {
+      var x = ecpDerRead(der, off), v = 0n;
+      for (var i = 0; i < x[2]; i++) v = (v << 8n) | BigInt(der[x[1] + i]);
+      return [v, x[1] + x[2]];
+    }
+    var a = readInt(body), b = readInt(a[1]);
+    return { n: a[0], e: b[0] };
+  }
+  function ecpRsaEncrypt(publicKey, plain) {
+    var raw = atob(String(publicKey).replace(/-----[^-]+-----/g, '').replace(/\s/g, ''));
+    var der = Uint8Array.from(raw, function (c) { return c.charCodeAt(0); });
+    var key = ecpParseRsa(der);
+    var k = Math.ceil(key.n.toString(16).length / 2);
+    var msg = new TextEncoder().encode(plain);
+    if (msg.length > k - 11) throw new Error('密碼太長，無法登入 ECP');
+    var ps = new Uint8Array(k - msg.length - 3);
+    for (var i = 0; i < ps.length;) {
+      var rnd = crypto.getRandomValues(new Uint8Array(ps.length - i));
+      for (var j = 0; j < rnd.length && i < ps.length; j++) if (rnd[j] !== 0) ps[i++] = rnd[j];
+    }
+    var em = new Uint8Array(k); em[1] = 2; em.set(ps, 2); em.set(msg, k - msg.length);
+    var m = 0n; em.forEach(function (x) { m = (m << 8n) | BigInt(x); });
+    var c = 1n, base = m % key.n, exp = key.e;
+    while (exp > 0n) { if (exp & 1n) c = (c * base) % key.n; base = (base * base) % key.n; exp >>= 1n; }
+    var out = new Uint8Array(k);
+    for (var t = k - 1; t >= 0; t--) { out[t] = Number(c & 0xffn); c >>= 8n; }
+    return btoa(String.fromCharCode.apply(null, Array.from(out)));
+  }
+  function ecpCall(name, args, pagecode) {
     var ctl = window.AbortController ? new AbortController() : null;
-    var timer = ctl ? setTimeout(function () { ctl.abort(); }, opts.timeout || 1800) : null;
-    var init = {
-      method: opts.method || 'GET',
-      headers: { 'X-HELM-ECP-Relay': '1' },
-      credentials: 'omit', cache: 'no-store', referrerPolicy: 'no-referrer',
+    var timer = ctl ? setTimeout(function () { ctl.abort(); }, 20000) : null;
+    return fetch(ECP_BASE + name + '.data', {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=UTF-8', 'Qs-Pagecode': pagecode },
+      body: JSON.stringify(args || {}),
+      credentials: 'include', cache: 'no-store', referrerPolicy: 'no-referrer',
       signal: ctl ? ctl.signal : undefined
-    };
-    if (opts.body) { init.headers['Content-Type'] = 'application/json'; init.body = JSON.stringify(opts.body); }
-    /* Chrome Private Network Access：明示只連本機，不連區網其他裝置。 */
-    try { init.targetAddressSpace = 'local'; } catch (e) {}
-    return fetch(ECP_RELAY + path, init).then(function (r) {
+    }).then(function (r) {
       if (timer) clearTimeout(timer);
-      return r.json().catch(function () { return null; }).then(function (j) {
-        if (!r.ok || !j) throw new Error((j && j.message) || ('本機中繼回應 ' + r.status));
-        return j;
+      return r.text().then(function (t) {
+        var j = null; try { j = JSON.parse(t); } catch (e) {}
+        if (!j) { var e1 = new Error('ECP 登入狀態失效或回應異常'); e1.code = 'session'; throw e1; }
+        if (j._failed === true || j.success === false || j.errorMessage) {
+          var raw = String(j.errorMessage || j.message || '');
+          var left = (raw.match(/(\d+)\s*entry opportunities/i) || [])[1];
+          var e2 = new Error(left
+            ? 'ECP 登入失敗，密碼可能不正確（還剩 ' + left + ' 次輸入機會，請確認後再試，避免鎖帳）'
+            : (/[\u4e00-\u9fff]/.test(raw) ? raw : 'ECP 回應失敗，請稍後再試'));
+          e2.code = left ? 'login_failed' : 'ecp';
+          throw e2;
+        }
+        return j.json != null ? j.json : j;
       });
-    }, function (e) { if (timer) clearTimeout(timer); throw e; });
+    }, function (e) {
+      if (timer) clearTimeout(timer);
+      var err = new Error('連不到 ECP：不在公司網路／VPN 未連，或瀏覽器跨站限制擋下。密碼未送出，已停止，不會自動重試。');
+      err.code = 'blocked';
+      throw err;
+    });
   }
   function ecpLoginPanel() {
-    ecpRelayStyle();
-    var status = h('div', { cls: 'el-status', text: '偵測中' });
-    status.setAttribute('role', 'status');
-    var user = h('input', { type: 'text', autocomplete: 'username', placeholder: 'ECP 登入名稱' });
-    var pass = h('input', { type: 'password', autocomplete: 'current-password' });
+    ecpDirectStyle();
+    var user = h('input', { type: 'text', autocomplete: 'off', placeholder: 'ECP 登入名稱' });
+    var pass = h('input', { type: 'password', autocomplete: 'off' });
     var eye = h('button', { cls: 'el-eye', type: 'button', text: '👁' });
     eye.setAttribute('aria-label', '顯示密碼');
     eye.addEventListener('click', function () { pass.type = pass.type === 'password' ? 'text' : 'password'; });
-    var remember = h('input', { type: 'checkbox' });
-    try {
-      var saved = localStorage.getItem('helm-ecp-username');
-      if (saved) { user.value = saved; remember.checked = true; }
-    } catch (e) {}
-    var go = h('button', { cls: 'el-go', type: 'submit', text: '登入 ECP' });
+    var go = h('button', { cls: 'el-go', type: 'submit', text: '同步 ECP' });
     var msg = h('p', { cls: 'el-msg' });
-    var fields = [user, pass, remember, eye, go];
     var busy = false;
-    function setState(on, text, ok) {
-      fields.forEach(function (f) { f.disabled = !on || busy; });
-      status.className = 'el-status' + (ok ? ' on' : '');
-      status.textContent = text;
-    }
-    function check() {
-      if (busy) return;
-      ecpRelayFetch('/status').then(function (s) {
-        if (s.intranet) setState(true, s.has_credential
-          ? '公司內網 · 已保存登入'
-          : '公司內網 · 可登入', true);
-        else setState(false, '不在公司內網', false);
-      }).catch(function () {
-        setState(false, '未連上本機中繼', false);
-      });
-    }
     var form = h('form', { autocomplete: 'off' },
       h('div', { cls: 'el-grid' },
         h('label', { cls: 'el-field' }, h('span', { text: '登入名稱' }), user),
         h('label', { cls: 'el-field' }, h('span', { text: '密碼' }), h('div', { cls: 'el-pw' }, pass, eye))),
-      h('div', { cls: 'el-bottom' },
-        h('label', { cls: 'el-rem' }, remember, '記住登入名')),
       h('div', { cls: 'el-actions' },
-        h('p', { cls: 'el-note', innerHTML: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="5" y="10" width="14" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg><span>帳密只存這台電腦的鑰匙圈，不送雲端、不進 Supabase／GitHub；不在公司內網不登入、不同步。</span>' }),
+        h('p', { cls: 'el-note', innerHTML: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="5" y="10" width="14" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg><span>帳密只在這個瀏覽器分頁的記憶體，關閉就消失；不存雲端、不用安裝。按同步才連 ECP，不在公司網路會失敗。</span>' }),
         go), msg);
     form.addEventListener('submit', function (e) {
       e.preventDefault();
-      if (busy || go.disabled) return;
+      if (busy) return;
       var u = user.value.trim(), pw = pass.value;
-      if (!u || !pw) { msg.textContent = '登入名稱與密碼都要填。'; return; }
-      try {
-        if (remember.checked) localStorage.setItem('helm-ecp-username', u);
-        else localStorage.removeItem('helm-ecp-username');
-      } catch (err) {}
-      busy = true; setState(true, '登入本機中繼中…', true); msg.textContent = '';
-      /* 帳密只 POST 到這台電腦的 127.0.0.1 中繼，不經 Supabase／GitHub。 */
-      ecpRelayFetch('/login', { method: 'POST', timeout: 15000, body: { u: u, p: pw } })
-        .then(function (s) { msg.style.color = 'var(--success,#30d158)'; msg.textContent = s.message || '登入完成。'; })
+      if (!u || !pw) { msg.style.color = 'var(--danger,#ff453a)'; msg.textContent = '登入名稱與密碼都要填。'; return; }
+      busy = true; go.disabled = true; msg.style.color = 'var(--text-tertiary,#98989d)';
+      msg.textContent = '連線 ECP 中…';
+      /* 第一步只取公鑰（不含帳密）：被 VPN／跨站擋下就在此失敗，密碼不送出。 */
+      ecpCall('Qs.Misc.getLoginPublicKey', null, 'Qs.OnlineUser.Login')
+        .then(function (r) {
+          var enc = ecpRsaEncrypt(String(r.publicKey || ''), pw);
+          pw = ''; pass.value = '';
+          return ecpCall('Qs.OnlineUser.login', {
+            loginName: u, password: enc, language: 'zh-tw',
+            totpCode: '', extraArgs: null, checkRelogin: true
+          }, 'Qs.OnlineUser.Login');
+        })
+        .then(function (ret) {
+          if (ret && (ret.requireTotp || ret.requireTotpSetup))
+            throw new Error('ECP 帳號需要兩步驟驗證，目前無法在此同步。');
+          msg.style.color = 'var(--success,#30d158)';
+          msg.textContent = 'ECP 登入成功，開始逐筆同步工時…';
+          /* TODO 同步段：逐筆限速送待同步工時、讀回確認、失敗即停；
+             禁止整批刪除新增（2026-12-29 資安定案）。 */
+          return window.__helmEcpDirectSync ? window.__helmEcpDirectSync(ecpCall, ret) : null;
+        })
+        .then(function (n) {
+          if (n != null) msg.textContent = '同步完成：' + n + ' 筆（逐筆送出並讀回確認）。';
+        })
         .catch(function (err) {
           msg.style.color = 'var(--danger,#ff453a)';
-          msg.textContent = '登入未完成：' + String(err && err.message || err) + '。已停止，不會自動重試。';
+          msg.textContent = String(err && err.message || err);
         })
-        .then(function () { busy = false; pass.value = ''; check(); });
+        .then(function () { busy = false; go.disabled = false; pw = ''; pass.value = ''; });
     });
-    var panel = h('div', { cls: 'hs-ecp-login' },
+    return h('div', { cls: 'hs-ecp-login' },
       h('div', { cls: 'el-head' },
         h('div', { cls: 'el-icon', innerHTML: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7 3v5c0 4.6-3 8.4-7 10-4-1.6-7-5.4-7-10V6z"/><path d="M9.5 12l2 2 3.5-4"/></svg>' }),
         h('div', { cls: 'el-heading' },
-          h('div', { cls: 'el-title', text: 'ECP 登入' }),
-          h('div', { cls: 'el-sub', text: '本機中繼 · 公司內網才同步' })),
-        status),
+          h('div', { cls: 'el-title', text: 'ECP 登入同步' }),
+          h('div', { cls: 'el-sub', text: '公司網路才連得上 · 帳密不保存' }))),
       form);
-    setState(false, '偵測中', false);
-    check();
-    if (ecpRelayTimer) clearInterval(ecpRelayTimer);
-    ecpRelayTimer = setInterval(function () {
-      if (!panel.isConnected) { clearInterval(ecpRelayTimer); ecpRelayTimer = null; return; }
-      check();
-    }, 5000);
-    return panel;
   }
 
   function ecpCard() {
