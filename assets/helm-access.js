@@ -36,6 +36,7 @@
     sailor: 'M10 3a2.25 2.25 0 1 0 0 4.5A2.25 2.25 0 0 0 10 3Zm-4.5 14.5c.5-3 2.25-4.5 4.5-4.5s4 1.5 4.5 4.5M3 17.5h14',
     mate: 'M10 2.75a1.75 1.75 0 1 0 0 3.5 1.75 1.75 0 0 0 0-3.5Zm0 3.5v11M6.5 8.5h7M3.5 12.5c.75 3 3.25 4.75 6.5 4.75s5.75-1.75 6.5-4.75M2.75 14.5l.75-2 1.75 1.5m9.5-1.5 1.75-1.5.75 2',
     brain: 'M10 3a4 4 0 0 1 4 4c1.7.4 3 1.9 3 3.7 0 2.4-2 4.3-4.5 4.3H7.5C5 15 3 13.1 3 10.7 3 8.9 4.3 7.4 6 7a4 4 0 0 1 4-4Zm0 0v12',
+    today: 'M10 6.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7Zm0-4v2m0 11v2m7.5-7.5h-2m-11 0h-2m12.8-5.3-1.4 1.4M5.1 14.9l-1.4 1.4m11.6 0-1.4-1.4M5.1 5.1 3.7 3.7',
     logout: 'M9 3.75H5a1 1 0 0 0-1 1v10.5a1 1 0 0 0 1 1h4m1.5-6.25h6.25m-2.5-2.5 2.5 2.5-2.5 2.5'
   };
   window.__helmRenderLineIcon = function (key) {
@@ -48,7 +49,7 @@
     return svg;
   };
   // 測試模式（?gate_test=）用的 catalog 副本：須與後端 private.helm_feature_catalog_v1
-  // 14 項逐項一致（順序照 sort、month_close/sailor/brain 預設關），對照表見 docs/HELM-FEATURE-CATALOG.md。
+  // 15 項逐項一致（順序照 sort、month_close/sailor/brain 預設關），對照表見 docs/HELM-FEATURE-CATALOG.md。
   var mockCatalog = [
     { feature_id: 'board', label: '\u4efb\u52d9\u770b\u677f', icon: 'board' },
     { feature_id: 'worklog', label: '\u822a\u884c\u65e5\u8a8c', icon: 'log' },
@@ -63,7 +64,8 @@
     { feature_id: 'mate', label: '大副', icon: 'mate' },
     { feature_id: 'sailor', label: '小水手', icon: 'sailor', default_enabled: false },
     { feature_id: 'skyeyes', label: '光明之眼', icon: 'skyeyes' },
-    { feature_id: 'brain', label: '共同大腦', icon: 'brain', default_enabled: false }
+    { feature_id: 'brain', label: '共同大腦', icon: 'brain', default_enabled: false },
+    { feature_id: 'today', label: '今日甲板', icon: 'today' }
   ];
   var mockSwitches = {};
   function mockSeedSwitches() {
@@ -880,9 +882,9 @@
      也認得;標籤若解析出不同功能以目前標籤為準(節點被重用不被舊戳綁住)。
      功能集合與舊版相同:skyeye/projects 不在此 gate(projects 另以 .helm-projects 處理)。 */
   var FEATURE_NAV = { '\u25a4': 'board', '\u25a6': 'worklog', '\u25a9': 'vendors', '⛵': 'vendors', '\u25c8': 'investment', '\u29c9': 'shortcuts', '\u2693': 'directory' };
-  var FEATURE_LABEL = { '任務看板': 'board', '航行日誌': 'worklog', '千帆名錄': 'vendors', '海門望潮': 'investment', '空橋': 'shortcuts', '同舟名錄': 'directory', '小水手': 'sailor', '光明之眼': 'skyeyes', '上帝之眼': 'skyeyes', '共同大腦': 'brain' };
-  var FEATURE_SET = { board: 1, worklog: 1, vendors: 1, investment: 1, shortcuts: 1, directory: 1, sailor: 1, skyeyes: 1, brain: 1 };
-  var FEATURE_NAV_KEY = { board: 'board', log: 'worklog', vendors: 'vendors', investment: 'investment', shortcuts: 'shortcuts', directory: 'directory', sailor: 'sailor', skyeyes: 'skyeyes', brain: 'brain' };
+  var FEATURE_LABEL = { '任務看板': 'board', '航行日誌': 'worklog', '千帆名錄': 'vendors', '海門望潮': 'investment', '空橋': 'shortcuts', '同舟名錄': 'directory', '小水手': 'sailor', '光明之眼': 'skyeyes', '上帝之眼': 'skyeyes', '共同大腦': 'brain', '今日甲板': 'today' };
+  var FEATURE_SET = { board: 1, worklog: 1, vendors: 1, investment: 1, shortcuts: 1, directory: 1, sailor: 1, skyeyes: 1, brain: 1, today: 1 };
+  var FEATURE_NAV_KEY = { board: 'board', log: 'worklog', vendors: 'vendors', investment: 'investment', shortcuts: 'shortcuts', directory: 'directory', sailor: 'sailor', skyeyes: 'skyeyes', brain: 'brain', today: 'today' };
   function navFeatureOf(btn) {
     if (btn.id === 'helm-directory-nav') return 'directory';
     var t = (btn.textContent || '').trim();
