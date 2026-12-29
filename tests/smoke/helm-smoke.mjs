@@ -6464,12 +6464,12 @@ await test('光明之眼 CWA：官方預報/特報/雨量/地震走 gate、金�
 });
 
 
-await test('ECP 登入本機中繼:無語言欄/無雲端 helm-ecp-sync/登入只打 127.0.0.1(voyage v15)', async () => {
+await test('ECP 瀏覽器直連:無語言欄/無雲端 helm-ecp-sync/無本機中繼/帳密不儲存(voyage v16)', async () => {
   const [voyage, index] = await Promise.all([
     readFile(join(repo, 'assets/helm-voyage-gcal-drive1.js'), 'utf8'),
     readFile(join(repo, 'index.html'), 'utf8'),
   ]);
-  assert.match(index, /helm-voyage-gcal-drive1\.js\?v=15/, 'voyage v15');
+  assert.match(index, /helm-voyage-gcal-drive1\.js\?v=16/, 'voyage v16');
   assert.match(index, /helm-skyeyes\.js\?v=5/, 'skyeyes v5 未覆蓋');
   assert.match(index, /helm-directory\.js\?v=7/, 'directory v7 未覆蓋');
   assert.match(index, /helm-ui-extras\.js\?v=28/, 'ui-extras v28 未覆蓋');
@@ -6477,15 +6477,14 @@ await test('ECP 登入本機中繼:無語言欄/無雲端 helm-ecp-sync/登入�
   assert.match(index, /helm-today\.js\?v=1/, 'today v1 未覆蓋');
   assert.ok(!voyage.includes('helm-ecp-sync'), 'voyage 無雲端 helm-ecp-sync 呼叫');
   assert.ok(!index.includes('helm-ecp-sync'), 'index 無雲端 helm-ecp-sync');
-  const panel = voyage.slice(voyage.indexOf('ECP 本機中繼登入'), voyage.indexOf('function ecpCard()'));
-  assert.ok(panel.length > 0, 'ECP 本機登入面板存在');
-  assert.ok(!panel.includes('語言'), 'ECP 登入無語言欄文字');
-  assert.ok(!/h\('select'/.test(panel), 'ECP 登入無語言欄(select)');
-  assert.match(voyage, /var ECP_RELAY = 'http:\/\/127\.0\.0\.1:8765';/, '中繼只綁 127.0.0.1:8765');
-  assert.match(panel, /ecpRelayFetch\('\/login'/, '登入走本機中繼 /login');
-  assert.match(panel, /ecpRelayFetch\('\/status'\)/, '狀態走本機中繼 /status');
-  assert.ok(!/fetch\(\s*['"]https?:\/\//.test(panel), '登入面板不直接 fetch 外部網址');
-  assert.match(index, /connect-src[^"]*http:\/\/127\.0\.0\.1:8765/, 'CSP 只放行本機中繼 127.0.0.1:8765');
+  assert.ok(!voyage.includes('127.0.0.1'), 'voyage 無本機中繼殘留');
+  assert.ok(!index.includes('127.0.0.1'), 'index CSP 無本機中繼殘留');
+  assert.match(voyage, /econtact\.chainsea\.com\.tw/, '直連 ECP 網域');
+  assert.match(index, /connect-src[^"]*https:\/\/econtact\.chainsea\.com\.tw/, 'CSP 放行 ECP 直連');
+  const panel = voyage.slice(voyage.indexOf('ECP 瀏覽器直連同步'), voyage.indexOf('function ecpCard()'));
+  assert.ok(panel.length > 0, 'ECP 直連面板存在');
+  assert.ok(!/localStorage\.(setItem|getItem)/.test(panel), 'ECP 面板帳密不進 localStorage');
+  assert.ok(!panel.includes('語言'), 'ECP 登入無語言欄');
 });
 
 await browser.close();
