@@ -35,9 +35,11 @@
     document.head.appendChild(styleEl);
   }
   function findShell(){
+    var shell = document.querySelector('.app-shell');
+    if (shell) return shell;
     var aside = document.querySelector('aside.tf-nav');
-    if (aside && aside.parentElement) return aside.parentElement;
-    return document.querySelector('.app-shell');
+    if (aside) return aside.closest('.app-shell') || aside.parentElement;
+    return null;
   }
   function mountPage(){
     if (!root) return false;
