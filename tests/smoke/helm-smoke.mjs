@@ -237,6 +237,16 @@ async function open(width, opts = {}) {
       opts.brainWrites?.push({ rpc: p.split('/').pop(), ...body });
       return route.fulfill({ json: { ok: true, id: 'brain-dispatch-1' }, headers: cors });
     }
+    if (p.endsWith('/rpc/helm_feature_my_switches_v1') && opts.atlasEnabled !== undefined) {
+      return route.fulfill({ json: [
+        { feature_id: 'atlas', label: '山海圖閣', icon: 'atlas', enabled: opts.atlasEnabled === true, revision: 1 },
+        { feature_id: 'atlas_transfer', label: '調任單Plus', icon: 'atlas', enabled: opts.atlasEnabled === true && opts.atlasChildEnabled !== false, revision: 1 }
+      ], headers: cors });
+    }
+    if (p.endsWith('/rpc/helm_atlas_template_v1')) {
+      if (opts.atlasEnabled !== true || opts.atlasChildEnabled === false) return route.fulfill({ status: 403, json: { message: '山海圖閣尚未開啟' }, headers: cors });
+      return route.fulfill({ json: { payload: { companies: {}, profiles: {} } }, headers: cors });
+    }
     if (p.endsWith('/rpc/helm_feature_my_switches_v1') && opts.todayEnabled === false) {
       return route.fulfill({ json: [{ feature_id: 'today', label: '今日甲板', icon: 'today', enabled: false, revision: 1 }], headers: cors });
     }
@@ -4243,6 +4253,29 @@ await test('小水手開關關閉：左欄入口不出現（同一套沒有例�
     assert.ok(await nav.count() === 0 || !(await nav.first().isVisible()), 'sailor off hides nav');
   } finally { await page.close(); }
 });
+await test('山海圖閣：父開關關閉整區不出現、開啟可展開調任單Plus內建頁', async () => {
+  const off = await open(390, { tourDone: true, atlasEnabled: false });
+  try {
+    await off.page.waitForTimeout(2000);
+    const nav = off.page.locator('#helm-atlas-nav');
+    assert.ok(await nav.count() === 0 || !(await nav.first().isVisible()), 'atlas off hides zone');
+  } finally { await off.page.close(); }
+  const on = await open(390, { tourDone: true, atlasEnabled: true });
+  try {
+    const nav = on.page.locator('#helm-atlas-nav');
+    await nav.waitFor({ state: 'attached', timeout: 20000 });
+    await on.page.locator('button', { hasText: '☰' }).first().click().catch(() => {});
+    await nav.waitFor({ state: 'visible', timeout: 20000 });
+    await nav.click();
+    const child = on.page.locator('#helm-atlas-transfer-nav');
+    await child.waitFor({ state: 'visible', timeout: 10000 });
+    await child.click();
+    await on.page.locator('#helm-atlas-page').waitFor({ state: 'visible', timeout: 10000 });
+    assert.ok(await on.page.evaluate(() => !!document.querySelector('.app-shell > #helm-atlas-page')), 'atlas embedded page, sidebar kept');
+    assert.match(await on.page.locator('#helm-atlas-page').innerText(), /調任單Plus/);
+    assert.match(await on.page.locator('#helm-atlas-page').innerText(), /不上傳雲端/);
+  } finally { await on.page.close(); }
+});
 await test('空橋逐筆合併：離線新增不被雲端舊版蓋掉、刪除墓碑不復活、舊格式遷移', async () => {
   const { page } = await open(390, { tourDone: true });
   try {
@@ -5526,7 +5559,7 @@ await test('harbor 權限後端拒絕錨點(天眼+空橋同一套)', async () =
   assert.equal(mig.split("helm_feature_allowed_v1('skyeye')").length - 1, 8);
   assert.equal(mig.split("helm_feature_allowed_v1('shortcuts')").length - 1, 4);
   const index = await readFile(resolve(repo, 'index.html'), 'utf8');
-  assert.match(index, /helm-access\.js\?v=58/);
+  assert.match(index, /helm-access\.js\?v=59/);
   assert.match(index, /helm-sailor\.js\?v=12/);
   const sailorMig = await readFile(resolve(repo, 'supabase/migrations/20261221_sailor.sql'), 'utf8');
   assert.match(sailorMig, /helm_feature_allowed_v1\('sailor'\)/);
@@ -6157,12 +6190,12 @@ await test('順序跨裝置同步:專案順序與欄位顯示順序存 helm_ui_p
   assert.match(sync, /__helmDragState/); // 拖曳/busy 共用狀態(重構第3批)
   assert.match(index, /helm-ui-extras\.js\?v=28/);
   assert.match(index, /helm-access.js\?v=58/);
-  assert.match(index, /helm-nav-order-stage64\.js\?v=28/);
+  assert.match(index, /helm-nav-order-stage64\.js\?v=29/);
   assert.match(index, /helm-vendor\.js\?v=16/);
   assert.match(index, /helm-sea-app\.js\?v=23/);
   assert.match(index, /helm-sitemap\.js\?v=19/);
   assert.match(index, /3-helm-board-cols-start-unified\.js\?v=21/);
-  assert.match(index, /helm-access\.js\?v=58/);
+  assert.match(index, /helm-access\.js\?v=59/);
   assert.match(sync, /project-order-v1/);
   assert.match(sync, /board-view-v1/);
   assert.match(sync, /HelmPrefs/); // 偏好寫入單一入口(重構第2批)
