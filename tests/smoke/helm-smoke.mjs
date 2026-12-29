@@ -2671,6 +2671,13 @@ for (const width of [1440, 390]) {
         assert.equal(await page.locator('#helm-settings h2').filter({ hasText: title }).count(), 1, title);
       }
       assert.doesNotMatch(await page.locator('#helm-settings').innerText(), /月報/);
+      /* ECP 本機中繼登入面板:無語言欄、未連中繼全停用(不打真 ECP) */
+      const ecpLogin = page.locator('#helm-settings .hs-ecp-login');
+      await ecpLogin.waitFor();
+      assert.equal(await ecpLogin.locator('select').count(), 0, 'ECP 登入無語言欄(select)');
+      assert.doesNotMatch(await ecpLogin.innerText(), /語言/, 'ECP 登入無語言欄文字');
+      await ecpLogin.locator('.el-status', { hasText: '未連上本機中繼' }).waitFor();
+      assert.equal(await ecpLogin.locator('.el-go').isDisabled(), true, '未連本機中繼登入停用');
       assert.deepEqual(errors, []);
     } finally { await page.close(); }
   });
@@ -6456,6 +6463,30 @@ await test('光明之眼 CWA：官方預報/特報/雨量/地震走 gate、金�
   assert.equal(htmlJs, 'export const HTML=' + JSON.stringify(pageHtml) + ';\n', 'html.js generated from index.html');
 });
 
+
+await test('ECP 登入本機中繼:無語言欄/無雲端 helm-ecp-sync/登入只打 127.0.0.1(voyage v15)', async () => {
+  const [voyage, index] = await Promise.all([
+    readFile(join(repo, 'assets/helm-voyage-gcal-drive1.js'), 'utf8'),
+    readFile(join(repo, 'index.html'), 'utf8'),
+  ]);
+  assert.match(index, /helm-voyage-gcal-drive1\.js\?v=15/, 'voyage v15');
+  assert.match(index, /helm-skyeyes\.js\?v=5/, 'skyeyes v5 未覆蓋');
+  assert.match(index, /helm-directory\.js\?v=7/, 'directory v7 未覆蓋');
+  assert.match(index, /helm-ui-extras\.js\?v=28/, 'ui-extras v28 未覆蓋');
+  assert.match(index, /helm-sitemap\.js\?v=19/, 'sitemap v19 未覆蓋');
+  assert.match(index, /helm-today\.js\?v=1/, 'today v1 未覆蓋');
+  assert.ok(!voyage.includes('helm-ecp-sync'), 'voyage 無雲端 helm-ecp-sync 呼叫');
+  assert.ok(!index.includes('helm-ecp-sync'), 'index 無雲端 helm-ecp-sync');
+  const panel = voyage.slice(voyage.indexOf('ECP 本機中繼登入'), voyage.indexOf('function ecpCard()'));
+  assert.ok(panel.length > 0, 'ECP 本機登入面板存在');
+  assert.ok(!panel.includes('語言'), 'ECP 登入無語言欄文字');
+  assert.ok(!/h\('select'/.test(panel), 'ECP 登入無語言欄(select)');
+  assert.match(voyage, /var ECP_RELAY = 'http:\/\/127\.0\.0\.1:8765';/, '中繼只綁 127.0.0.1:8765');
+  assert.match(panel, /ecpRelayFetch\('\/login'/, '登入走本機中繼 /login');
+  assert.match(panel, /ecpRelayFetch\('\/status'\)/, '狀態走本機中繼 /status');
+  assert.ok(!/fetch\(\s*['"]https?:\/\//.test(panel), '登入面板不直接 fetch 外部網址');
+  assert.match(index, /connect-src[^"]*http:\/\/127\.0\.0\.1:8765/, 'CSP 只放行本機中繼 127.0.0.1:8765');
+});
 
 await browser.close();
 server.close();
