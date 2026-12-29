@@ -214,6 +214,151 @@ async function cctvProxy(u,ticket){
   return new Response(r.body,{headers:{"Content-Type":ct||"video/mp2t","Cache-Control":"no-store","X-Content-Type-Options":"nosniff"}});
 }
 
+/* ===== 中央氣象署 CWA(2026-12-29):金鑰只讀 Worker secret CWA_API_KEY,
+   不進 repo/前端/錯誤訊息。/api/cwa 走既有 gateApi(HELM 登入+skyeyes 開關)。
+   dataset(官方開放資料平臺核實):F-C0032-001 今明36小時縣市預報、
+   W-C0033-001 各縣市天氣警特報、O-A0002-001 自動雨量站雨量、
+   E-A0015-001 顯著有感地震、E-A0016-001 小區域有感地震。
+   縣市依定位選最近縣市中心(非行政區判定,回應明標);雨量站選最近站。
+   各 dataset 平行抓、個別逾時/失敗只該區 ok:false,其餘照常(不全滅);
+   快取鍵不含金鑰,失敗時可用舊快取並標 stale。 */
+const CWA_COUNTIES=[["臺北市",25.037,121.562],["新北市",25.012,121.465],["桃園市",24.993,121.301],["臺中市",24.162,120.647],["臺南市",22.990,120.185],["高雄市",22.621,120.312],["基隆市",25.132,121.742],["新竹市",24.807,120.968],["新竹縣",24.826,121.012],["苗栗縣",24.560,120.821],["彰化縣",24.075,120.544],["南投縣",23.903,120.687],["雲林縣",23.709,120.431],["嘉義市",23.480,120.449],["嘉義縣",23.459,120.293],["屏東縣",22.673,120.487],["宜蘭縣",24.702,121.737],["花蓮縣",23.987,121.601],["臺東縣",22.755,121.150],["澎湖縣",23.566,119.566],["金門縣",24.433,118.317],["連江縣",26.150,119.949]];
+const cwaCache=new Map(); // dataset+參數(無金鑰) -> {t,body}
+async function cwaFetch(env,dataset,params,ttl){
+  const key=dataset+"?"+new URLSearchParams(params).toString();
+  const hit=cwaCache.get(key),now=Date.now();
+  if(hit&&now-hit.t<ttl*1000)return{body:hit.body,stale:false};
+  try{
+    const u=new URL("https://opendata.cwa.gov.tw/api/v1/rest/datastore/"+dataset);
+    u.searchParams.set("Authorization",(env.CWA_API_KEY||"").trim());
+    for(const[k,v]of Object.entries(params))u.searchParams.set(k,v);
+    const r=await fetch(u,{headers:UA,signal:AbortSignal.timeout(8000)});
+    if(r.status===401||r.status===403)throw new Error("氣象署金鑰驗證失敗，請確認 Cloudflare secret CWA_API_KEY 是否正確");
+    if(!r.ok)throw new Error("氣象署資料暫時拿不到（HTTP "+r.status+"）");
+    const body=await r.json();
+    if(body&&body.success==="false")throw new Error("氣象署資料暫時拿不到，稍後再試");
+    cwaCache.set(key,{t:now,body});
+    if(cwaCache.size>60)cwaCache.clear();
+    return{body,stale:false};
+  }catch(e){
+    if(hit)return{body:hit.body,stale:true};
+    throw new Error(/金鑰|HTTP/.test(String(e.message||e))?e.message:"氣象署連線逾時或暫時連不上，稍後再試");
+  }
+}
+const cwaNum=v=>{const n=parseFloat(v);return Number.isFinite(n)&&n>-90?n:null}; // -99缺值/-98無降水/X故障/T雨跡
+function cwaForecast(body){
+  const loc=body?.records?.location?.[0];
+  if(!loc)throw new Error("氣象署預報格式異常，稍後再試");
+  const el={};for(const e of loc.weatherElement||[])el[e.elementName]=e.time||[];
+  const n=Math.max(...Object.values(el).map(a=>a.length),0);
+  const periods=[];
+  for(let i=0;i<n;i++){
+    const t=(el.Wx||[])[i]||(el.MinT||[])[i]||{};
+    const val=k=>{const v=el[k]?.[i]?.parameter?.parameterName;return v==null||String(v).trim()===""?null:String(v).trim()};
+    periods.push({start:t.startTime||null,end:t.endTime||null,wx:val("Wx"),pop:val("PoP"),min_t:val("MinT"),max_t:val("MaxT"),ci:val("CI")});
+  }
+  if(!periods.length)throw new Error("氣象署預報目前沒有資料");
+  return{location:loc.locationName,periods};
+}
+function cwaWarnings(body){
+  const loc=body?.records?.location?.[0];
+  const raw=loc?.hazardConditions?.hazards;
+  const arr=Array.isArray(raw)?raw:raw?[raw]:[];
+  return arr.map(h=>{const info=h.info||{}; // 官方形狀 hazards[].info.phenomena/significance,validTime 在 hazards[] 層
+    return{phenomena:info.phenomena||info.phenomenon||h.phenomena||h.phenomenon||"天氣特報",
+    significance:info.significance||h.significance||"",
+    start:h.validTime?.startTime||info.validTime?.startTime||h.startTime||null,
+    end:h.validTime?.endTime||info.validTime?.endTime||h.endTime||null}})
+    .filter(h=>h.phenomena);
+}
+function cwaRain(body,lat,lon){
+  const stations=(body?.records?.Station||[]).flatMap(st=>{
+    const coords=st.GeoInfo?.Coordinates||[];
+    const c=coords.find(x=>/WGS84/i.test(x.CoordinateName||""))||coords[0];
+    const la=parseFloat(c?.StationLatitude),lo=parseFloat(c?.StationLongitude);
+    if(!Number.isFinite(la)||!Number.isFinite(lo))return[];
+    const re=st.RainfallElement||{};
+    return[{name:st.StationName,id:st.StationId||st.StationID||null,
+      county:st.GeoInfo?.CountyName||null,town:st.GeoInfo?.TownName||null,
+      dist_km:+km(lat,lon,la,lo).toFixed(2),obs_time:st.ObsTime?.DateTime||null,
+      today_mm:cwaNum(re.Now?.Precipitation),past10min_mm:cwaNum(re.Past10Min?.Precipitation),
+      past1hr_mm:cwaNum(re.Past1hr?.Precipitation),past3hr_mm:cwaNum(re.Past3hr?.Precipitation),
+      past24hr_mm:cwaNum(re.Past24hr?.Precipitation)}];
+  }).sort((a,b)=>a.dist_km-b.dist_km).slice(0,3);
+  if(!stations.length)throw new Error("氣象署雨量站目前沒有資料");
+  return stations;
+}
+function cwaQuakes(bodies,lat,lon,county){
+  const items=[];
+  for(const{body,kind}of bodies){
+    for(const q of body?.records?.Earthquake||[]){
+      const info=q.EarthquakeInfo||{},epi=info.Epicenter||{};
+      const la=parseFloat(epi.EpicenterLatitude),lo=parseFloat(epi.EpicenterLongitude);
+      const areas=q.Intensity?.ShakingArea||[];
+      const mine=areas.find(a=>(a.CountyName||"")===county);
+      items.push({kind,no:q.EarthquakeNo??null,origin_time:info.OriginTime||null,
+        location:epi.Location||null,depth_km:cwaNum(info.FocalDepth),
+        magnitude:cwaNum(info.EarthquakeMagnitude?.MagnitudeValue),
+        dist_km:Number.isFinite(la)&&Number.isFinite(lo)?Math.round(km(lat,lon,la,lo)):null,
+        county_intensity:mine?.AreaIntensity||null,
+        report:(q.ReportContent||"").slice(0,200)||null});
+    }
+  }
+  items.sort((a,b)=>String(b.origin_time||"").localeCompare(String(a.origin_time||"")));
+  return items.slice(0,6);
+}
+async function cwaSection(fn){try{return{ok:true,...await fn()}}catch(e){return{ok:false,error:String(e.message||e).slice(0,120)}}}
+
+/* ===== 環境部 AQI(2026-12-29):金鑰只讀 Worker secret MOENV_API_KEY,
+   不進 repo/前端/錯誤訊息/快取鍵。/api/aqi 走既有 gateApi(HELM 登入+skyeyes 開關),
+   與 /api/cwa 分開:任一邊失敗只該卡白話失敗,其餘照常(不全滅、不重複入口)。
+   dataset(環境部環境資料開放平臺官方頁核實):AQX_P_432「空氣品質指標(AQI)」,
+   每小時更新,API:GET https://data.moenv.gov.tw/api/v2/aqx_p_432?format=json&offset=0&limit=1000&api_key=…
+   回傳最外層 JSON 陣列,欄位(小寫):sitename/county/siteid/aqi/pollutant/status/
+   pm2.5/pm2.5_avg/pm10/o3_8hr/publishtime/longitude/latitude 等(數值皆文字,缺值為空字串)。
+   狀態直接用官方 status 原文,不自己用 AQI 換算分級。依定位選最近測站。 */
+let aqiCache=null; // {t,rows};全台測站一份,快取鍵不含金鑰
+async function moenvFetch(env){
+  const now=Date.now(),hit=aqiCache;
+  if(hit&&now-hit.t<1800*1000)return{rows:hit.rows,stale:false};
+  try{
+    const u=new URL("https://data.moenv.gov.tw/api/v2/aqx_p_432");
+    u.searchParams.set("format","json");u.searchParams.set("offset","0");u.searchParams.set("limit","1000");
+    u.searchParams.set("api_key",(env.MOENV_API_KEY||"").trim());
+    const r=await fetch(u,{headers:UA,signal:AbortSignal.timeout(8000)});
+    if(r.status===401||r.status===403)throw new Error("環境部金鑰驗證失敗，請確認 Cloudflare secret MOENV_API_KEY 是否正確");
+    if(!r.ok)throw new Error("環境部空氣資料暫時拿不到（HTTP "+r.status+"）");
+    const body=await r.json();
+    const rows=Array.isArray(body)?body:(Array.isArray(body?.records)?body.records:null);
+    if(!rows||!rows.length)throw new Error("環境部空氣資料暫時拿不到，稍後再試");
+    aqiCache={t:now,rows};
+    return{rows,stale:false};
+  }catch(e){
+    if(hit)return{rows:hit.rows,stale:true};
+    throw new Error(/金鑰|HTTP|暫時拿不到/.test(String(e.message||e))?e.message:"環境部連線逾時或暫時連不上，稍後再試");
+  }
+}
+const aqiNum=v=>{if(v==null)return null;const s=String(v).trim();if(!s||s==="-"||s==="—")return null;
+  const n=parseFloat(s);return Number.isFinite(n)&&n>=0?n:null};
+const aqiStr=v=>{const s=v==null?"":String(v).trim();return s||null};
+function moenvStations(rows,lat,lon){
+  const get=(r,...ks)=>{for(const k of ks)if(r?.[k]!=null)return r[k];return null};
+  const stations=rows.flatMap(r=>{
+    const la=parseFloat(get(r,"latitude","Latitude")),lo=parseFloat(get(r,"longitude","Longitude"));
+    if(!Number.isFinite(la)||!Number.isFinite(lo))return[];
+    return[{name:aqiStr(get(r,"sitename","SiteName")),county:aqiStr(get(r,"county","County")),
+      site_id:aqiStr(get(r,"siteid","SiteId")),aqi:aqiNum(get(r,"aqi","AQI")),
+      status:aqiStr(get(r,"status","Status")),pollutant:aqiStr(get(r,"pollutant","Pollutant")),
+      pm25:aqiNum(get(r,"pm2.5","PM2.5")),pm25_avg:aqiNum(get(r,"pm2.5_avg","PM2.5_AVG")),
+      pm10:aqiNum(get(r,"pm10","PM10")),o3_8hr:aqiNum(get(r,"o3_8hr","O3_8hr")),
+      publish_time:aqiStr(get(r,"publishtime","PublishTime")),
+      dist_km:+km(lat,lon,la,lo).toFixed(2)}];
+  }).sort((a,b)=>a.dist_km-b.dist_km).slice(0,3);
+  if(!stations.length)throw new Error("環境部測站目前沒有資料");
+  return stations;
+}
+
+
 const api={
  async flights(q){const[lat,lon]=latlon(q);const nm=Math.max(1,Math.min(250,+q.get("nm")||25));
    const body=await fetchCached(`https://api.adsb.lol/v2/point/${lat}/${lon}/${nm}`,15);
@@ -319,6 +464,44 @@ const api={
    return out({ok:true,ticket,expires_in:900})}
  ,async authcheck(q,env,req){const r=await checkSkyeyes(req,env);
    return out({ok:r.ok,auth_mode:authMode(env),feature:"skyeyes",...(r.ok?{}:{error:r.error})},r.ok?200:r.code)}
+ ,async cwa(q,env){const[lat,lon]=latlon(q);
+   if(!(env?.CWA_API_KEY||"").trim())
+     return out({configured:false,note:"氣象署金鑰待設定：到 Cloudflare Worker skyeye-nearby 的 Settings > Variables and Secrets 加 CWA_API_KEY，設定後自動啟用官方預報/特報/雨量/地震。"});
+   const near=CWA_COUNTIES.map(([name,la,lo])=>({name,dist_km:+km(lat,lon,la,lo).toFixed(1)}))
+     .sort((a,b)=>a.dist_km-b.dist_km)[0];
+   const county={name:near.name,dist_km:near.dist_km,basis:"依定位選最近縣市中心，非行政區判定；交界附近請以所在縣市官方資訊為準"};
+   const[forecast,warnings,rain,quakeSig,quakeSmall]=await Promise.all([
+     cwaSection(async()=>{const{body,stale}=await cwaFetch(env,"F-C0032-001",{locationName:near.name},1800);
+       return{...cwaForecast(body),stale}}),
+     cwaSection(async()=>{const{body,stale}=await cwaFetch(env,"W-C0033-001",{locationName:near.name},300);
+       return{items:cwaWarnings(body),stale}}),
+     cwaSection(async()=>{const{body,stale}=await cwaFetch(env,"O-A0002-001",{},300);
+       return{stations:cwaRain(body,lat,lon),stale}}),
+     cwaSection(async()=>{const{body,stale}=await cwaFetch(env,"E-A0015-001",{limit:"5"},300);
+       return{body,stale}}),
+     cwaSection(async()=>{const{body,stale}=await cwaFetch(env,"E-A0016-001",{limit:"5"},300);
+       return{body,stale}}),
+   ]);
+   const quakeBodies=[quakeSig.ok&&{body:quakeSig.body,kind:"顯著有感"},quakeSmall.ok&&{body:quakeSmall.body,kind:"小區域有感"}].filter(Boolean);
+   const quakes=quakeBodies.length
+     ?{ok:true,items:cwaQuakes(quakeBodies,lat,lon,near.name),stale:!!(quakeSig.stale||quakeSmall.stale),
+       ...(quakeSig.ok&&quakeSmall.ok?{}:{error:"其中一類地震報告暫時拿不到，先顯示另一類"})}
+     :{ok:false,error:quakeSig.error||quakeSmall.error||"氣象署地震報告暫時拿不到"};
+   return out({configured:true,county,forecast,warnings,rain,quakes,
+     updated_at:new Date().toISOString(),
+     note:"中央氣象署開放資料：F-C0032-001 36小時預報、W-C0033-001 警特報、O-A0002-001 雨量站、E-A0015-001/E-A0016-001 地震報告"})}
+ ,async aqi(q,env){const[lat,lon]=latlon(q);
+   if(!(env?.MOENV_API_KEY||"").trim())
+     return out({configured:false,note:"環境部金鑰待設定：到 Cloudflare Worker skyeye-nearby 的 Settings > Variables and Secrets 加 MOENV_API_KEY，設定後自動啟用官方測站 AQI。"});
+   try{
+     const{rows,stale}=await moenvFetch(env);
+     const stations=moenvStations(rows,lat,lon);
+     return out({configured:true,ok:true,stale,station:stations[0],stations,
+       updated_at:new Date().toISOString(),
+       note:"環境部環境資料開放平臺 AQX_P_432 空氣品質指標（每小時更新），依定位選最近測站；狀態為官方 status 原文"});
+   }catch(e){
+     return out({configured:true,ok:false,error:String(e.message||e).slice(0,120)});
+   }}
 
 };
 export default{async fetch(req,env){
