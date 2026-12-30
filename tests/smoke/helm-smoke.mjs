@@ -6542,6 +6542,58 @@ await test('光明之眼 CWA：官方預報/特報/雨量/地震走 gate、金�
 });
 
 
+
+await test('全站整頁切換:從航行日誌點每個extra主內容整頁取代不覆蓋(桌機+手機)', async () => {
+  const extras = [
+    ['今日甲板', '#helm-today-nav', '#helm-today-page'],
+    ['小水手', '#helm-sailor-nav', '#helm-sailor-overlay'],
+    ['光明之眼', '#helm-skyeyes-nav', '#helm-skyeyes-page'],
+    ['共同大腦', '#helm-brain-nav', '#helm-brain-page'],
+    ['空橋', null, '#helm-shortcuts-overlay'],
+    ['山海圖閣・調任單Plus', '#helm-atlas-transfer-nav', '#helm-atlas-page'],
+  ];
+  for (const width of [1440, 390]) {
+    const { page, errors } = await open(width, { tourDone: true, atlasEnabled: true, hasTouch: width === 390 });
+    try {
+      await goVoyage(page);
+      for (const [label, navSel, rootSel] of extras) {
+        if (label.startsWith('山海')) {
+          await page.evaluate(() => { const n = document.getElementById('helm-atlas-nav'); if (n) n.click(); });
+          await page.waitForTimeout(300);
+        }
+        await page.evaluate(({ navSel, label }) => {
+          const el = navSel ? document.querySelector(navSel)
+            : [...document.querySelectorAll('aside.tf-nav button')].find((x) => x.textContent.includes(label));
+          if (el) el.click();
+        }, { navSel, label });
+        const root = page.locator(rootSel);
+        await root.waitFor({ state: 'visible', timeout: 10000 });
+        await page.waitForTimeout(1200); /* 延遲後不跳回、不殘留上一頁 */
+        const state = await page.evaluate((rootSel) => {
+          const shell = document.querySelector('.app-shell');
+          const mains = shell ? [...shell.querySelectorAll(':scope > main')] : [];
+          const hw = document.querySelector('.hw-page');
+          const rootEl = document.querySelector(rootSel);
+          const nav = document.querySelector('aside.tf-nav');
+          return {
+            mainsHidden: mains.every((m) => getComputedStyle(m).display === 'none' || m.getClientRects().length === 0),
+            hwHidden: !hw || hw.getClientRects().length === 0 || getComputedStyle(hw).display === 'none',
+            rootW: rootEl ? rootEl.getBoundingClientRect().width : 0,
+            navW: nav ? nav.getBoundingClientRect().width : 0,
+          };
+        }, rootSel);
+        assert.ok(state.mainsHidden, label + ' main hidden ' + JSON.stringify(state));
+        assert.ok(state.hwHidden, label + ' 航行日誌不殘留 ' + JSON.stringify(state));
+        assert.ok(state.rootW > width * 0.5, label + ' 整頁寬度非右半面板 ' + JSON.stringify(state));
+        await page.evaluate(() => { const b = [...document.querySelectorAll('aside.tf-nav button')].find((x) => x.textContent.includes('全部任務')); if (b) b.click(); });
+        await root.waitFor({ state: 'hidden', timeout: 10000 }); /* 點相鄰功能正常離開(移除或隱藏) */
+        await goVoyage(page).catch(async () => { await goVoyage(page); }); /* 手機展開/收合需再點一次 */
+      }
+      assert.deepEqual(errors.filter((e) => !/sessionStorage|localStorage/.test(e)), []);
+    } finally { await page.close(); }
+  }
+});
+
 await test('ECP 本機中繼:靜悄悄同步+護欄+打卡補近7天(voyage v23)', async () => {
   const [voyage, index] = await Promise.all([
     readFile(join(repo, 'assets/helm-voyage-gcal-drive1.js'), 'utf8'),
@@ -6587,6 +6639,9 @@ await test('ECP 本機中繼:靜悄悄同步+護欄+打卡補近7天(voyage v23)
   assert.ok(voyage.includes('window.HelmEcpAutoSync') && voyage.includes('syncPendingToRelay'), '靜悄悄同步入口');
   assert.ok(voyage.includes('st.has_credential') && voyage.includes("skipped:'not-logged-in'"), '未登入排隊不動作');
   assert.ok(logCards.includes('window.HelmEcpAutoSync()'), '工時更新後自動觸發同步');
+  const coreCss2 = await readFile(join(repo, 'assets/helm-core.css'), 'utf8');
+  assert.ok(coreCss2.includes('[data-helm-skyeyes-open] > main') && coreCss2.includes('display:none !important'), '共用層整頁切換統一規則');
+  assert.match(index, /helm-core\.css\?v=9/, 'core css v9');
   assert.ok(voyage.includes('renderEcpCapsule') && voyage.includes('⚓') && voyage.includes('#34c759'), '縮小錨膠囊+已登入綠點');
   assert.ok(voyage.includes('scheduleShrink') && voyage.includes('mouseleave') && voyage.includes('},5000)'), '滑鼠離開5秒自動縮小');
   assert.ok(voyage.includes('relaySyncBusy){scheduleShrink()'), '同步中不縮小');
