@@ -928,7 +928,7 @@
       var missing=missingTaskEntries(pendingRaw);
       if(missing.length){
         var mg='已擋下同步，一筆都沒送：'+missingTaskText(missing.map(missingTaskLabel));
-        report(mg,true);return {ok:false,message:mg};
+        ecpCapsule.pending=pendingRaw.length;renderEcpCapsule();report(mg,true);return {ok:false,message:mg};
       }
       var pending=pendingRaw.slice(0,200).map(function(e){
         var start=e.started_at||(e.work_date+'T09:00:00+08:00');
@@ -936,8 +936,8 @@
         var end=e.ended_at&&new Date(e.ended_at)>new Date(start)?e.ended_at:new Date(new Date(start).getTime()+hours*36e5).toISOString();
         return {id:e.id,title:e.title||'工時',start:fmtTpe(start),end:fmtTpe(end),hours:hours,event_type:e.event_type||'',task_name:e.ecp_task_name_snapshot||''};
       });
-      if(!pending.length){report('沒有待同步工時，都已同步過。');return {ok:true,skipped:'none',message:''};}
-      report('逐筆慢速同步中（共 '+pending.length+' 筆，間隔隨機拉長，請勿重按）…');
+      if(!pending.length){ecpCapsule.pending=0;renderEcpCapsule();report('沒有待同步工時，都已同步過。');return {ok:true,skipped:'none',message:''};}
+      ecpCapsule.pending=pending.length;renderEcpCapsule();report('逐筆慢速同步中（共 '+pending.length+' 筆，間隔隨機拉長，請勿重按）…');
       return relayFetch('/sync',{method:'POST',timeout:pending.length*25000+60000,body:{entries:pending}}).then(function(j){
         var writes=(j.done||[]).map(function(d){
           return api('helm_ecp_sync_bindings',{method:'POST',prefer:'resolution=merge-duplicates,return=minimal',
@@ -949,7 +949,7 @@
           var detail=failed.map(function(f){return (titles[f.entry_id]||'一筆工時')+'：'+(f.error||'ECP 未接受');}).join('；');
           var msg=(j.message||'同步完成')+(detail?'；失敗：'+detail:'')+'。重新整理航行日誌看百分比。';
           report(msg,!!failed.length);
-          return {ok:!failed.length,message:failed.length?msg:''};
+          ecpCapsule.pending=failed.length;renderEcpCapsule();return {ok:!failed.length,message:failed.length?msg:''};
         });
       });
     }).catch(function(e){
@@ -959,11 +959,25 @@
   }
   window.HelmEcpAutoSync=function(){
     return relayFetch('/status',{timeout:6000}).then(function(st){
-      if(!st||!st.intranet||!st.has_credential)return {ok:true,skipped:'not-logged-in',message:''};
-      return syncPendingToRelay(null);
+      ecpCapsule.loggedIn=!!(st&&st.intranet&&st.has_credential);renderEcpCapsule();
+      if(!ecpCapsule.loggedIn)return {ok:true,skipped:'not-logged-in',message:''};
+      return syncPendingToRelay(null).then(function(r){
+        if(r&&!r.ok&&window.__helmEcpExpand)window.__helmEcpExpand(r.message);
+        return r;});
     }).catch(function(){return {ok:true,skipped:'unreachable',message:''};});
   };
 
+
+  /* 縮小狀態膠囊（2026-12-30 使用者拍板）：⚓＋今日打卡＋待同步筆數＋已登入綠點 */
+  var ecpCapsule={loggedIn:false,punch:'',pending:null};
+  function renderEcpCapsule(){
+    var fab=document.getElementById('helm-ecp-fab');if(!fab)return;
+    var parts=['⚓'];
+    if(ecpCapsule.punch)parts.push(ecpCapsule.punch);
+    if(ecpCapsule.pending!=null)parts.push('待同步 '+ecpCapsule.pending);
+    fab.innerHTML='<span aria-hidden="true" style="width:9px;height:9px;border-radius:50%;flex:0 0 auto;background:'+(ecpCapsule.loggedIn?'#34c759':'rgba(127,127,127,.55)')+'"></span><span>'+parts.join(' · ')+'</span>';
+    fab.title='ECP 登入同步'+(ecpCapsule.loggedIn?'（已登入）':'（未登入）');
+  }
   function buildRelayPanel(){
     var card=document.createElement('div');card.className='hs-ecp-import';card.id='helm-ecp-relay';
     card.innerHTML='<p class="hs-desc"><b>ECP 登入同步（本機中繼）</b></p>'+
@@ -984,6 +998,7 @@
     function check(){
       say('偵測本機中繼中…');
       return relayFetch('/status',{timeout:12000}).then(function(st){
+        ecpCapsule.loggedIn=!!(st.intranet&&st.has_credential);renderEcpCapsule();
         say(st.intranet?(st.has_credential?'公司內網 · 已登入，可同步。':'公司內網 · 請輸入帳密登入。'):'已連上本機中繼，但不在公司內網，不登入、不同步。',!st.intranet);
         if(st.intranet&&st.has_credential)checkPunch();
         else if(!st.intranet)sayPunch('⚓ 不在公司內網，不查打卡。',true);
@@ -1011,7 +1026,7 @@
           }):Promise.resolve(0);
         return write.then(function(added){
           if(j&&j.morning_at){
-            sayPunch('⚓ 今日上班打卡 '+j.morning_at+'（ECP 查到，已記入航行日誌小錨'+(added>1?'，另補上 '+(added-1)+' 天':'')+'）');
+            ecpCapsule.punch=j.morning_at;renderEcpCapsule();sayPunch('⚓ 今日上班打卡 '+j.morning_at+'（ECP 查到，已記入航行日誌小錨'+(added>1?'，另補上 '+(added-1)+' 天':'')+'）');
           }else if(added){
             sayPunch('⚓ '+(j&&j.message?j.message:'今天還沒查到上班卡')+'（已補上近 7 天 '+added+' 天小錨；查不到就不猜，不代打卡）',true);
           }else{
@@ -1028,7 +1043,7 @@
         return null;
       });
     }
-    card._helmEcpCheck=check;
+    card._helmEcpCheck=check;card._helmEcpSay=say;
     login.addEventListener('click',function(){
       if(!u.value.trim()||!pw.value){say('登入名稱與密碼都要填。',true);return;}
       try{localStorage.setItem('helm-ecp-username',u.value.trim());}catch(e){}
@@ -1051,8 +1066,8 @@
   function buildFloatingEcp(){
     if(document.getElementById('helm-ecp-fab'))return;
     var fab=document.createElement('button');fab.id='helm-ecp-fab';fab.type='button';
-    fab.textContent='ECP';fab.title='ECP 登入同步';
-    fab.style.cssText='position:fixed;right:76px;bottom:18px;z-index:9998;width:52px;height:52px;border-radius:50%;border:1px solid var(--helm-border,#444);background:var(--helm-surface,#1c1c1e);color:var(--helm-text,#fff);font-weight:700;box-shadow:0 8px 24px rgba(0,0,0,.35);cursor:pointer';
+    fab.title='ECP 登入同步';
+    fab.style.cssText='position:fixed;right:76px;bottom:18px;z-index:9998;min-height:44px;padding:8px 14px;border-radius:999px;border:1px solid var(--helm-border,#444);background:var(--helm-surface,#1c1c1e);color:var(--helm-text,#fff);font-weight:700;font-size:14px;box-shadow:0 8px 24px rgba(0,0,0,.35);cursor:pointer;display:inline-flex;align-items:center;gap:8px';
     var box=document.createElement('div');box.id='helm-ecp-float';box.hidden=true;
     box.style.cssText='position:fixed;right:16px;bottom:80px;z-index:9998;width:min(380px,calc(100vw - 32px));max-height:calc(100dvh - 112px);overflow:auto;box-sizing:border-box;padding:16px;border:1px solid var(--helm-border,rgba(127,127,127,.45));border-radius:16px;background:var(--helm-surface,#1c1c1e);color:var(--helm-text,#fff);box-shadow:0 16px 48px rgba(0,0,0,.45)';
     if(!document.getElementById('helm-ecp-float-style')){
@@ -1067,12 +1082,31 @@
         +'#helm-ecp-float .hs-err{color:#ff9f8a}';
       document.head.appendChild(st);
     }
-    fab.addEventListener('click',function(){
+    var shrinkTimer=null;
+    function cancelShrink(){if(shrinkTimer){clearTimeout(shrinkTimer);shrinkTimer=null;}}
+    function scheduleShrink(){
+      cancelShrink();
+      shrinkTimer=setTimeout(function(){
+        shrinkTimer=null;
+        if(relaySyncBusy){scheduleShrink();return;} /* 同步中不縮 */
+        if(box.contains(document.activeElement)){scheduleShrink();return;}
+        box.hidden=true;
+      },5000);
+    }
+    box.addEventListener('mouseenter',cancelShrink);
+    box.addEventListener('mouseleave',scheduleShrink); /* 滑鼠離開約 5 秒自動縮小 */
+    window.__helmEcpExpand=function(message){
       if(!box.firstChild)box.appendChild(buildRelayPanel());
-      box.hidden=!box.hidden;
-      if(!box.hidden&&box.firstChild&&box.firstChild._helmEcpCheck)box.firstChild._helmEcpCheck();
+      box.hidden=false;cancelShrink();
+      if(message&&box.firstChild._helmEcpSay)box.firstChild._helmEcpSay(message,true);
+      else if(box.firstChild._helmEcpCheck)box.firstChild._helmEcpCheck();
+    };
+    fab.addEventListener('click',function(){
+      if(box.hidden){window.__helmEcpExpand();}
+      else{cancelShrink();box.hidden=true;}
     });
     document.body.appendChild(box);document.body.appendChild(fab);
+    renderEcpCapsule();
   }
 
   function updateExportCard() {
