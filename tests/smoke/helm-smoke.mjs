@@ -6577,12 +6577,12 @@ await test('全站整頁切換:從航行日誌點每個extra主內容整頁取�
   }
 });
 
-await test('ECP 本機中繼:手動同步不自動送+護欄+打卡補近7天+失敗原因顯示+已登入藏帳密框+中繼下載入口Mac/Windows v5(voyage v28)', async () => {
+await test('ECP 本機中繼:手動同步不自動送+護欄+打卡補近7天+失敗原因顯示+已登入藏帳密框+中繼下載入口Mac/Windows v5(voyage v29)', async () => {
   const [voyage, index] = await Promise.all([
     readFile(join(repo, 'assets/helm-voyage-gcal-drive1.js'), 'utf8'),
     readFile(join(repo, 'index.html'), 'utf8'),
   ]);
-  assert.match(index, /helm-voyage-gcal-drive1\.js\?v=28/, 'voyage v28');
+  assert.match(index, /helm-voyage-gcal-drive1\.js\?v=29/, 'voyage v29');
   assert.ok(voyage.includes('!(j.failed&&j.failed.length)'), '同步失敗 detail 不被吞,顯示哪筆為什麼');
   assert.ok(voyage.includes('登出／重新登入'), '已登入顯示登出入口');
   assert.ok(voyage.includes("u.style.display=showLogin?'':'none'"), '已登入隱藏帳密輸入框');
@@ -6644,14 +6644,14 @@ await test('ECP 本機中繼:手動同步不自動送+護欄+打卡補近7天+�
   const ecpCard = voyage.slice(voyage.indexOf('function ecpCard()'), voyage.indexOf('function saveIdentity'));
   assert.ok(ecpCard.includes('card.appendChild(buildCard())'), '匯入檔區在 ECP 設定卡內');
 });
-await test('大副雙頁籤融合:⚓膠囊一顆+摘要/ECP雙頁籤+預設頁+開關藏頁籤(mate v4/voyage v28)', async () => {
+await test('大副雙頁籤融合:⚓膠囊一顆+摘要/ECP雙頁籤+預設頁+開關藏頁籤(mate v4/voyage v29)', async () => {
   const [voyage, mate, index] = await Promise.all([
     readFile(join(repo, 'assets/helm-voyage-gcal-drive1.js'), 'utf8'),
     readFile(join(repo, 'assets/helm-mate.js'), 'utf8'),
     readFile(join(repo, 'index.html'), 'utf8'),
   ]);
   assert.match(index, /helm-mate\.js\?v=4/, 'mate v4');
-  assert.match(index, /helm-voyage-gcal-drive1\.js\?v=28/, 'voyage v28');
+  assert.match(index, /helm-voyage-gcal-drive1\.js\?v=29/, 'voyage v29');
   assert.ok(voyage.includes('data-helm-float-tab') && voyage.includes("['summary','摘要']") && voyage.includes("['ecp','ECP']"), '雙頁籤 摘要/ECP');
   assert.ok(voyage.includes('__helmMateMountSummary') && mate.includes('window.__helmMateMountSummary = mountSummary'), '摘要頁掛載大副摘要');
   assert.ok(mate.includes('helm_mate_tasks_v1') && mate.includes('data-ai-empty') && mate.includes('尚無摘要'), '摘要資料來源不變+空狀態');
@@ -6672,12 +6672,12 @@ await test('大副雙頁籤融合:⚓膠囊一顆+摘要/ECP雙頁籤+預設頁+
   assert.match(index, /helm-skyeyes\.js\?v=6/, 'skyeyes v6 未覆蓋');
   assert.match(index, /helm-sitemap\.js\?v=19/, 'sitemap v19 未覆蓋');
 });
-await test('ECP中繼閒置30分鐘自動登出:HELM顯示已登出需重新登入+下載v5(voyage v28)', async () => {
+await test('ECP中繼閒置30分鐘自動登出:HELM顯示已登出需重新登入+下載v5(voyage v29)', async () => {
   const [voyage, index] = await Promise.all([
     readFile(join(repo, 'assets/helm-voyage-gcal-drive1.js'), 'utf8'),
     readFile(join(repo, 'index.html'), 'utf8'),
   ]);
-  assert.match(index, /helm-voyage-gcal-drive1\.js\?v=28/, 'voyage v28');
+  assert.match(index, /helm-voyage-gcal-drive1\.js\?v=29/, 'voyage v29');
   assert.ok(voyage.includes("ECP_RELAY_VERSION='v5'") && voyage.includes('⬇ Mac 版') && voyage.includes('⬇ Windows 版'), '下載入口Mac/Windows v5');
   assert.ok(voyage.includes('idle_logged_out') && voyage.includes('閒置 30 分鐘已自動登出，請重新登入'), '閒置登出顯示需重新登入');
   assert.ok(voyage.includes('閒置 30 分鐘自動登出'), '面板明寫閒置登出');
@@ -6685,6 +6685,39 @@ await test('ECP中繼閒置30分鐘自動登出:HELM顯示已登出需重新登�
   assert.match(index, /helm-core\.css\?v=10/, 'core css v10 深色批未覆蓋');
   assert.match(index, /helm-access\.js\?v=59/, 'access v59 未覆蓋');
   assert.match(index, /helm-log-cards\.js\?v=54/, 'log-cards v54 未覆蓋');
+});
+await test('資安兩項+雙頁籤分段控制:空白範本即時產生+RLS開關閘門+等寬等高48px(voyage v29)', async () => {
+  const [voyage, index, migration] = await Promise.all([
+    readFile(join(repo, 'assets/helm-voyage-gcal-drive1.js'), 'utf8'),
+    readFile(join(repo, 'index.html'), 'utf8'),
+    readFile(join(repo, 'supabase/migrations/20261230_ecp_bindings_punch_feature_gate.sql'), 'utf8'),
+  ]);
+  assert.match(index, /helm-voyage-gcal-drive1\.js\?v=29/, 'voyage v29');
+  // 範本:repo 不再放含真資料的二進位範本,改程式即時產生只有表頭的空白範本
+  await assert.rejects(readFile(join(repo, 'worklog/ecp-export-template.xlsx')), '含真資料範本已刪');
+  assert.ok(voyage.includes('ECP_TEMPLATE_PARTS') && voyage.includes('ecpTemplateBytes') && voyage.includes('__helmEcpTemplateFetch'), '空白範本即時產生+fetch攔截');
+  assert.ok(voyage.includes('謄寫區') && voyage.includes('服務請求') && voyage.includes('A1:O1'), '範本謄寫區15欄只有表頭');
+  // RLS:bindings/打卡兩表 select/insert/update 都加 ecp_sync 開關閘門
+  for (const t of ['helm_ecp_punch_days', 'helm_ecp_sync_bindings']) {
+    for (const cmd of ['select', 'insert', 'update']) {
+      assert.ok(migration.includes(`create policy ${t}_${cmd}_own`), `${t} ${cmd} policy`);
+    }
+  }
+  assert.equal((migration.match(/helm_feature_allowed_v1\('ecp_sync'\)/g) || []).length, 8, '兩表讀寫共8處開關檢查');
+  // 雙頁籤:等寬等高分段控制,選中清楚,點擊區48px
+  assert.ok(voyage.includes('.helm-float-tabs{display:flex;align-items:stretch') && voyage.includes('border-radius:12px'), '分段控制容器');
+  assert.ok(voyage.includes('.helm-float-tab{flex:1 1 0') && voyage.includes('height:48px;min-height:48px'), '頁籤等寬等高48px');
+  assert.ok(voyage.includes('[aria-selected="true"]{background:var(--helm-accent,#317cff)') && voyage.includes('color:var(--helm-on-accent,#fff)') && voyage.includes('data-helm-theme="christmas"'), '選中底色+字色對比(含節慶金底深字)');
+  assert.ok(voyage.includes('[aria-selected="false"]{opacity:.78}'), '未選中可辨識可點');
+  assert.match(index, /helm-mate\.js\?v=4/, 'mate v4 未覆蓋');
+  assert.match(index, /helm-core\.css\?v=10/, 'core css v10 未覆蓋');
+  assert.match(index, /helm-access\.js\?v=59/, 'access v59 未覆蓋');
+  assert.match(index, /helm-log-cards\.js\?v=54/, 'log-cards v54 未覆蓋');
+  assert.match(index, /helm-atlas\.js\?v=3/, 'atlas v3 未覆蓋');
+  assert.match(index, /helm-today\.js\?v=2/, 'today v2 未覆蓋');
+  assert.match(index, /helm-sailor\.js\?v=13/, 'sailor v13 未覆蓋');
+  assert.match(index, /helm-skyeyes\.js\?v=6/, 'skyeyes v6 未覆蓋');
+  assert.match(index, /helm-brain\.js\?v=5/, 'brain v5 未覆蓋');
 });
 await browser.close();
 server.close();
