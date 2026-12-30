@@ -870,7 +870,7 @@
     return fetch(base+path,init).then(function(r){if(timer)clearTimeout(timer);
       return r.json().catch(function(){return null;}).then(function(j){
         if(!j)throw new Error('本機中繼回應異常（HTTP '+r.status+'）');
-        if(!r.ok&&!(j.done&&j.done.length))throw new Error(j.message||('本機中繼回應 '+r.status));
+        if(!r.ok&&!(j.done&&j.done.length)&&!(j.failed&&j.failed.length))throw new Error(j.message||('本機中繼回應 '+r.status));
         return j;});},function(e){if(timer)clearTimeout(timer);throw e;});
   }
   function relayFetch(path,opts){
@@ -990,15 +990,22 @@
     var sync=document.createElement('button');sync.type='button';sync.className='hs-btn hs-go hw-primary';sync.textContent='同步工時到 ECP';
     var msg=document.createElement('p');msg.className='hs-msg';
     var punchLine=document.createElement('p');punchLine.className='hs-msg helm-ecp-punch';
+    var logout=document.createElement('button');logout.type='button';logout.className='hs-btn';logout.textContent='登出／重新登入';logout.style.display='none';
+    logout.addEventListener('click',function(){logout.disabled=true;
+      relayFetch('/logout',{method:'POST',timeout:12000,body:{}}).catch(function(){})
+      .then(function(){logout.disabled=false;ecpCapsule.loggedIn=false;renderEcpCapsule();check();});});
     var recheck=document.createElement('button');recheck.type='button';recheck.className='hs-btn';recheck.textContent='重新偵測';
     recheck.addEventListener('click',function(){check();});
-    row.appendChild(u);row.appendChild(pw);row.appendChild(login);row.appendChild(sync);row.appendChild(recheck);
+    row.appendChild(u);row.appendChild(pw);row.appendChild(login);row.appendChild(sync);row.appendChild(logout);row.appendChild(recheck);
     card.appendChild(row);card.appendChild(punchLine);card.appendChild(msg);
     function say(t,err){msg.className='hs-msg'+(err?' hs-err':'');msg.textContent=t;}
     function check(){
       say('偵測本機中繼中…');
       return relayFetch('/status',{timeout:12000}).then(function(st){
         ecpCapsule.loggedIn=!!(st.intranet&&st.has_credential);renderEcpCapsule();
+        var showLogin=!ecpCapsule.loggedIn;
+        u.style.display=showLogin?'':'none';pw.style.display=showLogin?'':'none';
+        login.style.display=showLogin?'':'none';logout.style.display=showLogin?'none':'';
         say(st.intranet?(st.has_credential?'公司內網 · 已登入，可同步。':'公司內網 · 請輸入帳密登入。'):'已連上本機中繼，但不在公司內網，不登入、不同步。',!st.intranet);
         if(st.intranet&&st.has_credential)checkPunch();
         else if(!st.intranet)sayPunch('⚓ 不在公司內網，不查打卡。',true);
