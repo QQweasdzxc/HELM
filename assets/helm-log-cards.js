@@ -222,14 +222,9 @@ function cleanSyncMsg(m){
  if(/SQL|insert into|update\s+\w+\s+set|TcActivity|參數：/i.test(m))return 'ECP 同步未完成，待同步會再試';
  return m.length>90?m.slice(0,90)+'…':m;
 }
-/* 靜悄悄同步：工時有更新才啟動；中繼已登入且在內網就背景逐筆慢速送，
-   未登入排隊不動作、不打 ECP、不輪詢。成功不出聲，失敗才顯示哪一筆。 */
-function syncNow(){
- if(!window.HelmEcpAutoSync)return Promise.resolve('');
- return window.HelmEcpAutoSync().then(function(r){return (r&&!r.ok&&r.message)?r.message:'';})
-  .catch(function(){return '';});}
-function afterFill(label,hours){return loadEntries().then(function(){renderDynamic();S.syncMsg='';renderSync();
- return syncNow().then(function(m){S.syncMsg=m;S.busy=false;return loadEntries().then(renderDynamic);});});}
+/* 手動同步（2026-12-30 使用者改定案）：工時有更新不自動同步，
+   只記錄並顯示待同步；使用者按右下 ECP「同步工時到 ECP」才送。 */
+function afterFill(label,hours){return loadEntries().then(function(){renderDynamic();S.syncMsg='';renderSync();S.busy=false;});}
 function fill(title,hours,kind,startTime,task){
  /* 填入要能填名稱、時數（2026-12-23 使用者：剛剛有的現在都不見了）；
     全部基本都要關聯 ECP 任務，只有請假不用 */
@@ -718,9 +713,8 @@ function bindSwipe(el){var x0=null;
   el.style.transform=dx<-38?'translateX(-76px)':'';x0=null;});}
 function patchEntry(e,body){return api('work_entries?id=eq.'+e.id,{method:'PATCH',prefer:'return=representation',body:body})
  .then(function(r){if(!r||r.length!==1)throw new Error('更新讀回不符，請先查回勿重送');return r[0];});}
-function backgroundSync(msg){S.syncMsg='';renderSync();
- syncNow().then(function(m){S.syncMsg=m;return loadEntries();}).then(renderDynamic)
- .catch(function(err){S.syncMsg=msg+'；ECP 同步未完成：'+err.message;renderSync();});}
+function afterChange(msg){S.syncMsg='';renderSync();
+ return loadEntries().then(renderDynamic);}
 function toastUndo(text,onUndo){var old=document.querySelector('.hlu-toast');if(old)old.remove();
  var t=h('div',{cls:'hlu-toast'},h('span',{text:text}),
   h('button',{text:'復原',on:{click:function(){t.remove();onUndo();}}}));
@@ -730,8 +724,8 @@ function deleteEntry(e){if(S.busy)return;S.busy=true;
  .then(function(){S.busy=false;return loadEntries();}).then(function(){renderDynamic();
   toastUndo('已刪除「'+e.title+'」',function(){
    patchEntry(e,{deleted_at:null}).then(function(){return loadEntries();})
-   .then(function(){renderDynamic();backgroundSync('已復原');});});
-  backgroundSync('已刪除');})
+   .then(function(){renderDynamic();afterChange('已復原');});});
+  afterChange('已刪除');})
  .catch(function(err){S.busy=false;S.syncMsg='刪除失敗：'+err.message;renderSync();});}
 function editEntry(e){
  entrySheet({title:'編輯工時',name:e.title,start:fmtTime(e.started_at)||'09:00',hours:e.hours,
@@ -746,7 +740,7 @@ function editEntry(e){
    if(e.event_type!=='LEAVE'){body.ecp_task_name_snapshot=v.taskName;body.ecp_task_id=S.ecpTaskIds[v.taskName]||null;body.task_title_snapshot='';}
    patchEntry(e,body)
    .then(function(){v.close();return loadEntries();})
-   .then(function(){renderDynamic();backgroundSync('已更新');})
+   .then(function(){renderDynamic();afterChange('已更新');})
    .catch(function(err){v.saveBtn.disabled=false;S.syncMsg='更新失敗：'+err.message;renderSync();});}});}
 function renderTl(){els.tl.innerHTML='';els.tl.appendChild(h('div',{cls:'hlu-tl-head'},h('h3',{text:'時間軸'}),actionsBar()));
  var scroll=h('div',{cls:'hlu-tl-scroll'});els.tl.appendChild(scroll);
