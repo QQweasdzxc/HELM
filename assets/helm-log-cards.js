@@ -10,7 +10,7 @@ var ANON='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6I
 function session(){try{var s=JSON.parse(localStorage.getItem('zhuge_ai_os_google_auth_session_v1')||'null');if(!s||!s.access_token)return null;var p=JSON.parse(atob(s.access_token.split('.')[1].replace(/-/g,'+').replace(/_/g,'/')));if(!p.sub||p.exp*1e3<=Date.now()+15e3)return null;return{t:s.access_token,u:p.sub};}catch(e){return null;}}
 function api(path,opts){var s=session();if(!s)return Promise.reject(new Error('登入已過期，請重新登入 HELM'));opts=opts||{};var hd={apikey:ANON,Authorization:'Bearer '+s.t};if(opts.body)hd['Content-Type']='application/json';if(opts.prefer)hd.Prefer=opts.prefer;
  return fetch(SUPA+'/rest/v1/'+path,{method:opts.method||'GET',headers:hd,body:opts.body?JSON.stringify(opts.body):undefined,credentials:'omit',cache:'no-store'}).then(function(r){return r.text().then(function(tx){var j=null;try{j=tx?JSON.parse(tx):null;}catch(e){}if(!r.ok)throw new Error((j&&(j.message||j.error))||('資料庫回應 '+r.status));return j;});});}
-function ecp(body){var s=session();if(!s)return Promise.reject(new Error('登入已過期'));return fetch(SUPA+'/functions/v1/helm-ecp-sync',{method:'POST',headers:{apikey:ANON,Authorization:'Bearer '+s.t,'Content-Type':'application/json'},body:JSON.stringify(body),credentials:'omit',cache:'no-store'}).then(function(r){return r.json().catch(function(){return null;}).then(function(j){if(!r.ok||!j)throw new Error((j&&j.error)||('ECP 回應 '+r.status));return j;});});}
+/* ECP 同步統一走右下 ECP 小視窗本機中繼（2026-12-30）；舊雲端函式已刪，不再呼叫。 */
 function h(tag,props){var e=document.createElement(tag);for(var k in props||{}){if(k==='cls')e.className=props[k];else if(k==='text')e.textContent=props[k];else if(k==='on'){for(var ev in props.on)e.addEventListener(ev,props.on[ev]);}else if(props[k]!=null)e[k]=props[k];}for(var i=2;i<arguments.length;i++){var c=arguments[i];if(c!=null)e.appendChild(typeof c==='string'?document.createTextNode(c):c);}return e;}
 function tpeToday(){return new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Taipei',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());}
 function addDays(ds,n){var d=new Date(ds+'T12:00:00Z');d.setUTCDate(d.getUTCDate()+n);return d.toISOString().slice(0,10);}
@@ -222,8 +222,8 @@ function cleanSyncMsg(m){
  if(/SQL|insert into|update\s+\w+\s+set|TcActivity|參數：/i.test(m))return 'ECP 同步未完成，待同步會再試';
  return m.length>90?m.slice(0,90)+'…':m;
 }
-function syncNow(){return ecp({action:'sync'}).then(function(j){return cleanSyncMsg(j.message||'同步完成');}).catch(function(e){return '已填入航行日誌；ECP 同步未完成（背景會補同步）';});}
-function afterFill(label,hours){return loadEntries().then(function(){renderDynamic();S.syncMsg='已填「'+label+'」'+hours+' 小時，同步 ECP 中…';renderSync();
+function syncNow(){return Promise.resolve('待同步：點右下 ECP 小視窗登入後同步（有更新才送）');}
+function afterFill(label,hours){return loadEntries().then(function(){renderDynamic();S.syncMsg='已填「'+label+'」'+hours+' 小時；待同步，點右下 ECP 同步';renderSync();
  return syncNow().then(function(m){S.syncMsg=m;S.busy=false;return loadEntries().then(renderDynamic);});});}
 function fill(title,hours,kind,startTime,task){
  /* 填入要能填名稱、時數（2026-12-23 使用者：剛剛有的現在都不見了）；
@@ -438,9 +438,9 @@ function style(){if(document.getElementById('hlu-css'))return;var st=document.cr
 .hlu-trash svg{width:27px;height:27px;display:block}
 .hlu-swipe-del .hlu-del-label{font-size:12px;font-weight:600;line-height:1}
 .hlu-rowwrap:has(.hlu-tl-row[style*="translateX(-"]) .hlu-swipe-del{visibility:visible}
-/* --- 同步小條：標題下一整條常駐，Google/ECP 本月已同步/總筆數＋%，右邊立即同步 --- */
+/* --- 同步小條：標題下一整條常駐，Google/ECP 本月已同步/總筆數＋%（純狀態，同步走右下 ECP） --- */
 .hlu-sync{display:flex;align-items:center;gap:8px;font-size:13px;flex-basis:100%;width:100%;box-sizing:border-box}
-.hlu-sync button{padding:8px 14px;min-height:40px;margin-left:auto;flex:0 0 auto}
+.hlu-sync-hint{margin-left:auto;flex:0 0 auto;opacity:.65;font-size:12px;white-space:nowrap}
 .hlu-pct{display:inline-flex;align-items:center;gap:6px;padding:6px 10px;border-radius:999px;background:color-mix(in srgb,currentColor 8%,transparent);font-size:12px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
 .hlu-pct i{width:7px;height:7px;border-radius:50%;background:currentColor;flex:0 0 auto}
 .hlu-pct.ok{color:var(--hlu-green)}.hlu-pct.pend{color:var(--hlu-orange)}.hlu-pct.unk{opacity:.55}
@@ -713,7 +713,7 @@ function bindSwipe(el){var x0=null;
   el.style.transform=dx<-38?'translateX(-76px)':'';x0=null;});}
 function patchEntry(e,body){return api('work_entries?id=eq.'+e.id,{method:'PATCH',prefer:'return=representation',body:body})
  .then(function(r){if(!r||r.length!==1)throw new Error('更新讀回不符，請先查回勿重送');return r[0];});}
-function backgroundSync(msg){S.syncMsg=msg+'，同步 ECP 中…';renderSync();
+function backgroundSync(msg){S.syncMsg=msg+'；待同步，點右下 ECP 同步';renderSync();
  syncNow().then(function(m){S.syncMsg=m;return loadEntries();}).then(renderDynamic)
  .catch(function(err){S.syncMsg=msg+'；ECP 同步未完成：'+err.message;renderSync();});}
 function toastUndo(text,onUndo){var old=document.querySelector('.hlu-toast');if(old)old.remove();
@@ -761,9 +761,7 @@ function renderSync(){if(!els.sync)return;els.sync.innerHTML='';
  var st=syncStats();
  els.sync.appendChild(pctChip('Google',S.gKnown,st.google,st.total));
  els.sync.appendChild(pctChip('ECP',S.ecpKnown,st.ecp,st.total));
- els.sync.appendChild(h('button',{text:'立即同步',on:{click:function(){S.syncMsg='同步中…';renderSync();
-  syncNow().then(function(m){S.syncMsg=m;return loadEntries();}).then(renderDynamic)
-  .catch(function(){renderSync();});}}}));}
+ els.sync.appendChild(h('span',{cls:'hlu-sync-hint',text:'ECP 同步：右下 ECP'}));}
 function renderDynamic(){if(!els.cal||!els.cal.isConnected)return;renderCal();renderTl();renderSync();setupCards();renderActions();}
 /* 工時建議卡＝管理工作模型已啟用項目，來源與顯示必須一致（2026-12-23 使用者：
    「工時建議卡的顯示來源是根據管理工作模型中的項目而來的，裡面有是否啟用的管控」

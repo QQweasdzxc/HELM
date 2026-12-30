@@ -4164,7 +4164,7 @@ await test('執行時不讀寫舊 session 鍵（首頁、廠商清單、空橋�
     assert.deepEqual(touched, []);
   } finally { await page.close(); }
 });
-await test('ECP 提醒：請假不算未關聯，出差仍提醒', async () => {
+await test('ECP 硬護欄：請假不算未關聯，出差未關聯擋下下載', async () => {
   const { page } = await open(1440);
   try {
     await goVoyage(page);
@@ -4178,7 +4178,8 @@ await test('ECP 提醒：請假不算未關聯，出差仍提醒', async () => {
     const text = await warn.innerText();
     assert.match(text, /1 筆工時/);
     assert.match(text, /12\/02 出差-台中/);
-    assert.doesNotMatch(text, /請假|12\/07/);
+    assert.match(text, /已擋下下載/);
+    assert.doesNotMatch(text, /12\/07/);
   } finally { await page.close(); }
 });
 await test('大副浮鈕：2026-12-23 定案隱藏，未登入與登入都不出現', async () => {
@@ -6524,12 +6525,12 @@ await test('光明之眼 CWA：官方預報/特報/雨量/地震走 gate、金�
 });
 
 
-await test('ECP 本機中繼背景同步+浮動小視窗:百分比小錨恢復+連通診斷(voyage v19)', async () => {
+await test('ECP 本機中繼:任務關聯硬護欄+今日打卡唯讀+隨機間隔(voyage v20)', async () => {
   const [voyage, index] = await Promise.all([
     readFile(join(repo, 'assets/helm-voyage-gcal-drive1.js'), 'utf8'),
     readFile(join(repo, 'index.html'), 'utf8'),
   ]);
-  assert.match(index, /helm-voyage-gcal-drive1\.js\?v=19/, 'voyage v19');
+  assert.match(index, /helm-voyage-gcal-drive1\.js\?v=20/, 'voyage v20');
   assert.match(index, /helm-skyeyes\.js\?v=6/, 'skyeyes v6 extra-nav未覆蓋');
   assert.match(index, /helm-directory\.js\?v=7/, 'directory v7 未覆蓋');
   assert.match(index, /helm-ui-extras\.js\?v=28/, 'ui-extras v28 未覆蓋');
@@ -6551,6 +6552,18 @@ await test('ECP 本機中繼背景同步+浮動小視窗:百分比小錨恢復+�
   assert.ok(voyage.includes('ECP 登入同步（本機中繼）'), '中繼登入面板');
   assert.ok(voyage.includes('同步工時到 ECP'), '逐筆同步鈕');
   assert.ok(voyage.includes('helm-ecp-fab') && voyage.includes('buildFloatingEcp'), '右下浮動 ECP 小視窗');
+  assert.ok(voyage.includes('missingTaskEntries') && voyage.includes('已擋下同步，一筆都沒送'), '同步前無關聯整批擋下');
+  assert.ok(voyage.includes('已擋下下載') && voyage.includes('helm-ecp-download-guard'), '匯入檔下載同護欄擋下');
+  assert.ok(!voyage.includes('檔案照常下載'), '下載不再只是提醒照常下載');
+  assert.ok(voyage.includes("relayFetch('/punch'") && voyage.includes('不代打卡'), '今日打卡唯讀查詢');
+  assert.ok(voyage.includes('helm_ecp_punch_days'), '打卡寫入航行日誌小錨');
+  assert.ok(voyage.includes('pending.length*25000+60000'), '同步 timeout 容納隨機最長間隔');
+  assert.ok(!voyage.includes('每秒 1 筆'), '畫面不寫固定節奏');
+  const logCards = await readFile(join(repo, 'assets/helm-log-cards.js'), 'utf8');
+  assert.match(index, /helm-log-cards\.js\?v=52/, 'log-cards v52');
+  assert.ok(!logCards.includes('立即同步'), '航行日誌無立即同步鈕');
+  assert.ok(!logCards.includes('functions/v1/helm-ecp-sync'), '不再呼叫已刪雲端 ECP 同步');
+  assert.ok(logCards.includes('ECP 同步：右下 ECP'), '同步入口統一右下 ECP');
   assert.ok(!voyage.includes('hideEcpSyncUi'), '百分比膠囊與小錨恢復顯示');
   const ecpCard = voyage.slice(voyage.indexOf('function ecpCard()'), voyage.indexOf('function saveIdentity'));
   assert.ok(ecpCard.includes('card.appendChild(buildCard())'), '匯入檔區在 ECP 設定卡內');
