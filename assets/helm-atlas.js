@@ -31,7 +31,7 @@
     if (styleEl && styleEl.isConnected) return;
     styleEl = document.createElement('style');
     styleEl.id = 'helm-atlas-css';
-    styleEl.textContent = "#helm-atlas-page{--bg:var(--helm-bg);--group:var(--helm-surface);--label:var(--helm-text);--secondary:var(--helm-text-muted,var(--helm-native-muted,#6e6e73));--sep:var(--helm-border);--fill:var(--helm-surface-muted);--seg:var(--helm-surface-muted);--accent:var(--helm-accent);--red:var(--helm-danger);--green:var(--helm-success);--bar:var(--helm-surface);background:var(--helm-bg);color:var(--helm-text);overflow:auto;flex:1;min-width:0;min-height:0;font-family:inherit;font-size:17px;line-height:1.4;box-sizing:border-box}.app-shell[data-helm-atlas-open] > main{display:none}.app-shell > #helm-atlas-page{position:relative;max-width:100%}#helm-atlas-page *{box-sizing:border-box}#helm-atlas-nav .helm-atlas-chev{margin-left:auto;opacity:.55}#helm-atlas-transfer-nav{padding-left:44px}#helm-atlas-transfer-nav .helm-atlas-sub{position:relative}#helm-atlas-transfer-nav .helm-atlas-sub::before{content:'';position:absolute;left:-18px;top:50%;width:10px;height:1px;background:currentColor;opacity:.35}#helm-atlas-transfer-nav .helm-atlas-sub::after{content:'';position:absolute;left:-18px;top:-14px;height:calc(50% + 14px);width:1px;background:currentColor;opacity:.35}\n#helm-atlas-page .wrap{max-width:760px;margin:0 auto;padding:20px 16px 110px}\n#helm-atlas-page h1{font-size:34px;font-weight:700;letter-spacing:.01em;margin:0 4px 2px}\n#helm-atlas-page .summary{color:var(--secondary);font-size:15px;margin:0 4px 18px;font-variant-numeric:tabular-nums}\n#helm-atlas-page .segmented{display:flex;background:var(--seg);border-radius:10px;padding:2px;margin:0 0 6px}\n#helm-atlas-page .segmented button{flex:1;border:0;background:transparent;color:var(--label);font:inherit;font-size:15px;\n  min-height:40px;border-radius:8px;cursor:pointer;padding:6px 4px}\n#helm-atlas-page .segmented button.active{background:var(--group);font-weight:600;box-shadow:0 1px 4px rgba(0,0,0,.14)}\n#helm-atlas-page h2{font-size:13px;font-weight:400;color:var(--secondary);margin:30px 4px 8px}\n#helm-atlas-page .group{background:var(--group);border-radius:12px;overflow:hidden}\n#helm-atlas-page .row{display:flex;align-items:center;gap:12px;padding:5px 16px;min-height:48px;position:relative}\n#helm-atlas-page .row+.row::before,#helm-atlas-page .row+.subrows::before{content:\"\";position:absolute;top:0;left:16px;right:0;height:1px;background:var(--sep)}\n#helm-atlas-page .subrows{position:relative}\n#helm-atlas-page .lab{flex:none}\n#helm-atlas-page .val{margin-left:auto;color:var(--secondary);text-align:right;font-variant-numeric:tabular-nums}\n#helm-atlas-page input,#helm-atlas-page select,#helm-atlas-page textarea{font:inherit;color:var(--label);background:transparent;border:0;outline:none;min-height:44px}\n#helm-atlas-page .row input[type=text],#helm-atlas-page .row input:not([type]),#helm-atlas-page .row input[type=date]{margin-left:auto;text-align:right;width:55%}\n#helm-atlas-page .row input::placeholder{color:var(--secondary)}\n#helm-atlas-page select{margin-left:auto;text-align:right;appearance:none;-webkit-appearance:none;padding-right:20px;max-width:62%;\n  background-image:url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='14' viewBox='0 0 10 14'%3E%3Cpath d='M2 2l5 5-5 5' fill='none' stroke='%23888' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E\");\n  background-repeat:no-repeat;background-position:right center;color:var(--secondary)}\n#helm-atlas-page .searchrow{display:flex;align-items:center;gap:12px;margin-bottom:10px}\n#helm-atlas-page .searchrow input[type=search]{flex:1;background:var(--fill) url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16'%3E%3Ccircle cx='7' cy='7' r='5' fill='none' stroke='%23888' stroke-width='1.8'/%3E%3Cpath d='M11 11l3.5 3.5' stroke='%23888' stroke-width='1.8' stroke-linecap='round'/%3E%3C/svg%3E\") no-repeat 12px center;\n  border-radius:10px;padding:0 14px 0 36px;min-height:44px;width:100%}\n#helm-atlas-page .textbtn{border:0;background:none;color:var(--accent);font:inherit;font-size:16px;cursor:pointer;\n  min-height:44px;padding:0 2px;flex:none}\n#helm-atlas-page .person{cursor:pointer}\n#helm-atlas-page .circle{appearance:none;-webkit-appearance:none;width:26px;height:26px;flex:none;border-radius:50%;\n  border:1.5px solid var(--secondary);margin:0;cursor:pointer;min-height:26px}\n#helm-atlas-page .circle:checked{background:var(--accent) url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 14 14'%3E%3Cpath d='M2.5 7.5l3 3 6-6.5' fill='none' stroke='white' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E\") no-repeat center;border-color:var(--accent)}\n#helm-atlas-page .circle:disabled{opacity:.3;cursor:default}\n#helm-atlas-page .pmain{flex:1;min-width:0;padding:4px 0}\n#helm-atlas-page .pname{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}\n#helm-atlas-page .psub{font-size:13px;color:var(--secondary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}\n#helm-atlas-page .psub.red,#helm-atlas-page .red{color:var(--red)}\n#helm-atlas-page .diff{margin-left:auto;color:var(--secondary);font-variant-numeric:tabular-nums;flex:none}\n#helm-atlas-page .diff.pos{color:var(--green)}\n#helm-atlas-page .diff.neg{color:var(--red)}\n#helm-atlas-page .chev{color:var(--secondary);flex:none;font-size:15px}\n#helm-atlas-page button.rowbtn{width:100%;border:0;background:var(--group);color:var(--label);font:inherit;text-align:left;cursor:pointer}\n#helm-atlas-page button.rowbtn .chev{margin-left:auto}\n#helm-atlas-page .mode-note{font-size:13px;color:var(--secondary)}\n#helm-atlas-page .seg-small{margin-left:auto;display:flex;background:var(--seg);border-radius:9px;padding:2px}\n#helm-atlas-page .seg-small button{border:0;background:transparent;color:var(--label);font:inherit;font-size:14px;\n  min-height:38px;padding:4px 12px;border-radius:7px;cursor:pointer}\n#helm-atlas-page .seg-small button.active{background:var(--group);font-weight:600;box-shadow:0 1px 4px rgba(0,0,0,.14)}\n#helm-atlas-page .amt{width:96px;min-width:0;flex:none;background:var(--fill);border-radius:9px;text-align:right;padding:0 10px;min-height:42px}\n#helm-atlas-page .row input.amt{width:96px;margin-left:0}\n#helm-atlas-page .amt-head{display:flex;gap:12px;padding:8px 16px 0;font-size:12px;color:var(--secondary)}\n#helm-atlas-page .amt-head span{width:96px;flex:none;text-align:right}\n#helm-atlas-page .amt-head .sp{flex:1;width:auto}\n#helm-atlas-page .salary-name{flex:1;min-width:0}\n#helm-atlas-page textarea{width:100%;min-height:52px;padding:10px 0;resize:vertical}\n#helm-atlas-page .ta-row{padding:5px 16px;position:relative}\n#helm-atlas-page .ta-row+.ta-row::before{content:\"\";position:absolute;top:0;left:16px;right:0;height:1px;background:var(--sep)}\n#helm-atlas-page .ta-row label{font-size:13px;color:var(--secondary)}\n#helm-atlas-page .footnote{color:var(--secondary);font-size:13px;text-align:center;margin:36px 0 0}\n#helm-atlas-page .bottombar{position:sticky;left:0;right:0;bottom:0;background:var(--bar);\n  -webkit-backdrop-filter:blur(20px) saturate(1.6);backdrop-filter:blur(20px) saturate(1.6);\n  border-top:1px solid var(--sep)}\n#helm-atlas-page .bottombar .inner{max-width:760px;margin:0 auto;display:flex;align-items:center;gap:14px;\n  padding:10px 16px calc(10px + env(safe-area-inset-bottom))}\n#helm-atlas-page .status{flex:1;color:var(--secondary);font-size:13px;min-width:0}\n#helm-atlas-page .primary{border:0;background:var(--accent);color:#fff;font:inherit;font-size:17px;font-weight:600;\n  border-radius:999px;padding:13px 26px;min-height:50px;cursor:pointer;flex:none}\n#helm-atlas-page .primary:disabled{opacity:.35;cursor:default}\n#helm-atlas-page .primary:active:not(:disabled){opacity:.75}\n#helm-atlas-page .doc{background:#fff;color:#1c1c1e;border-radius:10px;padding:22px;margin-top:14px;font-size:13.5px;overflow-x:auto}\n#helm-atlas-page .doc .doc-head{display:flex;justify-content:space-between;gap:8px;color:#6e6e73;font-size:12px;border-bottom:1.5px solid #1c1c1e;padding-bottom:8px}\n#helm-atlas-page .doc .logo{font-weight:700;color:#1c1c1e}\n#helm-atlas-page .doc h3{text-align:center;font-size:19px;letter-spacing:.35em;margin:14px 0 10px}\n#helm-atlas-page .doc table{width:100%;border-collapse:collapse;min-width:460px}\n#helm-atlas-page .doc th,#helm-atlas-page .doc td{border:1px solid #d2d2d7;padding:6px 8px;text-align:left}\n#helm-atlas-page .doc td.num,#helm-atlas-page .doc th.num{text-align:right}\n#helm-atlas-page .doc .blank{min-height:40px}\n#helm-atlas-page .doc .sign{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:20px}\n#helm-atlas-page .doc .sign div{border-top:1px solid #1c1c1e;padding-top:5px;min-height:48px;color:#6e6e73;font-size:12px}\n#helm-atlas-page .doc p{margin:8px 0}\n#helm-atlas-page [hidden]{display:none!important}\n#helm-atlas-page .upload-row{cursor:pointer}\n#helm-atlas-page .upload-row.dragover{background:var(--fill)}\n#helm-atlas-page .upload-row .val{color:var(--accent)}";
+    styleEl.textContent = "#helm-atlas-page{--bg:var(--helm-bg);--group:var(--helm-surface);--label:var(--helm-text);--secondary:var(--helm-text-muted,var(--helm-native-muted,#6e6e73));--sep:var(--helm-border);--fill:var(--helm-surface-muted);--seg:var(--helm-surface-muted);--accent:var(--helm-accent);--red:var(--helm-danger);--green:var(--helm-success);--bar:var(--helm-surface);background:var(--helm-bg);color:var(--helm-text);overflow:auto;flex:1;min-width:0;min-height:0;font-family:inherit;font-size:17px;line-height:1.4;box-sizing:border-box}.app-shell[data-helm-atlas-open] > main{display:none}.app-shell > #helm-atlas-page{position:relative;max-width:100%}#helm-atlas-page *{box-sizing:border-box}#helm-atlas-nav .helm-atlas-chev{margin-left:auto;opacity:.55}#helm-atlas-transfer-nav{padding-left:44px}#helm-atlas-transfer-nav .helm-atlas-sub{position:relative}#helm-atlas-transfer-nav .helm-atlas-sub::before{content:'';position:absolute;left:-18px;top:50%;width:10px;height:1px;background:currentColor;opacity:.35}#helm-atlas-transfer-nav .helm-atlas-sub::after{content:'';position:absolute;left:-18px;top:-14px;height:calc(50% + 14px);width:1px;background:currentColor;opacity:.35}\n#helm-atlas-page .wrap{max-width:760px;margin:0 auto;padding:20px 16px 110px}\n#helm-atlas-page h1{font-size:34px;font-weight:700;letter-spacing:.01em;margin:0 4px 2px}\n#helm-atlas-page .summary{color:var(--secondary);font-size:15px;margin:0 4px 18px;font-variant-numeric:tabular-nums}\n#helm-atlas-page .segmented{display:flex;background:var(--seg);border-radius:10px;padding:2px;margin:0 0 6px}\n#helm-atlas-page .segmented button{flex:1;border:0;background:transparent;color:var(--label);font:inherit;font-size:15px;\n  min-height:40px;border-radius:8px;cursor:pointer;padding:6px 4px}\n#helm-atlas-page .segmented button.active{background:var(--group);font-weight:600;box-shadow:0 1px 4px rgba(0,0,0,.14)}\n#helm-atlas-page h2{font-size:13px;font-weight:400;color:var(--secondary);margin:30px 4px 8px}\n#helm-atlas-page .group{background:var(--group);border-radius:12px;overflow:hidden}\n#helm-atlas-page .row{display:flex;align-items:center;gap:12px;padding:5px 16px;min-height:48px;position:relative}\n#helm-atlas-page .row+.row::before,#helm-atlas-page .row+.subrows::before{content:\"\";position:absolute;top:0;left:16px;right:0;height:1px;background:var(--sep)}\n#helm-atlas-page .subrows{position:relative}\n#helm-atlas-page .lab{flex:none}\n#helm-atlas-page .val{margin-left:auto;color:var(--secondary);text-align:right;font-variant-numeric:tabular-nums}\n#helm-atlas-page input,#helm-atlas-page select,#helm-atlas-page textarea{font:inherit;color:var(--label);background:transparent;border:0;outline:none;min-height:44px}\n#helm-atlas-page .row input[type=text],#helm-atlas-page .row input:not([type]),#helm-atlas-page .row input[type=date]{margin-left:auto;text-align:right;width:55%}\n#helm-atlas-page .row input::placeholder{color:var(--secondary)}\n#helm-atlas-page select{margin-left:auto;text-align:right;appearance:none;-webkit-appearance:none;padding-right:20px;max-width:62%;\n  background-image:url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='14' viewBox='0 0 10 14'%3E%3Cpath d='M2 2l5 5-5 5' fill='none' stroke='%23888' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E\");\n  background-repeat:no-repeat;background-position:right center;color:var(--secondary)}\n#helm-atlas-page .searchrow{display:flex;align-items:center;gap:12px;margin-bottom:10px}\n#helm-atlas-page .searchrow input[type=search]{flex:1;background:var(--fill) url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16'%3E%3Ccircle cx='7' cy='7' r='5' fill='none' stroke='%23888' stroke-width='1.8'/%3E%3Cpath d='M11 11l3.5 3.5' stroke='%23888' stroke-width='1.8' stroke-linecap='round'/%3E%3C/svg%3E\") no-repeat 12px center;\n  border-radius:10px;padding:0 14px 0 36px;min-height:44px;width:100%}\n#helm-atlas-page .textbtn{border:0;background:none;color:var(--accent);font:inherit;font-size:16px;cursor:pointer;\n  min-height:44px;padding:0 2px;flex:none}\n#helm-atlas-page .person{cursor:pointer}\n#helm-atlas-page .circle{appearance:none;-webkit-appearance:none;width:26px;height:26px;flex:none;border-radius:50%;\n  border:1.5px solid var(--secondary);margin:0;cursor:pointer;min-height:26px}\n#helm-atlas-page .circle:checked{background:var(--accent) url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 14 14'%3E%3Cpath d='M2.5 7.5l3 3 6-6.5' fill='none' stroke='white' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E\") no-repeat center;border-color:var(--accent)}\n#helm-atlas-page .circle:disabled{opacity:.3;cursor:default}\n#helm-atlas-page .pmain{flex:1;min-width:0;padding:4px 0}\n#helm-atlas-page .pname{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}\n#helm-atlas-page .psub{font-size:13px;color:var(--secondary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}\n#helm-atlas-page .psub.red,#helm-atlas-page .red{color:var(--red)}\n#helm-atlas-page .diff{margin-left:auto;color:var(--secondary);font-variant-numeric:tabular-nums;flex:none}\n#helm-atlas-page .diff.pos{color:var(--green)}\n#helm-atlas-page .diff.neg{color:var(--red)}\n#helm-atlas-page .chev{color:var(--secondary);flex:none;font-size:15px}\n#helm-atlas-page button.rowbtn{width:100%;border:0;background:var(--group);color:var(--label);font:inherit;text-align:left;cursor:pointer}\n#helm-atlas-page button.rowbtn .chev{margin-left:auto}\n#helm-atlas-page .mode-note{font-size:13px;color:var(--secondary)}\n#helm-atlas-page .seg-small{margin-left:auto;display:flex;background:var(--seg);border-radius:9px;padding:2px}\n#helm-atlas-page .seg-small button{border:0;background:transparent;color:var(--label);font:inherit;font-size:14px;\n  min-height:38px;padding:4px 12px;border-radius:7px;cursor:pointer}\n#helm-atlas-page .seg-small button.active{background:var(--group);font-weight:600;box-shadow:0 1px 4px rgba(0,0,0,.14)}\n#helm-atlas-page .amt{width:96px;min-width:0;flex:none;background:var(--fill);border-radius:9px;text-align:right;padding:0 10px;min-height:42px}\n#helm-atlas-page .row input.amt{width:96px;margin-left:0}\n#helm-atlas-page .amt-head{display:flex;gap:12px;padding:8px 16px 0;font-size:12px;color:var(--secondary)}\n#helm-atlas-page .amt-head span{width:96px;flex:none;text-align:right}\n#helm-atlas-page .amt-head .sp{flex:1;width:auto}\n#helm-atlas-page .salary-name{flex:1;min-width:0}\n#helm-atlas-page textarea{width:100%;min-height:52px;padding:10px 0;resize:vertical}\n#helm-atlas-page .ta-row{padding:5px 16px;position:relative}\n#helm-atlas-page .ta-row+.ta-row::before{content:\"\";position:absolute;top:0;left:16px;right:0;height:1px;background:var(--sep)}\n#helm-atlas-page .ta-row label{font-size:13px;color:var(--secondary)}\n#helm-atlas-page .footnote{color:var(--secondary);font-size:13px;text-align:center;margin:36px 0 0}\n#helm-atlas-page .bottombar{position:sticky;left:0;right:0;bottom:0;background:var(--bar);\n  -webkit-backdrop-filter:blur(20px) saturate(1.6);backdrop-filter:blur(20px) saturate(1.6);\n  border-top:1px solid var(--sep)}\n#helm-atlas-page .bottombar .inner{max-width:760px;margin:0 auto;display:flex;align-items:center;gap:14px;\n  padding:10px 16px calc(10px + env(safe-area-inset-bottom))}\n#helm-atlas-page .status{flex:1;color:var(--secondary);font-size:13px;min-width:0}\n#helm-atlas-page .primary{border:0;background:var(--accent);color:#fff;font:inherit;font-size:17px;font-weight:600;\n  border-radius:999px;padding:13px 26px;min-height:50px;cursor:pointer;flex:none}\n#helm-atlas-page .primary:disabled{opacity:.35;cursor:default}\n#helm-atlas-page .primary:active:not(:disabled){opacity:.75}\n#helm-atlas-page .doc{background:#fff;color:#1c1c1e;border-radius:10px;padding:22px;margin-top:14px;font-size:13.5px;overflow-x:auto}\n#helm-atlas-page .doc .doc-head{display:flex;justify-content:space-between;gap:8px;color:#6e6e73;font-size:12px;border-bottom:1.5px solid #1c1c1e;padding-bottom:8px}\n#helm-atlas-page .doc .logo{font-weight:700;color:#1c1c1e}\n#helm-atlas-page .doc h3{text-align:center;font-size:19px;letter-spacing:.35em;margin:14px 0 10px}\n#helm-atlas-page .doc table{width:100%;border-collapse:collapse;min-width:460px}\n#helm-atlas-page .doc th,#helm-atlas-page .doc td{border:1px solid #d2d2d7;padding:6px 8px;text-align:left}\n#helm-atlas-page .doc td.num,#helm-atlas-page .doc th.num{text-align:right}\n#helm-atlas-page .doc .blank{min-height:40px}\n#helm-atlas-page .doc .sign{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:20px}\n#helm-atlas-page .doc .sign div{border-top:1px solid #1c1c1e;padding-top:5px;min-height:48px;color:#6e6e73;font-size:12px}\n#helm-atlas-page .doc p{margin:8px 0}\n#helm-atlas-page [hidden]{display:none!important}\n#helm-atlas-page .upload-row{cursor:pointer}\n#helm-atlas-page .upload-row.dragover{background:var(--fill)}\n#helm-atlas-page .upload-row .val{color:var(--accent)}\n#helm-atlas-page .macro-note{padding:0 16px 12px;white-space:normal}\n#helm-atlas-page .macro-note.red{color:var(--red)}";
     document.head.appendChild(styleEl);
   }
   function findShell(){
@@ -80,7 +80,7 @@
     if (root && root.isConnected) return;
     root = document.createElement('div');
     root.id = 'helm-atlas-page';
-    root.innerHTML = "\n<div class=\"wrap\">\n  <h1>\u8abf\u4efb\u55aePlus</h1>\n  <p class=\"summary\" id=\"atlas-topSummary\"></p>\n  <div class=\"segmented\" role=\"tablist\">\n    <button type=\"button\" id=\"atlas-modeBatch\" class=\"active\">\u6279\u6b21</button>\n    <button type=\"button\" id=\"atlas-modeSingle\">\u55ae\u4eba</button>\n  </div>\n\n  <!-- \u6279\u6b21 -->\n  <div id=\"atlas-batchMode\">\n    <h2>\u4eba\u54e1</h2>\n    <div class=\"group\" style=\"margin-bottom:14px\">\n      <div class=\"row upload-row\" id=\"atlas-rosterRow\"><span class=\"lab\">\u8abf\u4efb\u540d\u518a</span><span class=\"val\" id=\"atlas-rosterStatus\">\u672a\u532f\u5165</span></div>\n      <div class=\"row upload-row\" id=\"atlas-salaryRow\"><span class=\"lab\">\u85aa\u8cc7\u4f86\u6e90</span><span class=\"val\" id=\"atlas-salaryStatus\">\u672a\u532f\u5165</span></div>\n      <div class=\"psub\" id=\"atlas-uploadMsg\" hidden></div><div class=\"psub\" id=\"atlas-pairMode\" hidden></div>\n      <div class=\"row\">\n        <button type=\"button\" class=\"textbtn\" id=\"atlas-downloadSamplesBtn\">\u4e0b\u8f09\u7bc4\u4f8b</button>\n        \n      </div>\n    </div>\n    <input type=\"file\" id=\"atlas-rosterFile\" accept=\".xlsx,.csv,.xls\" hidden>\n    <input type=\"file\" id=\"atlas-salaryFile\" accept=\".xlsx,.csv,.xls\" hidden>\n    <div class=\"searchrow\">\n      <input type=\"search\" id=\"atlas-batchSearch\" placeholder=\"\u641c\u5c0b\">\n      <button type=\"button\" class=\"textbtn\" id=\"atlas-batchSelectAll\">\u5168\u9078</button>\n    </div>\n    <div class=\"group\" id=\"atlas-batchRoster\"></div>\n\n    <div id=\"atlas-batchEditWrap\" hidden>\n      <h2>\u5fae\u8abf\u30fb<span id=\"atlas-batchEditName\"></span></h2>\n      <div class=\"group\">\n        <div class=\"row\"><span class=\"lab\">\u65b0\u8077\u7a31</span><input type=\"text\" id=\"atlas-eNewTitle\"></div>\n        <div class=\"row\"><span class=\"lab\">\u8077\u7b49\u8077\u7d1a</span><input type=\"text\" id=\"atlas-eNewGrade\"></div>\n      </div>\n      <h2>\u85aa\u8cc7</h2>\n      <div class=\"group\">\n        <div class=\"amt-head\"><span class=\"sp\"></span><span>\u539f\u91d1\u984d</span><span>\u65b0\u91d1\u984d</span></div>\n        <div id=\"atlas-eSalaryBody\"></div>\n      </div>\n      <h2>\u6587\u5b57</h2>\n      <div class=\"group\">\n        <div class=\"ta-row\"><label>\u8abf\u4efb\u7406\u7531</label><textarea id=\"atlas-eReason\"></textarea></div>\n        <div class=\"ta-row\"><label>\u73fe\u8077\u4e3b\u8981\u5de5\u4f5c</label><textarea id=\"atlas-eCurrentWork\"></textarea></div>\n        <div class=\"ta-row\"><label>\u8abf\u4efb\u5f8c\u4e3b\u8981\u5de5\u4f5c</label><textarea id=\"atlas-eNewWork\"></textarea></div>\n        <div class=\"ta-row\"><label>\u6703\u8fa6\u610f\u898b</label><textarea id=\"atlas-eOpinions\"></textarea></div>\n      </div>\n      <div class=\"group\" style=\"margin-top:14px\">\n        <button type=\"button\" class=\"row rowbtn\" id=\"atlas-batchEditClose\">\u5b8c\u6210</button>\n        <button type=\"button\" class=\"row rowbtn\" id=\"atlas-batchEditClear\"><span class=\"red\">\u6e05\u9664\u5fae\u8abf</span></button>\n      </div>\n    </div>\n\n    <h2>\u5171\u540c\u8a2d\u5b9a <span id=\"atlas-applyNote\"></span></h2>\n    <div class=\"group\">\n      <div class=\"row\"><span class=\"lab\">\u8abf\u4efb\u65e5\u671f</span><input type=\"date\" id=\"atlas-bTransferDate\"></div>\n      <div class=\"row\"><span class=\"lab\">\u539f\u516c\u53f8</span><select id=\"atlas-bOrigCompany\"></select></div>\n      <div class=\"row\"><span class=\"lab\">\u65b0\u516c\u53f8</span><select id=\"atlas-bNewCompany\"></select></div>\n      <div class=\"row\"><span class=\"lab\">\u65b0\u90e8\u9580</span><input type=\"text\" id=\"atlas-bNewDept\"></div>\n      <div class=\"row\"><span class=\"lab\">\u6558\u85aa\u7532\u65b9 <span class=\"mode-note\" id=\"atlas-bPartyAMode\"></span></span><select id=\"atlas-bPartyA\"></select></div>\n      <div class=\"row\"><span class=\"lab\">\u85aa\u8cc7\u8abf\u6574 <span class=\"mode-note\" id=\"atlas-salaryApplyNote\"></span></span>\n        <div class=\"seg-small\" id=\"atlas-bSalaryRuleSeg\">\n          <button type=\"button\" data-rule=\"none\">\u4e0d\u8b8a</button>\n          <button type=\"button\" data-rule=\"add\">\uff0b\u91d1\u984d</button>\n          <button type=\"button\" data-rule=\"percent\">\uff0b%</button>\n        </div>\n      </div>\n      <div class=\"row\" id=\"atlas-bSalaryValueRow\"><span class=\"lab\" id=\"atlas-bSalaryValueLab\">\u91d1\u984d</span><input type=\"text\" id=\"atlas-bSalaryValue\" inputmode=\"decimal\"></div>\n      <button type=\"button\" class=\"row rowbtn\" id=\"atlas-pasteAdjustBtn\">\u8cbc\u4e0a\u6279\u6b21\u8abf\u6574<span class=\"chev\" id=\"atlas-pasteAdjustChev\">\u203a</span></button>\n      <div class=\"subrows\" id=\"atlas-pasteAdjustWrap\" hidden>\n        <div class=\"ta-row\"><label>\u5f9e Excel \u8907\u88fd\u8cbc\u4e0a\uff0c\u4e00\u5217\u4e00\u4eba\uff1a\u7de8\u865f\u6216\u59d3\u540d\u3001\u65b0\u85aa\u8cc7\u3001\u65b0\u8077\u7a31\u3001\u8077\u7b49\u8077\u7d1a\uff08Tab \u5206\u9694\uff09</label>\n        <textarea id=\"atlas-pasteAdjustText\" placeholder=\"DEMO001&#9;46000&#9;\u8cc7\u6df1\u5c08\u54e1&#9;\u516d\u8077\u7b49 2\u7d1a\"></textarea></div>\n        <div class=\"psub\" id=\"atlas-pasteAdjustMsg\" hidden></div>\n        <button type=\"button\" class=\"row rowbtn\" id=\"atlas-pasteAdjustApply\"><span style=\"color:var(--accent)\">\u5957\u7528\u5230\u9019\u4e9b\u4eba</span></button>\n      </div>\n      <button type=\"button\" class=\"row rowbtn\" id=\"atlas-batchMoreBtn\">\u66f4\u591a<span class=\"chev\" id=\"atlas-batchMoreChev\">\u203a</span></button>\n      <div class=\"subrows\" id=\"atlas-batchMore\" hidden>\n        <div class=\"row\"><span class=\"lab\">\u5c08\u6848</span><input type=\"text\" id=\"atlas-bProject\"></div>\n        <div class=\"row\"><span class=\"lab\">\u539f\u90e8\u9580</span><input type=\"text\" id=\"atlas-bOrigDept\" placeholder=\"\u5404\u4eba\u539f\u90e8\u9580\"></div>\n        <div class=\"row\"><span class=\"lab\">\u7533\u8acb\u55ae\uff0f\u8abf\u4efb\u55ae\u516c\u53f8 <span class=\"mode-note\" id=\"atlas-bDocMode\"></span></span><select id=\"atlas-bDocCompany\"></select></div>\n        <button type=\"button\" class=\"row rowbtn\" id=\"atlas-bPartyAReset\">\u7532\u65b9\u6062\u5fa9\u9810\u8a2d</button>\n      </div>\n    </div>\n\n    <h2>\u6838\u5c0d</h2>\n    <div class=\"group\">\n      <div class=\"row\"><span class=\"lab\">\u4eba\u6578</span><span class=\"val\" id=\"atlas-batchTotalCount\">\u2013</span></div>\n      <div class=\"row\"><span class=\"lab\">\u539f\u5408\u8a08</span><span class=\"val\" id=\"atlas-batchOrigSum\">\u2013</span></div>\n      <div class=\"row\"><span class=\"lab\">\u65b0\u5408\u8a08</span><span class=\"val\" id=\"atlas-batchNewSum\">\u2013</span></div>\n      <div class=\"row\"><span class=\"lab\">\u5dee\u984d</span><span class=\"val\" id=\"atlas-batchDiffSum\">\u2013</span></div>\n      <div id=\"atlas-batchAnomalies\"></div>\n      <button type=\"button\" class=\"row rowbtn\" id=\"atlas-batchDetailBtn\">\u9010\u4eba\u660e\u7d30<span class=\"chev\" id=\"atlas-batchDetailChev\">\u203a</span></button>\n      <div class=\"subrows\" id=\"atlas-batchDetail\" hidden></div>\n    </div>\n  </div>\n\n  <!-- \u55ae\u4eba -->\n  <div id=\"atlas-singleMode\" hidden>\n    <h2>\u4eba\u54e1</h2>\n    <div class=\"group\">\n      <div class=\"row\"><span class=\"lab\">\u4eba\u54e1</span><select id=\"atlas-person\"></select></div>\n      <div class=\"row\"><span class=\"lab\">\u90e8\u9580\u30fb\u8077\u7a31</span><span class=\"val\" id=\"atlas-infoDept\"></span></div>\n      <div class=\"row\"><span class=\"lab\">\u6700\u9ad8\u5b78\u6b77</span><span class=\"val\" id=\"atlas-infoEdu\"></span></div>\n      <div class=\"row\"><span class=\"lab\">\u5e74\u9f61</span><span class=\"val\" id=\"atlas-infoAge\"></span></div>\n    </div>\n\n    <h2>\u8a2d\u5b9a</h2>\n    <div class=\"group\">\n      <div class=\"row\"><span class=\"lab\">\u8abf\u4efb\u65e5\u671f</span><input type=\"date\" id=\"atlas-transferDate\"></div>\n      <div class=\"row\"><span class=\"lab\">\u539f\u516c\u53f8</span><select id=\"atlas-origCompany\"></select></div>\n      <div class=\"row\"><span class=\"lab\">\u539f\u90e8\u9580</span><input type=\"text\" id=\"atlas-origDept\"></div>\n      <div class=\"row\"><span class=\"lab\">\u65b0\u516c\u53f8</span><select id=\"atlas-newCompany\"></select></div>\n      <div class=\"row\"><span class=\"lab\">\u65b0\u90e8\u9580</span><input type=\"text\" id=\"atlas-newDept\"></div>\n      <div class=\"row\"><span class=\"lab\">\u65b0\u8077\u7a31</span><input type=\"text\" id=\"atlas-newTitle\"></div>\n      <div class=\"row\"><span class=\"lab\">\u8077\u7b49\u8077\u7d1a</span><input type=\"text\" id=\"atlas-newGrade\"></div>\n      <div class=\"row\"><span class=\"lab\">\u6558\u85aa\u7532\u65b9 <span class=\"mode-note\" id=\"atlas-partyAMode\"></span></span><select id=\"atlas-partyA\"></select></div>\n      <button type=\"button\" class=\"row rowbtn\" id=\"atlas-singleMoreBtn\">\u66f4\u591a<span class=\"chev\" id=\"atlas-singleMoreChev\">\u203a</span></button>\n      <div class=\"subrows\" id=\"atlas-singleMore\" hidden>\n        <div class=\"row\"><span class=\"lab\">\u5c08\u6848</span><input type=\"text\" id=\"atlas-project\"></div>\n        <div class=\"row\"><span class=\"lab\">\u7533\u8acb\u55ae\u516c\u53f8 <span class=\"mode-note\" id=\"atlas-applyMode\"></span></span><select id=\"atlas-applyCompany\"></select></div>\n        <div class=\"row\"><span class=\"lab\">\u8abf\u4efb\u55ae\u516c\u53f8 <span class=\"mode-note\" id=\"atlas-transferMode\"></span></span><select id=\"atlas-transferCompany\"></select></div>\n        <button type=\"button\" class=\"row rowbtn\" id=\"atlas-partyAReset\">\u7532\u65b9\u6062\u5fa9\u9810\u8a2d</button>\n        <button type=\"button\" class=\"row rowbtn\" id=\"atlas-applyReset\">\u7533\u8acb\u55ae\u516c\u53f8\u6062\u5fa9\u9810\u8a2d</button>\n        <button type=\"button\" class=\"row rowbtn\" id=\"atlas-transferReset\">\u8abf\u4efb\u55ae\u516c\u53f8\u6062\u5fa9\u9810\u8a2d</button>\n        <div class=\"ta-row\"><label>\u8abf\u4efb\u7406\u7531</label><textarea id=\"atlas-reason\"></textarea></div>\n        <div class=\"ta-row\"><label>\u73fe\u8077\u4e3b\u8981\u5de5\u4f5c</label><textarea id=\"atlas-currentWork\"></textarea></div>\n        <div class=\"ta-row\"><label>\u8abf\u4efb\u5f8c\u4e3b\u8981\u5de5\u4f5c</label><textarea id=\"atlas-newWork\"></textarea></div>\n        <div class=\"ta-row\"><label>\u6703\u8fa6\u610f\u898b</label><textarea id=\"atlas-opinions\"></textarea></div>\n      </div>\n    </div>\n\n    <h2>\u85aa\u8cc7</h2>\n    <div class=\"group\">\n      <div class=\"amt-head\"><span class=\"sp\"></span><span>\u539f\u91d1\u984d</span><span>\u65b0\u91d1\u984d</span></div>\n      <div id=\"atlas-salaryBody\"></div>\n      <div class=\"row\"><span class=\"lab\">\u539f\u5408\u8a08</span><span class=\"val\" id=\"atlas-origTotal\">\u2013</span></div>\n      <div class=\"row\"><span class=\"lab\">\u65b0\u5408\u8a08</span><span class=\"val\" id=\"atlas-newTotal\">\u2013</span></div>\n      <div class=\"row\"><span class=\"lab\">\u5dee\u984d</span><span class=\"val\" id=\"atlas-diffTotal\">\u2013</span></div>\n    </div>\n\n    <div id=\"atlas-checkWrap\" hidden>\n      <h2>\u5f85\u88dc</h2>\n      <div class=\"group\" id=\"atlas-checkList\"></div>\n    </div>\n\n    <div class=\"group\" style=\"margin-top:30px\">\n      <button type=\"button\" class=\"row rowbtn\" id=\"atlas-previewBtn\">\u9810\u89bd\u56db\u5f35\u55ae<span class=\"chev\" id=\"atlas-previewChev\">\u203a</span></button>\n    </div>\n    <div id=\"atlas-docs\" hidden></div>\n  </div>\n\n  <p class=\"footnote\">\u85aa\u8cc7\u500b\u8cc7\u53ea\u5728\u672c\u6a5f\u700f\u89bd\u5668\u8655\u7406\u30fb\u4e0d\u4e0a\u50b3\u96f2\u7aef\u30fb\u4e0d\u5b58\u6b77\u53f2\u30fb\u91cd\u65b0\u6574\u7406\u5373\u6e05\u7a7a</p>\n</div>\n\n<div class=\"bottombar\"><div class=\"inner\">\n  <div class=\"status\" id=\"atlas-bottomStatus\"></div>\n  <button type=\"button\" class=\"primary\" id=\"atlas-batchDownload\">\u7522\u51fa Word</button>\n  <button type=\"button\" class=\"primary\" id=\"atlas-download\" hidden>\u7522\u51fa Word</button>\n</div></div>\n\n";
+    root.innerHTML = "\n<div class=\"wrap\">\n  <h1>\u8abf\u4efb\u55aePlus</h1>\n  <p class=\"summary\" id=\"atlas-topSummary\"></p>\n  <div class=\"segmented\" role=\"tablist\">\n    <button type=\"button\" id=\"atlas-modeBatch\" class=\"active\">\u6279\u6b21</button>\n    <button type=\"button\" id=\"atlas-modeSingle\">\u55ae\u4eba</button>\n  </div>\n\n  <div class=\"group\" style=\"margin:14px 0\">\n    <button type=\"button\" class=\"row rowbtn\" id=\"atlas-macroDownloadBtn\">\u4e0b\u8f09\u5de8\u96c6\u5de5\u5177 v8<span class=\"chev\">\u2193</span></button>\n    <div class=\"psub macro-note\">\u4e0b\u8f09\u5f8c\u555f\u7528\u5167\u5bb9\u3001\u586b\u540d\u55ae\u3001\u6309\u6309\u9215\u6bcf\u4eba\u4e00\u6a94</div>\n    <div class=\"psub macro-note\" id=\"atlas-macroStatus\" hidden></div>\n  </div>\n\n  <!-- \u6279\u6b21 -->\n  <div id=\"atlas-batchMode\">\n    <h2>\u4eba\u54e1</h2>\n    <div class=\"group\" style=\"margin-bottom:14px\">\n      <div class=\"row upload-row\" id=\"atlas-rosterRow\"><span class=\"lab\">\u8abf\u4efb\u540d\u518a</span><span class=\"val\" id=\"atlas-rosterStatus\">\u672a\u532f\u5165</span></div>\n      <div class=\"row upload-row\" id=\"atlas-salaryRow\"><span class=\"lab\">\u85aa\u8cc7\u4f86\u6e90</span><span class=\"val\" id=\"atlas-salaryStatus\">\u672a\u532f\u5165</span></div>\n      <div class=\"psub\" id=\"atlas-uploadMsg\" hidden></div><div class=\"psub\" id=\"atlas-pairMode\" hidden></div>\n      <div class=\"row\">\n        <button type=\"button\" class=\"textbtn\" id=\"atlas-downloadSamplesBtn\">\u4e0b\u8f09\u7bc4\u4f8b</button>\n        \n      </div>\n    </div>\n    <input type=\"file\" id=\"atlas-rosterFile\" accept=\".xlsx,.csv,.xls\" hidden>\n    <input type=\"file\" id=\"atlas-salaryFile\" accept=\".xlsx,.csv,.xls\" hidden>\n    <div class=\"searchrow\">\n      <input type=\"search\" id=\"atlas-batchSearch\" placeholder=\"\u641c\u5c0b\">\n      <button type=\"button\" class=\"textbtn\" id=\"atlas-batchSelectAll\">\u5168\u9078</button>\n    </div>\n    <div class=\"group\" id=\"atlas-batchRoster\"></div>\n\n    <div id=\"atlas-batchEditWrap\" hidden>\n      <h2>\u5fae\u8abf\u30fb<span id=\"atlas-batchEditName\"></span></h2>\n      <div class=\"group\">\n        <div class=\"row\"><span class=\"lab\">\u65b0\u8077\u7a31</span><input type=\"text\" id=\"atlas-eNewTitle\"></div>\n        <div class=\"row\"><span class=\"lab\">\u8077\u7b49\u8077\u7d1a</span><input type=\"text\" id=\"atlas-eNewGrade\"></div>\n        <div class=\"row\"><span class=\"lab\">\u6307\u5b9a\u7532\u65b9</span><select id=\"atlas-ePartyA\"></select></div>\n        <div class=\"row\"><span class=\"lab\">\u6307\u5b9a\u8d77\u85aa\u65e5</span><input type=\"date\" id=\"atlas-eSalaryStartDate\"></div>\n        <div class=\"row\"><span class=\"lab\">\u7c3d\u7f72\u65e5\u671f</span><input type=\"date\" id=\"atlas-eSignDate\"></div>\n        <div class=\"row\"><span class=\"lab\">\u5b78\u6b77\u7d44\u5225</span><select id=\"atlas-eEduGroup\"></select></div>\n        <div class=\"row\"><span class=\"lab\">\u539f\u5c08\u6848\u6d25\u8cbc</span><input type=\"text\" id=\"atlas-eProjOrig\"></div>\n        <div class=\"row\"><span class=\"lab\">\u65b0\u5c08\u6848\u6d25\u8cbc</span><input type=\"text\" id=\"atlas-eProjNew\"></div>\n        <div class=\"row\"><span class=\"lab\">\u539f\u5168\u52e4\u734e\u91d1</span><input type=\"text\" id=\"atlas-eAttendOrig\"></div>\n        <div class=\"row\"><span class=\"lab\">\u65b0\u5168\u52e4\u734e\u91d1</span><input type=\"text\" id=\"atlas-eAttendNew\"></div>\n      </div>\n      <h2>\u85aa\u8cc7</h2>\n      <div class=\"group\">\n        <div class=\"amt-head\"><span class=\"sp\"></span><span>\u539f\u91d1\u984d</span><span>\u65b0\u91d1\u984d</span></div>\n        <div id=\"atlas-eSalaryBody\"></div>\n      </div>\n      <h2>\u6587\u5b57</h2>\n      <div class=\"group\">\n        <div class=\"ta-row\"><label>\u8abf\u4efb\u7406\u7531</label><textarea id=\"atlas-eReason\"></textarea></div>\n        <div class=\"ta-row\"><label>\u73fe\u8077\u4e3b\u8981\u5de5\u4f5c</label><textarea id=\"atlas-eCurrentWork\"></textarea></div>\n        <div class=\"ta-row\"><label>\u8abf\u4efb\u5f8c\u4e3b\u8981\u5de5\u4f5c</label><textarea id=\"atlas-eNewWork\"></textarea></div>\n        <div class=\"ta-row\"><label>\u6703\u8fa6\u610f\u898b</label><textarea id=\"atlas-eOpinions\"></textarea></div>\n      </div>\n      <div class=\"group\" style=\"margin-top:14px\">\n        <button type=\"button\" class=\"row rowbtn\" id=\"atlas-batchEditClose\">\u5b8c\u6210</button>\n        <button type=\"button\" class=\"row rowbtn\" id=\"atlas-batchEditClear\"><span class=\"red\">\u6e05\u9664\u5fae\u8abf</span></button>\n      </div>\n    </div>\n\n    <h2>\u5171\u540c\u8a2d\u5b9a <span id=\"atlas-applyNote\"></span></h2>\n    <div class=\"group\">\n      <div class=\"row\"><span class=\"lab\">\u8abf\u4efb\u65e5\u671f</span><input type=\"date\" id=\"atlas-bTransferDate\"></div>\n      <div class=\"row\"><span class=\"lab\">\u539f\u516c\u53f8</span><select id=\"atlas-bOrigCompany\"></select></div>\n      <div class=\"row\"><span class=\"lab\">\u65b0\u516c\u53f8</span><select id=\"atlas-bNewCompany\"></select></div>\n      <div class=\"row\"><span class=\"lab\">\u65b0\u90e8\u9580</span><input type=\"text\" id=\"atlas-bNewDept\"></div>\n      <div class=\"row\"><span class=\"lab\">\u6307\u5b9a\u7532\u65b9 <span class=\"mode-note\" id=\"atlas-bPartyAMode\"></span></span><select id=\"atlas-bPartyA\"></select></div>\n      <div class=\"row\"><span class=\"lab\">\u6307\u5b9a\u8d77\u85aa\u65e5 <span class=\"mode-note\" id=\"atlas-bSalaryStartMode\"></span></span><input type=\"date\" id=\"atlas-bSalaryStartDate\"></div>\n      <div class=\"row\"><span class=\"lab\">\u7c3d\u7f72\u65e5\u671f</span><input type=\"date\" id=\"atlas-bSignDate\"></div>\n      <div class=\"row\"><span class=\"lab\">\u85aa\u8cc7\u8abf\u6574 <span class=\"mode-note\" id=\"atlas-salaryApplyNote\"></span></span>\n        <div class=\"seg-small\" id=\"atlas-bSalaryRuleSeg\">\n          <button type=\"button\" data-rule=\"none\">\u4e0d\u8b8a</button>\n          <button type=\"button\" data-rule=\"add\">\uff0b\u91d1\u984d</button>\n          <button type=\"button\" data-rule=\"percent\">\uff0b%</button>\n        </div>\n      </div>\n      <div class=\"row\" id=\"atlas-bSalaryValueRow\"><span class=\"lab\" id=\"atlas-bSalaryValueLab\">\u91d1\u984d</span><input type=\"text\" id=\"atlas-bSalaryValue\" inputmode=\"decimal\"></div>\n      <button type=\"button\" class=\"row rowbtn\" id=\"atlas-pasteAdjustBtn\">\u8cbc\u4e0a\u6279\u6b21\u8abf\u6574<span class=\"chev\" id=\"atlas-pasteAdjustChev\">\u203a</span></button>\n      <div class=\"subrows\" id=\"atlas-pasteAdjustWrap\" hidden>\n        <div class=\"ta-row\"><label>\u5f9e Excel \u8907\u88fd\u8cbc\u4e0a\uff0c\u4e00\u5217\u4e00\u4eba\uff1a\u7de8\u865f\u6216\u59d3\u540d\u3001\u65b0\u85aa\u8cc7\u3001\u65b0\u8077\u7a31\u3001\u8077\u7b49\u8077\u7d1a\uff08Tab \u5206\u9694\uff09</label>\n        <textarea id=\"atlas-pasteAdjustText\" placeholder=\"DEMO001&#9;46000&#9;\u8cc7\u6df1\u5c08\u54e1&#9;\u516d\u8077\u7b49 2\u7d1a\"></textarea></div>\n        <div class=\"psub\" id=\"atlas-pasteAdjustMsg\" hidden></div>\n        <button type=\"button\" class=\"row rowbtn\" id=\"atlas-pasteAdjustApply\"><span style=\"color:var(--accent)\">\u5957\u7528\u5230\u9019\u4e9b\u4eba</span></button>\n      </div>\n      <button type=\"button\" class=\"row rowbtn\" id=\"atlas-batchMoreBtn\">\u66f4\u591a<span class=\"chev\" id=\"atlas-batchMoreChev\">\u203a</span></button>\n      <div class=\"subrows\" id=\"atlas-batchMore\" hidden>\n        <div class=\"row\"><span class=\"lab\">\u5c08\u6848</span><input type=\"text\" id=\"atlas-bProject\"></div>\n        <div class=\"row\"><span class=\"lab\">\u539f\u90e8\u9580</span><input type=\"text\" id=\"atlas-bOrigDept\" placeholder=\"\u5404\u4eba\u539f\u90e8\u9580\"></div>\n        <div class=\"row\"><span class=\"lab\">\u7533\u8acb\u55ae\uff0f\u8abf\u4efb\u55ae\u516c\u53f8 <span class=\"mode-note\" id=\"atlas-bDocMode\"></span></span><select id=\"atlas-bDocCompany\"></select></div>\n        <div class=\"row\"><span class=\"lab\">\u539f\u5c08\u6848\u6d25\u8cbc</span><input type=\"text\" id=\"atlas-bProjOrig\" placeholder=\"\u5404\u4eba\u532f\u5165\u503c\"></div>\n        <div class=\"row\"><span class=\"lab\">\u65b0\u5c08\u6848\u6d25\u8cbc</span><input type=\"text\" id=\"atlas-bProjNew\" placeholder=\"\u5404\u4eba\u532f\u5165\u503c\"></div>\n        <div class=\"row\"><span class=\"lab\">\u539f\u5168\u52e4\u734e\u91d1</span><input type=\"text\" id=\"atlas-bAttendOrig\" placeholder=\"\u5404\u4eba\u532f\u5165\u503c\"></div>\n        <div class=\"row\"><span class=\"lab\">\u65b0\u5168\u52e4\u734e\u91d1</span><input type=\"text\" id=\"atlas-bAttendNew\" placeholder=\"\u5404\u4eba\u532f\u5165\u503c\"></div>\n        <button type=\"button\" class=\"row rowbtn\" id=\"atlas-bPartyAReset\">\u7532\u65b9\u6062\u5fa9\u9810\u8a2d</button>\n      </div>\n    </div>\n\n    <h2>\u6838\u5c0d</h2>\n    <div class=\"group\">\n      <div class=\"row\"><span class=\"lab\">\u4eba\u6578</span><span class=\"val\" id=\"atlas-batchTotalCount\">\u2013</span></div>\n      <div class=\"row\"><span class=\"lab\">\u539f\u5408\u8a08</span><span class=\"val\" id=\"atlas-batchOrigSum\">\u2013</span></div>\n      <div class=\"row\"><span class=\"lab\">\u65b0\u5408\u8a08</span><span class=\"val\" id=\"atlas-batchNewSum\">\u2013</span></div>\n      <div class=\"row\"><span class=\"lab\">\u5dee\u984d</span><span class=\"val\" id=\"atlas-batchDiffSum\">\u2013</span></div>\n      <div id=\"atlas-batchAnomalies\"></div>\n      <button type=\"button\" class=\"row rowbtn\" id=\"atlas-batchDetailBtn\">\u9010\u4eba\u660e\u7d30<span class=\"chev\" id=\"atlas-batchDetailChev\">\u203a</span></button>\n      <div class=\"subrows\" id=\"atlas-batchDetail\" hidden></div>\n    </div>\n  </div>\n\n  <!-- \u55ae\u4eba -->\n  <div id=\"atlas-singleMode\" hidden>\n    <h2>\u4eba\u54e1</h2>\n    <div class=\"group\">\n      <div class=\"row\"><span class=\"lab\">\u4eba\u54e1</span><select id=\"atlas-person\"></select></div>\n      <div class=\"row\"><span class=\"lab\">\u90e8\u9580\u30fb\u8077\u7a31</span><span class=\"val\" id=\"atlas-infoDept\"></span></div>\n      <div class=\"row\"><span class=\"lab\">\u6700\u9ad8\u5b78\u6b77</span><span class=\"val\" id=\"atlas-infoEdu\"></span></div>\n      <div class=\"row\"><span class=\"lab\">\u5e74\u9f61</span><span class=\"val\" id=\"atlas-infoAge\"></span></div>\n    </div>\n\n    <h2>\u8a2d\u5b9a</h2>\n    <div class=\"group\">\n      <div class=\"row\"><span class=\"lab\">\u8abf\u4efb\u65e5\u671f</span><input type=\"date\" id=\"atlas-transferDate\"></div>\n      <div class=\"row\"><span class=\"lab\">\u539f\u516c\u53f8</span><select id=\"atlas-origCompany\"></select></div>\n      <div class=\"row\"><span class=\"lab\">\u539f\u90e8\u9580</span><input type=\"text\" id=\"atlas-origDept\"></div>\n      <div class=\"row\"><span class=\"lab\">\u65b0\u516c\u53f8</span><select id=\"atlas-newCompany\"></select></div>\n      <div class=\"row\"><span class=\"lab\">\u65b0\u90e8\u9580</span><input type=\"text\" id=\"atlas-newDept\"></div>\n      <div class=\"row\"><span class=\"lab\">\u65b0\u8077\u7a31</span><input type=\"text\" id=\"atlas-newTitle\"></div>\n      <div class=\"row\"><span class=\"lab\">\u8077\u7b49\u8077\u7d1a</span><input type=\"text\" id=\"atlas-newGrade\"></div>\n      <div class=\"row\"><span class=\"lab\">\u6307\u5b9a\u7532\u65b9 <span class=\"mode-note\" id=\"atlas-partyAMode\"></span></span><select id=\"atlas-partyA\"></select></div>\n      <div class=\"row\"><span class=\"lab\">\u6307\u5b9a\u8d77\u85aa\u65e5 <span class=\"mode-note\" id=\"atlas-salaryStartMode\"></span></span><input type=\"date\" id=\"atlas-salaryStartDate\"></div>\n      <div class=\"row\"><span class=\"lab\">\u7c3d\u7f72\u65e5\u671f</span><input type=\"date\" id=\"atlas-signDate\"></div>\n      <div class=\"row\"><span class=\"lab\">\u5b78\u6b77\u7d44\u5225</span><select id=\"atlas-eduGroup\"></select></div>\n      <button type=\"button\" class=\"row rowbtn\" id=\"atlas-singleMoreBtn\">\u66f4\u591a<span class=\"chev\" id=\"atlas-singleMoreChev\">\u203a</span></button>\n      <div class=\"subrows\" id=\"atlas-singleMore\" hidden>\n        <div class=\"row\"><span class=\"lab\">\u5c08\u6848</span><input type=\"text\" id=\"atlas-project\"></div>\n        <div class=\"row\"><span class=\"lab\">\u7533\u8acb\u55ae\u516c\u53f8 <span class=\"mode-note\" id=\"atlas-applyMode\"></span></span><select id=\"atlas-applyCompany\"></select></div>\n        <div class=\"row\"><span class=\"lab\">\u8abf\u4efb\u55ae\u516c\u53f8 <span class=\"mode-note\" id=\"atlas-transferMode\"></span></span><select id=\"atlas-transferCompany\"></select></div>\n        <div class=\"row\"><span class=\"lab\">\u539f\u5c08\u6848\u6d25\u8cbc</span><input type=\"text\" id=\"atlas-projOrig\"></div>\n        <div class=\"row\"><span class=\"lab\">\u65b0\u5c08\u6848\u6d25\u8cbc</span><input type=\"text\" id=\"atlas-projNew\"></div>\n        <div class=\"row\"><span class=\"lab\">\u539f\u5168\u52e4\u734e\u91d1</span><input type=\"text\" id=\"atlas-attendOrig\"></div>\n        <div class=\"row\"><span class=\"lab\">\u65b0\u5168\u52e4\u734e\u91d1</span><input type=\"text\" id=\"atlas-attendNew\"></div>\n        <button type=\"button\" class=\"row rowbtn\" id=\"atlas-partyAReset\">\u7532\u65b9\u6062\u5fa9\u9810\u8a2d</button>\n        <button type=\"button\" class=\"row rowbtn\" id=\"atlas-applyReset\">\u7533\u8acb\u55ae\u516c\u53f8\u6062\u5fa9\u9810\u8a2d</button>\n        <button type=\"button\" class=\"row rowbtn\" id=\"atlas-transferReset\">\u8abf\u4efb\u55ae\u516c\u53f8\u6062\u5fa9\u9810\u8a2d</button>\n        <div class=\"ta-row\"><label>\u8abf\u4efb\u7406\u7531</label><textarea id=\"atlas-reason\"></textarea></div>\n        <div class=\"ta-row\"><label>\u73fe\u8077\u4e3b\u8981\u5de5\u4f5c</label><textarea id=\"atlas-currentWork\"></textarea></div>\n        <div class=\"ta-row\"><label>\u8abf\u4efb\u5f8c\u4e3b\u8981\u5de5\u4f5c</label><textarea id=\"atlas-newWork\"></textarea></div>\n        <div class=\"ta-row\"><label>\u6703\u8fa6\u610f\u898b</label><textarea id=\"atlas-opinions\"></textarea></div>\n      </div>\n    </div>\n\n    <h2>\u85aa\u8cc7</h2>\n    <div class=\"group\">\n      <div class=\"amt-head\"><span class=\"sp\"></span><span>\u539f\u91d1\u984d</span><span>\u65b0\u91d1\u984d</span></div>\n      <div id=\"atlas-salaryBody\"></div>\n      <div class=\"row\"><span class=\"lab\">\u539f\u5408\u8a08</span><span class=\"val\" id=\"atlas-origTotal\">\u2013</span></div>\n      <div class=\"row\"><span class=\"lab\">\u65b0\u5408\u8a08</span><span class=\"val\" id=\"atlas-newTotal\">\u2013</span></div>\n      <div class=\"row\"><span class=\"lab\">\u5dee\u984d</span><span class=\"val\" id=\"atlas-diffTotal\">\u2013</span></div>\n    </div>\n\n    <div id=\"atlas-checkWrap\" hidden>\n      <h2>\u5f85\u88dc</h2>\n      <div class=\"group\" id=\"atlas-checkList\"></div>\n    </div>\n\n    <div class=\"group\" style=\"margin-top:30px\">\n      <button type=\"button\" class=\"row rowbtn\" id=\"atlas-previewBtn\">\u9810\u89bd\u56db\u5f35\u55ae<span class=\"chev\" id=\"atlas-previewChev\">\u203a</span></button>\n    </div>\n    <div id=\"atlas-docs\" hidden></div>\n  </div>\n\n  <p class=\"footnote\">\u85aa\u8cc7\u500b\u8cc7\u53ea\u5728\u672c\u6a5f\u700f\u89bd\u5668\u8655\u7406\u30fb\u4e0d\u4e0a\u50b3\u96f2\u7aef\u30fb\u4e0d\u5b58\u6b77\u53f2\u30fb\u91cd\u65b0\u6574\u7406\u5373\u6e05\u7a7a</p>\n</div>\n\n<div class=\"bottombar\"><div class=\"inner\">\n  <div class=\"status\" id=\"atlas-bottomStatus\"></div>\n  <button type=\"button\" class=\"primary\" id=\"atlas-batchDownload\">\u7522\u51fa Word</button>\n  <button type=\"button\" class=\"primary\" id=\"atlas-download\" hidden>\u7522\u51fa Word</button>\n</div></div>\n\n";
     if (!mountPage()) { root.remove(); root = null; return; }
     initAtlasUI(root);
     watchMount();
@@ -170,6 +170,47 @@ const EDU_RANK={"博士":6,"碩士":5,"學士":4,"專科":3,"高中":2,"高職":
 function highestEducation(person){
   return person.education.slice().sort((a,b)=>(EDU_RANK[b.level]||0)-(EDU_RANK[a.level]||0))[0]||null;
 }
+/* v8(AF-AM)對齊:學歷組別 1/2/3 選學校科系組,空白依最高學歷推測、再不行取 1 */
+function defaultEduGroup(person){
+  const g=Number(person&&person.eduGroup);
+  if(g>=1&&g<=3)return g;
+  const edu=(person&&person.education)||[];
+  const tagged=edu.find(e=>e.level);
+  if(tagged)return tagged.group||(edu.indexOf(tagged)+1);
+  return 1;
+}
+function selectedEducation(person,group){
+  const edu=(person&&person.education)||[];
+  if(!edu.length)return null;
+  let g=Number(group);
+  if(!(g>=1&&g<=3))g=defaultEduGroup(person);
+  const e=edu.find(x=>x.group===g)||edu.find(x=>x.group===1)||edu[0];
+  return {group:e.group||g,level:e.level||"",school:e.school||"",dept:e.dept||""};
+}
+/* v8 AF 指定甲方可填全名:含已知公司短名就對回短名(範本/Logo 用),其餘全名原樣當甲方 */
+function normalizePartyA(v){
+  const t=String(v==null?"":v).trim();
+  if(!t)return "";
+  if(PARTY_A_OPTIONS.includes(t))return t;
+  const hit=PARTY_A_OPTIONS.slice().sort((a,b)=>b.length-a.length).find(c=>t.includes(c));
+  return hit||t;
+}
+/* v8 專案津貼/全勤呈現:數字千分位(+元)、文字原樣(如 ---)、空白留白;不入合計 */
+function extraAmountText(v,withUnit){
+  const t=String(v==null?"":v).trim();
+  if(!t)return "";
+  if(/^-?[\d,]+(\.\d+)?$/.test(t))return fmt(parseAmount(t))+(withUnit?" 元":"");
+  return t;
+}
+function buildExtraRows(s,person){
+  const rows=[];
+  const salary=person.salary||[];
+  if(!salary.some(([n])=>n.includes("專案津貼"))&&(s.projOrig||s.projNew))
+    rows.push({name:"專案津貼",orig:s.projOrig||"",nw:s.projNew||""});
+  if(!salary.some(([n])=>n.includes("全勤獎金"))&&(s.attendOrig||s.attendNew))
+    rows.push({name:"全勤獎金",orig:s.attendOrig||"",nw:s.attendNew||""});
+  return rows;
+}
 function ageAt(birth,dateStr){
   if(!birth||!dateStr)return null;
   const b=new Date(birth+"T00:00:00"),d=new Date(dateStr+"T00:00:00");
@@ -202,7 +243,10 @@ function defaultState(){
   return {personId:p.id,transferDate:"",project:"",
     origCompany:"程曦",origDept:p.dept||"",newCompany:"",newDept:"",
     newTitle:p.title||"",newGrade:p.grade||"",
-    manualPartyA:null,manualApply:null,manualTransfer:null,
+    manualPartyA:p.designatedPartyA?normalizePartyA(p.designatedPartyA):null,manualApply:null,manualTransfer:null,
+    salaryStartDate:p.salaryStartDate||"",signDate:p.signDate||"",
+    projOrig:p.projOrig||"",projNew:p.projNew||"",attendOrig:p.attendOrig||"",attendNew:p.attendNew||"",
+    eduGroup:p.eduGroup||null,
     reason:"",currentWork:"",newWork:"",opinions:"",
     salaryEdits:defaultEdits(p)};
 }
@@ -215,7 +259,11 @@ function buildModel(s){
   const person=PEOPLE.find(p=>p.id===s.personId)||{id:"",name:"（尚未匯入）",birth:"",hire:"",dept:"",title:"",grade:"",education:[],salary:[]};
   const items=person.salary.map(([name])=>({name:name,orig:(s.salaryEdits[name]||{}).orig,newRaw:(s.salaryEdits[name]||{}).newRaw}));
   const totals=computeTotals(items);
-  return {person:person,edu:highestEducation(person),age:ageAt(person.birth,s.transferDate),
+  const eduGroup=(s.eduGroup!=null&&s.eduGroup!=="")?Number(s.eduGroup):defaultEduGroup(person);
+  return {person:person,edu:selectedEducation(person,eduGroup),eduGroup:eduGroup,age:ageAt(person.birth,s.transferDate),
+    salaryStartDate:s.salaryStartDate||s.transferDate,signDate:s.signDate||"",
+    projOrig:s.projOrig||"",projNew:s.projNew||"",attendOrig:s.attendOrig||"",attendNew:s.attendNew||"",
+    extraRows:buildExtraRows(s,person),
     transferDate:s.transferDate,project:s.project,origCompany:s.origCompany,origDept:s.origDept,
     newCompany:s.newCompany,newDept:s.newDept,newTitle:s.newTitle,newGrade:s.newGrade,
     partyA:resolvePartyA(s),applyCompany:resolveDocCompany(s.manualApply,s.origCompany),
@@ -246,6 +294,7 @@ function salaryRowsXml(m){
   m.totals.included.forEach(r=>rows.push([r.name,fmt(r.orig),fmt(r.nw)]));
   rows.push([{t:"合計",head:1},{t:fmt(m.totals.origTotal),head:1},{t:fmt(m.totals.newTotal),head:1}]);
   m.totals.extras.forEach(r=>rows.push([r.name+"（另計）",fmt(r.orig),fmt(r.nw)]));
+  (m.extraRows||[]).forEach(r=>rows.push([r.name,extraAmountText(r.orig),extraAmountText(r.nw)]));
   return rows;
 }
 function docHeadXml(company,code,extra){
@@ -338,7 +387,8 @@ function defaultBatchState(){
   return {selected:PEOPLE.filter(p=>p.matched).map(p=>p.id),search:"",
     transferDate:"",project:"",
     origCompany:"程曦",newCompany:"",origDept:"",newDept:"",
-    manualPartyA:null,manualDoc:null,salaryRule:"none",salaryValue:"",overrides:{}};
+    manualPartyA:null,manualDoc:null,salaryRule:"none",salaryValue:"",overrides:{},
+    salaryStartDate:"",signDate:"",projOrig:"",projNew:"",attendOrig:"",attendNew:""};
 }
 function ruleNewSalary(orig,rule,value){
   const v=parseAmount(value);
@@ -357,7 +407,12 @@ function buildBatchModels(bs){
       else if(name==="薪資")newRaw=ruleNewSalary(amt,bs.salaryRule,bs.salaryValue);
       edits[name]={orig:String(amt),newRaw:newRaw};
     });
-    const partyA=resolvePartyA({manualPartyA:bs.manualPartyA,newCompany:bs.newCompany,origCompany:bs.origCompany});
+    /* v8 優先序:微調 > 共同設定 > 名冊匯入(AF-AM) > 預設(甲方=新公司別、起薪日=調任日期) */
+    const pick=(ovVal,commonVal,impVal)=>(ovVal!=null&&ovVal!=="")?ovVal:(commonVal?commonVal:(impVal||""));
+    const partyA=ov.partyA?normalizePartyA(ov.partyA)
+      :(bs.manualPartyA!=null?bs.manualPartyA
+      :(person.designatedPartyA?normalizePartyA(person.designatedPartyA)
+      :resolvePartyA({manualPartyA:null,newCompany:bs.newCompany,origCompany:bs.origCompany})));
     const docCompany=resolveDocCompany(bs.manualDoc,bs.origCompany);
     const m=buildModel({personId:id,transferDate:bs.transferDate,project:bs.project,
       origCompany:bs.origCompany,origDept:bs.origDept||person.dept,
@@ -365,13 +420,20 @@ function buildBatchModels(bs){
       newTitle:ov.newTitle||person.title,newGrade:ov.newGrade||person.grade,
       manualPartyA:partyA,manualApply:docCompany,manualTransfer:docCompany,
       reason:ov.reason||"",currentWork:ov.currentWork||"",newWork:ov.newWork||"",opinions:ov.opinions||"",
+      salaryStartDate:pick(ov.salaryStartDate,bs.salaryStartDate,person.salaryStartDate),
+      signDate:pick(ov.signDate,bs.signDate,person.signDate),
+      projOrig:pick(ov.projOrig,bs.projOrig,person.projOrig),
+      projNew:pick(ov.projNew,bs.projNew,person.projNew),
+      attendOrig:pick(ov.attendOrig,bs.attendOrig,person.attendOrig),
+      attendNew:pick(ov.attendNew,bs.attendNew,person.attendNew),
+      eduGroup:ov.eduGroup!=null?ov.eduGroup:(person.eduGroup||null),
       salaryEdits:edits});
     const errors=[];
     if(!person.matched)errors.push(person.unmatchedReason||"未配對");
     if(!bs.transferDate)errors.push("調任日期未填");
     if(!bs.origCompany)errors.push("原公司別未填");
     if(!partyA)errors.push("甲方未定");
-    if(partyA&&!["程曦","程高","人工智能","點鑽","勞保局"].includes(partyA))errors.push("甲方「"+partyA+"」尚無敘薪範本，請改選甲方");
+    if(partyA&&["錦華","程曦集團"].includes(partyA))errors.push("甲方「"+partyA+"」尚無敘薪範本，請改選甲方");
     Object.keys(edits).forEach(n=>{const r=edits[n].newRaw;
       if(r!==""&&!/^-?\d+(\.\d+)?$/.test(String(r).replace(/[,\s]/g,"")))errors.push(n+"新金額不是數字");});
     m.errors=errors;m.edited=Object.keys(ov).length>0;
@@ -381,10 +443,11 @@ function buildBatchModels(bs){
 }
 function csvCell(v){const t=String(v==null?"":v);return /[",\n]/.test(t)?'"'+t.replace(/"/g,'""')+'"':t;}
 function buildCheckCsv(models){
-  const head=["員工編號","姓名","原合計","新合計","差額","甲方","調任日期","檔名","狀態"];
+  const head=["員工編號","姓名","原合計","新合計","差額","指定甲方","調任日期","指定起薪日","簽署日期","原專案津貼","新專案津貼","原全勤獎金","新全勤獎金","學歷組別","檔名","狀態"];
   const lines=[head.join(",")].concat(models.map(m=>[
     m.person.id,m.person.name,m.totals.origTotal,m.totals.newTotal,m.totals.diff,
-    m.partyA,m.transferDate,m.fileName,m.errors.length?("異常："+m.errors.join("；")):"可產出"
+    m.partyA,m.transferDate,m.salaryStartDate,m.signDate,m.projOrig,m.projNew,m.attendOrig,m.attendNew,m.eduGroup,
+    m.fileName,m.errors.length?("異常："+m.errors.join("；")):"可產出"
   ].map(csvCell).join(",")));
   return "\uFEFF"+lines.join("\r\n")+"\r\n";
 }
@@ -447,7 +510,15 @@ function parseRosterRows(rows){
     title:headerIndex(head,["職稱名稱","職稱"]),
     gradeCode:headerIndex(head,["職等代號","職等"]),
     levelCode:headerIndex(head,["職級代號","職級"]),
-    eduLevel:headerIndex(head,["最高學歷名稱","最高學歷","教育程度","最高學歷名稱(教育程度)","最高學歷名稱（教育程度）"])
+    eduLevel:headerIndex(head,["最高學歷名稱","最高學歷","教育程度","最高學歷名稱(教育程度)","最高學歷名稱（教育程度）"]),
+    designatedPartyA:headerIndex(head,["指定甲方"]),
+    salaryStartDate:headerIndex(head,["指定起薪日","起薪日","核定起薪日"]),
+    signDate:headerIndex(head,["簽署日期"]),
+    projOrig:headerIndex(head,["原專案津貼"]),
+    projNew:headerIndex(head,["新專案津貼"]),
+    attendOrig:headerIndex(head,["原全勤獎金"]),
+    attendNew:headerIndex(head,["新全勤獎金"]),
+    eduGroup:headerIndex(head,["學歷組別"])
   };
   const missing=[];
   if(idx.name<0)missing.push("員工姓名");
@@ -462,14 +533,15 @@ function parseRosterRows(rows){
     if(!id&&!name)return;
     if(!name)throw new Error("調任名冊有一列缺員工姓名，請補上後再匯入。");
     const edu=[];
-    schools.forEach(s=>{
+    schools.forEach((s,i)=>{
       const school=s.school>=0?cellText(r[s.school]):"";
       const dept=s.dept>=0?cellText(r[s.dept]):"";
-      if(school||dept)edu.push({level:"",school:school,dept:dept});
+      if(school||dept)edu.push({group:i+1,level:"",school:school,dept:dept});
     });
     const eduLevel=idx.eduLevel>=0?cellText(r[idx.eduLevel]):"";
     if(edu.length&&eduLevel)edu[edu.length-1].level=eduLevel;
-    else if(eduLevel)edu.push({level:eduLevel,school:"",dept:""});
+    else if(eduLevel)edu.push({group:1,level:eduLevel,school:"",dept:""});
+    const eduGroupRaw=idx.eduGroup>=0?Number(cellText(r[idx.eduGroup])):NaN;
     const gradeCode=idx.gradeCode>=0?cellText(r[idx.gradeCode]):"";
     const levelCode=idx.levelCode>=0?cellText(r[idx.levelCode]):"";
     list.push({id:id,name:name,
@@ -479,7 +551,15 @@ function parseRosterRows(rows){
       title:idx.title>=0?cellText(r[idx.title]):"",
       grade:[gradeCode,levelCode].filter(Boolean).join(" "),
       gradeCode:[gradeCode,levelCode].filter(Boolean).join(" "),
-      education:edu});
+      education:edu,eduLevel:eduLevel,
+      designatedPartyA:idx.designatedPartyA>=0?cellText(r[idx.designatedPartyA]):"",
+      salaryStartDate:idx.salaryStartDate>=0?normalizeDateCell(r[idx.salaryStartDate]):"",
+      signDate:idx.signDate>=0?normalizeDateCell(r[idx.signDate]):"",
+      projOrig:idx.projOrig>=0?cellText(r[idx.projOrig]):"",
+      projNew:idx.projNew>=0?cellText(r[idx.projNew]):"",
+      attendOrig:idx.attendOrig>=0?cellText(r[idx.attendOrig]):"",
+      attendNew:idx.attendNew>=0?cellText(r[idx.attendNew]):"",
+      eduGroup:(eduGroupRaw>=1&&eduGroupRaw<=3)?eduGroupRaw:null});
   });
   if(!list.length)throw new Error("調任名冊沒有讀到任何人員，請確認檔案內容。");
   return list;
@@ -546,7 +626,10 @@ function mergeImported(roster,salary){
     return {id:sal.id,name:r.name||sal.name,birth:r.birth,hire:r.hire,
       dept:r.dept||sal.dept,title:r.title||sal.title,
       grade:sal.grade||r.grade,gradeCode:r.gradeCode||r.grade||"",
-      education:r.education,salary:sal.salary,presetNew:{},matched:true,
+      education:r.education,eduLevel:r.eduLevel,salary:sal.salary,presetNew:{},matched:true,
+      designatedPartyA:r.designatedPartyA||"",salaryStartDate:r.salaryStartDate||"",signDate:r.signDate||"",
+      projOrig:r.projOrig||"",projNew:r.projNew||"",attendOrig:r.attendOrig||"",attendNew:r.attendNew||"",
+      eduGroup:r.eduGroup||null,
       eduMulti:(r.education||[]).length>1};
   });
   const salaryOnly=salary.filter(x=>!consumed.has(x)).map(x=>({id:x.id,name:x.name}));
@@ -896,7 +979,7 @@ function applyPasteAdjust(bs,text,people){
   return res;
 }
 
-globalThis.__SHANHAI_ATLAS__={PEOPLE,COMPANIES,defaultState,defaultEdits,buildModel,resolvePartyA,resolveDocCompany,computeTotals,highestEducation,ageAt,buildDocxBytes,buildDocumentXml,fmt,defaultBatchState,buildBatchModels,buildBatchZip,buildCheckCsv,ruleNewSalary,zipStore,parseCsv,parseRosterRows,parseSalaryRows,mergeImported,parseZipEntries,parseSheetXml,parseSharedStrings,readXlsxRows,buildXlsxBytes,SAMPLE_ROSTER_ROWS,SAMPLE_SALARY_ROWS,normalizeDateCell,parsePasteAdjust,applyPasteAdjust};
+globalThis.__SHANHAI_ATLAS__={PEOPLE,COMPANIES,defaultState,defaultEdits,buildModel,resolvePartyA,resolveDocCompany,computeTotals,highestEducation,ageAt,buildDocxBytes,buildDocumentXml,fmt,defaultBatchState,buildBatchModels,buildBatchZip,buildCheckCsv,ruleNewSalary,zipStore,parseCsv,parseRosterRows,parseSalaryRows,mergeImported,parseZipEntries,parseSheetXml,parseSharedStrings,readXlsxRows,buildXlsxBytes,SAMPLE_ROSTER_ROWS,SAMPLE_SALARY_ROWS,normalizeDateCell,parsePasteAdjust,applyPasteAdjust,normalizePartyA,defaultEduGroup,selectedEducation,extraAmountText,buildExtraRows};
 
 
 
@@ -934,14 +1017,16 @@ function consentXml(m,copyLabel){
   m.totals.included.forEach(r=>rows.push([r.name,fmt(r.orig)+" 元",fmt(r.nw)+" 元"]));
   rows.push([{t:"合計金額",head:1},{t:fmt(m.totals.origTotal)+" 元",head:1},{t:fmt(m.totals.newTotal)+" 元",head:1}]);
   m.totals.extras.forEach(r=>rows.push([r.name,fmt(r.orig)+" 元",fmt(r.nw)+" 元"]));
-  rows.push(["核定起薪日","",rocDate(m.transferDate)+" 生效"]);
+  (m.extraRows||[]).forEach(r=>rows.push([r.name,extraAmountText(r.orig,1),extraAmountText(r.nw,1)]));
+  rows.push(["核定起薪日","",rocDate(m.salaryStartDate||m.transferDate)+" 生效"]);
   let notes=(prof.notes||[]).slice();
-  const hasProject=m.totals.visible.some(r=>r.name.indexOf("專案津貼")>=0);
+  const hasProject=m.totals.visible.some(r=>r.name.indexOf("專案津貼")>=0)
+    ||(m.extraRows||[]).some(r=>r.name==="專案津貼");
   if(!hasProject)notes=notes.filter(n=>n.indexOf("專案異動")<0);
   const noteXml=notes.map((n,i)=>wp((i===0?"註：":"")+String(i+1)+"."+n)).join("");
   const intro=prof.intro
-    ? prof.intro.replace("{姓名}",p.name).replace("{生效日}",rocDate(m.transferDate))
-    : "立同意書人："+full+"（以下簡稱甲方）、"+p.name+"（以下簡稱乙方）。甲乙雙方同意自中華民國 "+rocDate(m.transferDate)+" 起，乙方月薪資結構如下所示。";
+    ? prof.intro.replace("{姓名}",p.name).replace("{生效日}",rocDate(m.salaryStartDate||m.transferDate))
+    : "立同意書人："+full+"（以下簡稱甲方）、"+p.name+"（以下簡稱乙方）。甲乙雙方同意自中華民國 "+rocDate(m.salaryStartDate||m.transferDate)+" 起，乙方月薪資結構如下所示。";
   return docHeadXml(m.partyA,prof.code||"H4-09-030","機密・版本 2・"+copyLabel)
     +wp("敘薪同意書",{center:1,bold:1,size:32})
     +wp(intro)
@@ -950,7 +1035,7 @@ function consentXml(m,copyLabel){
     +wp("此致　"+(prof.to||full))
     +wp("立同意書人：________________（簽章）")
     +wp("身份證字號：________________")
-    +wp("中華民國______年______月______日");
+    +wp(m.signDate?"中華民國"+rocDate(m.signDate):"中華民國______年______月______日");
 }
 function buildDocumentXml(m){
   const p=m.person;
@@ -1015,6 +1100,15 @@ function initAtlasUI(rootEl){
     el.innerHTML=(allowBlank?'<option value="">無</option>':"")+opts.map(c=>'<option value="'+c+'">'+c+"</option>").join("");
   }
   function signed(n){return (n>0?"+":"")+fmt(n);}
+  function fillEduGroupSelect(el,person){
+    const edu=(person&&person.education)||[];
+    const def=defaultEduGroup(person||{});
+    el.innerHTML='<option value="">預設（第'+def+'組）</option>'
+      +[1,2,3].map(g=>{
+        const e=edu.find(x=>x.group===g);
+        return '<option value="'+g+'">第'+g+'組'+(e&&e.school?"・"+esc(e.school):"")+"</option>";
+      }).join("");
+  }
   function diffClass(n){return n>0?"diff pos":(n<0?"diff neg":"diff");}
   function toggle(btn,chev,panel){
     const open=panel.hidden;panel.hidden=!open;chev.textContent=open?"⌄":"›";
@@ -1027,6 +1121,11 @@ function initAtlasUI(rootEl){
     $("origCompany").value=state.origCompany;$("origDept").value=state.origDept;
     $("newCompany").value=state.newCompany;$("newDept").value=state.newDept;
     $("newTitle").value=state.newTitle;$("newGrade").value=state.newGrade;
+    $("salaryStartDate").value=state.salaryStartDate;$("signDate").value=state.signDate;
+    $("projOrig").value=state.projOrig;$("projNew").value=state.projNew;
+    $("attendOrig").value=state.attendOrig;$("attendNew").value=state.attendNew;
+    fillEduGroupSelect($("eduGroup"),PEOPLE.find(x=>x.id===state.personId));
+    $("eduGroup").value=state.eduGroup||"";
     $("reason").value=state.reason;$("currentWork").value=state.currentWork;
     $("newWork").value=state.newWork;$("opinions").value=state.opinions;
   }
@@ -1062,6 +1161,7 @@ function initAtlasUI(rootEl){
       +m.totals.included.map(r=>"<tr><td>"+esc(r.name)+"</td><td class='num'>"+fmt(r.orig)+"</td><td class='num'>"+fmt(r.nw)+"</td></tr>").join("")
       +"<tr><th>合計</th><th class='num'>"+fmt(m.totals.origTotal)+"</th><th class='num'>"+fmt(m.totals.newTotal)+"</th></tr>"
       +m.totals.extras.map(r=>"<tr><td>"+esc(r.name)+"（另計）</td><td class='num'>"+fmt(r.orig)+"</td><td class='num'>"+fmt(r.nw)+"</td></tr>").join("")
+      +(m.extraRows||[]).map(r=>"<tr><td>"+esc(r.name)+"</td><td class='num'>"+esc(extraAmountText(r.orig))+"</td><td class='num'>"+esc(extraAmountText(r.nw))+"</td></tr>").join("")
       +"</table>";
     const head=(company,code,extra)=>'<div class="doc-head"><span class="logo">'+esc(company||"（未選公司）")+'</span><span>'+code+(extra?"・"+extra:"")+"</span></div>";
     const textBlock=(label,val)=>"<p><b>"+label+"：</b></p>"+(val&&val.trim()?"<p>"+esc(val).replace(/\n/g,"<br>")+"</p>":'<div class="blank"></div>');
@@ -1076,15 +1176,17 @@ function initAtlasUI(rootEl){
     const consent=label=>'<div class="doc">'+head(m.partyA,"H4-09-030","機密・版本 2・"+label)+"<h3>敘薪同意書</h3>"
       +"<p>甲方：<b>"+esc(atlasFullName(m.partyA)||"（未選公司）")+"</b></p>"
       +"<p>乙方：<b>"+esc(p.name)+"</b>（員工編號 "+esc(p.id)+"）</p>"
-      +"<p>雙方同意自 "+esc(m.transferDate)+" 起，乙方職稱為「"+esc(m.newTitle)+"」、職等職級為「"+esc(m.newGrade)+"」，薪資項目如下：</p>"
-      +salaryTable+"<p>合計差額：<b>"+fmt(m.totals.diff)+"</b> 元。本同意書一式兩份，雙方各執一份。</p>"
+      +"<p>雙方同意自 "+esc(m.salaryStartDate||m.transferDate)+" 起，乙方職稱為「"+esc(m.newTitle)+"」、職等職級為「"+esc(m.newGrade)+"」，薪資項目如下：</p>"
+      +salaryTable+"<p>核定起薪日："+esc(m.salaryStartDate||m.transferDate)+" 生效。合計差額：<b>"+fmt(m.totals.diff)+"</b> 元。本同意書一式兩份，雙方各執一份。</p>"
+      +(m.signDate?"<p>簽署日期："+esc(m.signDate)+"</p>":"")
       +'<div class="sign"><div>甲方簽章</div><div>乙方簽名</div></div></div>';
     return apply+transfer+consent("第一份")+consent("第二份");
   }
   function renderSingle(rebuildSalary){
     const m=buildModel(state),p=m.person;
     $("infoDept").textContent=p.dept+"・"+p.title+"・"+p.grade;
-    $("infoEdu").textContent=m.edu?m.edu.level+"・"+m.edu.school:"–";
+    $("infoEdu").textContent=m.edu?((m.edu.level?m.edu.level+"・":"")+m.edu.school+(m.edu.dept?"・"+m.edu.dept:"")):"–";
+    $("salaryStartMode").textContent=state.salaryStartDate?"手動":"預設調任日期";
     $("infoAge").textContent=m.age==null?"–":m.age+" 歲";
     $("partyA").value=m.partyA;$("applyCompany").value=m.applyCompany;$("transferCompany").value=m.transferCompany;
     $("partyAMode").textContent=state.manualPartyA!=null?"手動":"預設";
@@ -1098,7 +1200,7 @@ function initAtlasUI(rootEl){
     const warnings=[];
     if(!state.transferDate)warnings.push("調任日期");
     if(!state.origCompany)warnings.push("原公司");
-    if(!m.partyA)warnings.push("敘薪甲方");
+    if(!m.partyA)warnings.push("指定甲方");
     if(!state.newTitle)warnings.push("新職稱");
     if(!state.newGrade)warnings.push("職等職級");
     $("checkWrap").hidden=warnings.length===0;
@@ -1113,11 +1215,18 @@ function initAtlasUI(rootEl){
     state.personId=e.target.value;
     const p=PEOPLE.find(x=>x.id===state.personId)||{dept:"",salary:[],presetNew:{}};
     state.salaryEdits=defaultEdits(p);state.origDept=p.dept;$("origDept").value=p.dept;
+    state.manualPartyA=p.designatedPartyA?normalizePartyA(p.designatedPartyA):null;
+    state.salaryStartDate=p.salaryStartDate||"";state.signDate=p.signDate||"";
+    state.projOrig=p.projOrig||"";state.projNew=p.projNew||"";
+    state.attendOrig=p.attendOrig||"";state.attendNew=p.attendNew||"";
+    state.eduGroup=p.eduGroup||null;
+    syncForm();
     renderSingle(true);
   });
   [["transferDate","transferDate"],["project","project"],["origDept","origDept"],["newDept","newDept"],
    ["newTitle","newTitle"],["newGrade","newGrade"],["reason","reason"],["currentWork","currentWork"],
-   ["newWork","newWork"],["opinions","opinions"]].forEach(([id,key])=>{
+   ["newWork","newWork"],["opinions","opinions"],["salaryStartDate","salaryStartDate"],["signDate","signDate"],
+   ["projOrig","projOrig"],["projNew","projNew"],["attendOrig","attendOrig"],["attendNew","attendNew"]].forEach(([id,key])=>{
     $(id).addEventListener("input",e=>{state[key]=e.target.value;renderSingle(false);});
   });
   $("origCompany").addEventListener("change",e=>{state.origCompany=e.target.value;renderSingle(false);});
@@ -1125,6 +1234,7 @@ function initAtlasUI(rootEl){
   $("partyA").addEventListener("change",e=>{state.manualPartyA=e.target.value;renderSingle(false);});
   $("applyCompany").addEventListener("change",e=>{state.manualApply=e.target.value;renderSingle(false);});
   $("transferCompany").addEventListener("change",e=>{state.manualTransfer=e.target.value;renderSingle(false);});
+  $("eduGroup").addEventListener("change",e=>{state.eduGroup=e.target.value?Number(e.target.value):null;renderSingle(false);});
   $("partyAReset").addEventListener("click",()=>{state.manualPartyA=null;renderSingle(false);});
   $("applyReset").addEventListener("click",()=>{state.manualApply=null;renderSingle(false);});
   $("transferReset").addEventListener("click",()=>{state.manualTransfer=null;renderSingle(false);});
@@ -1147,7 +1257,7 @@ function initAtlasUI(rootEl){
   /* ===== 批次 ===== */
   let bs=defaultBatchState(), editingId=null;
   let importState={roster:null,salary:null,salaryOnly:[],pairMode:""};
-  ["bOrigCompany","bNewCompany","bPartyA","bDocCompany"].forEach(id=>fillCompanySelect($(id),true));
+  ["bOrigCompany","bNewCompany","bPartyA","bDocCompany","ePartyA"].forEach(id=>fillCompanySelect($(id),true));
   $("bTransferDate").value=bs.transferDate;$("bProject").value=bs.project;
   $("bOrigCompany").value=bs.origCompany;$("bNewCompany").value=bs.newCompany;
   $("bNewDept").value=bs.newDept;$("bSalaryValue").value=bs.salaryValue;
@@ -1189,6 +1299,7 @@ function initAtlasUI(rootEl){
     const docC=resolveDocCompany(bs.manualDoc,bs.origCompany);
     $("bPartyA").value=partyA;$("bDocCompany").value=docC;
     $("bPartyAMode").textContent=bs.manualPartyA!=null?"手動":"預設";
+    $("bSalaryStartMode").textContent=bs.salaryStartDate?"手動":"預設調任日期";
     $("bDocMode").textContent=bs.manualDoc!=null?"手動":"預設";
     rootEl.querySelectorAll("#bSalaryRuleSeg button").forEach(b=>
       b.classList.toggle("active",b.dataset.rule===bs.salaryRule));
@@ -1208,7 +1319,7 @@ function initAtlasUI(rootEl){
       +(PEOPLE.some(p=>p.matched&&p.eduMulti)
         ?'<div class="row"><span class="psub">學歷學校請確認：'
           +esc(PEOPLE.filter(p=>p.matched&&p.eduMulti).map(p=>p.name).join("、"))
-          +"（多組學校未標等級，產出用最高學歷名稱配第一組）</span></div>"
+          +"（多組學校，產出用學歷組別，預設依最高學歷推測，可在微調改組別）</span></div>"
         :"")
       +(importState.salaryOnly.length
         ?'<div class="row"><span class="psub">薪資來源有 '+importState.salaryOnly.length+" 人不在名冊："
@@ -1235,6 +1346,13 @@ function initAtlasUI(rootEl){
     $("batchEditName").textContent=p.name;
     $("eNewTitle").value=ov.newTitle||"";$("eNewTitle").placeholder=p.title;
     $("eNewGrade").value=ov.newGrade||"";$("eNewGrade").placeholder=p.grade;
+    $("ePartyA").value=ov.partyA||"";
+    $("eSalaryStartDate").value=ov.salaryStartDate||"";$("eSignDate").value=ov.signDate||"";
+    fillEduGroupSelect($("eEduGroup"),p);$("eEduGroup").value=ov.eduGroup||"";
+    $("eProjOrig").value=ov.projOrig||"";$("eProjOrig").placeholder=p.projOrig||"空白";
+    $("eProjNew").value=ov.projNew||"";$("eProjNew").placeholder=p.projNew||"空白";
+    $("eAttendOrig").value=ov.attendOrig||"";$("eAttendOrig").placeholder=p.attendOrig||"空白";
+    $("eAttendNew").value=ov.attendNew||"";$("eAttendNew").placeholder=p.attendNew||"空白";
     $("eReason").value=ov.reason||"";$("eCurrentWork").value=ov.currentWork||"";
     $("eNewWork").value=ov.newWork||"";$("eOpinions").value=ov.opinions||"";
     $("eSalaryBody").innerHTML=p.salary.map(([name,amt])=>{
@@ -1250,12 +1368,19 @@ function initAtlasUI(rootEl){
     }));
     $("batchEditWrap").scrollIntoView({behavior:"smooth",block:"start"});
   }
-  [["eNewTitle","newTitle"],["eNewGrade","newGrade"],["eReason","reason"],["eCurrentWork","currentWork"],["eNewWork","newWork"],["eOpinions","opinions"]]
+  [["eNewTitle","newTitle"],["eNewGrade","newGrade"],["eReason","reason"],["eCurrentWork","currentWork"],["eNewWork","newWork"],["eOpinions","opinions"],
+   ["ePartyA","partyA"],["eSalaryStartDate","salaryStartDate"],["eSignDate","signDate"],
+   ["eProjOrig","projOrig"],["eProjNew","projNew"],["eAttendOrig","attendOrig"],["eAttendNew","attendNew"]]
     .forEach(([id,key])=>$(id).addEventListener("input",e=>{
       if(!editingId)return;
       const o=bs.overrides[editingId]=bs.overrides[editingId]||{};
       o[key]=e.target.value;renderBatch();
     }));
+  $("eEduGroup").addEventListener("change",e=>{
+    if(!editingId)return;
+    const o=bs.overrides[editingId]=bs.overrides[editingId]||{};
+    o.eduGroup=e.target.value?Number(e.target.value):null;renderBatch();
+  });
   $("batchEditClose").addEventListener("click",()=>{editingId=null;$("batchEditWrap").hidden=true;renderBatch();});
   $("batchEditClear").addEventListener("click",()=>{if(editingId)delete bs.overrides[editingId];editingId=null;$("batchEditWrap").hidden=true;renderBatch();});
   $("batchSearch").addEventListener("input",e=>{bs.search=e.target.value;renderBatch();});
@@ -1264,7 +1389,9 @@ function initAtlasUI(rootEl){
     bs.selected=bs.selected.length===matchedIds.length?[]:matchedIds.slice();
     renderBatch();
   });
-  [["bTransferDate","transferDate"],["bProject","project"],["bOrigDept","origDept"],["bNewDept","newDept"],["bSalaryValue","salaryValue"]]
+  [["bTransferDate","transferDate"],["bProject","project"],["bOrigDept","origDept"],["bNewDept","newDept"],["bSalaryValue","salaryValue"],
+   ["bSalaryStartDate","salaryStartDate"],["bSignDate","signDate"],
+   ["bProjOrig","projOrig"],["bProjNew","projNew"],["bAttendOrig","attendOrig"],["bAttendNew","attendNew"]]
     .forEach(([id,key])=>$(id).addEventListener("input",e=>{bs[key]=e.target.value;renderBatch();}));
   $("bOrigCompany").addEventListener("change",e=>{bs.origCompany=e.target.value;renderBatch();});
   $("bNewCompany").addEventListener("change",e=>{bs.newCompany=e.target.value;renderBatch();});
@@ -1315,6 +1442,9 @@ function initAtlasUI(rootEl){
     $("bOrigCompany").value=bs.origCompany;$("bNewCompany").value=bs.newCompany;
     $("bOrigDept").value=bs.origDept;$("bNewDept").value=bs.newDept;
     $("bSalaryValue").value=bs.salaryValue;$("batchSearch").value="";
+    $("bSalaryStartDate").value=bs.salaryStartDate;$("bSignDate").value=bs.signDate;
+    $("bProjOrig").value=bs.projOrig;$("bProjNew").value=bs.projNew;
+    $("bAttendOrig").value=bs.attendOrig;$("bAttendNew").value=bs.attendNew;
   }
   function refreshAfterPeopleChange(){
     bs.selected=PEOPLE.filter(p=>p.matched).map(p=>p.id);
@@ -1388,6 +1518,26 @@ function initAtlasUI(rootEl){
     uploadMsg("範例已下載：先匯入「調任名冊範例」，再匯入「薪資來源範例」試試。",false);
   });
 
+  $("macroDownloadBtn").addEventListener("click",async()=>{
+    const btn=$("macroDownloadBtn"),st=$("macroStatus");
+    btn.disabled=true;st.hidden=false;st.className="psub macro-note";st.textContent="下載中…";
+    try{
+      const bridge=window.__helmAccessBridge;
+      if(!bridge||!bridge.rpc)throw new Error("no bridge");
+      const r=await bridge.rpc("helm_atlas_macro_tool",{});
+      const d=(r&&r.payload)||r;
+      if(!d||!d.base64)throw new Error("empty");
+      const bin=atob(d.base64),bytes=new Uint8Array(bin.length);
+      for(let i=0;i<bin.length;i++)bytes[i]=bin.charCodeAt(i);
+      downloadBytes(bytes,d.filename||"調任單Plus巨集工具v8.xlsm",
+        "application/vnd.ms-excel.sheet.macroEnabled.12");
+      st.textContent="已下載"+(d.version?"（"+d.version+"）":"")+"：開啟後先按「啟用內容」。";
+    }catch(e){
+      st.className="psub red macro-note";
+      st.textContent="下載失敗：請確認山海圖閣與調任單Plus開關已開啟，網路正常後再試一次。";
+    }
+    btn.disabled=false;
+  });
   $("pasteAdjustBtn").addEventListener("click",()=>toggle(null,$("pasteAdjustChev"),$("pasteAdjustWrap")));
   $("pasteAdjustApply").addEventListener("click",()=>{
     const res=applyPasteAdjust(bs,$("pasteAdjustText").value,PEOPLE);
