@@ -1104,13 +1104,38 @@
   }
 
 
+  /* 大副雙頁籤融合(2026-12-30 第3批,voyage v27):⚓ 膠囊維持一顆,點開雙頁籤
+     「摘要」(大副 mate 摘要,資料來源不變)與「ECP」(登入/同步/下載全保留)。
+     預設頁:未登入 ECP、有待同步或同步失敗時開 ECP 頁(先處理要做的事),
+     已登入且無待同步/失敗時開摘要頁。開關:mate 關藏摘要頁(後端 RPC 同擋),
+     ecp_sync 或 worklog 關藏 ECP 頁(下載 RPC 驗 worklog、工時/綁定走 RLS);
+     兩者皆關膠囊不出現。滑鼠離開約 5 秒縮小(同步中/輸入中不縮)、
+     失敗不自動展開,維持手動同步定案。 */
+  function floatFeatureOn(id){
+    try{
+      var b=window.__helmAccessBridge;
+      if(b&&typeof b.featureEnabled==='function')return b.featureEnabled(id)!==false;
+    }catch(e){}
+    return true; /* 開關資料未載入先顯示,後端仍擋,不假裝 */
+  }
+  function mateTabOn(){
+    try{ if(typeof window.__helmMateEnabled==='function')return window.__helmMateEnabled()!==false; }catch(e){}
+    return floatFeatureOn('mate');
+  }
+  function ecpTabOn(){ return floatFeatureOn('ecp_sync')&&floatFeatureOn('worklog'); }
+  function defaultFloatTab(){
+    if(!ecpTabOn())return 'summary';
+    if(!mateTabOn())return 'ecp';
+    if(ecpCapsule.failed||!ecpCapsule.loggedIn||(ecpCapsule.pending!=null&&ecpCapsule.pending>0))return 'ecp';
+    return 'summary';
+  }
   function buildFloatingEcp(){
     if(document.getElementById('helm-ecp-fab'))return;
     var fab=document.createElement('button');fab.id='helm-ecp-fab';fab.type='button';
     fab.title='ECP 登入同步';
     fab.style.cssText='position:fixed;right:76px;bottom:18px;z-index:9998;min-height:44px;padding:8px 14px;border-radius:999px;border:1px solid var(--helm-border,#444);background:var(--helm-surface,#1c1c1e);color:var(--helm-text,#fff);font-weight:700;font-size:14px;box-shadow:0 8px 24px rgba(0,0,0,.35);cursor:pointer;display:inline-flex;align-items:center;gap:8px';
     var box=document.createElement('div');box.id='helm-ecp-float';box.hidden=true;
-    box.style.cssText='position:fixed;right:16px;bottom:80px;z-index:9998;width:min(380px,calc(100vw - 32px));max-height:calc(100dvh - 112px);overflow:auto;box-sizing:border-box;padding:16px;border:1px solid var(--helm-border,rgba(127,127,127,.45));border-radius:16px;background:var(--helm-surface,#1c1c1e);color:var(--helm-text,#fff);box-shadow:0 16px 48px rgba(0,0,0,.45)';
+    box.style.cssText='position:fixed;right:16px;bottom:80px;z-index:9998;width:min(380px,calc(100vw - 32px));max-height:calc(100dvh - 112px);overflow:auto;overflow-x:hidden;box-sizing:border-box;padding:16px;border:1px solid var(--helm-border,rgba(127,127,127,.45));border-radius:16px;background:var(--helm-surface,#1c1c1e);color:var(--helm-text,#fff);box-shadow:0 16px 48px rgba(0,0,0,.45)';
     if(!document.getElementById('helm-ecp-float-style')){
       var st=document.createElement('style');st.id='helm-ecp-float-style';
       st.textContent='#helm-ecp-float *{box-sizing:border-box}'
@@ -1120,8 +1145,55 @@
         +'#helm-ecp-float button{min-height:44px;padding:10px 14px;border:1px solid var(--helm-border,rgba(127,127,127,.45));border-radius:10px;background:rgba(127,127,127,.16);color:inherit;font-size:14px;font-weight:600;cursor:pointer}'
         +'#helm-ecp-float button:disabled{opacity:.55;cursor:default}'
         +'#helm-ecp-float .hs-msg{margin:8px 0 0;font-size:14px;line-height:1.55;color:inherit;overflow-wrap:anywhere}'
-        +'#helm-ecp-float .hs-err{color:#ff9f8a}';
+        +'#helm-ecp-float .hs-err{color:#ff9f8a}'
+        +'#helm-ecp-float .helm-float-tabs{display:flex;gap:8px;margin:0 0 12px}'
+        +'#helm-ecp-float .helm-float-tab{flex:1 1 0;min-width:0;min-height:44px;border-radius:10px;overflow-wrap:anywhere}'
+        +'#helm-ecp-float .helm-float-tab[aria-selected="true"]{background:var(--helm-accent,#317cff);border-color:transparent;color:#fff}'
+        +'#helm-ecp-float .helm-float-pane{min-width:0;overflow-x:hidden}';
       document.head.appendChild(st);
+    }
+    var tabBar=document.createElement('div');tabBar.className='helm-float-tabs';tabBar.setAttribute('role','tablist');
+    tabBar.setAttribute('aria-label','大副與 ECP');
+    var tabBtns={},panes={},activeTab=null;
+    [['summary','摘要'],['ecp','ECP']].forEach(function(pair){
+      var b=document.createElement('button');b.type='button';b.className='helm-float-tab';
+      b.setAttribute('role','tab');b.setAttribute('data-helm-float-tab',pair[0]);
+      b.setAttribute('aria-selected','false');b.textContent=pair[1];
+      b.addEventListener('click',function(){showFloatTab(pair[0]);});
+      tabBar.appendChild(b);tabBtns[pair[0]]=b;
+      var pane=document.createElement('div');pane.className='helm-float-pane';
+      pane.setAttribute('role','tabpanel');pane.setAttribute('data-helm-float-pane',pair[0]);
+      pane.hidden=true;panes[pair[0]]=pane;
+    });
+    box.appendChild(tabBar);box.appendChild(panes.summary);box.appendChild(panes.ecp);
+    function ensurePane(tab){
+      if(tab==='ecp'){
+        if(ecpTabOn()&&!panes.ecp.firstChild){panes.ecp.appendChild(buildRelayPanel());return true;}
+      }else if(mateTabOn()&&!panes.summary.firstChild){
+        if(typeof window.__helmMateMountSummary==='function')window.__helmMateMountSummary(panes.summary);
+        else panes.summary.innerHTML='<p class="hs-desc">摘要尚未就緒，請重新整理 HELM 後再試。</p>';
+        return true;
+      }
+      return false;
+    }
+    function showFloatTab(tab){
+      if(tab==='summary'&&!mateTabOn())tab='ecp';
+      if(tab==='ecp'&&!ecpTabOn())tab='summary';
+      activeTab=tab;ensurePane(tab);
+      ['summary','ecp'].forEach(function(t){
+        panes[t].hidden=t!==tab;
+        tabBtns[t].setAttribute('aria-selected',t===tab?'true':'false');
+      });
+    }
+    function refreshFloatGates(){
+      var m=mateTabOn(),e=ecpTabOn();
+      tabBtns.summary.style.display=m?'':'none';
+      tabBtns.ecp.style.display=e?'':'none';
+      tabBar.style.display=(m&&e)?'flex':'none';
+      fab.style.display=(m||e)?'inline-flex':'none';
+      if(!m&&!e){box.hidden=true;return;}
+      if(activeTab==='summary'&&!m)showFloatTab('ecp');
+      else if(activeTab==='ecp'&&!e)showFloatTab('summary');
     }
     var shrinkTimer=null;
     function cancelShrink(){if(shrinkTimer){clearTimeout(shrinkTimer);shrinkTimer=null;}}
@@ -1137,15 +1209,23 @@
     box.addEventListener('mouseenter',cancelShrink);
     box.addEventListener('mouseleave',scheduleShrink); /* 滑鼠離開約 5 秒自動縮小 */
     window.__helmEcpExpand=function(){
-      if(!box.firstChild)box.appendChild(buildRelayPanel());
+      refreshFloatGates();
+      if(!mateTabOn()&&!ecpTabOn())return;
+      var ecpJustBuilt=ecpTabOn()?ensurePane('ecp'):false; /* ECP 面板先建好,膠囊/打卡狀態照常偵測 */
+      showFloatTab(defaultFloatTab());
       box.hidden=false;cancelShrink();
-      if(box.firstChild._helmEcpCheck)box.firstChild._helmEcpCheck();
+      var panel=panes.ecp.firstChild;
+      if(!ecpJustBuilt&&ecpTabOn()&&panel&&panel._helmEcpCheck)panel._helmEcpCheck();
     };
     fab.addEventListener('click',function(){
       if(box.hidden){window.__helmEcpExpand();}
       else{cancelShrink();box.hidden=true;}
     });
+    window.addEventListener('helm-feature-switch-changed',refreshFloatGates);
+    window.addEventListener('helm-explicit-feature-gate',refreshFloatGates);
+    setInterval(refreshFloatGates,5000); /* 開關資料晚載入/被艦長切換時跟上,只切顯示不重繪內容 */
     document.body.appendChild(box);document.body.appendChild(fab);
+    refreshFloatGates();
     renderEcpCapsule();
   }
 
