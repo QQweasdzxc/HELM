@@ -6525,12 +6525,12 @@ await test('光明之眼 CWA：官方預報/特報/雨量/地震走 gate、金�
 });
 
 
-await test('ECP 本機中繼:任務關聯硬護欄+今日打卡唯讀+隨機間隔(voyage v20)', async () => {
+await test('ECP 本機中繼:任務關聯硬護欄+打卡補近7天+隨機間隔(voyage v21)', async () => {
   const [voyage, index] = await Promise.all([
     readFile(join(repo, 'assets/helm-voyage-gcal-drive1.js'), 'utf8'),
     readFile(join(repo, 'index.html'), 'utf8'),
   ]);
-  assert.match(index, /helm-voyage-gcal-drive1\.js\?v=20/, 'voyage v20');
+  assert.match(index, /helm-voyage-gcal-drive1\.js\?v=21/, 'voyage v21');
   assert.match(index, /helm-skyeyes\.js\?v=6/, 'skyeyes v6 extra-nav未覆蓋');
   assert.match(index, /helm-directory\.js\?v=7/, 'directory v7 未覆蓋');
   assert.match(index, /helm-ui-extras\.js\?v=28/, 'ui-extras v28 未覆蓋');
@@ -6557,6 +6557,7 @@ await test('ECP 本機中繼:任務關聯硬護欄+今日打卡唯讀+隨機間�
   assert.ok(!voyage.includes('檔案照常下載'), '下載不再只是提醒照常下載');
   assert.ok(voyage.includes("relayFetch('/punch'") && voyage.includes('不代打卡'), '今日打卡唯讀查詢');
   assert.ok(voyage.includes('helm_ecp_punch_days'), '打卡寫入航行日誌小錨');
+  assert.ok(voyage.includes('j.days') && voyage.includes('missing=days.filter') && voyage.includes('補上'), '打卡補近7天只補缺日');
   assert.ok(voyage.includes('pending.length*25000+60000'), '同步 timeout 容納隨機最長間隔');
   assert.ok(!voyage.includes('每秒 1 筆'), '畫面不寫固定節奏');
   const logCards = await readFile(join(repo, 'assets/helm-log-cards.js'), 'utf8');
