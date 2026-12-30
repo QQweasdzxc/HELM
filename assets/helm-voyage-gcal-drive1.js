@@ -968,10 +968,39 @@
     fab.innerHTML='<span aria-hidden="true" style="width:9px;height:9px;border-radius:50%;flex:0 0 auto;background:'+(ecpCapsule.failed?'#ff453a':ecpCapsule.loggedIn?'#34c759':'rgba(127,127,127,.55)')+'"></span><span>'+parts.join(' · ')+'</span>';
     fab.title='ECP 登入同步'+(ecpCapsule.loggedIn?'（已登入）':'（未登入）');
   }
+  /* 中繼下載入口（2026-12-30 第1批）：安裝包只存雲端私有表，RPC 驗航行日誌開關才給，
+     不放公開靜態路徑；Mac／Windows 同版 v4。 */
+  var ECP_RELAY_VERSION='v4';
+  function downloadRelayPackage(platform,btn,say){
+    var bridge=window.__helmAccessBridge;
+    if(!bridge||!bridge.rpc){say('下載通道尚未就緒，請重新整理 HELM 後再試。',true);return;}
+    btn.disabled=true;say('準備下載中繼安裝包（'+ECP_RELAY_VERSION+'）…');
+    bridge.rpc('helm_ecp_relay_package_v1',{p_platform:platform}).then(function(r){
+      if(!r||!r.base64)throw new Error('安裝包尚未備齊');
+      var bin=atob(r.base64),bytes=new Uint8Array(bin.length);
+      for(var i=0;i<bin.length;i++)bytes[i]=bin.charCodeAt(i);
+      var url=URL.createObjectURL(new Blob([bytes],{type:'application/zip'}));
+      var a=document.createElement('a');a.href=url;a.download=r.filename||('helm-ecp-relay-'+ECP_RELAY_VERSION+'-'+platform+'.zip');
+      document.body.appendChild(a);a.click();a.remove();
+      setTimeout(function(){URL.revokeObjectURL(url);},4000);
+      say('已下載 '+(r.filename||'中繼安裝包')+'（'+(r.version||ECP_RELAY_VERSION)+'）。解壓縮後雙擊安裝檔，裝完回來按「重新偵測」。');
+    }).catch(function(e){
+      say('下載未完成：'+String((e&&e.message)||e)+'。請確認航行日誌功能已開啟，再試一次。',true);
+    }).then(function(){btn.disabled=false;});
+  }
   function buildRelayPanel(){
     var card=document.createElement('div');card.className='hs-ecp-import';card.id='helm-ecp-relay';
     card.innerHTML='<p class="hs-desc"><b>ECP 登入同步（本機中繼）</b></p>'+
       '<p class="hs-desc">帳密只送這台電腦的背景中繼、只放記憶體，不進雲端；公司內網才登入。工時不會自動同步；按「同步工時到 ECP」才逐筆慢速送出一次，失敗立即停。</p>';
+    var dl=document.createElement('div');dl.className='hs-add helm-ecp-download';
+    var dlLabel=document.createElement('span');dlLabel.className='hs-desc';
+    dlLabel.textContent='第一次用／換新版：下載本機中繼 '+ECP_RELAY_VERSION+'（Mac／Windows 同版）';
+    var dlMac=document.createElement('button');dlMac.type='button';dlMac.className='hs-btn';dlMac.textContent='⬇ Mac 版 '+ECP_RELAY_VERSION;
+    var dlWin=document.createElement('button');dlWin.type='button';dlWin.className='hs-btn';dlWin.textContent='⬇ Windows 版 '+ECP_RELAY_VERSION;
+    dl.appendChild(dlLabel);dl.appendChild(dlMac);dl.appendChild(dlWin);
+    var dlNote=document.createElement('p');dlNote.className='hs-desc';
+    dlNote.textContent='安裝：解壓縮後雙擊安裝檔（Mac：安裝.command／Windows：安裝.bat），約 1 分鐘、不用管理員權限，之後開機自動在背景跑；Windows 若提示沒有 Python，照畫面安裝後再雙擊一次。';
+    card.appendChild(dl);card.appendChild(dlNote);
     var row=document.createElement('div');row.className='hs-add';
     var u=document.createElement('input');u.type='text';u.placeholder='ECP 登入名稱';u.autocomplete='username';
     try{u.value=localStorage.getItem('helm-ecp-username')||'';}catch(e){}
@@ -989,6 +1018,8 @@
     row.appendChild(u);row.appendChild(pw);row.appendChild(login);row.appendChild(sync);row.appendChild(logout);row.appendChild(recheck);
     card.appendChild(row);card.appendChild(punchLine);card.appendChild(msg);
     function say(t,err){msg.className='hs-msg'+(err?' hs-err':'');msg.textContent=t;}
+    dlMac.addEventListener('click',function(){downloadRelayPackage('mac',dlMac,say);});
+    dlWin.addEventListener('click',function(){downloadRelayPackage('windows',dlWin,say);});
     function refreshPendingCount(){
       var sess=session(true);if(!sess)return;
       Promise.all([
@@ -1008,12 +1039,13 @@
         var showLogin=!ecpCapsule.loggedIn;
         u.style.display=showLogin?'':'none';pw.style.display=showLogin?'':'none';
         login.style.display=showLogin?'':'none';logout.style.display=showLogin?'none':'';
-        say(st.intranet?(st.has_credential?'公司內網 · 已登入，可同步。':'公司內網 · 請輸入帳密登入。'):'已連上本機中繼，但不在公司內網，不登入、不同步。',!st.intranet);
+        var verNote=st.version===ECP_RELAY_VERSION?'（中繼 '+st.version+'）':'（中繼 '+(st.version||'舊版')+'，建議下載 '+ECP_RELAY_VERSION+' 換新版）';
+        say((st.intranet?(st.has_credential?'公司內網 · 已登入，可同步。':'公司內網 · 請輸入帳密登入。'):'已連上本機中繼，但不在公司內網，不登入、不同步。')+verNote,!st.intranet);
         if(st.intranet&&st.has_credential){checkPunch();refreshPendingCount();}
         else if(!st.intranet)sayPunch('⚓ 不在公司內網，不查打卡。',true);
       }).catch(function(e){
         relayProbe().then(function(probe){
-          say('未連上本機中繼。'+probe+'。錯誤：'+String((e&&e.message)||e)+'。已安裝的話不用重裝，按「重新偵測」再試；瀏覽器若跳出區域網路詢問，請選允許。',true);
+          say('未連上本機中繼。'+probe+'。錯誤：'+String((e&&e.message)||e)+'。還沒安裝的話，先用上方按鈕下載 '+ECP_RELAY_VERSION+' 安裝；已安裝的話不用重裝，按「重新偵測」再試；瀏覽器若跳出區域網路詢問，請選允許。',true);
         });
       });
     }

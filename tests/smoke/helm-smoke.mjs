@@ -6577,12 +6577,12 @@ await test('全站整頁切換:從航行日誌點每個extra主內容整頁取�
   }
 });
 
-await test('ECP 本機中繼:手動同步不自動送+護欄+打卡補近7天+失敗原因顯示+已登入藏帳密框(voyage v25)', async () => {
+await test('ECP 本機中繼:手動同步不自動送+護欄+打卡補近7天+失敗原因顯示+已登入藏帳密框+中繼下載入口Mac/Windows v4(voyage v26)', async () => {
   const [voyage, index] = await Promise.all([
     readFile(join(repo, 'assets/helm-voyage-gcal-drive1.js'), 'utf8'),
     readFile(join(repo, 'index.html'), 'utf8'),
   ]);
-  assert.match(index, /helm-voyage-gcal-drive1\.js\?v=25/, 'voyage v25');
+  assert.match(index, /helm-voyage-gcal-drive1\.js\?v=26/, 'voyage v26');
   assert.ok(voyage.includes('!(j.failed&&j.failed.length)'), '同步失敗 detail 不被吞,顯示哪筆為什麼');
   assert.ok(voyage.includes('登出／重新登入'), '已登入顯示登出入口');
   assert.ok(voyage.includes("u.style.display=showLogin?'':'none'"), '已登入隱藏帳密輸入框');
@@ -6634,6 +6634,11 @@ await test('ECP 本機中繼:手動同步不自動送+護欄+打卡補近7天+�
   assert.ok(voyage.includes('relaySyncBusy){scheduleShrink()'), '同步中不縮小');
   assert.ok(!voyage.includes('__helmEcpExpand(r.message)'), '同步失敗不自動展開跳起');
   assert.ok(!voyage.includes('hideEcpSyncUi'), '百分比膠囊與小錨恢復顯示');
+  assert.ok(voyage.includes('helm_ecp_relay_package_v1') && voyage.includes("downloadRelayPackage('mac'") && voyage.includes("downloadRelayPackage('windows'"), '中繼下載走私有RPC驗開關,Mac/Windows兩鈕');
+  assert.ok(voyage.includes('⬇ Mac 版') && voyage.includes('⬇ Windows 版') && voyage.includes("ECP_RELAY_VERSION='v4'"), '下載鈕標版號v4');
+  assert.ok(!voyage.includes('helm-ecp-relay-v4-mac.zip\'') || voyage.includes('r.filename'), '安裝包不放公開靜態路徑,檔名由RPC給');
+  assert.ok(voyage.includes('安裝.command') && voyage.includes('安裝.bat') && voyage.includes('不用管理員權限'), '卡片內安裝說明白話');
+  assert.ok(voyage.includes('st.version') && voyage.includes('建議下載'), '偵測顯示中繼版號,舊版提示換新');
   const ecpCard = voyage.slice(voyage.indexOf('function ecpCard()'), voyage.indexOf('function saveIdentity'));
   assert.ok(ecpCard.includes('card.appendChild(buildCard())'), '匯入檔區在 ECP 設定卡內');
 });
