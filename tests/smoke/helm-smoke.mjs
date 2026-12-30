@@ -6524,12 +6524,12 @@ await test('光明之眼 CWA：官方預報/特報/雨量/地震走 gate、金�
 });
 
 
-await test('ECP 本機中繼背景同步+浮動小視窗:百分比小錨恢復(voyage v18)', async () => {
+await test('ECP 本機中繼背景同步+浮動小視窗:百分比小錨恢復+連通診斷(voyage v19)', async () => {
   const [voyage, index] = await Promise.all([
     readFile(join(repo, 'assets/helm-voyage-gcal-drive1.js'), 'utf8'),
     readFile(join(repo, 'index.html'), 'utf8'),
   ]);
-  assert.match(index, /helm-voyage-gcal-drive1\.js\?v=18/, 'voyage v18');
+  assert.match(index, /helm-voyage-gcal-drive1\.js\?v=19/, 'voyage v19');
   assert.match(index, /helm-skyeyes\.js\?v=6/, 'skyeyes v6 extra-nav未覆蓋');
   assert.match(index, /helm-directory\.js\?v=7/, 'directory v7 未覆蓋');
   assert.match(index, /helm-ui-extras\.js\?v=28/, 'ui-extras v28 未覆蓋');
@@ -6543,7 +6543,10 @@ await test('ECP 本機中繼背景同步+浮動小視窗:百分比小錨恢復(v
   assert.match(index, /helm-atlas\.js\?v=2/, 'atlas v2 山海批未覆蓋');
   assert.match(index, /helm-access\.js\?v=59/, 'access v59 山海批未覆蓋');
   assert.ok(!voyage.includes('helm-ecp-sync'), 'voyage 無雲端 helm-ecp-sync 呼叫');
-  assert.ok(index.includes('http://127.0.0.1:8765'), 'CSP 放行本機中繼');
+  assert.ok(index.includes('http://127.0.0.1:8765') && index.includes('http://localhost:8765'), 'CSP 放行本機中繼');
+  assert.ok(voyage.includes('_helmEcpCheck') && voyage.includes('重新偵測'), '每次打開浮動視窗重新偵測中繼');
+  assert.ok(voyage.includes('relayProbe') && voyage.includes('RelayUnreachable'), '連不上時顯示真正錯誤與探測結果');
+  assert.ok(!voyage.includes('未連上本機中繼：請先雙擊'), '失敗訊息不再誤導已安裝的人重裝');
   assert.ok(!index.includes('econtact.chainsea.com.tw'), 'CSP 無 ECP 直連網域');
   assert.ok(voyage.includes('ECP 登入同步（本機中繼）'), '中繼登入面板');
   assert.ok(voyage.includes('同步工時到 ECP'), '逐筆同步鈕');
