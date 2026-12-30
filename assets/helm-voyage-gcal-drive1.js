@@ -908,9 +908,9 @@
     return g('year')+'-'+g('month')+'-'+g('day')+' '+g('hour')+':'+g('minute');
   }
 
-  /* 靜悄悄同步（2026-12-30 使用者定案）：日誌有更新才啟動、不用按鈕。
-     已登入中繼且在內網才送；未登入／不在內網／連不上就排隊不動作、不打 ECP。
-     不定時輪詢。成功不出聲，失敗回傳訊息由畫面顯示哪一筆。 */
+  /* 手動同步（2026-12-30 使用者改定案）：不要自己嘗試同步。
+     工時新增／編輯／刪除與登入都不自動送；只有使用者按「同步工時到 ECP」才執行一次。
+     打卡唯讀查詢維持登入／打開時查一次。失敗不自動展開，膠囊顯示待同步筆數。 */
   var relaySyncBusy=false;
   function syncPendingToRelay(report){
     report=report||function(){};
@@ -928,7 +928,7 @@
       var missing=missingTaskEntries(pendingRaw);
       if(missing.length){
         var mg='已擋下同步，一筆都沒送：'+missingTaskText(missing.map(missingTaskLabel));
-        ecpCapsule.pending=pendingRaw.length;renderEcpCapsule();report(mg,true);return {ok:false,message:mg};
+        ecpCapsule.pending=pendingRaw.length;ecpCapsule.failed=true;renderEcpCapsule();report(mg,true);return {ok:false,message:mg};
       }
       var pending=pendingRaw.slice(0,200).map(function(e){
         var start=e.started_at||(e.work_date+'T09:00:00+08:00');
@@ -936,7 +936,7 @@
         var end=e.ended_at&&new Date(e.ended_at)>new Date(start)?e.ended_at:new Date(new Date(start).getTime()+hours*36e5).toISOString();
         return {id:e.id,title:e.title||'工時',start:fmtTpe(start),end:fmtTpe(end),hours:hours,event_type:e.event_type||'',task_name:e.ecp_task_name_snapshot||''};
       });
-      if(!pending.length){ecpCapsule.pending=0;renderEcpCapsule();report('沒有待同步工時，都已同步過。');return {ok:true,skipped:'none',message:''};}
+      if(!pending.length){ecpCapsule.pending=0;ecpCapsule.failed=false;renderEcpCapsule();report('沒有待同步工時，都已同步過。');return {ok:true,skipped:'none',message:''};}
       ecpCapsule.pending=pending.length;renderEcpCapsule();report('逐筆慢速同步中（共 '+pending.length+' 筆，間隔隨機拉長，請勿重按）…');
       return relayFetch('/sync',{method:'POST',timeout:pending.length*25000+60000,body:{entries:pending}}).then(function(j){
         var writes=(j.done||[]).map(function(d){
@@ -949,39 +949,29 @@
           var detail=failed.map(function(f){return (titles[f.entry_id]||'一筆工時')+'：'+(f.error||'ECP 未接受');}).join('；');
           var msg=(j.message||'同步完成')+(detail?'；失敗：'+detail:'')+'。重新整理航行日誌看百分比。';
           report(msg,!!failed.length);
-          ecpCapsule.pending=failed.length;renderEcpCapsule();return {ok:!failed.length,message:failed.length?msg:''};
+          ecpCapsule.pending=failed.length;ecpCapsule.failed=!!failed.length;renderEcpCapsule();return {ok:!failed.length,message:failed.length?msg:''};
         });
       });
     }).catch(function(e){
       var m='同步未完成：'+String((e&&e.message)||e)+'。已停止，不會自動重試。';
-      report(m,true);return {ok:false,message:m};
+      ecpCapsule.failed=true;renderEcpCapsule();report(m,true);return {ok:false,message:m};
     }).then(function(r){relaySyncBusy=false;return r;});
   }
-  window.HelmEcpAutoSync=function(){
-    return relayFetch('/status',{timeout:6000}).then(function(st){
-      ecpCapsule.loggedIn=!!(st&&st.intranet&&st.has_credential);renderEcpCapsule();
-      if(!ecpCapsule.loggedIn)return {ok:true,skipped:'not-logged-in',message:''};
-      return syncPendingToRelay(null).then(function(r){
-        if(r&&!r.ok&&window.__helmEcpExpand)window.__helmEcpExpand(r.message);
-        return r;});
-    }).catch(function(){return {ok:true,skipped:'unreachable',message:''};});
-  };
-
 
   /* 縮小狀態膠囊（2026-12-30 使用者拍板）：⚓＋今日打卡＋待同步筆數＋已登入綠點 */
-  var ecpCapsule={loggedIn:false,punch:'',pending:null};
+  var ecpCapsule={loggedIn:false,punch:'',pending:null,failed:false};
   function renderEcpCapsule(){
     var fab=document.getElementById('helm-ecp-fab');if(!fab)return;
     var parts=['⚓'];
     if(ecpCapsule.punch)parts.push(ecpCapsule.punch);
     if(ecpCapsule.pending!=null)parts.push('待同步 '+ecpCapsule.pending);
-    fab.innerHTML='<span aria-hidden="true" style="width:9px;height:9px;border-radius:50%;flex:0 0 auto;background:'+(ecpCapsule.loggedIn?'#34c759':'rgba(127,127,127,.55)')+'"></span><span>'+parts.join(' · ')+'</span>';
+    fab.innerHTML='<span aria-hidden="true" style="width:9px;height:9px;border-radius:50%;flex:0 0 auto;background:'+(ecpCapsule.failed?'#ff453a':ecpCapsule.loggedIn?'#34c759':'rgba(127,127,127,.55)')+'"></span><span>'+parts.join(' · ')+'</span>';
     fab.title='ECP 登入同步'+(ecpCapsule.loggedIn?'（已登入）':'（未登入）');
   }
   function buildRelayPanel(){
     var card=document.createElement('div');card.className='hs-ecp-import';card.id='helm-ecp-relay';
     card.innerHTML='<p class="hs-desc"><b>ECP 登入同步（本機中繼）</b></p>'+
-      '<p class="hs-desc">帳密只送這台電腦的背景中繼、只放記憶體，不進雲端；公司內網才登入。工時逐筆慢速送出，失敗立即停。</p>';
+      '<p class="hs-desc">帳密只送這台電腦的背景中繼、只放記憶體，不進雲端；公司內網才登入。工時不會自動同步；按「同步工時到 ECP」才逐筆慢速送出一次，失敗立即停。</p>';
     var row=document.createElement('div');row.className='hs-add';
     var u=document.createElement('input');u.type='text';u.placeholder='ECP 登入名稱';u.autocomplete='username';
     try{u.value=localStorage.getItem('helm-ecp-username')||'';}catch(e){}
@@ -999,6 +989,18 @@
     row.appendChild(u);row.appendChild(pw);row.appendChild(login);row.appendChild(sync);row.appendChild(logout);row.appendChild(recheck);
     card.appendChild(row);card.appendChild(punchLine);card.appendChild(msg);
     function say(t,err){msg.className='hs-msg'+(err?' hs-err':'');msg.textContent=t;}
+    function refreshPendingCount(){
+      var sess=session(true);if(!sess)return;
+      Promise.all([
+        api('work_entries?user_uuid=eq.'+sess.u+'&work_date=gte.2026-12-01&deleted_at=is.null&status=neq.deleted&select=id&limit=500'),
+        api('helm_ecp_sync_bindings?user_uuid=eq.'+sess.u+'&select=entry_id')
+      ]).then(function(res){
+        var done={};(res[1]||[]).forEach(function(b){done[b.entry_id]=1;});
+        ecpCapsule.pending=(res[0]||[]).filter(function(e){return !done[e.id];}).length;
+        if(!ecpCapsule.pending)ecpCapsule.failed=false;
+        renderEcpCapsule();
+      }).catch(function(){});
+    }
     function check(){
       say('偵測本機中繼中…');
       return relayFetch('/status',{timeout:12000}).then(function(st){
@@ -1007,7 +1009,7 @@
         u.style.display=showLogin?'':'none';pw.style.display=showLogin?'':'none';
         login.style.display=showLogin?'':'none';logout.style.display=showLogin?'none':'';
         say(st.intranet?(st.has_credential?'公司內網 · 已登入，可同步。':'公司內網 · 請輸入帳密登入。'):'已連上本機中繼，但不在公司內網，不登入、不同步。',!st.intranet);
-        if(st.intranet&&st.has_credential)checkPunch();
+        if(st.intranet&&st.has_credential){checkPunch();refreshPendingCount();}
         else if(!st.intranet)sayPunch('⚓ 不在公司內網，不查打卡。',true);
       }).catch(function(e){
         relayProbe().then(function(probe){
@@ -1056,8 +1058,8 @@
       try{localStorage.setItem('helm-ecp-username',u.value.trim());}catch(e){}
       login.disabled=true;say('登入中…');
       relayFetch('/login',{method:'POST',timeout:20000,body:{u:u.value.trim(),p:pw.value}})
-        .then(function(j){say((j.message||'登入完成。')+' 先查打卡，再背景同步…');
-          return checkPunch().then(function(){setTimeout(function(){sync.click();},300);});})
+        .then(function(j){return check().then(function(){
+          say((j.message||'登入完成。')+' 工時不會自動同步，要送請按「同步工時到 ECP」。');});})
         .catch(function(e){say('登入未完成：'+String(e.message||e)+'。已停止，不會自動重試。',true);})
         .then(function(){login.disabled=false;pw.value='';});
     });
@@ -1102,11 +1104,10 @@
     }
     box.addEventListener('mouseenter',cancelShrink);
     box.addEventListener('mouseleave',scheduleShrink); /* 滑鼠離開約 5 秒自動縮小 */
-    window.__helmEcpExpand=function(message){
+    window.__helmEcpExpand=function(){
       if(!box.firstChild)box.appendChild(buildRelayPanel());
       box.hidden=false;cancelShrink();
-      if(message&&box.firstChild._helmEcpSay)box.firstChild._helmEcpSay(message,true);
-      else if(box.firstChild._helmEcpCheck)box.firstChild._helmEcpCheck();
+      if(box.firstChild._helmEcpCheck)box.firstChild._helmEcpCheck();
     };
     fab.addEventListener('click',function(){
       if(box.hidden){window.__helmEcpExpand();}

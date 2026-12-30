@@ -6577,12 +6577,12 @@ await test('全站整頁切換:從航行日誌點每個extra主內容整頁取�
   }
 });
 
-await test('ECP 本機中繼:靜悄悄同步+護欄+打卡補近7天+失敗原因顯示+已登入藏帳密框(voyage v24)', async () => {
+await test('ECP 本機中繼:手動同步不自動送+護欄+打卡補近7天+失敗原因顯示+已登入藏帳密框(voyage v25)', async () => {
   const [voyage, index] = await Promise.all([
     readFile(join(repo, 'assets/helm-voyage-gcal-drive1.js'), 'utf8'),
     readFile(join(repo, 'index.html'), 'utf8'),
   ]);
-  assert.match(index, /helm-voyage-gcal-drive1\.js\?v=24/, 'voyage v24');
+  assert.match(index, /helm-voyage-gcal-drive1\.js\?v=25/, 'voyage v25');
   assert.ok(voyage.includes('!(j.failed&&j.failed.length)'), '同步失敗 detail 不被吞,顯示哪筆為什麼');
   assert.ok(voyage.includes('登出／重新登入'), '已登入顯示登出入口');
   assert.ok(voyage.includes("u.style.display=showLogin?'':'none'"), '已登入隱藏帳密輸入框');
@@ -6617,21 +6617,22 @@ await test('ECP 本機中繼:靜悄悄同步+護欄+打卡補近7天+失敗原�
   assert.ok(voyage.includes('pending.length*25000+60000'), '同步 timeout 容納隨機最長間隔');
   assert.ok(!voyage.includes('每秒 1 筆'), '畫面不寫固定節奏');
   const logCards = await readFile(join(repo, 'assets/helm-log-cards.js'), 'utf8');
-  assert.match(index, /helm-log-cards\.js\?v=53/, 'log-cards v53');
+  assert.match(index, /helm-log-cards\.js\?v=54/, 'log-cards v54');
   assert.ok(!logCards.includes('立即同步'), '航行日誌無立即同步鈕');
   assert.ok(!logCards.includes('functions/v1/helm-ecp-sync'), '不再呼叫已刪雲端 ECP 同步');
   assert.ok(!logCards.includes('ECP 同步：右下 ECP'), '左上多餘狀態文字已移除');
   assert.ok(!logCards.includes('點右下 ECP'), '待同步提示文字已移除');
-  assert.ok(voyage.includes('window.HelmEcpAutoSync') && voyage.includes('syncPendingToRelay'), '靜悄悄同步入口');
-  assert.ok(voyage.includes('st.has_credential') && voyage.includes("skipped:'not-logged-in'"), '未登入排隊不動作');
-  assert.ok(logCards.includes('window.HelmEcpAutoSync()'), '工時更新後自動觸發同步');
+  assert.ok(!voyage.includes('HelmEcpAutoSync') && voyage.includes('syncPendingToRelay'), '無自動同步入口,只留手動同步');
+  assert.ok(!voyage.includes('sync.click()'), '登入後不自動送工時');
+  assert.ok(voyage.includes('工時不會自動同步'), '畫面明寫手動同步');
+  assert.ok(!logCards.includes('HelmEcpAutoSync') && !logCards.includes('backgroundSync'), '工時新增編輯刪除不自動觸發同步');
   const coreCss2 = await readFile(join(repo, 'assets/helm-core.css'), 'utf8');
   assert.ok(coreCss2.includes('[data-helm-skyeyes-open] > main') && coreCss2.includes('display:none !important'), '共用層整頁切換統一規則');
   assert.match(index, /helm-core\.css\?v=9/, 'core css v9');
   assert.ok(voyage.includes('renderEcpCapsule') && voyage.includes('⚓') && voyage.includes('#34c759'), '縮小錨膠囊+已登入綠點');
   assert.ok(voyage.includes('scheduleShrink') && voyage.includes('mouseleave') && voyage.includes('},5000)'), '滑鼠離開5秒自動縮小');
   assert.ok(voyage.includes('relaySyncBusy){scheduleShrink()'), '同步中不縮小');
-  assert.ok(voyage.includes('__helmEcpExpand(r.message)'), '同步失敗自動展開');
+  assert.ok(!voyage.includes('__helmEcpExpand(r.message)'), '同步失敗不自動展開跳起');
   assert.ok(!voyage.includes('hideEcpSyncUi'), '百分比膠囊與小錨恢復顯示');
   const ecpCard = voyage.slice(voyage.indexOf('function ecpCard()'), voyage.indexOf('function saveIdentity'));
   assert.ok(ecpCard.includes('card.appendChild(buildCard())'), '匯入檔區在 ECP 設定卡內');
