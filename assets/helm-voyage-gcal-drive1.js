@@ -786,17 +786,47 @@
 
   /* ECP 本機中繼：登入＋逐筆同步（帳密只送 127.0.0.1，不進雲端） */
   var ECP_RELAY='http://127.0.0.1:8765';
-  function relayFetch(path,opts){
-    opts=opts||{};var ctl=window.AbortController?new AbortController():null;
-    var timer=ctl?setTimeout(function(){ctl.abort();},opts.timeout||3000):null;
+  var relayRoute=null; /* 偵測成功後記住可行路徑，登入/同步只走這一條，不重送 */
+  function relayOnce(base,addrSpace,path,opts){
+    var ctl=window.AbortController?new AbortController():null;
+    var timer=ctl?setTimeout(function(){ctl.abort();},opts.timeout||12000):null;
     var init={method:opts.method||'GET',headers:{'X-HELM-ECP-Relay':'1'},credentials:'omit',cache:'no-store',referrerPolicy:'no-referrer',signal:ctl?ctl.signal:undefined};
     if(opts.body){init.headers['Content-Type']='application/json';init.body=JSON.stringify(opts.body);}
-    try{init.targetAddressSpace='local';}catch(e){}
-    return fetch(ECP_RELAY+path,init).then(function(r){if(timer)clearTimeout(timer);
+    if(addrSpace){try{init.targetAddressSpace=addrSpace;}catch(e){}}
+    return fetch(base+path,init).then(function(r){if(timer)clearTimeout(timer);
       return r.json().catch(function(){return null;}).then(function(j){
-        if(!j)throw new Error('本機中繼回應異常');
+        if(!j)throw new Error('本機中繼回應異常（HTTP '+r.status+'）');
         if(!r.ok&&!(j.done&&j.done.length))throw new Error(j.message||('本機中繼回應 '+r.status));
         return j;});},function(e){if(timer)clearTimeout(timer);throw e;});
+  }
+  function relayFetch(path,opts){
+    opts=opts||{};
+    if(path!=='/status'||relayRoute){
+      var route=relayRoute||{base:ECP_RELAY,addr:'local'};
+      return relayOnce(route.base,route.addr,path,opts);
+    }
+    /* /status 是唯讀偵測，可依序試不同連法；登入/同步不做這種重試，避免重送 */
+    var tries=[{base:ECP_RELAY,addr:'local'},{base:ECP_RELAY,addr:null},
+               {base:'http://localhost:8765',addr:'local'},{base:'http://localhost:8765',addr:null}];
+    var errs=[];
+    function attempt(i){
+      if(i>=tries.length){
+        var e=new Error(errs.join('；'));e.name='RelayUnreachable';throw e;
+      }
+      return relayOnce(tries[i].base,tries[i].addr,path,opts).then(function(j){
+        relayRoute=tries[i];return j;
+      },function(e){
+        errs.push(tries[i].base.replace('http://','')+(tries[i].addr?'/local':'')+': '+(e&&e.name?e.name+' ':'')+String((e&&e.message)||e));
+        return attempt(i+1);
+      });
+    }
+    return attempt(0);
+  }
+  function relayProbe(){
+    /* 不讀內容的探測：分清「中繼沒回應」與「有回應但瀏覽器擋讀取」 */
+    return fetch(ECP_RELAY+'/status',{method:'GET',mode:'no-cors',credentials:'omit',cache:'no-store'})
+      .then(function(){return '中繼有回應，但瀏覽器擋住 HELM 讀取（區域網路權限或跨站檢查）';},
+            function(){return '中繼沒有回應（未安裝、未啟動，或瀏覽器在送出前就擋下）';});
   }
   function fmtTpe(iso){
     var p=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Taipei',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false}).formatToParts(new Date(iso));
@@ -814,12 +844,22 @@
     var login=document.createElement('button');login.type='button';login.className='hs-btn hs-go hw-primary';login.textContent='登入 ECP';
     var sync=document.createElement('button');sync.type='button';sync.className='hs-btn hs-go hw-primary';sync.textContent='同步工時到 ECP';
     var msg=document.createElement('p');msg.className='hs-msg';
-    row.appendChild(u);row.appendChild(pw);row.appendChild(login);row.appendChild(sync);
+    var recheck=document.createElement('button');recheck.type='button';recheck.className='hs-btn';recheck.textContent='重新偵測';
+    recheck.addEventListener('click',function(){check();});
+    row.appendChild(u);row.appendChild(pw);row.appendChild(login);row.appendChild(sync);row.appendChild(recheck);
     card.appendChild(row);card.appendChild(msg);
     function say(t,err){msg.className='hs-msg'+(err?' hs-err':'');msg.textContent=t;}
-    function check(){relayFetch('/status').then(function(st){
-      say(st.intranet?(st.has_credential?'公司內網 · 已登入，可同步。':'公司內網 · 請輸入帳密登入。'):'不在公司內網，不登入、不同步。',!st.intranet);
-    }).catch(function(){say('未連上本機中繼：請先雙擊「安裝背景執行.command」。',true);});}
+    function check(){
+      say('偵測本機中繼中…');
+      return relayFetch('/status',{timeout:12000}).then(function(st){
+        say(st.intranet?(st.has_credential?'公司內網 · 已登入，可同步。':'公司內網 · 請輸入帳密登入。'):'已連上本機中繼，但不在公司內網，不登入、不同步。',!st.intranet);
+      }).catch(function(e){
+        relayProbe().then(function(probe){
+          say('未連上本機中繼。'+probe+'。錯誤：'+String((e&&e.message)||e)+'。已安裝的話不用重裝，按「重新偵測」再試；瀏覽器若跳出區域網路詢問，請選允許。',true);
+        });
+      });
+    }
+    card._helmEcpCheck=check;
     login.addEventListener('click',function(){
       if(!u.value.trim()||!pw.value){say('登入名稱與密碼都要填。',true);return;}
       try{localStorage.setItem('helm-ecp-username',u.value.trim());}catch(e){}
@@ -869,7 +909,11 @@
     fab.style.cssText='position:fixed;right:76px;bottom:18px;z-index:9998;width:52px;height:52px;border-radius:50%;border:1px solid var(--helm-border,#444);background:var(--helm-surface,#1c1c1e);color:var(--helm-text,#fff);font-weight:700;box-shadow:0 8px 24px rgba(0,0,0,.35);cursor:pointer';
     var box=document.createElement('div');box.id='helm-ecp-float';box.hidden=true;
     box.style.cssText='position:fixed;right:18px;bottom:80px;z-index:9998;width:min(380px,calc(100vw - 36px));max-height:70vh;overflow:auto;border-radius:16px;box-shadow:0 16px 48px rgba(0,0,0,.4)';
-    fab.addEventListener('click',function(){if(!box.firstChild)box.appendChild(buildRelayPanel());box.hidden=!box.hidden;});
+    fab.addEventListener('click',function(){
+      if(!box.firstChild)box.appendChild(buildRelayPanel());
+      box.hidden=!box.hidden;
+      if(!box.hidden&&box.firstChild&&box.firstChild._helmEcpCheck)box.firstChild._helmEcpCheck();
+    });
     document.body.appendChild(box);document.body.appendChild(fab);
   }
 
