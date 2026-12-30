@@ -4164,7 +4164,7 @@ await test('執行時不讀寫舊 session 鍵（首頁、廠商清單、空橋�
     assert.deepEqual(touched, []);
   } finally { await page.close(); }
 });
-await test('ECP 提醒：請假不算未關聯，出差仍提醒', async () => {
+await test('ECP 硬護欄：請假不算未關聯，出差未關聯擋下下載', async () => {
   const { page } = await open(1440);
   try {
     await goVoyage(page);
@@ -4178,7 +4178,8 @@ await test('ECP 提醒：請假不算未關聯，出差仍提醒', async () => {
     const text = await warn.innerText();
     assert.match(text, /1 筆工時/);
     assert.match(text, /12\/02 出差-台中/);
-    assert.doesNotMatch(text, /請假|12\/07/);
+    assert.match(text, /已擋下下載/);
+    assert.doesNotMatch(text, /12\/07/);
   } finally { await page.close(); }
 });
 await test('大副浮鈕：2026-12-23 定案隱藏，未登入與登入都不出現', async () => {
