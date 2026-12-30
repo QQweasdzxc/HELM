@@ -6628,7 +6628,9 @@ await test('ECP 本機中繼:手動同步不自動送+護欄+打卡補近7天+�
   assert.ok(!logCards.includes('HelmEcpAutoSync') && !logCards.includes('backgroundSync'), '工時新增編輯刪除不自動觸發同步');
   const coreCss2 = await readFile(join(repo, 'assets/helm-core.css'), 'utf8');
   assert.ok(coreCss2.includes('[data-helm-skyeyes-open] > main') && coreCss2.includes('display:none !important'), '共用層整頁切換統一規則');
-  assert.match(index, /helm-core\.css\?v=9/, 'core css v9');
+  assert.match(index, /helm-core\.css\?v=10/, 'core css v10');
+  assert.ok(coreCss2.includes('--bg:#161618') && !coreCss2.includes('--bg:#000000'), '深色不用純黑背景');
+  assert.ok(coreCss2.includes('--surface:#232326') && coreCss2.includes('--surface-raised:#2e2e33') && coreCss2.includes('inset 0 1px 0 rgba(255,255,255,.05)'), '深色 surface 分層+卡片高光');
   assert.ok(voyage.includes('renderEcpCapsule') && voyage.includes('⚓') && voyage.includes('#34c759'), '縮小錨膠囊+已登入綠點');
   assert.ok(voyage.includes('scheduleShrink') && voyage.includes('mouseleave') && voyage.includes('},5000)'), '滑鼠離開5秒自動縮小');
   assert.ok(voyage.includes('relaySyncBusy){scheduleShrink()'), '同步中不縮小');
