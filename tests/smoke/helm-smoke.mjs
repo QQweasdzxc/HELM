@@ -6703,7 +6703,7 @@ await test('資安兩項+雙頁籤分段控制:空白範本即時產生+RLS開�
       assert.ok(migration.includes(`create policy ${t}_${cmd}_own`), `${t} ${cmd} policy`);
     }
   }
-  assert.equal((migration.match(/helm_feature_allowed_v1\('ecp_sync'\)/g) || []).length, 8, '兩表讀寫共8處開關檢查');
+  assert.equal((migration.match(/public\.helm_feature_allowed_v1\('ecp_sync'\)/g) || []).length, 8, '兩表讀寫共8處開關檢查');
   // 雙頁籤:等寬等高分段控制,選中清楚,點擊區48px
   assert.ok(voyage.includes('.helm-float-tabs{display:flex;align-items:stretch') && voyage.includes('border-radius:12px'), '分段控制容器');
   assert.ok(voyage.includes('.helm-float-tab{flex:1 1 0') && voyage.includes('height:48px;min-height:48px'), '頁籤等寬等高48px');
