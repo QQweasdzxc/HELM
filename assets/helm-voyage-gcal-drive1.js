@@ -938,21 +938,33 @@
     }
     function sayPunch(t,err){punchLine.className='hs-msg helm-ecp-punch'+(err?' hs-err':'');punchLine.textContent=t;}
     function checkPunch(){
-      sayPunch('⚓ 查今日上班打卡中…（唯讀，不代打卡）');
+      sayPunch('⚓ 查上班打卡中…（唯讀，不代打卡）');
       return relayFetch('/punch',{method:'POST',timeout:30000,body:{}}).then(function(j){
-        if(j&&j.morning_at){
-          sayPunch('⚓ 今日上班打卡 '+j.morning_at+'（ECP 查到）');
-          var sess=session(true);
-          if(sess){
+        var days=(j&&Array.isArray(j.days)&&j.days.length)?j.days
+          :(j&&j.morning_at?[{date:j.date,morning_at:j.morning_at,punches:j.todays||[]}]:[]);
+        var sess=session(true);
+        var write=sess&&days.length?api('helm_ecp_punch_days?user_uuid=eq.'+sess.u+'&work_date=gte.'+days[0].date+'&select=work_date')
+          .then(function(rows){
+            var have={};(rows||[]).forEach(function(r){have[r.work_date]=1;});
+            var missing=days.filter(function(d){return !have[d.date];});
+            if(!missing.length)return 0;
             return api('helm_ecp_punch_days',{method:'POST',prefer:'resolution=merge-duplicates,return=minimal',
-              body:{user_uuid:sess.u,work_date:j.date,morning_at:j.morning_at,punches:j.todays||[],checked_at:new Date().toISOString()}})
-              .then(function(){sayPunch('⚓ 今日上班打卡 '+j.morning_at+'（ECP 查到，已記入航行日誌小錨）');})
-              .catch(function(){sayPunch('⚓ 今日上班打卡 '+j.morning_at+'（ECP 查到；小錨寫入失敗，重新整理後再開一次）',true);});
+              body:missing.map(function(d){return {user_uuid:sess.u,work_date:d.date,morning_at:d.morning_at,punches:d.punches||[],checked_at:new Date().toISOString()};})})
+              .then(function(){return missing.length;});
+          }):Promise.resolve(0);
+        return write.then(function(added){
+          if(j&&j.morning_at){
+            sayPunch('⚓ 今日上班打卡 '+j.morning_at+'（ECP 查到，已記入航行日誌小錨'+(added>1?'，另補上 '+(added-1)+' 天':'')+'）');
+          }else if(added){
+            sayPunch('⚓ '+(j&&j.message?j.message:'今天還沒查到上班卡')+'（已補上近 7 天 '+added+' 天小錨；查不到就不猜，不代打卡）',true);
+          }else{
+            sayPunch('⚓ '+(j&&j.message?j.message:'今天還沒查到上班卡')+'（查不到就不猜，不代打卡）',true);
           }
           return null;
-        }
-        sayPunch('⚓ '+(j&&j.message?j.message:'今天還沒查到上班卡')+'（查不到就不猜，不代打卡）',true);
-        return null;
+        }).catch(function(){
+          sayPunch('⚓ '+(j&&j.morning_at?'今日上班打卡 '+j.morning_at+'（ECP 查到；小錨寫入失敗，重新整理後再開一次）':'小錨寫入失敗，重新整理後再開一次'),true);
+          return null;
+        });
       }).catch(function(e){
         var m=String((e&&e.message)||e);
         sayPunch('⚓ 查打卡未完成：'+(m==='not found'?'本機中繼是舊版，還沒有查打卡功能，請換新版背景包':m)+'。已停止，不代打卡。',true);
@@ -965,7 +977,7 @@
       try{localStorage.setItem('helm-ecp-username',u.value.trim());}catch(e){}
       login.disabled=true;say('登入中…');
       relayFetch('/login',{method:'POST',timeout:20000,body:{u:u.value.trim(),p:pw.value}})
-        .then(function(j){say((j.message||'登入完成。')+' 先查今日打卡，再背景同步…');
+        .then(function(j){say((j.message||'登入完成。')+' 先查打卡，再背景同步…');
           return checkPunch().then(function(){setTimeout(function(){sync.click();},300);});})
         .catch(function(e){say('登入未完成：'+String(e.message||e)+'。已停止，不會自動重試。',true);})
         .then(function(){login.disabled=false;pw.value='';});
@@ -1015,7 +1027,19 @@
     fab.textContent='ECP';fab.title='ECP 登入同步';
     fab.style.cssText='position:fixed;right:76px;bottom:18px;z-index:9998;width:52px;height:52px;border-radius:50%;border:1px solid var(--helm-border,#444);background:var(--helm-surface,#1c1c1e);color:var(--helm-text,#fff);font-weight:700;box-shadow:0 8px 24px rgba(0,0,0,.35);cursor:pointer';
     var box=document.createElement('div');box.id='helm-ecp-float';box.hidden=true;
-    box.style.cssText='position:fixed;right:18px;bottom:80px;z-index:9998;width:min(380px,calc(100vw - 36px));max-height:70vh;overflow:auto;border-radius:16px;box-shadow:0 16px 48px rgba(0,0,0,.4)';
+    box.style.cssText='position:fixed;right:16px;bottom:80px;z-index:9998;width:min(380px,calc(100vw - 32px));max-height:calc(100dvh - 112px);overflow:auto;box-sizing:border-box;padding:16px;border:1px solid var(--helm-border,rgba(127,127,127,.45));border-radius:16px;background:var(--helm-surface,#1c1c1e);color:var(--helm-text,#fff);box-shadow:0 16px 48px rgba(0,0,0,.45)';
+    if(!document.getElementById('helm-ecp-float-style')){
+      var st=document.createElement('style');st.id='helm-ecp-float-style';
+      st.textContent='#helm-ecp-float *{box-sizing:border-box}'
+        +'#helm-ecp-float .hs-desc{margin:0 0 8px;font-size:14px;line-height:1.55;color:inherit}'
+        +'#helm-ecp-float .hs-add{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 4px}'
+        +'#helm-ecp-float input{flex:1 1 140px;min-width:0;min-height:44px;padding:10px 12px;border:1px solid var(--helm-border,rgba(127,127,127,.45));border-radius:10px;background:rgba(127,127,127,.14);color:inherit;font-size:15px}'
+        +'#helm-ecp-float button{min-height:44px;padding:10px 14px;border:1px solid var(--helm-border,rgba(127,127,127,.45));border-radius:10px;background:rgba(127,127,127,.16);color:inherit;font-size:14px;font-weight:600;cursor:pointer}'
+        +'#helm-ecp-float button:disabled{opacity:.55;cursor:default}'
+        +'#helm-ecp-float .hs-msg{margin:8px 0 0;font-size:14px;line-height:1.55;color:inherit;overflow-wrap:anywhere}'
+        +'#helm-ecp-float .hs-err{color:#ff9f8a}';
+      document.head.appendChild(st);
+    }
     fab.addEventListener('click',function(){
       if(!box.firstChild)box.appendChild(buildRelayPanel());
       box.hidden=!box.hidden;
