@@ -6558,6 +6558,11 @@ await test('ECP 本機中繼:任務關聯硬護欄+今日打卡唯讀+隨機間�
   assert.ok(voyage.includes('helm_ecp_punch_days'), '打卡寫入航行日誌小錨');
   assert.ok(voyage.includes('pending.length*25000+60000'), '同步 timeout 容納隨機最長間隔');
   assert.ok(!voyage.includes('每秒 1 筆'), '畫面不寫固定節奏');
+  const logCards = await readFile(join(repo, 'assets/helm-log-cards.js'), 'utf8');
+  assert.match(index, /helm-log-cards\.js\?v=52/, 'log-cards v52');
+  assert.ok(!logCards.includes('立即同步'), '航行日誌無立即同步鈕');
+  assert.ok(!logCards.includes('functions/v1/helm-ecp-sync'), '不再呼叫已刪雲端 ECP 同步');
+  assert.ok(logCards.includes('ECP 同步：右下 ECP'), '同步入口統一右下 ECP');
   assert.ok(!voyage.includes('hideEcpSyncUi'), '百分比膠囊與小錨恢復顯示');
   const ecpCard = voyage.slice(voyage.indexOf('function ecpCard()'), voyage.indexOf('function saveIdentity'));
   assert.ok(ecpCard.includes('card.appendChild(buildCard())'), '匯入檔區在 ECP 設定卡內');
