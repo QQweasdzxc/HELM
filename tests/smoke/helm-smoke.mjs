@@ -6577,12 +6577,12 @@ await test('全站整頁切換:從航行日誌點每個extra主內容整頁取�
   }
 });
 
-await test('ECP 本機中繼:手動同步不自動送+護欄+打卡補近7天+失敗原因顯示+已登入藏帳密框+中繼下載入口Mac/Windows v4(voyage v27)', async () => {
+await test('ECP 本機中繼:手動同步不自動送+護欄+打卡補近7天+失敗原因顯示+已登入藏帳密框+中繼下載入口Mac/Windows v5(voyage v28)', async () => {
   const [voyage, index] = await Promise.all([
     readFile(join(repo, 'assets/helm-voyage-gcal-drive1.js'), 'utf8'),
     readFile(join(repo, 'index.html'), 'utf8'),
   ]);
-  assert.match(index, /helm-voyage-gcal-drive1\.js\?v=27/, 'voyage v27');
+  assert.match(index, /helm-voyage-gcal-drive1\.js\?v=28/, 'voyage v28');
   assert.ok(voyage.includes('!(j.failed&&j.failed.length)'), '同步失敗 detail 不被吞,顯示哪筆為什麼');
   assert.ok(voyage.includes('登出／重新登入'), '已登入顯示登出入口');
   assert.ok(voyage.includes("u.style.display=showLogin?'':'none'"), '已登入隱藏帳密輸入框');
@@ -6637,21 +6637,21 @@ await test('ECP 本機中繼:手動同步不自動送+護欄+打卡補近7天+�
   assert.ok(!voyage.includes('__helmEcpExpand(r.message)'), '同步失敗不自動展開跳起');
   assert.ok(!voyage.includes('hideEcpSyncUi'), '百分比膠囊與小錨恢復顯示');
   assert.ok(voyage.includes('helm_ecp_relay_package_v1') && voyage.includes("downloadRelayPackage('mac'") && voyage.includes("downloadRelayPackage('windows'"), '中繼下載走私有RPC驗開關,Mac/Windows兩鈕');
-  assert.ok(voyage.includes('⬇ Mac 版') && voyage.includes('⬇ Windows 版') && voyage.includes("ECP_RELAY_VERSION='v4'"), '下載鈕標版號v4');
-  assert.ok(!voyage.includes('helm-ecp-relay-v4-mac.zip\'') || voyage.includes('r.filename'), '安裝包不放公開靜態路徑,檔名由RPC給');
+  assert.ok(voyage.includes('⬇ Mac 版') && voyage.includes('⬇ Windows 版') && voyage.includes("ECP_RELAY_VERSION='v5'"), '下載鈕標版號v5');
+  assert.ok(!voyage.includes('helm-ecp-relay-v5-mac.zip\'') || voyage.includes('r.filename'), '安裝包不放公開靜態路徑,檔名由RPC給');
   assert.ok(voyage.includes('安裝.command') && voyage.includes('安裝.bat') && voyage.includes('不用管理員權限'), '卡片內安裝說明白話');
   assert.ok(voyage.includes('st.version') && voyage.includes('建議下載'), '偵測顯示中繼版號,舊版提示換新');
   const ecpCard = voyage.slice(voyage.indexOf('function ecpCard()'), voyage.indexOf('function saveIdentity'));
   assert.ok(ecpCard.includes('card.appendChild(buildCard())'), '匯入檔區在 ECP 設定卡內');
 });
-await test('大副雙頁籤融合:⚓膠囊一顆+摘要/ECP雙頁籤+預設頁+開關藏頁籤(mate v4/voyage v27)', async () => {
+await test('大副雙頁籤融合:⚓膠囊一顆+摘要/ECP雙頁籤+預設頁+開關藏頁籤(mate v4/voyage v28)', async () => {
   const [voyage, mate, index] = await Promise.all([
     readFile(join(repo, 'assets/helm-voyage-gcal-drive1.js'), 'utf8'),
     readFile(join(repo, 'assets/helm-mate.js'), 'utf8'),
     readFile(join(repo, 'index.html'), 'utf8'),
   ]);
   assert.match(index, /helm-mate\.js\?v=4/, 'mate v4');
-  assert.match(index, /helm-voyage-gcal-drive1\.js\?v=27/, 'voyage v27');
+  assert.match(index, /helm-voyage-gcal-drive1\.js\?v=28/, 'voyage v28');
   assert.ok(voyage.includes('data-helm-float-tab') && voyage.includes("['summary','摘要']") && voyage.includes("['ecp','ECP']"), '雙頁籤 摘要/ECP');
   assert.ok(voyage.includes('__helmMateMountSummary') && mate.includes('window.__helmMateMountSummary = mountSummary'), '摘要頁掛載大副摘要');
   assert.ok(mate.includes('helm_mate_tasks_v1') && mate.includes('data-ai-empty') && mate.includes('尚無摘要'), '摘要資料來源不變+空狀態');
@@ -6671,6 +6671,20 @@ await test('大副雙頁籤融合:⚓膠囊一顆+摘要/ECP雙頁籤+預設頁+
   assert.match(index, /helm-log-cards\.js\?v=54/, 'log-cards v54 未覆蓋');
   assert.match(index, /helm-skyeyes\.js\?v=6/, 'skyeyes v6 未覆蓋');
   assert.match(index, /helm-sitemap\.js\?v=19/, 'sitemap v19 未覆蓋');
+});
+await test('ECP中繼閒置30分鐘自動登出:HELM顯示已登出需重新登入+下載v5(voyage v28)', async () => {
+  const [voyage, index] = await Promise.all([
+    readFile(join(repo, 'assets/helm-voyage-gcal-drive1.js'), 'utf8'),
+    readFile(join(repo, 'index.html'), 'utf8'),
+  ]);
+  assert.match(index, /helm-voyage-gcal-drive1\.js\?v=28/, 'voyage v28');
+  assert.ok(voyage.includes("ECP_RELAY_VERSION='v5'") && voyage.includes('⬇ Mac 版') && voyage.includes('⬇ Windows 版'), '下載入口Mac/Windows v5');
+  assert.ok(voyage.includes('idle_logged_out') && voyage.includes('閒置 30 分鐘已自動登出，請重新登入'), '閒置登出顯示需重新登入');
+  assert.ok(voyage.includes('閒置 30 分鐘自動登出'), '面板明寫閒置登出');
+  assert.match(index, /helm-mate\.js\?v=4/, 'mate v4 未覆蓋');
+  assert.match(index, /helm-core\.css\?v=10/, 'core css v10 深色批未覆蓋');
+  assert.match(index, /helm-access\.js\?v=59/, 'access v59 未覆蓋');
+  assert.match(index, /helm-log-cards\.js\?v=54/, 'log-cards v54 未覆蓋');
 });
 await browser.close();
 server.close();
