@@ -64,7 +64,7 @@
   }
   function close(){
     if (window.HelmCore) window.HelmCore.unobserve('atlas-mount');
-    document.querySelectorAll('.app-shell[data-helm-atlas-open]').forEach(function(s){ s.removeAttribute('data-helm-atlas-open'); });
+    document.querySelectorAll('[data-helm-atlas-open]').forEach(function(s){ s.removeAttribute('data-helm-atlas-open'); });
     if (root) { root.remove(); root = null; }
     document.removeEventListener('click', closeOnNav, true);
   }

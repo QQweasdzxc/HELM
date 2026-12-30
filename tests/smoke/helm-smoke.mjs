@@ -6568,8 +6568,9 @@ await test('全站整頁切換:從航行日誌點每個extra主內容整頁取�
         assert.ok(state.mainsHidden, label + ' main hidden ' + JSON.stringify(state));
         assert.ok(state.hwHidden, label + ' 航行日誌不殘留 ' + JSON.stringify(state));
         assert.ok(state.rootW > width * 0.5, label + ' 整頁寬度非右半面板 ' + JSON.stringify(state));
-        await goVoyage(page); /* 點相鄰功能正常離開 */
-        await root.waitFor({ state: 'detached', timeout: 10000 }).catch(() => {});
+        await page.evaluate(() => { const b = [...document.querySelectorAll('aside.tf-nav button')].find((x) => x.textContent.includes('全部任務')); if (b) b.click(); });
+        await root.waitFor({ state: 'hidden', timeout: 10000 }); /* 點相鄰功能正常離開(移除或隱藏) */
+        await goVoyage(page).catch(async () => { await goVoyage(page); }); /* 手機展開/收合需再點一次 */
       }
       assert.deepEqual(errors.filter((e) => !/sessionStorage|localStorage/.test(e)), []);
     } finally { await page.close(); }

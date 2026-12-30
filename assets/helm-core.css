@@ -155,3 +155,15 @@ html:root[data-helm-theme="christmas"]{color-scheme:dark;--bg:#101f17;--header-b
 .app-shell[data-helm-vendor-open] > main,
 .app-shell[data-helm-invest-open] > main,
 .app-shell[data-helm-sikuo-open] > main{display:none !important}
+/* 現行外殼是 .tf-sb-root > section.tf-board > main（航行日誌 main.hw-page、
+   看板 main.workspace 都在 tf-board 內），功能頁掛在 tf-sb-root 旁邊；
+   開啟時隱藏整個 tf-board，功能頁才整頁取代主內容。 */
+.tf-sb-root[data-helm-today-open] > .tf-board,
+.tf-sb-root[data-helm-sailor-open] > .tf-board,
+.tf-sb-root[data-helm-skyeyes-open] > .tf-board,
+.tf-sb-root[data-helm-brain-open] > .tf-board,
+.tf-sb-root[data-helm-atlas-open] > .tf-board,
+.tf-sb-root[data-helm-shortcuts-open] > .tf-board,
+.tf-sb-root[data-helm-vendor-open] > .tf-board,
+.tf-sb-root[data-helm-invest-open] > .tf-board,
+.tf-sb-root[data-helm-sikuo-open] > .tf-board{display:none !important}
