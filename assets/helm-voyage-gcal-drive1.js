@@ -969,8 +969,8 @@
     fab.title='ECP 登入同步'+(ecpCapsule.loggedIn?'（已登入）':'（未登入）');
   }
   /* 中繼下載入口（2026-12-30 第1批）：安裝包只存雲端私有表，RPC 驗航行日誌開關才給，
-     不放公開靜態路徑；Mac／Windows 同版 v4。 */
-  var ECP_RELAY_VERSION='v4';
+     不放公開靜態路徑；Mac／Windows 同版 v5（閒置30分鐘自動登出）。 */
+  var ECP_RELAY_VERSION='v5';
   function downloadRelayPackage(platform,btn,say){
     var bridge=window.__helmAccessBridge;
     if(!bridge||!bridge.rpc){say('下載通道尚未就緒，請重新整理 HELM 後再試。',true);return;}
@@ -991,7 +991,7 @@
   function buildRelayPanel(){
     var card=document.createElement('div');card.className='hs-ecp-import';card.id='helm-ecp-relay';
     card.innerHTML='<p class="hs-desc"><b>ECP 登入同步（本機中繼）</b></p>'+
-      '<p class="hs-desc">帳密只送這台電腦的背景中繼、只放記憶體，不進雲端；公司內網才登入。工時不會自動同步；按「同步工時到 ECP」才逐筆慢速送出一次，失敗立即停。</p>';
+      '<p class="hs-desc">帳密只送這台電腦的背景中繼、只放記憶體，不進雲端；公司內網才登入，登入後閒置 30 分鐘自動登出。工時不會自動同步；按「同步工時到 ECP」才逐筆慢速送出一次，失敗立即停。</p>';
     var dl=document.createElement('div');dl.className='hs-add helm-ecp-download';
     var dlLabel=document.createElement('span');dlLabel.className='hs-desc';
     dlLabel.textContent='第一次用／換新版：下載本機中繼 '+ECP_RELAY_VERSION+'（Mac／Windows 同版）';
@@ -1040,7 +1040,7 @@
         u.style.display=showLogin?'':'none';pw.style.display=showLogin?'':'none';
         login.style.display=showLogin?'':'none';logout.style.display=showLogin?'none':'';
         var verNote=st.version===ECP_RELAY_VERSION?'（中繼 '+st.version+'）':'（中繼 '+(st.version||'舊版')+'，建議下載 '+ECP_RELAY_VERSION+' 換新版）';
-        say((st.intranet?(st.has_credential?'公司內網 · 已登入，可同步。':'公司內網 · 請輸入帳密登入。'):'已連上本機中繼，但不在公司內網，不登入、不同步。')+verNote,!st.intranet);
+        say((st.intranet?(st.has_credential?'公司內網 · 已登入，可同步（閒置 30 分鐘自動登出）。':(st.idle_logged_out?'閒置 30 分鐘已自動登出，請重新登入。':'公司內網 · 請輸入帳密登入。')):'已連上本機中繼，但不在公司內網，不登入、不同步。')+verNote,!st.intranet||!!st.idle_logged_out);
         if(st.intranet&&st.has_credential){checkPunch();refreshPendingCount();}
         else if(!st.intranet)sayPunch('⚓ 不在公司內網，不查打卡。',true);
       }).catch(function(e){
