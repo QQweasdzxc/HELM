@@ -938,21 +938,33 @@
     }
     function sayPunch(t,err){punchLine.className='hs-msg helm-ecp-punch'+(err?' hs-err':'');punchLine.textContent=t;}
     function checkPunch(){
-      sayPunch('⚓ 查今日上班打卡中…（唯讀，不代打卡）');
+      sayPunch('⚓ 查上班打卡中…（唯讀，不代打卡）');
       return relayFetch('/punch',{method:'POST',timeout:30000,body:{}}).then(function(j){
-        if(j&&j.morning_at){
-          sayPunch('⚓ 今日上班打卡 '+j.morning_at+'（ECP 查到）');
-          var sess=session(true);
-          if(sess){
+        var days=(j&&Array.isArray(j.days)&&j.days.length)?j.days
+          :(j&&j.morning_at?[{date:j.date,morning_at:j.morning_at,punches:j.todays||[]}]:[]);
+        var sess=session(true);
+        var write=sess&&days.length?api('helm_ecp_punch_days?user_uuid=eq.'+sess.u+'&work_date=gte.'+days[0].date+'&select=work_date')
+          .then(function(rows){
+            var have={};(rows||[]).forEach(function(r){have[r.work_date]=1;});
+            var missing=days.filter(function(d){return !have[d.date];});
+            if(!missing.length)return 0;
             return api('helm_ecp_punch_days',{method:'POST',prefer:'resolution=merge-duplicates,return=minimal',
-              body:{user_uuid:sess.u,work_date:j.date,morning_at:j.morning_at,punches:j.todays||[],checked_at:new Date().toISOString()}})
-              .then(function(){sayPunch('⚓ 今日上班打卡 '+j.morning_at+'（ECP 查到，已記入航行日誌小錨）');})
-              .catch(function(){sayPunch('⚓ 今日上班打卡 '+j.morning_at+'（ECP 查到；小錨寫入失敗，重新整理後再開一次）',true);});
+              body:missing.map(function(d){return {user_uuid:sess.u,work_date:d.date,morning_at:d.morning_at,punches:d.punches||[],checked_at:new Date().toISOString()};})})
+              .then(function(){return missing.length;});
+          }):Promise.resolve(0);
+        return write.then(function(added){
+          if(j&&j.morning_at){
+            sayPunch('⚓ 今日上班打卡 '+j.morning_at+'（ECP 查到，已記入航行日誌小錨'+(added>1?'，另補上 '+(added-1)+' 天':'')+'）');
+          }else if(added){
+            sayPunch('⚓ '+(j&&j.message?j.message:'今天還沒查到上班卡')+'（已補上近 7 天 '+added+' 天小錨；查不到就不猜，不代打卡）',true);
+          }else{
+            sayPunch('⚓ '+(j&&j.message?j.message:'今天還沒查到上班卡')+'（查不到就不猜，不代打卡）',true);
           }
           return null;
-        }
-        sayPunch('⚓ '+(j&&j.message?j.message:'今天還沒查到上班卡')+'（查不到就不猜，不代打卡）',true);
-        return null;
+        }).catch(function(){
+          sayPunch('⚓ '+(j&&j.morning_at?'今日上班打卡 '+j.morning_at+'（ECP 查到；小錨寫入失敗，重新整理後再開一次）':'小錨寫入失敗，重新整理後再開一次'),true);
+          return null;
+        });
       }).catch(function(e){
         var m=String((e&&e.message)||e);
         sayPunch('⚓ 查打卡未完成：'+(m==='not found'?'本機中繼是舊版，還沒有查打卡功能，請換新版背景包':m)+'。已停止，不代打卡。',true);
@@ -965,7 +977,7 @@
       try{localStorage.setItem('helm-ecp-username',u.value.trim());}catch(e){}
       login.disabled=true;say('登入中…');
       relayFetch('/login',{method:'POST',timeout:20000,body:{u:u.value.trim(),p:pw.value}})
-        .then(function(j){say((j.message||'登入完成。')+' 先查今日打卡，再背景同步…');
+        .then(function(j){say((j.message||'登入完成。')+' 先查打卡，再背景同步…');
           return checkPunch().then(function(){setTimeout(function(){sync.click();},300);});})
         .catch(function(e){say('登入未完成：'+String(e.message||e)+'。已停止，不會自動重試。',true);})
         .then(function(){login.disabled=false;pw.value='';});
