@@ -6552,6 +6552,7 @@ await test('ECP 本機中繼:任務關聯硬護欄+打卡補近7天+隨機間隔
   assert.ok(voyage.includes('ECP 登入同步（本機中繼）'), '中繼登入面板');
   assert.ok(voyage.includes('同步工時到 ECP'), '逐筆同步鈕');
   assert.ok(voyage.includes('helm-ecp-fab') && voyage.includes('buildFloatingEcp'), '右下浮動 ECP 小視窗');
+  assert.ok(voyage.includes('helm-ecp-float-style') && voyage.includes('background:var(--helm-surface') && voyage.includes('padding:16px'), '浮動視窗實心卡片外觀不疊底層');
   assert.ok(voyage.includes('missingTaskEntries') && voyage.includes('已擋下同步，一筆都沒送'), '同步前無關聯整批擋下');
   assert.ok(voyage.includes('已擋下下載') && voyage.includes('helm-ecp-download-guard'), '匯入檔下載同護欄擋下');
   assert.ok(!voyage.includes('檔案照常下載'), '下載不再只是提醒照常下載');
