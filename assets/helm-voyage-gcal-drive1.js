@@ -1027,7 +1027,19 @@
     fab.textContent='ECP';fab.title='ECP 登入同步';
     fab.style.cssText='position:fixed;right:76px;bottom:18px;z-index:9998;width:52px;height:52px;border-radius:50%;border:1px solid var(--helm-border,#444);background:var(--helm-surface,#1c1c1e);color:var(--helm-text,#fff);font-weight:700;box-shadow:0 8px 24px rgba(0,0,0,.35);cursor:pointer';
     var box=document.createElement('div');box.id='helm-ecp-float';box.hidden=true;
-    box.style.cssText='position:fixed;right:18px;bottom:80px;z-index:9998;width:min(380px,calc(100vw - 36px));max-height:70vh;overflow:auto;border-radius:16px;box-shadow:0 16px 48px rgba(0,0,0,.4)';
+    box.style.cssText='position:fixed;right:16px;bottom:80px;z-index:9998;width:min(380px,calc(100vw - 32px));max-height:calc(100dvh - 112px);overflow:auto;box-sizing:border-box;padding:16px;border:1px solid var(--helm-border,rgba(127,127,127,.45));border-radius:16px;background:var(--helm-surface,#1c1c1e);color:var(--helm-text,#fff);box-shadow:0 16px 48px rgba(0,0,0,.45)';
+    if(!document.getElementById('helm-ecp-float-style')){
+      var st=document.createElement('style');st.id='helm-ecp-float-style';
+      st.textContent='#helm-ecp-float *{box-sizing:border-box}'
+        +'#helm-ecp-float .hs-desc{margin:0 0 8px;font-size:14px;line-height:1.55;color:inherit}'
+        +'#helm-ecp-float .hs-add{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 4px}'
+        +'#helm-ecp-float input{flex:1 1 140px;min-width:0;min-height:44px;padding:10px 12px;border:1px solid var(--helm-border,rgba(127,127,127,.45));border-radius:10px;background:rgba(127,127,127,.14);color:inherit;font-size:15px}'
+        +'#helm-ecp-float button{min-height:44px;padding:10px 14px;border:1px solid var(--helm-border,rgba(127,127,127,.45));border-radius:10px;background:rgba(127,127,127,.16);color:inherit;font-size:14px;font-weight:600;cursor:pointer}'
+        +'#helm-ecp-float button:disabled{opacity:.55;cursor:default}'
+        +'#helm-ecp-float .hs-msg{margin:8px 0 0;font-size:14px;line-height:1.55;color:inherit;overflow-wrap:anywhere}'
+        +'#helm-ecp-float .hs-err{color:#ff9f8a}';
+      document.head.appendChild(st);
+    }
     fab.addEventListener('click',function(){
       if(!box.firstChild)box.appendChild(buildRelayPanel());
       box.hidden=!box.hidden;
