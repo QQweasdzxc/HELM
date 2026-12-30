@@ -106,7 +106,7 @@
      stays the stable brand icon; only the tab follows the appearance. */
   var THEME_ICONS = {
     'native':    { icon: './assets/helm-icon-native.svg?v=1',    color: '#f5f5f7' },
-    'hig-dark':  { icon: './assets/helm-icon-dark.svg?v=1',      color: '#000000' },
+    'hig-dark':  { icon: './assets/helm-icon-dark.svg?v=1',      color: '#161618' },
     'christmas': { icon: './assets/helm-icon-christmas.svg?v=1', color: '#123524' }
   };
   (function applyThemeIcon() {

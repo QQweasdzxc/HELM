@@ -1,23 +1,23 @@
 /* HELM Apple HIG themes (stage: native / hig-dark)
-   Light = existing palette refined to HIG; Dark = pure black Apple HIG dark. */
+   Light = existing palette refined to HIG; Dark = elevated graphite (not pure black; layers stay visible). */
 
-:root[data-helm-theme="hig-dark"] body{background:#000;color:var(--text-primary);}
+:root[data-helm-theme="hig-dark"] body{background:var(--bg);color:var(--text-primary);}
 :root[data-helm-theme="hig-dark"] .hw-heading h1,
 :root[data-helm-theme="native"] .hw-heading h1{font-weight:700;letter-spacing:-.01em;}
 :root[data-helm-theme="hig-dark"] aside.tf-nav,
 :root[data-helm-theme="hig-dark"] .helm-topbar{backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);}
 
 /* Match the settings and embedded inventory pages to the selected HELM theme. */
-:root[data-helm-theme="hig-dark"] #helm-settings{background:#000;}
+:root[data-helm-theme="hig-dark"] #helm-settings{background:var(--bg);}
 :root[data-helm-theme="hig-dark"] #helm-erpnext{
-  --bg:#000;
-  --surface:#1c1c1e;
+  --bg:#161618;
+  --surface:#232326;
   --text-primary:#f5f5f7;
-  background:#000;
+  background:var(--bg);
 }
 :root[data-helm-theme="hig-dark"] #helm-captain-page.hc-settings{
-  --bg:#000;
-  --surface:#1c1c1e;
+  --bg:#161618;
+  --surface:#232326;
   --label:#f5f5f7;
   --muted:#aeb0ba;
   --line:#3a3a3c;
