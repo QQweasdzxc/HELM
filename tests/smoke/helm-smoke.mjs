@@ -5592,7 +5592,7 @@ await test('harbor 權限後端拒絕錨點(天眼+空橋同一套)', async () =
   assert.match(sailorMig, /'sailor','小水手','sailor',12/);
   assert.match(sailorMig, /NOT IN \('month_close','sailor'\)/);
   assert.match(index, /helm-shortcuts\.js\?v=7/);
-  assert.match(index, /helm-mate\.js\?v=3/);
+  assert.match(index, /helm-mate\.js\?v=4/);
   assert.ok(!index.includes('2-helm-shortcuts-stage52') && !index.includes('2-helm-ai-summary-stage59'), 'old stage files archived');
   const mateMig = await readFile(resolve(repo, 'supabase/migrations/20261221_mate_gate.sql'), 'utf8');
   assert.match(mateMig, /helm_feature_allowed_v1\('mate'\)/);
@@ -6311,7 +6311,7 @@ await test('p1-project:手機工具列兩列不遮頁籤+搜尋空狀態+點擊�
     const css = await readFile(resolve(repo, file), 'utf8');
     assert.ok((css.match(/!important/g) || []).length <= budget, `${file} !important 超預算 ${budget}`);
   }
-  assert.match(index, /helm-mate\.js\?v=3/);
+  assert.match(index, /helm-mate\.js\?v=4/);
   {
     const { page, errors } = await open(390, { locale: 'zh-TW', tourDone: true });
     try {
@@ -6577,12 +6577,12 @@ await test('全站整頁切換:從航行日誌點每個extra主內容整頁取�
   }
 });
 
-await test('ECP 本機中繼:手動同步不自動送+護欄+打卡補近7天+失敗原因顯示+已登入藏帳密框+中繼下載入口Mac/Windows v4(voyage v26)', async () => {
+await test('ECP 本機中繼:手動同步不自動送+護欄+打卡補近7天+失敗原因顯示+已登入藏帳密框+中繼下載入口Mac/Windows v4(voyage v27)', async () => {
   const [voyage, index] = await Promise.all([
     readFile(join(repo, 'assets/helm-voyage-gcal-drive1.js'), 'utf8'),
     readFile(join(repo, 'index.html'), 'utf8'),
   ]);
-  assert.match(index, /helm-voyage-gcal-drive1\.js\?v=26/, 'voyage v26');
+  assert.match(index, /helm-voyage-gcal-drive1\.js\?v=27/, 'voyage v27');
   assert.ok(voyage.includes('!(j.failed&&j.failed.length)'), '同步失敗 detail 不被吞,顯示哪筆為什麼');
   assert.ok(voyage.includes('登出／重新登入'), '已登入顯示登出入口');
   assert.ok(voyage.includes("u.style.display=showLogin?'':'none'"), '已登入隱藏帳密輸入框');
@@ -6641,6 +6641,34 @@ await test('ECP 本機中繼:手動同步不自動送+護欄+打卡補近7天+�
   assert.ok(voyage.includes('st.version') && voyage.includes('建議下載'), '偵測顯示中繼版號,舊版提示換新');
   const ecpCard = voyage.slice(voyage.indexOf('function ecpCard()'), voyage.indexOf('function saveIdentity'));
   assert.ok(ecpCard.includes('card.appendChild(buildCard())'), '匯入檔區在 ECP 設定卡內');
+});
+await test('大副雙頁籤融合:⚓膠囊一顆+摘要/ECP雙頁籤+預設頁+開關藏頁籤(mate v4/voyage v27)', async () => {
+  const [voyage, mate, index] = await Promise.all([
+    readFile(join(repo, 'assets/helm-voyage-gcal-drive1.js'), 'utf8'),
+    readFile(join(repo, 'assets/helm-mate.js'), 'utf8'),
+    readFile(join(repo, 'index.html'), 'utf8'),
+  ]);
+  assert.match(index, /helm-mate\.js\?v=4/, 'mate v4');
+  assert.match(index, /helm-voyage-gcal-drive1\.js\?v=27/, 'voyage v27');
+  assert.ok(voyage.includes('data-helm-float-tab') && voyage.includes("['summary','摘要']") && voyage.includes("['ecp','ECP']"), '雙頁籤 摘要/ECP');
+  assert.ok(voyage.includes('__helmMateMountSummary') && mate.includes('window.__helmMateMountSummary = mountSummary'), '摘要頁掛載大副摘要');
+  assert.ok(mate.includes('helm_mate_tasks_v1') && mate.includes('data-ai-empty') && mate.includes('尚無摘要'), '摘要資料來源不變+空狀態');
+  assert.ok(voyage.includes('defaultFloatTab') && voyage.includes('ecpCapsule.failed||!ecpCapsule.loggedIn') && voyage.includes('ecpCapsule.pending>0'), '預設頁:未登入/待同步/失敗偏ECP');
+  assert.ok(voyage.includes("return 'summary';"), '預設頁:已登入無待同步開摘要');
+  assert.ok(voyage.includes('mouseleave') && voyage.includes('},5000)') && voyage.includes('relaySyncBusy){scheduleShrink()'), '滑鼠離開5秒縮小,同步中不縮');
+  assert.ok(!voyage.includes('__helmEcpExpand(r.message)') && !voyage.includes('sync.click()'), '失敗不自動展開+手動同步不變');
+  assert.ok(mate.includes('var SHOW_FAB = false'), '大副浮鈕維持隱藏,不多第二顆');
+  assert.equal((voyage.match(/fab\.id='helm-ecp-fab'/g) || []).length, 1, '只有一顆⚓膠囊');
+  assert.ok(voyage.includes("floatFeatureOn('ecp_sync')") && voyage.includes("floatFeatureOn('worklog')") && voyage.includes('__helmMateEnabled'), '頁籤看各自功能開關');
+  assert.ok(voyage.includes("tabBtns.summary.style.display=m?'':'none'") && voyage.includes("tabBtns.ecp.style.display=e?'':'none'"), '開關關閉藏對應頁籤');
+  assert.ok(voyage.includes("fab.style.display=(m||e)?'inline-flex':'none'"), '兩開關皆關膠囊不出現');
+  assert.ok(voyage.includes('width:min(380px,calc(100vw - 32px))') && voyage.includes('overflow-x:hidden'), '手機寬度頁籤內容不溢出');
+  assert.ok(voyage.includes('background:var(--helm-surface') && voyage.includes('helm-float-tab[aria-selected="true"]'), '三主題實心卡片+頁籤選中態');
+  assert.match(index, /helm-core\.css\?v=(9|10)/, 'core css 相鄰版號未覆蓋(v9或深色批v10)');
+  assert.match(index, /helm-access\.js\?v=59/, 'access v59 未覆蓋');
+  assert.match(index, /helm-log-cards\.js\?v=54/, 'log-cards v54 未覆蓋');
+  assert.match(index, /helm-skyeyes\.js\?v=6/, 'skyeyes v6 未覆蓋');
+  assert.match(index, /helm-sitemap\.js\?v=19/, 'sitemap v19 未覆蓋');
 });
 await browser.close();
 server.close();
