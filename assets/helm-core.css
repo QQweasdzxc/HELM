@@ -140,3 +140,30 @@ html:root[data-helm-theme="christmas"]{color-scheme:dark;--bg:#101f17;--header-b
   --helm-harbor-bg:#10231a;--helm-harbor-surface:#1b3527;--helm-harbor-label:#f7f3e8;--helm-harbor-muted:#c9d6c5;
   --helm-harbor-line:#3d5c48;--helm-harbor-accent:#e3b341;--helm-harbor-on:#1e7a4f;--helm-harbor-off:#5c6f60;--helm-harbor-error:#ffb0a8;
   --helm-sky-bg:#10231a;--helm-sky-card:#1b3527;--helm-sky-text:#f7f3e8;--helm-sky-border:#3d5c48;}
+
+/* 內建頁面整頁切換統一規則（2026-12-30 使用者實機抓到右半覆蓋）：
+   任一功能頁開啟時，主內容區全部隱藏——不只 main.workspace，
+   航行日誌 main.hw-page 等其他 main 也算；左欄保留、點其他功能離開。
+   各頁自己的隱藏規則只寫 main.workspace，從航行日誌點 extra 時
+   日誌頁留在左邊、extra 只佔右半，故在此共用層一次修好。 */
+.app-shell[data-helm-today-open] > main,
+.app-shell[data-helm-sailor-open] > main,
+.app-shell[data-helm-skyeyes-open] > main,
+.app-shell[data-helm-brain-open] > main,
+.app-shell[data-helm-atlas-open] > main,
+.app-shell[data-helm-shortcuts-open] > main,
+.app-shell[data-helm-vendor-open] > main,
+.app-shell[data-helm-invest-open] > main,
+.app-shell[data-helm-sikuo-open] > main{display:none !important}
+/* 現行外殼是 .tf-sb-root > section.tf-board > main（航行日誌 main.hw-page、
+   看板 main.workspace 都在 tf-board 內），功能頁掛在 tf-sb-root 旁邊；
+   開啟時隱藏整個 tf-board，功能頁才整頁取代主內容。 */
+.tf-sb-root[data-helm-today-open] > .tf-board,
+.tf-sb-root[data-helm-sailor-open] > .tf-board,
+.tf-sb-root[data-helm-skyeyes-open] > .tf-board,
+.tf-sb-root[data-helm-brain-open] > .tf-board,
+.tf-sb-root[data-helm-atlas-open] > .tf-board,
+.tf-sb-root[data-helm-shortcuts-open] > .tf-board,
+.tf-sb-root[data-helm-vendor-open] > .tf-board,
+.tf-sb-root[data-helm-invest-open] > .tf-board,
+.tf-sb-root[data-helm-sikuo-open] > .tf-board{display:none !important}
