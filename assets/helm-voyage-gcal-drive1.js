@@ -775,7 +775,15 @@
       if (o.disabled) { msg.className = 'hs-msg hs-err hig91-msg'; msg.textContent = '資料讀取中或處理中，請稍後再按。'; return; }
       msg.className = 'hs-msg hig91-msg'; msg.textContent = '檢查任務關聯中…'; b.disabled = true;
       warn.style.display = 'none'; warn.textContent = '';
-      emptyEcp(monthOf()).then(function (list) {
+      var checkedMonth = monthOf();
+      emptyEcp(checkedMonth).then(function (list) {
+        var nowMonth = monthOf();
+        if (!checkedMonth || !nowMonth || checkedMonth.join('-') !== nowMonth.join('-')) {
+          b.disabled = false;
+          msg.className = 'hs-msg hs-err hig91-msg';
+          msg.textContent = '檢查期間月份已變更，已擋下下載。請確認月份後再按一次。';
+          return;
+        }
         if (!list) {
           b.disabled = false;
           msg.className = 'hs-msg hs-err hig91-msg';
@@ -816,19 +824,28 @@
   document.addEventListener('click', function (ev) {
     var btn = ev.target && ev.target.closest ? ev.target.closest('.hw-page .hw-monthline button') : null;
     if (!btn || (btn.textContent || '').indexOf('下載 ECP') < 0) return;
-    if (btn.dataset.helmEcpGuardPass && +btn.dataset.helmEcpGuardPass > Date.now()) return;
+    var curMonth = monthOf();
+    if (btn.dataset.helmEcpGuardPass && curMonth &&
+        btn.dataset.helmEcpGuardPass === curMonth.join('-')) {
+      delete btn.dataset.helmEcpGuardPass; /* 單次放行，用完即失效 */
+      return;
+    }
     ev.preventDefault(); ev.stopPropagation(); ev.stopImmediatePropagation();
     if (btn.disabled) return;
     btn.disabled = true;
-    emptyEcp(monthOf()).then(function (list) {
+    var checkedMonth = curMonth;
+    emptyEcp(checkedMonth).then(function (list) {
       btn.disabled = false;
       var old = document.getElementById('helm-ecp-download-guard');
       if (old) old.remove();
-      if (list && !list.length) {
-        btn.dataset.helmEcpGuardPass = String(Date.now() + 5000);
+      var nowMonth = monthOf();
+      if (list && !list.length && checkedMonth && nowMonth &&
+          checkedMonth.join('-') === nowMonth.join('-')) {
+        btn.dataset.helmEcpGuardPass = checkedMonth.join('-');
         btn.click();
         return;
       }
+      if (list && !list.length) list = null; /* 月份已變更，視同無法確認擋下 */
       var note = document.createElement('p');
       note.id = 'helm-ecp-download-guard';
       note.className = 'hs-msg hs-err';
