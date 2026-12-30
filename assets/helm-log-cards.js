@@ -222,8 +222,13 @@ function cleanSyncMsg(m){
  if(/SQL|insert into|update\s+\w+\s+set|TcActivity|參數：/i.test(m))return 'ECP 同步未完成，待同步會再試';
  return m.length>90?m.slice(0,90)+'…':m;
 }
-function syncNow(){return Promise.resolve('待同步：點右下 ECP 小視窗登入後同步（有更新才送）');}
-function afterFill(label,hours){return loadEntries().then(function(){renderDynamic();S.syncMsg='已填「'+label+'」'+hours+' 小時；待同步，點右下 ECP 同步';renderSync();
+/* 靜悄悄同步：工時有更新才啟動；中繼已登入且在內網就背景逐筆慢速送，
+   未登入排隊不動作、不打 ECP、不輪詢。成功不出聲，失敗才顯示哪一筆。 */
+function syncNow(){
+ if(!window.HelmEcpAutoSync)return Promise.resolve('');
+ return window.HelmEcpAutoSync().then(function(r){return (r&&!r.ok&&r.message)?r.message:'';})
+  .catch(function(){return '';});}
+function afterFill(label,hours){return loadEntries().then(function(){renderDynamic();S.syncMsg='';renderSync();
  return syncNow().then(function(m){S.syncMsg=m;S.busy=false;return loadEntries().then(renderDynamic);});});}
 function fill(title,hours,kind,startTime,task){
  /* 填入要能填名稱、時數（2026-12-23 使用者：剛剛有的現在都不見了）；
@@ -713,7 +718,7 @@ function bindSwipe(el){var x0=null;
   el.style.transform=dx<-38?'translateX(-76px)':'';x0=null;});}
 function patchEntry(e,body){return api('work_entries?id=eq.'+e.id,{method:'PATCH',prefer:'return=representation',body:body})
  .then(function(r){if(!r||r.length!==1)throw new Error('更新讀回不符，請先查回勿重送');return r[0];});}
-function backgroundSync(msg){S.syncMsg=msg+'；待同步，點右下 ECP 同步';renderSync();
+function backgroundSync(msg){S.syncMsg='';renderSync();
  syncNow().then(function(m){S.syncMsg=m;return loadEntries();}).then(renderDynamic)
  .catch(function(err){S.syncMsg=msg+'；ECP 同步未完成：'+err.message;renderSync();});}
 function toastUndo(text,onUndo){var old=document.querySelector('.hlu-toast');if(old)old.remove();
@@ -761,7 +766,7 @@ function renderSync(){if(!els.sync)return;els.sync.innerHTML='';
  var st=syncStats();
  els.sync.appendChild(pctChip('Google',S.gKnown,st.google,st.total));
  els.sync.appendChild(pctChip('ECP',S.ecpKnown,st.ecp,st.total));
- els.sync.appendChild(h('span',{cls:'hlu-sync-hint',text:'ECP 同步：右下 ECP'}));}
+}
 function renderDynamic(){if(!els.cal||!els.cal.isConnected)return;renderCal();renderTl();renderSync();setupCards();renderActions();}
 /* 工時建議卡＝管理工作模型已啟用項目，來源與顯示必須一致（2026-12-23 使用者：
    「工時建議卡的顯示來源是根據管理工作模型中的項目而來的，裡面有是否啟用的管控」

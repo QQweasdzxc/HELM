@@ -907,6 +907,63 @@
     var g=function(t){return p.find(function(x){return x.type===t;}).value;};
     return g('year')+'-'+g('month')+'-'+g('day')+' '+g('hour')+':'+g('minute');
   }
+
+  /* 靜悄悄同步（2026-12-30 使用者定案）：日誌有更新才啟動、不用按鈕。
+     已登入中繼且在內網才送；未登入／不在內網／連不上就排隊不動作、不打 ECP。
+     不定時輪詢。成功不出聲，失敗回傳訊息由畫面顯示哪一筆。 */
+  var relaySyncBusy=false;
+  function syncPendingToRelay(report){
+    report=report||function(){};
+    if(relaySyncBusy)return Promise.resolve({ok:true,skipped:'busy',message:''});
+    var sess=session(true);
+    if(!sess){var m0='HELM 登入已過期，請重新整理。';report(m0,true);return Promise.resolve({ok:false,message:m0});}
+    relaySyncBusy=true;
+    report('讀取待同步工時…');
+    return Promise.all([
+      api('work_entries?user_uuid=eq.'+sess.u+'&work_date=gte.2026-12-01&deleted_at=is.null&status=neq.deleted&select=id,title,work_date,started_at,ended_at,hours,event_type,ecp_task_name_snapshot&order=work_date.asc,started_at.asc&limit=500'),
+      api('helm_ecp_sync_bindings?user_uuid=eq.'+sess.u+'&select=entry_id')
+    ]).then(function(res){
+      var done={};(res[1]||[]).forEach(function(b){done[b.entry_id]=1;});
+      var pendingRaw=(res[0]||[]).filter(function(e){return !done[e.id];});
+      var missing=missingTaskEntries(pendingRaw);
+      if(missing.length){
+        var mg='已擋下同步，一筆都沒送：'+missingTaskText(missing.map(missingTaskLabel));
+        report(mg,true);return {ok:false,message:mg};
+      }
+      var pending=pendingRaw.slice(0,200).map(function(e){
+        var start=e.started_at||(e.work_date+'T09:00:00+08:00');
+        var hours=Math.max(0.5,Number(e.hours)||1);
+        var end=e.ended_at&&new Date(e.ended_at)>new Date(start)?e.ended_at:new Date(new Date(start).getTime()+hours*36e5).toISOString();
+        return {id:e.id,title:e.title||'工時',start:fmtTpe(start),end:fmtTpe(end),hours:hours,event_type:e.event_type||'',task_name:e.ecp_task_name_snapshot||''};
+      });
+      if(!pending.length){report('沒有待同步工時，都已同步過。');return {ok:true,skipped:'none',message:''};}
+      report('逐筆慢速同步中（共 '+pending.length+' 筆，間隔隨機拉長，請勿重按）…');
+      return relayFetch('/sync',{method:'POST',timeout:pending.length*25000+60000,body:{entries:pending}}).then(function(j){
+        var writes=(j.done||[]).map(function(d){
+          return api('helm_ecp_sync_bindings',{method:'POST',prefer:'resolution=merge-duplicates,return=minimal',
+            body:{entry_id:d.entry_id,user_uuid:sess.u,ecp_entity_id:d.ecp_entity_id,status:'synced',task_state:d.task_state}});
+        });
+        return Promise.all(writes).then(function(){
+          var failed=(j.failed&&j.failed.length)?j.failed:[];
+          var titles={};pending.forEach(function(e){titles[e.id]=e.start.slice(0,10)+'「'+e.title+'」';});
+          var detail=failed.map(function(f){return (titles[f.entry_id]||'一筆工時')+'：'+(f.error||'ECP 未接受');}).join('；');
+          var msg=(j.message||'同步完成')+(detail?'；失敗：'+detail:'')+'。重新整理航行日誌看百分比。';
+          report(msg,!!failed.length);
+          return {ok:!failed.length,message:failed.length?msg:''};
+        });
+      });
+    }).catch(function(e){
+      var m='同步未完成：'+String((e&&e.message)||e)+'。已停止，不會自動重試。';
+      report(m,true);return {ok:false,message:m};
+    }).then(function(r){relaySyncBusy=false;return r;});
+  }
+  window.HelmEcpAutoSync=function(){
+    return relayFetch('/status',{timeout:6000}).then(function(st){
+      if(!st||!st.intranet||!st.has_credential)return {ok:true,skipped:'not-logged-in',message:''};
+      return syncPendingToRelay(null);
+    }).catch(function(){return {ok:true,skipped:'unreachable',message:''};});
+  };
+
   function buildRelayPanel(){
     var card=document.createElement('div');card.className='hs-ecp-import';card.id='helm-ecp-relay';
     card.innerHTML='<p class="hs-desc"><b>ECP 登入同步（本機中繼）</b></p>'+
@@ -983,38 +1040,8 @@
         .then(function(){login.disabled=false;pw.value='';});
     });
     sync.addEventListener('click',function(){
-      var sess=session(true);if(!sess){say('HELM 登入已過期，請重新整理。',true);return;}
-      sync.disabled=true;say('讀取待同步工時…');
-      Promise.all([
-        api('work_entries?user_uuid=eq.'+sess.u+'&work_date=gte.2026-12-01&deleted_at=is.null&status=neq.deleted&select=id,title,work_date,started_at,ended_at,hours,event_type,ecp_task_name_snapshot&order=work_date.asc,started_at.asc&limit=500'),
-        api('helm_ecp_sync_bindings?user_uuid=eq.'+sess.u+'&select=entry_id')
-      ]).then(function(res){
-        var done={};(res[1]||[]).forEach(function(b){done[b.entry_id]=1;});
-        var pendingRaw=(res[0]||[]).filter(function(e){return !done[e.id];});
-        var missing=missingTaskEntries(pendingRaw);
-        if(missing.length){
-          say('已擋下同步，一筆都沒送：'+missingTaskText(missing.map(missingTaskLabel)),true);
-          sync.disabled=false;return;
-        }
-        var pending=pendingRaw.slice(0,200).map(function(e){
-          var start=e.started_at||(e.work_date+'T09:00:00+08:00');
-          var hours=Math.max(0.5,Number(e.hours)||1);
-          var end=e.ended_at&&new Date(e.ended_at)>new Date(start)?e.ended_at:new Date(new Date(start).getTime()+hours*36e5).toISOString();
-          return {id:e.id,title:e.title||'工時',start:fmtTpe(start),end:fmtTpe(end),hours:hours,event_type:e.event_type||'',task_name:e.ecp_task_name_snapshot||''};
-        });
-        if(!pending.length){say('沒有待同步工時，都已同步過。');sync.disabled=false;return;}
-        say('逐筆慢速同步中（共 '+pending.length+' 筆，間隔隨機拉長，請勿重按）…');
-        return relayFetch('/sync',{method:'POST',timeout:pending.length*25000+60000,body:{entries:pending}}).then(function(j){
-          var writes=(j.done||[]).map(function(d){
-            return api('helm_ecp_sync_bindings',{method:'POST',prefer:'resolution=merge-duplicates,return=minimal',
-              body:{entry_id:d.entry_id,user_uuid:sess.u,ecp_entity_id:d.ecp_entity_id,status:'synced',task_state:d.task_state}});
-          });
-          return Promise.all(writes).then(function(){
-            say(j.message+((j.failed&&j.failed.length)?'；失敗：'+j.failed[0].error:'')+'。重新整理航行日誌看百分比。',!!(j.failed&&j.failed.length));
-          });
-        });
-      }).catch(function(e){say('同步未完成：'+String(e.message||e)+'。已停止，不會自動重試。',true);})
-      .then(function(){sync.disabled=false;});
+      sync.disabled=true;
+      syncPendingToRelay(say).then(function(){sync.disabled=false;});
     });
     check();
     return card;
