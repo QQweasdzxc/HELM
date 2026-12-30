@@ -762,7 +762,7 @@ await test('calendar fix: drawer honors HIG tokens on mobile and desktop', async
    await nav.waitFor();
    const style=await nav.evaluate(e=>{const c=getComputedStyle(e);return{bg:c.backgroundColor,fg:c.color,accent:c.getPropertyValue('--accent').trim(),active:getComputedStyle(e.querySelector('button[aria-current=page]')).color,width:e.getBoundingClientRect().width}});
    if(theme==='hig-dark'){
-    assert.equal(style.bg,'rgba(28, 28, 30, 0.82)');
+    assert.equal(style.bg,'rgba(24, 24, 27, 0.86)');
     assert.equal(style.fg,'rgb(245, 245, 247)');
     assert.equal(style.accent,'#0a84ff');
     assert.equal(style.active,'rgb(10, 132, 255)');
