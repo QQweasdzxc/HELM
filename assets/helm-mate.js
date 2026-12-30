@@ -1,7 +1,10 @@
 /* HELM 大副整盒(2026-12-21):AI 摘要保留、拿掉對話空殼。
    接功能開關 mate(歸靠港與船員管理,預設開):關閉後浮鈕不出現、開啟被擋,
    後端 helm_mate_tasks_v1() 查 helm_feature_allowed_v1('mate'),同一套沒有例外。
-   三主題用站內變數;key 只存本機裝置。Exposes window.__helmAiSummaryOpen(). */
+   三主題用站內變數;key 只存本機裝置。Exposes window.__helmAiSummaryOpen()。
+   2026-12-30 第3批(mate v4):摘要內容抽成 buildSummary(),供 ECP 小視窗雙頁籤
+   「摘要」頁掛載(window.__helmMateMountSummary);大副自己不另出浮鈕,
+   右下統一只有一顆 ⚓ 膠囊(voyage)。無 key/無任務顯示空狀態,不自創假資料。 */
 (function () {
   if (window.__helmAiSummary) return; window.__helmAiSummary = 1;
   var SB = 'https://lenpbbhwxyyfwgvjcozf.supabase.co';
@@ -94,15 +97,67 @@
     setStatus(root, '讀取看板任務…');
     try {
       var tasks = await fetchTasks();
+      if (!tasks.length) {
+        var empty0 = root.querySelector('[data-ai-empty]');
+        if (empty0) { empty0.textContent = '目前沒有專案任務可摘要。看板有任務後，再按「產生摘要」。'; empty0.style.display = 'block'; }
+        setStatus(root, '目前沒有專案任務。');
+        return;
+      }
       setStatus(root, 'AI 撰寫摘要中…(約 5~10 秒)');
       var txt = await callGemini(key, buildPrompt(tasks));
       var res = root.querySelector('[data-ai-result]');
       res.textContent = txt;
       res.style.display = 'block';
+      var empty1 = root.querySelector('[data-ai-empty]');
+      if (empty1) empty1.style.display = 'none';
       setStatus(root, '完成 · ' + new Date().toLocaleTimeString('zh-TW', { hour: '2-digit', minute: '2-digit' }) + ' 更新(共讀取 ' + tasks.length + ' 筆任務)');
     } catch (e) {
       setStatus(root, e.message || String(e), true);
     }
+  }
+  /* 摘要本體(問候+key+狀態+空狀態+結果+產生鈕):overlay 與 ECP 小視窗摘要頁共用同一份,
+     資料來源不變(helm_mate_tasks_v1 RPC 驗 mate 開關 + 本機 Gemini key)。 */
+  function buildSummary(){
+    var root = document.createElement('div');
+    root.setAttribute('data-helm-mate-summary', '1');
+    root.style.cssText = 'box-sizing:border-box;min-width:0;overflow-x:hidden;color:inherit;font-family:inherit;';
+    var hour = new Date().getHours();
+    var greeting = '晚安，艦長';
+    if (hour >= 5 && hour < 11) greeting = '早安，艦長';
+    if (hour >= 11 && hour < 17) greeting = '午安，艦長';
+    root.innerHTML =
+      '<div data-ai-greeting style="font-size:13px;color:var(--text-secondary,#5d5d5f);margin-bottom:10px;">' + greeting + '</div>' +
+      '<div data-ai-keyrow style="margin-bottom:10px;display:flex;gap:8px;flex-wrap:wrap;">' +
+        '<input data-ai-key type="password" placeholder="貼上 Gemini API key(只存在這台裝置)" style="flex:1 1 180px;min-width:0;min-height:44px;background:var(--bg,#fff);border:1px solid var(--border,rgba(0,0,0,.2));color:inherit;border-radius:8px;padding:8px 12px;box-sizing:border-box;" />' +
+        '<button data-ai-savekey style="min-height:44px;background:var(--surface-raised,#fff);border:1px solid var(--border,rgba(0,0,0,.15));color:var(--accent,#317cff);border-radius:8px;padding:8px 14px;cursor:pointer;">儲存 key</button>' +
+      '</div>' +
+      '<div data-ai-status style="font-size:13px;color:var(--text-secondary,#5d5d5f);min-height:20px;margin-bottom:8px;overflow-wrap:anywhere;"></div>' +
+      '<div data-ai-empty style="font-size:14px;line-height:1.6;color:var(--text-secondary,#5d5d5f);border:1px dashed var(--border,rgba(0,0,0,.2));border-radius:10px;padding:14px 16px;overflow-wrap:anywhere;">尚無摘要。貼上 Gemini API key 後按「產生摘要」，大副會讀你的專案任務，整理狀態分布、最值得注意的事與今日小建議。</div>' +
+      '<div data-ai-result style="display:none;white-space:pre-wrap;line-height:1.75;background:var(--surface-raised,#fff);border:1px solid var(--border,rgba(0,0,0,.1));color:inherit;border-radius:10px;padding:14px 16px;overflow-wrap:anywhere;"></div>' +
+      '<div style="margin-top:12px;text-align:right;">' +
+        '<button data-ai-go style="min-height:44px;background:var(--accent,#317cff);border:none;color:#fff;font-weight:bold;border-radius:8px;padding:10px 20px;cursor:pointer;">產生摘要</button>' +
+      '</div>';
+    var keyInput = root.querySelector('[data-ai-key]');
+    var saved = '';
+    try { saved = localStorage.getItem(KEY_LS) || ''; } catch (e) {}
+    if (saved) { keyInput.value = saved; root.querySelector('[data-ai-keyrow]').style.display = 'none'; }
+    root.querySelector('[data-ai-savekey]').onclick = function () {
+      var v = keyInput.value.trim();
+      if (!v) { setStatus(root, '請先貼上 key。', true); return; }
+      try { localStorage.setItem(KEY_LS, v); } catch (e) {}
+      root.querySelector('[data-ai-keyrow]').style.display = 'none';
+      setStatus(root, 'key 已儲存在這台裝置。');
+    };
+    root.querySelector('[data-ai-go]').onclick = function () { generate(root); };
+    if (saved) generate(root);
+    return root;
+  }
+  /* ECP 小視窗「摘要」頁掛載點:mate 開關關閉不掛載(後端 RPC 同樣擋)。 */
+  function mountSummary(container){
+    if (!container || !mateEnabled()) return false;
+    container.innerHTML = '';
+    container.appendChild(buildSummary());
+    return true;
   }
   function open(){
     if (!mateEnabled()) return;
@@ -110,44 +165,22 @@
     overlay = document.createElement('div');
     overlay.id = 'helm-mate-overlay';
     overlay.style.cssText = 'position:fixed;inset:0;z-index:9999;background:rgba(2,8,12,.55);display:flex;align-items:center;justify-content:center;padding:16px;box-sizing:border-box;overflow-x:hidden;';
-    var hour = new Date().getHours();
-    var greeting = '晚安，艦長';
-    if (hour >= 5 && hour < 11) greeting = '早安，艦長';
-    if (hour >= 11 && hour < 17) greeting = '午安，艦長';
-    overlay.innerHTML =
-      '<div style="width:min(640px,96vw);max-height:88vh;overflow:auto;overflow-x:hidden;background:var(--surface-muted,#f3f3f4);border:1px solid var(--border,rgba(0,0,0,.12));border-radius:16px;padding:20px 22px;color:var(--text-primary,#1b1b1b);font-family:inherit;box-shadow:0 8px 32px rgba(0,0,0,.18);box-sizing:border-box;">' +
-        '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">' +
-          '<div style="font-size:18px;font-weight:600;">大副</div>' +
-          '<button data-ai-close style="min-height:44px;background:var(--surface-raised,#fff);border:1px solid var(--border,rgba(0,0,0,.15));color:inherit;border-radius:8px;padding:6px 14px;cursor:pointer;">✕ 關閉</button>' +
-        '</div>' +
-        '<div data-ai-greeting style="font-size:13px;color:var(--text-secondary,#5d5d5f);margin-bottom:10px;">' + greeting + '</div>' +
-        '<div data-ai-keyrow style="margin-bottom:10px;display:flex;gap:8px;flex-wrap:wrap;">' +
-          '<input data-ai-key type="password" placeholder="貼上 Gemini API key(只存在這台裝置)" style="flex:1 1 220px;min-height:44px;background:var(--bg,#fff);border:1px solid var(--border,rgba(0,0,0,.2));color:inherit;border-radius:8px;padding:8px 12px;box-sizing:border-box;" />' +
-          '<button data-ai-savekey style="min-height:44px;background:var(--surface-raised,#fff);border:1px solid var(--border,rgba(0,0,0,.15));color:var(--accent,#317cff);border-radius:8px;padding:8px 14px;cursor:pointer;">儲存 key</button>' +
-        '</div>' +
-        '<div data-ai-status style="font-size:13px;color:var(--text-secondary,#5d5d5f);min-height:20px;margin-bottom:8px;"></div>' +
-        '<div data-ai-result style="display:none;white-space:pre-wrap;line-height:1.75;background:var(--surface-raised,#fff);border:1px solid var(--border,rgba(0,0,0,.1));color:inherit;border-radius:10px;padding:14px 16px;"></div>' +
-        '<div style="margin-top:12px;text-align:right;">' +
-          '<button data-ai-go style="min-height:44px;background:var(--accent,#317cff);border:none;color:#fff;font-weight:bold;border-radius:8px;padding:10px 20px;cursor:pointer;">產生摘要</button>' +
-        '</div>' +
+    var card = document.createElement('div');
+    card.style.cssText = 'width:min(640px,96vw);max-height:88vh;overflow:auto;overflow-x:hidden;background:var(--surface-muted,#f3f3f4);border:1px solid var(--border,rgba(0,0,0,.12));border-radius:16px;padding:20px 22px;color:var(--text-primary,#1b1b1b);font-family:inherit;box-shadow:0 8px 32px rgba(0,0,0,.18);box-sizing:border-box;';
+    card.innerHTML =
+      '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">' +
+        '<div style="font-size:18px;font-weight:600;">大副</div>' +
+        '<button data-ai-close style="min-height:44px;background:var(--surface-raised,#fff);border:1px solid var(--border,rgba(0,0,0,.15));color:inherit;border-radius:8px;padding:6px 14px;cursor:pointer;">✕ 關閉</button>' +
       '</div>';
+    card.appendChild(buildSummary());
+    overlay.appendChild(card);
     document.body.appendChild(overlay);
-    var keyInput = overlay.querySelector('[data-ai-key]');
-    var saved = localStorage.getItem(KEY_LS) || '';
-    if (saved) { keyInput.value = saved; overlay.querySelector('[data-ai-keyrow]').style.display = 'none'; }
     overlay.querySelector('[data-ai-close]').onclick = close;
     overlay.addEventListener('click', function (e) { if (e.target === overlay) close(); });
-    overlay.querySelector('[data-ai-savekey]').onclick = function () {
-      var v = keyInput.value.trim();
-      if (!v) { setStatus(overlay, '請先貼上 key。', true); return; }
-      try { localStorage.setItem(KEY_LS, v); } catch (e) {}
-      overlay.querySelector('[data-ai-keyrow]').style.display = 'none';
-      setStatus(overlay, 'key 已儲存在這台裝置。');
-    };
-    overlay.querySelector('[data-ai-go]').onclick = function () { generate(overlay); };
-    if (saved) generate(overlay);
   }
   window.__helmAiSummaryOpen = open;
+  window.__helmMateMountSummary = mountSummary;
+  window.__helmMateEnabled = mateEnabled;
   /* 大副浮鈕避讓(p1-project):右下有儲存等操作鈕被浮鈕壓住時,浮鈕自動上移,
      沒重疊就回右下角。詳情底部另有留白(helm-native-metrics.css),雙保險。 */
   function avoidOverlap(b){
