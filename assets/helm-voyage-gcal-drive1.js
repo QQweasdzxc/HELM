@@ -716,7 +716,23 @@
     var value = s ? copy.exportMonth + s : copy.visitLog;
     if (line.textContent !== value) line.textContent = value;
   }
-  /* 提醒（不擋下載、不改資料）：本次匯出的月份裡，任務欄（ECP 任務名稱快照）是空的工時。 */
+  /* 硬護欄（2026-12-30 使用者定案）：非請假工時一定要關聯 ECP 任務。
+   匯入檔下載與本機中繼同步同一套：有關聯缺漏就整批擋下、列出日期＋標題，
+   補齊關聯才能下載/同步；請假不用關聯、不擋。檢查不到（null）也擋（fail-closed）。 */
+  function missingTaskLabel(e){
+    return String(e.work_date||'').slice(5).replace('-','/')+' '+(e.title||'（無名稱）');
+  }
+  function missingTaskEntries(rows){
+    return (rows||[]).filter(function(e){
+      return String(e.event_type||'').toUpperCase()!=='LEAVE' &&
+        !String(e.ecp_task_name_snapshot||e.task_name||'').trim();
+    });
+  }
+  function missingTaskText(list){
+    var shown=list.slice(0,20).join('、');
+    return '有 '+list.length+' 筆工時還沒關聯 ECP 任務：'+shown+(list.length>20?'…等':'')+
+      '。請先到航行日誌點 ✎ 補上關聯（請假不用），補齊後再試。';
+  }
   function monthOf() {
     var m = /(\d{4})-(\d{2})/.exec(statText());
     return m ? [m[1], m[2]] : null;
@@ -734,8 +750,7 @@
       .then(function (r) { if (!r.ok) throw new Error('x'); return r.json(); })
       .then(function (rows) {
         if (!Array.isArray(rows)) return null;
-        return rows.filter(function (e) { return String(e.event_type || '').toUpperCase() !== 'LEAVE' && !String(e.ecp_task_name_snapshot || '').trim(); })
-          .map(function (e) { return e.work_date.slice(5).replace('-', '/') + ' ' + (e.title || '（無名稱）'); });
+        return missingTaskEntries(rows).map(missingTaskLabel);
       })
       .catch(function () { return null; });
   }
@@ -758,15 +773,35 @@
       setLine(card);
       if (!o) { msg.className = 'hs-msg hs-err hig91-msg'; msg.textContent = copy.visitLog; return; }
       if (o.disabled) { msg.className = 'hs-msg hs-err hig91-msg'; msg.textContent = '資料讀取中或處理中，請稍後再按。'; return; }
-      msg.className = 'hs-msg hig91-msg'; msg.textContent = '產生中…'; b.disabled = true;
+      msg.className = 'hs-msg hig91-msg'; msg.textContent = '檢查任務關聯中…'; b.disabled = true;
       warn.style.display = 'none'; warn.textContent = '';
-      emptyEcp(monthOf()).then(function (list) {
-        if (list && list.length) {
-          warn.textContent = '提醒：這個月有 ' + list.length + ' 筆工時的「任務」欄是空的：' + list.join('、') + '。檔案照常下載，匯入 ECP 前記得補上。';
-          warn.style.display = '';
+      var checkedMonth = monthOf();
+      emptyEcp(checkedMonth).then(function (list) {
+        var nowMonth = monthOf();
+        if (!checkedMonth || !nowMonth || checkedMonth.join('-') !== nowMonth.join('-')) {
+          b.disabled = false;
+          msg.className = 'hs-msg hs-err hig91-msg';
+          msg.textContent = '檢查期間月份已變更，已擋下下載。請確認月份後再按一次。';
+          return;
         }
+        if (!list) {
+          b.disabled = false;
+          msg.className = 'hs-msg hs-err hig91-msg';
+          msg.textContent = '無法確認這個月的任務關聯，已擋下下載。請確認已登入、航行日誌月份正確後再試。';
+          return;
+        }
+        if (list.length) {
+          b.disabled = false;
+          msg.className = 'hs-msg hs-err hig91-msg';
+          msg.textContent = '已擋下下載：' + missingTaskText(list);
+          warn.textContent = msg.textContent; warn.style.display = '';
+          return;
+        }
+        msg.textContent = '產生中…';
+        o.click();
+        pollDownload();
       });
-      o.click();
+      function pollDownload() {
       var t0 = Date.now(), seenBusy = false;
       (function poll() {
         var oo = origBtn();
@@ -780,9 +815,48 @@
         }
         setTimeout(poll, 300);
       })();
+      }
     });
     return card;
   }
+
+  /* 航行日誌原「下載 ECP」鈕直點也走同一護欄（capture 攔截，檢查通過才放行原下載） */
+  document.addEventListener('click', function (ev) {
+    var btn = ev.target && ev.target.closest ? ev.target.closest('.hw-page .hw-monthline button') : null;
+    if (!btn || (btn.textContent || '').indexOf('下載 ECP') < 0) return;
+    var curMonth = monthOf();
+    if (btn.dataset.helmEcpGuardPass && curMonth &&
+        btn.dataset.helmEcpGuardPass === curMonth.join('-')) {
+      delete btn.dataset.helmEcpGuardPass; /* 單次放行，用完即失效 */
+      return;
+    }
+    ev.preventDefault(); ev.stopPropagation(); ev.stopImmediatePropagation();
+    if (btn.disabled) return;
+    btn.disabled = true;
+    var checkedMonth = curMonth;
+    emptyEcp(checkedMonth).then(function (list) {
+      btn.disabled = false;
+      var old = document.getElementById('helm-ecp-download-guard');
+      if (old) old.remove();
+      var nowMonth = monthOf();
+      if (list && !list.length && checkedMonth && nowMonth &&
+          checkedMonth.join('-') === nowMonth.join('-')) {
+        btn.dataset.helmEcpGuardPass = checkedMonth.join('-');
+        btn.click();
+        return;
+      }
+      if (list && !list.length) list = null; /* 月份已變更，視同無法確認擋下 */
+      var note = document.createElement('p');
+      note.id = 'helm-ecp-download-guard';
+      note.className = 'hs-msg hs-err';
+      note.setAttribute('role', 'alert');
+      note.textContent = !list
+        ? '已擋下下載：無法確認這個月的任務關聯，請確認已登入、月份正確後再試。'
+        : '已擋下下載：' + missingTaskText(list);
+      var line = document.querySelector('.hw-page .hw-monthline');
+      if (line && line.parentElement) line.parentElement.insertBefore(note, line.nextSibling);
+    });
+  }, true);
 
   /* ECP 本機中繼：登入＋逐筆同步（帳密只送 127.0.0.1，不進雲端） */
   var ECP_RELAY='http://127.0.0.1:8765';
@@ -836,7 +910,7 @@
   function buildRelayPanel(){
     var card=document.createElement('div');card.className='hs-ecp-import';card.id='helm-ecp-relay';
     card.innerHTML='<p class="hs-desc"><b>ECP 登入同步（本機中繼）</b></p>'+
-      '<p class="hs-desc">帳密只送這台電腦的背景中繼、只放記憶體，不進雲端；公司內網才登入。工時逐筆送出，失敗立即停。</p>';
+      '<p class="hs-desc">帳密只送這台電腦的背景中繼、只放記憶體，不進雲端；公司內網才登入。工時逐筆慢速送出，失敗立即停。</p>';
     var row=document.createElement('div');row.className='hs-add';
     var u=document.createElement('input');u.type='text';u.placeholder='ECP 登入名稱';u.autocomplete='username';
     try{u.value=localStorage.getItem('helm-ecp-username')||'';}catch(e){}
@@ -844,19 +918,45 @@
     var login=document.createElement('button');login.type='button';login.className='hs-btn hs-go hw-primary';login.textContent='登入 ECP';
     var sync=document.createElement('button');sync.type='button';sync.className='hs-btn hs-go hw-primary';sync.textContent='同步工時到 ECP';
     var msg=document.createElement('p');msg.className='hs-msg';
+    var punchLine=document.createElement('p');punchLine.className='hs-msg helm-ecp-punch';
     var recheck=document.createElement('button');recheck.type='button';recheck.className='hs-btn';recheck.textContent='重新偵測';
     recheck.addEventListener('click',function(){check();});
     row.appendChild(u);row.appendChild(pw);row.appendChild(login);row.appendChild(sync);row.appendChild(recheck);
-    card.appendChild(row);card.appendChild(msg);
+    card.appendChild(row);card.appendChild(punchLine);card.appendChild(msg);
     function say(t,err){msg.className='hs-msg'+(err?' hs-err':'');msg.textContent=t;}
     function check(){
       say('偵測本機中繼中…');
       return relayFetch('/status',{timeout:12000}).then(function(st){
         say(st.intranet?(st.has_credential?'公司內網 · 已登入，可同步。':'公司內網 · 請輸入帳密登入。'):'已連上本機中繼，但不在公司內網，不登入、不同步。',!st.intranet);
+        if(st.intranet&&st.has_credential)checkPunch();
+        else if(!st.intranet)sayPunch('⚓ 不在公司內網，不查打卡。',true);
       }).catch(function(e){
         relayProbe().then(function(probe){
           say('未連上本機中繼。'+probe+'。錯誤：'+String((e&&e.message)||e)+'。已安裝的話不用重裝，按「重新偵測」再試；瀏覽器若跳出區域網路詢問，請選允許。',true);
         });
+      });
+    }
+    function sayPunch(t,err){punchLine.className='hs-msg helm-ecp-punch'+(err?' hs-err':'');punchLine.textContent=t;}
+    function checkPunch(){
+      sayPunch('⚓ 查今日上班打卡中…（唯讀，不代打卡）');
+      return relayFetch('/punch',{method:'POST',timeout:30000,body:{}}).then(function(j){
+        if(j&&j.morning_at){
+          sayPunch('⚓ 今日上班打卡 '+j.morning_at+'（ECP 查到）');
+          var sess=session(true);
+          if(sess){
+            return api('helm_ecp_punch_days',{method:'POST',prefer:'resolution=merge-duplicates,return=minimal',
+              body:{user_uuid:sess.u,work_date:j.date,morning_at:j.morning_at,punches:j.todays||[],checked_at:new Date().toISOString()}})
+              .then(function(){sayPunch('⚓ 今日上班打卡 '+j.morning_at+'（ECP 查到，已記入航行日誌小錨）');})
+              .catch(function(){sayPunch('⚓ 今日上班打卡 '+j.morning_at+'（ECP 查到；小錨寫入失敗，重新整理後再開一次）',true);});
+          }
+          return null;
+        }
+        sayPunch('⚓ '+(j&&j.message?j.message:'今天還沒查到上班卡')+'（查不到就不猜，不代打卡）',true);
+        return null;
+      }).catch(function(e){
+        var m=String((e&&e.message)||e);
+        sayPunch('⚓ 查打卡未完成：'+(m==='not found'?'本機中繼是舊版，還沒有查打卡功能，請換新版背景包':m)+'。已停止，不代打卡。',true);
+        return null;
       });
     }
     card._helmEcpCheck=check;
@@ -865,7 +965,8 @@
       try{localStorage.setItem('helm-ecp-username',u.value.trim());}catch(e){}
       login.disabled=true;say('登入中…');
       relayFetch('/login',{method:'POST',timeout:20000,body:{u:u.value.trim(),p:pw.value}})
-        .then(function(j){say((j.message||'登入完成。')+' 背景同步啟動…');setTimeout(function(){sync.click();},300);})
+        .then(function(j){say((j.message||'登入完成。')+' 先查今日打卡，再背景同步…');
+          return checkPunch().then(function(){setTimeout(function(){sync.click();},300);});})
         .catch(function(e){say('登入未完成：'+String(e.message||e)+'。已停止，不會自動重試。',true);})
         .then(function(){login.disabled=false;pw.value='';});
     });
@@ -877,15 +978,21 @@
         api('helm_ecp_sync_bindings?user_uuid=eq.'+sess.u+'&select=entry_id')
       ]).then(function(res){
         var done={};(res[1]||[]).forEach(function(b){done[b.entry_id]=1;});
-        var pending=(res[0]||[]).filter(function(e){return !done[e.id];}).slice(0,200).map(function(e){
+        var pendingRaw=(res[0]||[]).filter(function(e){return !done[e.id];});
+        var missing=missingTaskEntries(pendingRaw);
+        if(missing.length){
+          say('已擋下同步，一筆都沒送：'+missingTaskText(missing.map(missingTaskLabel)),true);
+          sync.disabled=false;return;
+        }
+        var pending=pendingRaw.slice(0,200).map(function(e){
           var start=e.started_at||(e.work_date+'T09:00:00+08:00');
           var hours=Math.max(0.5,Number(e.hours)||1);
           var end=e.ended_at&&new Date(e.ended_at)>new Date(start)?e.ended_at:new Date(new Date(start).getTime()+hours*36e5).toISOString();
           return {id:e.id,title:e.title||'工時',start:fmtTpe(start),end:fmtTpe(end),hours:hours,event_type:e.event_type||'',task_name:e.ecp_task_name_snapshot||''};
         });
         if(!pending.length){say('沒有待同步工時，都已同步過。');sync.disabled=false;return;}
-        say('逐筆同步中（共 '+pending.length+' 筆，每秒 1 筆）…');
-        return relayFetch('/sync',{method:'POST',timeout:pending.length*3000+30000,body:{entries:pending}}).then(function(j){
+        say('逐筆慢速同步中（共 '+pending.length+' 筆，間隔隨機拉長，請勿重按）…');
+        return relayFetch('/sync',{method:'POST',timeout:pending.length*25000+60000,body:{entries:pending}}).then(function(j){
           var writes=(j.done||[]).map(function(d){
             return api('helm_ecp_sync_bindings',{method:'POST',prefer:'resolution=merge-duplicates,return=minimal',
               body:{entry_id:d.entry_id,user_uuid:sess.u,ecp_entity_id:d.ecp_entity_id,status:'synced',task_state:d.task_state}});
