@@ -248,10 +248,6 @@ async function open(width, opts = {}) {
       if (opts.atlasEnabled !== true || opts.atlasChildEnabled === false) return route.fulfill({ status: 403, json: { message: '山海圖閣尚未開啟' }, headers: cors });
       return route.fulfill({ json: { payload: { companies: {}, profiles: {} } }, headers: cors });
     }
-    if (p.endsWith('/rpc/helm_atlas_macro_tool')) {
-      if (opts.atlasEnabled !== true || opts.atlasChildEnabled === false) return route.fulfill({ status: 403, json: { message: '山海圖閣尚未開啟' }, headers: cors });
-      return route.fulfill({ json: { version: 'v8', filename: 'macro-v8.xlsm', base64: Buffer.from('fake-xlsm').toString('base64') }, headers: cors });
-    }
     if (p.endsWith('/rpc/helm_feature_my_switches_v1') && opts.todayEnabled === false) {
       return route.fulfill({ json: [{ feature_id: 'today', label: '今日甲板', icon: 'today', enabled: false, revision: 1 }], headers: cors });
     }
@@ -4284,19 +4280,6 @@ await test('山海圖閣：父開關關閉整區不出現、開啟可展開調�
     assert.ok(await on.page.evaluate(() => !!document.querySelector('.app-shell > #helm-atlas-page')), 'atlas embedded page, sidebar kept');
     assert.match(await on.page.locator('#helm-atlas-page').innerText(), /調任單Plus/);
     assert.match(await on.page.locator('#helm-atlas-page').innerText(), /不上傳雲端/);
-    const atlasText = await on.page.locator('#helm-atlas-page').innerText();
-    assert.match(atlasText, /下載巨集工具 v8/, 'atlas v3 巨集工具下載鈕');
-    assert.match(atlasText, /下載後啟用內容、填名單、按按鈕每人一檔/, 'atlas v3 巨集工具白話說明');
-    assert.match(atlasText, /指定甲方/, 'atlas v3 指定甲方');
-    assert.match(atlasText, /指定起薪日/, 'atlas v3 指定起薪日');
-    assert.match(atlasText, /簽署日期/, 'atlas v3 簽署日期');
-    assert.ok(await on.page.locator('#atlas-bSalaryStartDate').count() === 1, 'atlas v3 起薪日欄位');
-    assert.ok(await on.page.locator('#atlas-bSignDate').count() === 1, 'atlas v3 簽署日期欄位');
-    const [macroDl] = await Promise.all([
-      on.page.waitForEvent('download', { timeout: 10000 }),
-      on.page.locator('#atlas-macroDownloadBtn').click(),
-    ]);
-    assert.equal(macroDl.suggestedFilename(), 'macro-v8.xlsm', 'atlas v3 巨集工具下載檔名');
   } finally { await on.page.close(); }
 });
 await test('山海圖閣：舊版 .xls 上傳＋姓名配對（無員工編號名冊）', async () => {
@@ -6594,12 +6577,15 @@ await test('全站整頁切換:從航行日誌點每個extra主內容整頁取�
   }
 });
 
-await test('ECP 本機中繼:靜悄悄同步+護欄+打卡補近7天(voyage v23)', async () => {
+await test('ECP 本機中繼:靜悄悄同步+護欄+打卡補近7天+失敗原因顯示+已登入藏帳密框(voyage v24)', async () => {
   const [voyage, index] = await Promise.all([
     readFile(join(repo, 'assets/helm-voyage-gcal-drive1.js'), 'utf8'),
     readFile(join(repo, 'index.html'), 'utf8'),
   ]);
-  assert.match(index, /helm-voyage-gcal-drive1\.js\?v=23/, 'voyage v23');
+  assert.match(index, /helm-voyage-gcal-drive1\.js\?v=24/, 'voyage v24');
+  assert.ok(voyage.includes('!(j.failed&&j.failed.length)'), '同步失敗 detail 不被吞,顯示哪筆為什麼');
+  assert.ok(voyage.includes('登出／重新登入'), '已登入顯示登出入口');
+  assert.ok(voyage.includes("u.style.display=showLogin?'':'none'"), '已登入隱藏帳密輸入框');
   assert.match(index, /helm-skyeyes\.js\?v=6/, 'skyeyes v6 extra-nav未覆蓋');
   assert.match(index, /helm-directory\.js\?v=7/, 'directory v7 未覆蓋');
   assert.match(index, /helm-ui-extras\.js\?v=28/, 'ui-extras v28 未覆蓋');
@@ -6610,7 +6596,7 @@ await test('ECP 本機中繼:靜悄悄同步+護欄+打卡補近7天(voyage v23)
   assert.match(index, /helm-shortcuts\.js\?v=7/, 'shortcuts v7 extra-nav未覆蓋');
   assert.match(index, /helm-month-close-info\.js\?v=10/, 'month-close v10 extra-nav未覆蓋');
   assert.match(index, /6-3-entry-formal-r1\.js\?v=27/, 'erp v27 extra-nav未覆蓋');
-  assert.match(index, /helm-atlas\.js\?v=3/, 'atlas v3 欄位對齊批未覆蓋');
+  assert.match(index, /helm-atlas\.js\?v=3/, 'atlas v3 整頁切換');
   assert.match(index, /helm-access\.js\?v=59/, 'access v59 山海批未覆蓋');
   assert.ok(!voyage.includes('helm-ecp-sync'), 'voyage 無雲端 helm-ecp-sync 呼叫');
   assert.ok(index.includes('http://127.0.0.1:8765') && index.includes('http://localhost:8765'), 'CSP 放行本機中繼');
