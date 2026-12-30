@@ -97,22 +97,25 @@ html:root[data-helm-theme="native"]{color-scheme:light;
   --text-primary:#1d1d1f;--text-secondary:#424245;--text-tertiary:#6e6e73;--text-quaternary:#86868b;
   --border:#d2d2d7;--border-strong:#b8b8bf;--accent:#0066cc;--accent-hover:#0077ed;--accent-soft:#0066cc22;
   --danger:#d70015;--danger-soft:#d7001520;--warning:#b25000;--success:#248a3d;}
+/* 深色進化（2026-12-30）：不用純黑 #000——純黑底陰影看不見、層次黏在一起。
+   背景深灰黑，surface 逐層提亮（bg<muted<surface<raised<hover<active），
+   卡片加頂部內側高光，陰影與邊框在深色下分得出來。 */
 html:root[data-helm-theme="hig-dark"]{color-scheme:dark;
-  --bg:#000000;
-  --header-bg:rgba(22,22,23,.82);
-  --sidebar-bg:rgba(28,28,30,.82);
-  --surface:#1c1c1e;
-  --surface-raised:#2c2c2e;
-  --surface-muted:#1c1c1e;
-  --surface-hover:#2c2c2e;
-  --surface-active:#3a3a3c;
-  --column-header:#1c1c1e;
+  --bg:#161618;
+  --header-bg:rgba(30,30,33,.82);
+  --sidebar-bg:rgba(24,24,27,.86);
+  --surface:#232326;
+  --surface-raised:#2e2e33;
+  --surface-muted:#1d1d20;
+  --surface-hover:#323238;
+  --surface-active:#3d3d44;
+  --column-header:#1d1d20;
   --text-primary:#f5f5f7;
-  --text-secondary:#ebebf5;
-  --text-tertiary:#98989d;
-  --text-quaternary:#636366;
-  --border:#38383a;
-  --border-strong:#48484a;
+  --text-secondary:#e8e8ee;
+  --text-tertiary:#a7a7ad;
+  --text-quaternary:#8e8e96;
+  --border:#3f3f46;
+  --border-strong:#55555e;
   --accent:#0a84ff;
   --accent-hover:#409cff;
   --accent-soft:#0a84ff33;
@@ -126,14 +129,14 @@ html:root[data-helm-theme="hig-dark"]{color-scheme:dark;
   --priority-none:var(--text-tertiary);
   --scrollbar-thumb:#f5f5f726;
   --scrollbar-thumb-hover:#f5f5f775;
-  --card-shadow:0 3px 6px -2px rgba(0,0,0,.6),0 1px 1px rgba(0,0,0,.4);
-  --helm-seg-thumb:#48484a;
+  --card-shadow:0 3px 8px -2px rgba(0,0,0,.45),0 1px 2px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.05);
+  --helm-seg-thumb:#55555e;
   --helm-sikuo-accent:#b5daff;--helm-sikuo-quiet:#c2cad7;--helm-sikuo-soft:#28384e;--helm-sikuo-alert:#ffc0af;
-  --helm-harbor-bg:#161a22;--helm-harbor-surface:#232833;--helm-harbor-label:#f2f4f8;--helm-harbor-muted:#bec8d8;
-  --helm-harbor-line:#4b5565;--helm-harbor-accent:#9ccaff;--helm-harbor-on:#0e6943;--helm-harbor-off:#596579;--helm-harbor-error:#ffb0af;
+  --helm-harbor-bg:#1a1e27;--helm-harbor-surface:#262c38;--helm-harbor-label:#f2f4f8;--helm-harbor-muted:#bec8d8;
+  --helm-harbor-line:#525d6e;--helm-harbor-accent:#9ccaff;--helm-harbor-on:#0e6943;--helm-harbor-off:#596579;--helm-harbor-error:#ffb0af;
   --helm-harbor-mini-on-bg:#193128;--helm-harbor-mini-on-line:#35584a;--helm-harbor-mini-on-ink:#a5e6c2;--helm-harbor-mini-off-bg:#26272b;--helm-harbor-mini-off-ink:#aeb2bc;--helm-harbor-mini-dot:#68d79a;--helm-harbor-mini-gold:#f8d98e;--helm-harbor-mini-gold-bg:#46371c;
-  --helm-sky-bg:#111;--helm-sky-card:#1c1c1e;--helm-sky-text:#f5f5f7;--helm-sky-border:#333;
-  --dialog-shadow:0 20px 50px rgba(0,0,0,.62),0 2px 10px rgba(0,0,0,.4);}
+  --helm-sky-bg:#161618;--helm-sky-card:#232326;--helm-sky-text:#f5f5f7;--helm-sky-border:#3f3f46;
+  --dialog-shadow:0 20px 50px rgba(0,0,0,.55),0 2px 10px rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.06);}
 html:root[data-helm-theme="christmas"]{color-scheme:dark;--bg:#101f17;--header-bg:rgba(16,31,23,.88);--sidebar-bg:rgba(13,26,19,.9);--surface:#1a2b21;--surface-raised:#203327;--surface-muted:#16261d;--surface-hover:#284031;--surface-active:#314b3a;--column-header:#16261d;--text-primary:#f2ecdc;--text-secondary:#e3dcc6;--text-tertiary:#c8bfa5;--text-quaternary:#9aa78f;--border:#355040;--border-strong:#476653;--accent:#e3b341;--accent-hover:#f0c35c;--accent-soft:#e3b3412e;--danger:#ff8f88;--danger-soft:#b3263e33;--warning:#ffd60a;--success:#5fe3a1;--status-backlog:#a89f83;--status-todo:#8fc1e8;--status-progress:#e3b341;--status-review:#7fc98a;--status-blocked:#e06060;--status-done:#b9a7e0;--status-canceled:#a89f83;--scrollbar-thumb:#e3b34133;--scrollbar-thumb-hover:#e3b34177;--card-shadow:0 2px 10px #00000059;--dialog-shadow:0 24px 64px #000000cc, 0 4px 16px #00000080;--cranberry:#b3263e;--cranberry-hi:#d4465e;--cranberry-soft:#b3263e30;--candle:#e3b341;
   --helm-seg-thumb:#314b3a;
   --helm-sikuo-accent:#e3b341;--helm-sikuo-quiet:#c8bfa5;--helm-sikuo-soft:#203327;
