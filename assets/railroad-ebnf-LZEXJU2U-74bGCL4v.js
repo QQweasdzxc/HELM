@@ -1,1 +1,1 @@
-import"./chunk-FOHPRMQF-CdD2_EOh.js";import{f as e}from"./mermaid-parser.core-D4CPJkcu.js";export{e as createRailroadEbnfServices};
+// HELM 批E2封存：此舊檔已停用，內容移除，歷史見 git。正式入口 index.html。

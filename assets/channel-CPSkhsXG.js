@@ -1,1 +1,1 @@
-import{at as e,it as t}from"./chunk-DU6HZSFF-Bi9yaREY.js";var n=(n,r)=>e.lang.round(t.parse(n)[r]);export{n as t};
+// HELM 批E2封存：此舊檔已停用，內容移除，歷史見 git。正式入口 index.html。

@@ -1,1 +1,1 @@
-import{n as e}from"./chunk-Y2CYZVJY-DsF7k-Jl.js";import{p as t}from"./src-_wZywoZs.js";import{x as n}from"./chunk-DU6HZSFF-B8gLk-rq.js";var r=e(e=>{let{securityLevel:r}=n(),i=t(`body`);return r===`sandbox`&&(i=t((t(`#i${e}`).node()?.contentDocument??document).body)),i.select(`#${e}`)},`selectSvgElement`);export{r as t};
+// HELM 批E2封存：此舊檔已停用，內容移除，歷史見 git。正式入口 index.html。
