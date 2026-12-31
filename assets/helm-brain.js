@@ -58,6 +58,14 @@
       + '.hb-drag{float:right;min-width:44px;min-height:44px;margin:-8px -8px 0 4px;border:0;background:transparent;color:var(--helm-text-3);cursor:grab;touch-action:none;font-size:18px;border-radius:10px}'
       + '.hb-drag:active{cursor:grabbing}.hb-ghost{position:fixed;z-index:9999;pointer-events:none;opacity:.92;transform:rotate(2deg)}'
       + '.hb-col-empty{text-align:center;color:var(--helm-text-3);font-size:13px;padding:18px 4px}'
+      + '.hb-agents{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}'
+      + '.hb-agent{background:var(--helm-surface);border:1px solid var(--helm-border);border-radius:14px;padding:12px;box-shadow:var(--helm-card-shadow);min-width:0}'
+      + '.hb-agent h4{margin:0 0 6px;font-size:15px;display:flex;align-items:center;gap:8px}'
+      + '.hb-dot{width:10px;height:10px;border-radius:50%;flex:none;background:var(--helm-text-3)}'
+      + '.hb-dot-doing{background:var(--helm-success)}.hb-dot-pending{background:var(--helm-warning)}.hb-dot-blocked{background:var(--helm-danger)}'
+      + '.hb-agent .hb-now{font-size:13px;line-height:1.45;overflow-wrap:anywhere}'
+      + '.hb-agent a{color:var(--helm-accent);display:inline-flex;align-items:center;min-height:44px;font-size:13px}'
+      + '@media (max-width:760px){.hb-agents{grid-template-columns:repeat(2,minmax(0,1fr))}}'
       + '@media (max-width:760px){.hb-form{grid-template-columns:1fr}.hb-board{grid-template-columns:repeat(5,78vw)}}';
     document.head.appendChild(styleEl);
   }
@@ -126,6 +134,33 @@
             + (cards.length ? cards.map(taskCard).join('') : '<div class="hb-col-empty">空</div>') + '</div>';
         }).join('') + '</div></section>';
   }
+  // Agent 狀態列：只從既有派工卡衍生，不自創狀態。優先序 待拍板＞卡住＞進行＞待接＞閒置。
+  function agentStripHtml() {
+    var order = ['zhuge', 'gpt', 'codex', 'gemini'];
+    var rank = { pending_decision: 0, blocked: 1, doing: 2, todo: 3 };
+    var label = { pending_decision: ['待拍板', 'hb-dot-pending'], blocked: ['卡住', 'hb-dot-blocked'], doing: ['工作中', 'hb-dot-doing'], todo: ['待接', ''] };
+    return '<section aria-label="AI 狀態"><div class="hb-agents">' + order.map(function (key) {
+      var mine = dispatch.filter(function (e) { return e.assignee === key && rank[e.status] != null; })
+        .sort(function (a, b) { return rank[a.status] - rank[b.status]; });
+      var cur = mine[0];
+      var evidence = '';
+      if (cur) {
+        var m = String(cur.result || '').match(/https?:\/\/[^\s"'<>）)]+/) || String(cur.progress || '').match(/https?:\/\/[^\s"'<>）)]+/);
+        if (m) evidence = m[0];
+      }
+      var counts = ['doing', 'pending_decision', 'blocked', 'todo'].map(function (s) {
+        var n = mine.filter(function (e) { return e.status === s; }).length;
+        return n ? label[s][0] + ' ' + n : '';
+      }).filter(Boolean).join(' · ');
+      return '<div class="hb-agent" data-hb-agent-status="' + key + '"><h4><span class="hb-dot ' + (cur ? label[cur.status][1] : '') + '"></span>' + esc(ACTORS[key]) + '</h4>'
+        + (cur
+          ? '<div class="hb-meta"><span' + (cur.status === 'pending_decision' ? ' class="hb-pending"' : '') + '>' + esc(counts) + '</span></div>'
+            + '<div class="hb-now" style="margin-top:6px">' + (cur.number ? 'TQ-' + esc(cur.number) + ' ' : '') + esc(cur.title) + '</div>'
+            + (evidence ? '<a href="' + esc(evidence) + '" target="_blank" rel="noopener noreferrer">看證據 ↗</a>' : '')
+          : '<div class="hb-sub">閒置 · 尚無派工</div>')
+        + '</div>';
+    }).join('') + '</div></section>';
+  }
   function render() {
     if (!root) return;
     var pending = dispatch.filter(function (e) { return e.status === 'pending_decision'; }).length;
@@ -137,6 +172,7 @@
       + '<div class="hb-head"><div><div class="hb-sub">人生總部 · 一份大腦</div><h2>共同大腦</h2></div>'
       + '<button type="button" class="hb-btn" data-hb-refresh>重新整理</button></div>'
       + '<div class="hb-sub">派工：待接 ' + todo + ' 件 · 進行中 ' + doing + ' 件 · 卡住 ' + blocked + ' 件 · 待你拍板 ' + pending + ' 件 · 已完成 ' + done + ' 件</div>'
+      + agentStripHtml()
       + '<div class="hb-zones" role="group" aria-label="大腦分區">' + ZONES.map(function (z) {
           return '<button type="button" data-hb-zone="' + z[0] + '" aria-pressed="' + (zone === z[0]) + '">' + z[1] + '</button>';
         }).join('') + '</div>'
