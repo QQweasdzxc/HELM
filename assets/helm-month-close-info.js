@@ -16,11 +16,11 @@
   async function unzip(buf){
     const u=new Uint8Array(buf), dv=new DataView(buf);
     let eocd=-1; for(let i=u.length-22;i>=0;i--){if(dv.getUint32(i,true)===0x06054b50){eocd=i;break;}}
-    if(eocd<0)throw new Error('不是有效的 XLSX（找不到 zip 目錄）');
+    if(eocd<0)throw new Error('這個檔案不是有效的 XLSX，請確認上傳的是 Excel 原檔（.xlsx），不要只改副檔名。');
     const count=dv.getUint16(eocd+10,true); let off=dv.getUint32(eocd+16,true);
     const parts=new Map(); const dec=new TextDecoder();
     for(let i=0;i<count;i++){
-      if(dv.getUint32(off,true)!==0x02014b50)throw new Error('XLSX 目錄損壞');
+      if(dv.getUint32(off,true)!==0x02014b50)throw new Error('這個 XLSX 檔案損壞或不完整，請重新下載／複製原檔再上傳。');
       const method=dv.getUint16(off+10,true), csize=dv.getUint32(off+20,true);
       const nlen=dv.getUint16(off+28,true), elen=dv.getUint16(off+30,true), clen=dv.getUint16(off+32,true);
       const lho=dv.getUint32(off+42,true);
@@ -31,7 +31,7 @@
       else if(method===8){
         const stream=new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
         parts.set(name,new Uint8Array(await new Response(stream).arrayBuffer()));
-      }else throw new Error('不支援的壓縮方式 '+method);
+      }else throw new Error('這個 XLSX 的壓縮方式工具讀不了，請用 Excel 開啟後另存為 .xlsx 再上傳。');
       off+=46+nlen+elen+clen;
     }
     return parts;
@@ -65,11 +65,14 @@
   class Book{
     constructor(parts){this.parts=parts;this.trees=new Map();this.sheets=new Map();this.cellMaps=new Map();
       const dec=new TextDecoder(); this.dec=dec;
+      if(!parts.has('xl/workbook.xml')||!parts.has('xl/_rels/workbook.xml.rels'))
+        throw new Error('這個檔案不是 Excel 工作簿（.xlsx），請確認上傳的是正確的 Excel 原檔。');
       const wb=new DOMParser().parseFromString(dec.decode(parts.get('xl/workbook.xml')),'text/xml');
       const rel=new DOMParser().parseFromString(dec.decode(parts.get('xl/_rels/workbook.xml.rels')),'text/xml');
       const mp={}; for(const e of rel.getElementsByTagName('Relationship'))mp[e.getAttribute('Id')]=e.getAttribute('Target');
       for(const s of wb.getElementsByTagNameNS(NS,'sheet')){
-        let t=mp[s.getAttribute('r:id')]; if(!t.startsWith('xl/'))t='xl/'+t.replace(/^\//,'');
+        let t=(mp[s.getAttribute('r:id')]||'').replace(/^\//,'');
+        if(t.startsWith('xl/')){/* 絕對路徑 */}else if(t.startsWith('../'))t=t.slice(3);else t='xl/'+t;
         this.sheets.set(s.getAttribute('name'),t);
       }
       this.shared=[];
@@ -84,7 +87,7 @@
     static async open(file){return new Book(await unzip(await file.arrayBuffer()));}
     tree(sheet){
       if(!this.trees.has(sheet)){
-        if(!this.sheets.has(sheet))throw new Error('找不到頁籤：'+sheet);
+        if(!this.sheets.has(sheet))throw new Error('上傳的檔案裡找不到「'+sheet+'」頁籤，請確認 01／02／清冊沒有放反、上傳的是上月 Final 原檔。');
         const root=new DOMParser().parseFromString(this.dec.decode(this.parts.get(this.sheets.get(sheet))),'text/xml');
         this.trees.set(sheet,root);
         const map=new Map();
@@ -177,7 +180,7 @@
     }
   }
   const excelDate=(y,m,d)=>Math.round((Date.UTC(y,m-1,d)-Date.UTC(1899,11,30))/86400000);
-  const monthCol=(header,ym)=>{const i=header.indexOf(ym);if(i<0)throw new Error('找不到月份欄 '+ym);return colName(i+1);};
+  const monthCol=(header,ym)=>{const i=header.indexOf(ym);if(i<0)throw new Error('底稿裡找不到 '+ym+' 的月份欄，請確認成交月份填對、上傳的是上月 Final（底稿要含成交月與下一個月欄位）。');return colName(i+1);};
 
   // ---------- engine (port of sikuo build.py) ----------
   function processBooks(b1,b2,rosterRows,cfg){
@@ -207,6 +210,7 @@
     for(const r of unmatched){
       if(cfg.rosterManual&&Object.values(cfg.rosterManual).includes(r[5])&&r[0]&&cfg.manualDone)continue;
     }
+    if((cfg.rosterNew||[]).length&&nextRow<2)throw new Error('04 找不到可新增的空白列，請先在 04 底稿留一列空白再重跑。');
     // unmatched that are new companies (confirmed in UI as new rows)
     const stillUnmatched=[];
     for(const r of unmatched){
@@ -460,9 +464,12 @@
     const ck_target=ck_total-cfg.deduct.CK,cs_target=cs_total-cfg.deduct.CS;
     const ck_items=ck_q.reduce((s,q,i)=>s+q*ckPrices[i],0),ck_tech=ck_target-ck_items;
     const cs_items=cs_q.reduce((s,q,i)=>s+q*csPrices[i],0),cs_tech=cs_target-cs_items;
-    if(ck_tech<0||cs_tech<0)exceptions.push(['技術支援人力殘差為負（CK '+Math.round(ck_tech)+'／CS '+Math.round(cs_tech)+'）。','回核對表改 09 選量（調低數量）或扣款金額，改完重跑；殘差應落在每家 12,000～15,000，差額 0 才算對。']);
+    if(ck_tech<12000||ck_tech>15000||cs_tech<12000||cs_tech>15000)
+      exceptions.push(['技術支援人力殘差不在 12,000～15,000（CK '+Math.round(ck_tech).toLocaleString()+'／CS '+Math.round(cs_tech).toLocaleString()+'）。','回核對表改 09 選量或扣款金額，改完重跑；真的調不進範圍就列例外核定，不要手改產出檔硬湊。']);
     const ck_al=ck_q.reduce((s,q,i)=>s+q*xround(ckPrices[i]*0.9),0)+xround(ck_tech*0.9);
     const aile_cons=ck_al-cfg.aileQ*6000;
+    if(aile_cons<20000||aile_cons>25000)
+      exceptions.push(['13 顧問一式未稅不在 20,000～25,000（目前 '+Math.round(aile_cons).toLocaleString()+'）。','回核對表改 Aile 數量或 09 選量重跑；真的調不進範圍就列例外核定，不要手改產出檔硬湊。']);
     sheet='08.營運(由SIPX及QS統計-貼上)';
     const hdr08=b2.rows(sheet,1,80)[0],bi=monthCol(hdr08,DEAL);
     for(const [ref,v] of Object.entries({[bi+'2']:ck_line,[bi+'3']:ck_ke,[bi+'4']:ck_service,[bi+'5']:ck_total,
@@ -637,7 +644,7 @@ html[data-helm-theme="christmas"] #${ROOT}{--accent:var(--helm-sikuo-accent);--q
     qty:{CK:[88,88,74,74,7],CS:[318,318,78,6]},aileQ:131,
     orders:[{comp:'CS',name:'',amount:'',cat:'租金',months:12,first:defaultDeal}],
     seats:[{group:'',project:'',name:'',equip:'CK',income:'CS',belong:'CK',spec:''}],
-    result:null,error:'',busy:false,moreOpen:false,approvals:[],contact:localStorage.getItem('helm-sikuo-contact')||''};}
+    result:null,error:'',busy:false,moreOpen:false,approvals:[],contact:(()=>{try{return localStorage.getItem('helm-sikuo-contact')||'';}catch(e){return '';}})()};}
   function orderRow(o,i){return `<tr>
     <td><select data-o="${i}" data-k="comp">${['CK','CS'].map(c=>`<option ${o.comp===c?'selected':''}>${c}</option>`).join('')}</select></td>
     <td style="min-width:220px"><input data-o="${i}" data-k="name" value="${esc(o.name)}" placeholder="【CS】案名(20261101-20271031)"></td>
@@ -667,7 +674,7 @@ html[data-helm-theme="christmas"] #${ROOT}{--accent:var(--helm-sikuo-accent);--q
     host.innerHTML=`
     <h1>${esc(name)}</h1>
     <p class="hmt-sub">上傳檔案，產出下載。可一次拖放多個檔案到這一頁，自動分類。檔案只在這台瀏覽器處理，不外傳。</p>
-    <div class="hmt-steps"><span>1 上傳</span><span>2 產出</span><span>3 下載 01／02</span></div>
+    <div class="hmt-steps"><span>1 上傳</span><span>2 產出</span><span>3 下載 01／02／例外報告</span></div>
     ${s.error?`<p class="hmt-error" role="alert">${esc(s.error)}</p>`:''}
     <div class="hmt-grid">
       ${fileBox('f01','上月 Final 01','SIPX 及 QS 統計 XLSX','.xlsx')}
@@ -681,7 +688,7 @@ html[data-helm-theme="christmas"] #${ROOT}{--accent:var(--helm-sikuo-accent);--q
       <label>CK 扣款（未稅）<input id="hmt-dck" inputmode="decimal" value="${esc(s.deduct.CK)}" placeholder="空白＝沿用上月"></label>
       <label>CS 扣款（未稅）<input id="hmt-dcs" inputmode="decimal" value="${esc(s.deduct.CS)}" placeholder="空白＝沿用上月"></label>
     </div>
-    <label>扣款備註（仕凱哥有新指示才填）<input id="hmt-dnote" value="${esc(s.deductNote)}" placeholder="例：261211 - 仕凱哥指示接下來每月皆要扣65萬"></label></div>
+    <label>扣款備註（仕凱哥有新指示才填）<input id="hmt-dnote" value="${esc(s.deductNote)}" placeholder="例：261231 - 仕凱哥指示扣款金額調整（照指示原文寫）"></label></div>
     <details class="hmt-more" ${s.moreOpen||s.orders.some(o=>o.name)||s.seats.some(x=>x.name)?'open':''}>
       <summary>核對本月新案（依簽名 PDF 填，沒新案可跳過）</summary>
       <p class="hmt-note">簽名 PDF 是掃描檔、工具不自動讀取，新案金額與席位照 PDF 在這裡填、確認。訂單金額填合約總額，攤提照合約月數；起攤早於成交月的部分併入成交月。手機上表格可左右滑動填寫。</p>
@@ -695,6 +702,7 @@ html[data-helm-theme="christmas"] #${ROOT}{--accent:var(--helm-sikuo-accent);--q
       <tbody>${s.seats.map(seatRow).join('')}</tbody></table></div>
       <div class="hmt-actions"><button type="button" id="hmt-add-s">＋新增席位</button></div>
       <h3 style="margin-top:16px">09 選量與 Aile</h3>
+      <p class="hmt-note">下面數量是工具預帶的舊確認值，不一定是本月的；產出前請依本月確認值核對再改。</p>
       <div class="hmt-row">
         <label>CK 數量（線路,語音,電話席次,關懷席次,主管）<input id="hmt-qck" value="${s.qty.CK.join(',')}"></label>
         <label>CS 數量（連線,Vxml,Foundation,督導）<input id="hmt-qcs" value="${s.qty.CS.join(',')}"></label>
@@ -743,12 +751,12 @@ html[data-helm-theme="christmas"] #${ROOT}{--accent:var(--helm-sikuo-accent);--q
       repaint();
     };
     const bind=(id,fn)=>{const e=host.querySelector(id);if(e)e.oninput=()=>fn(e.value);};
-    bind('#hmt-deal',v=>s.deal=+v||s.deal);
+    bind('#hmt-deal',v=>s.deal=v.trim());
     bind('#hmt-dck',v=>s.deduct.CK=v); bind('#hmt-dcs',v=>s.deduct.CS=v);
     bind('#hmt-dnote',v=>s.deductNote=v);
     bind('#hmt-qck',v=>s.qty.CK=v.split(',').map(x=>+x.trim()));
     bind('#hmt-qcs',v=>s.qty.CS=v.split(',').map(x=>+x.trim()));
-    bind('#hmt-aile',v=>s.aileQ=+v||0);
+    bind('#hmt-aile',v=>s.aileQ=v.trim()===''?NaN:+v);
     bind('#hmt-contact',v=>{s.contact=v;try{localStorage.setItem('helm-sikuo-contact',v);}catch(e){}});
     host.querySelectorAll('[data-appr]').forEach(e=>e.onchange=()=>{s.approvals[+e.dataset.appr]=e.value;});
     host.querySelectorAll('[data-o]').forEach(e=>e.oninput=()=>{s.orders[+e.dataset.o][e.dataset.k]=e.value;});
@@ -794,27 +802,48 @@ html[data-helm-theme="christmas"] #${ROOT}{--accent:var(--helm-sikuo-accent);--q
     try{
       if(!s.files.f01||!s.files.f02||!s.files.roster)throw new Error('請先上傳上月 Final 01、02 與人員清冊。');
       if(!s.files.pdf||!s.files.pdf.length)throw new Error('請上傳簽名 PDF（至少一檔）。');
+      const validYm=v=>/^\d{6}$/.test(String(v))&&+String(v).slice(4)>=1&&+String(v).slice(4)<=12;
+      if(!validYm(s.deal))throw new Error('成交月份請填 YYYYMM（例：202611），月份要在 01～12。');
+      for(const f of s.files.pdf){
+        const head=new Uint8Array(await f.slice(0,4).arrayBuffer());
+        if(String.fromCharCode(...head)!=='%PDF')throw new Error('簽名利潤試算表「'+f.name+'」不是 PDF 檔，請上傳簽名 PDF 原檔。');
+      }
       s.busy=true; repaint();
       const b1=await Book.open(s.files.f01), b2=await Book.open(s.files.f02);
       const rosterBook=await Book.open(s.files.roster);
       const rosterSheet=[...rosterBook.sheets.keys()][0];
-      const rosterRows=rosterBook.rows(rosterSheet,500,10).slice(1).filter(r=>r[5]!=null);
-      // 扣款空白＝沿用上月（02 09試算上月欄）
-      const deduct={CK:s.deduct.CK===''?b2.value('09.試算','W21'): +s.deduct.CK,
-                    CS:s.deduct.CS===''?b2.value('09.試算','W43'): +s.deduct.CS};
+      const rosterRows=rosterBook.rows(rosterSheet,500,10).slice(1).filter(r=>r[5]!=null&&r[5]!=='');
+      if(!rosterRows.length)throw new Error('人員清冊讀不到資料列，請確認上傳的是本月清冊（第一個頁籤、含「人數（計算）」欄），不要上傳空檔。');
+      if(rosterRows.some(r=>typeof r[5]!=='number'||!(r[5]>=0)))
+        throw new Error('人員清冊「人數（計算）」有不是數字或負數的列，請改清冊後重跑。');
+      // 扣款空白＝沿用上月（02 09試算上月欄）；仕凱哥沒更新就沿用
+      const deduct={CK:s.deduct.CK.trim()===''?b2.value('09.試算','W21'): +s.deduct.CK,
+                    CS:s.deduct.CS.trim()===''?b2.value('09.試算','W43'): +s.deduct.CS};
+      if(!Number.isFinite(deduct.CK)||!Number.isFinite(deduct.CS))
+        throw new Error('扣款金額讀不到：空白是沿用上月（02「09.試算」上月欄要有金額）；有新指示請直接填數字，不要填文字。');
+      if(s.qty.CK.length!==5||s.qty.CS.length!==4||[...s.qty.CK,...s.qty.CS].some(q=>!Number.isFinite(q)||q<0))
+        throw new Error('09 選量請照格數填數字：CK 5 個、CS 4 個，逗號分隔（例：88,88,74,74,7），不要留空或填文字。');
+      if(!Number.isFinite(s.aileQ)||s.aileQ<0)throw new Error('Aile 數量請填數字（0 以上）。');
       const orders=s.orders.filter(o=>o.name.trim()).map(o=>({comp:o.comp,name:o.name.trim(),
         amount:+o.amount,cat:o.cat,months:+o.months,first:+o.first}));
       if(orders.some(o=>!(o.amount>0)||!(o.months>0)))throw new Error('訂單金額與攤提月數需為正數。');
+      if(orders.some(o=>!Number.isInteger(o.months)))throw new Error('攤提月數請填整數（例：12、36）。');
+      if(orders.some(o=>!validYm(o.first)))throw new Error('訂單起攤月請填 YYYYMM（例：202611）。');
       const seats=s.seats.filter(x=>x.name.trim()).map(x=>{
         const monthly={};
-        for(const part of x.spec.split(',')){const [ym,v]=part.split(':');if(ym&&v)monthly[+ym.trim()]=+v;}
+        for(const part of x.spec.split(',')){
+          const [ym,v]=part.split(':').map(t=>(t||'').trim());
+          if(!validYm(ym)||v===''||!Number.isFinite(+v))
+            throw new Error('席位「'+x.name.trim()+'」規格填錯：請照「月份:席數」逗號分隔（例：202611:22,202612:11），非專小數可填 0.2。');
+          monthly[+ym]=+v;
+        }
         return {...x,monthly};
       });
-      const cfg={deal:s.deal,orders,seats,deduct,deductNote:s.deductNote.trim(),
+      const cfg={deal:+s.deal,orders,seats,deduct,deductNote:s.deductNote.trim(),
         qty:s.qty,aileQ:s.aileQ,rosterManual:{},rosterNew:[],manualKeys:[]};
       const report=processBooks(b1,b2,rosterRows,cfg);
-      const stamp=new Date().toISOString().slice(0,10).replace(/-/g,'');
-      s.result={deal:s.deal,report,files:[
+      const now=new Date(),stamp=now.getFullYear()+String(now.getMonth()+1).padStart(2,'0')+String(now.getDate()).padStart(2,'0');
+      s.result={deal:+s.deal,report,files:[
         {name:`01.${s.deal}-SIPX及QS統計${stamp}(試做待核).xlsx`,blob:b1.save()},
         {name:`02.${s.deal}-合作公司交易報價${stamp}(試做待核).xlsx`,blob:b2.save()},
         {name:`${s.deal}-關係人交易-對帳例外報告(試做待核).xlsx`,blob:exceptionBook(s.deal,report)}]};
