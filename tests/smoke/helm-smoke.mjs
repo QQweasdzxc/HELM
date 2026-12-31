@@ -6607,7 +6607,7 @@ await test('ECP 本機中繼:手動同步不自動送+護欄+打卡補近7天+�
   assert.match(index, /helm-brain\.js\?v=6/, 'brain v6 extra-nav未覆蓋');
   assert.match(index, /helm-sailor\.js\?v=13/, 'sailor v13 extra-nav未覆蓋');
   assert.match(index, /helm-shortcuts\.js\?v=7/, 'shortcuts v7 extra-nav未覆蓋');
-  assert.match(index, /helm-month-close-info\.js\?v=10/, 'month-close v10 extra-nav未覆蓋');
+  assert.match(index, /helm-month-close-info\.js\?v=11/, 'month-close v11 extra-nav未覆蓋');
   assert.match(index, /6-3-entry-formal-r1\.js\?v=27/, 'erp v27 extra-nav未覆蓋');
   assert.match(index, /helm-atlas\.js\?v=3/, 'atlas v3 整頁切換');
   assert.match(index, /helm-access\.js\?v=59/, 'access v59 山海批未覆蓋');
