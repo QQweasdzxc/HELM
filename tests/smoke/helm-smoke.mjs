@@ -6732,6 +6732,53 @@ await test('資安兩項+雙頁籤分段控制:空白範本即時產生+RLS開�
   assert.match(index, /helm-skyeyes\.js\?v=6/, 'skyeyes v6 未覆蓋');
   assert.match(index, /helm-brain\.js\?v=6/, 'brain v6 未覆蓋');
 });
+// 隨機互動測試（Bombadil 概念的輕量版）：固定種子亂點導航/頁籤/按鈕＋隨機縮放，
+// 抓欄位溢出、點了整頁空白、JS 錯誤這類定點測試想不到的漏。失敗輸出種子與步驟可重現。
+await test('隨機互動:固定種子亂點+縮放不溢出不空白無錯誤', async () => {
+  const seed = Number(process.env.HELM_FUZZ_SEED || 20261231);
+  let s = seed >>> 0;
+  const rnd = () => { s |= 0; s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  const steps = [];
+  const { page, errors } = await open(390, { tourDone: true, hasTouch: true });
+  try {
+    await page.waitForTimeout(1500);
+    const widths = [360, 390, 430, 768, 1280];
+    for (let i = 0; i < 36; i++) {
+      if (i % 9 === 8) {
+        const w = widths[Math.floor(rnd() * widths.length)];
+        steps.push('resize:' + w);
+        await page.setViewportSize({ width: w, height: 844 });
+        await page.waitForTimeout(350);
+      } else {
+        const label = await page.evaluate((pick) => {
+          const danger = /刪除|登出|儲存|送出|同步|同意|退回|開卡派工|鑰匙|停用|移除|下載|匯出|打卡|新增|建立|上傳/;
+          const els = [...document.querySelectorAll('aside.tf-nav button, [role="tab"], main button, .hb-zones button')]
+            .filter((el) => {
+              const r = el.getBoundingClientRect();
+              const t = (el.textContent || '').trim();
+              return r.width > 0 && r.height > 0 && t && t.length <= 24 && !danger.test(t) && !el.disabled;
+            });
+          if (!els.length) return null;
+          const el = els[Math.floor(pick * els.length)];
+          const t = (el.textContent || '').trim().replace(/\s+/g, ' ');
+          el.scrollIntoView({ block: 'center' });
+          el.click();
+          return t;
+        }, rnd());
+        steps.push('click:' + (label || '(none)'));
+        await page.waitForTimeout(300);
+      }
+      const state = await page.evaluate(() => ({
+        overflow: document.documentElement.scrollWidth - innerWidth,
+        text: (document.body.innerText || '').trim().length,
+      }));
+      assert.ok(state.overflow <= 1, 'seed=' + seed + ' step ' + i + ' h-overflow +' + state.overflow + ' steps=' + JSON.stringify(steps));
+      assert.ok(state.text > 20, 'seed=' + seed + ' step ' + i + ' blank page steps=' + JSON.stringify(steps));
+    }
+    assert.deepEqual(errors.filter((e) => !/sessionStorage|localStorage/.test(e)), [],
+      'seed=' + seed + ' js errors steps=' + JSON.stringify(steps));
+  } finally { await page.close(); }
+});
 await browser.close();
 server.close();
 console.log(results.every(([, r]) => r === 'PASS') ? 'ALL PASS' : 'FAILURES');
