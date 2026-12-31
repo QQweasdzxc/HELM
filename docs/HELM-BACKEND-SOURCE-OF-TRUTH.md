@@ -14,7 +14,10 @@
 | helm-vendor-bridge | v10 | true | 有（與雲端逐字一致） |
 | helm-invoice-bridge | v1 | true | 有（與雲端逐字一致） |
 
-雲端另有 6 支 helm-* 不在 repo（attachment-v2、codex-dispatch、codex-webhook、member-drive、private-media、trusted-agent）：用途/去留待艦長裁決，未裁決前不收編、不刪除、不部署覆蓋。
+## 舊函式裁決（2026-12-31 艦長拍板留1刪5）
+- helm-member-drive（雲端 v6、verify_jwt false，函式內自驗登入/登艦核准/功能開關）：保留，雲端原始碼已收編進 repo `supabase/functions/helm-member-drive/`，config.toml 已登記。
+- 已刪除：helm-attachment-v2、helm-private-media、helm-trusted-agent、helm-codex-dispatch、helm-codex-webhook（刪前部署包備份於本機私有目錄，可回復）。
+- codex 相關 secrets（GITHUB_TOKEN、GITHUB_WEBHOOK_SECRET、GITHUB_REPO）一併清除。
 
 ## Migrations
 - repo 14 支（20261220–20261226）+ 光明之眼 catalog 1 支待補入 repo。
