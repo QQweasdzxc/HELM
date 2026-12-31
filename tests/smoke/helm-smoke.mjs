@@ -6415,7 +6415,7 @@ await test('共同大腦：左欄內建頁面、空狀態、記一筆、開關�
   const writes = [];
   const { page, errors } = await open(390, { tourDone: true, hasTouch: true, brainWrites: writes,
     brainEntries: [{ id: 'b1', zone: 'common', kind: 'goal', title: '人生總部', body: '只存一份', status: 'doing', assignee: 'zhuge', updated_by: 'captain' }],
-    brainDispatch: [{ id: 'd0', number: 413, zone: 'work', kind: 'task', title: '已完成範例', status: 'done', assignee: 'gpt', revision: 2, updated_by: 'captain' }, { id: 'd1', number: 414, zone: 'code', kind: 'task', title: '修登入', body: '完成標準：可登入', progress: '已定位', result: 'PR 已開', status: 'pending_decision', assignee: 'codex', revision: 3, updated_by: 'codex' }] });
+    brainDispatch: [{ id: 'd0', number: 413, zone: 'work', kind: 'task', title: '已完成範例', status: 'done', assignee: 'gpt', revision: 2, updated_by: 'captain' }, { id: 'd1', number: 414, zone: 'code', kind: 'task', title: '修登入', body: '完成標準：可登入', progress: '已定位', result: 'PR 已開 https://example.com/pr/1', status: 'pending_decision', assignee: 'codex', revision: 3, updated_by: 'codex' }] });
   try {
     const nav = page.locator('#helm-brain-nav');
     await nav.waitFor({ state: 'attached', timeout: 20000 });
@@ -6432,6 +6432,13 @@ await test('共同大腦：左欄內建頁面、空狀態、記一筆、開關�
     assert.match(await root.innerText(), /派工看板/);
     assert.match(await root.innerText(), /待你拍板 1 件/);
     assert.match(await root.innerText(), /TQ-414/);
+    // Agent 狀態列：由派工卡衍生，Codex 待拍板＋證據連結，其餘閒置，手機不溢出
+    assert.equal(await root.locator('[data-hb-agent-status]').count(), 4, 'agent strip 4');
+    assert.match(await root.locator('[data-hb-agent-status="codex"]').innerText(), /待拍板/);
+    assert.match(await root.locator('[data-hb-agent-status="codex"]').innerText(), /TQ-414 修登入/);
+    assert.equal(await root.locator('[data-hb-agent-status="codex"] a').getAttribute('href'), 'https://example.com/pr/1', 'evidence link');
+    for (const idle of ['zhuge', 'gpt', 'gemini']) assert.match(await root.locator('[data-hb-agent-status="' + idle + '"]').innerText(), /閒置/, idle + ' idle');
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'brain 390 no h-overflow');
     assert.ok(!(await root.locator('[data-hb-kind]').innerText()).includes('任務'), 'kind task removed');
     for (const col of ['todo', 'doing', 'blocked', 'pending_decision', 'done']) {
       assert.equal(await root.locator('[data-hb-col="' + col + '"]').count(), 1, 'board column ' + col);
@@ -6597,7 +6604,7 @@ await test('ECP 本機中繼:手動同步不自動送+護欄+打卡補近7天+�
   assert.match(index, /helm-ui-extras\.js\?v=28/, 'ui-extras v28 未覆蓋');
   assert.match(index, /helm-sitemap\.js\?v=19/, 'sitemap v19 未覆蓋');
   assert.match(index, /helm-today\.js\?v=2/, 'today v2 extra-nav未覆蓋');
-  assert.match(index, /helm-brain\.js\?v=5/, 'brain v5 extra-nav未覆蓋');
+  assert.match(index, /helm-brain\.js\?v=6/, 'brain v6 extra-nav未覆蓋');
   assert.match(index, /helm-sailor\.js\?v=13/, 'sailor v13 extra-nav未覆蓋');
   assert.match(index, /helm-shortcuts\.js\?v=7/, 'shortcuts v7 extra-nav未覆蓋');
   assert.match(index, /helm-month-close-info\.js\?v=10/, 'month-close v10 extra-nav未覆蓋');
@@ -6723,7 +6730,7 @@ await test('資安兩項+雙頁籤分段控制:空白範本即時產生+RLS開�
   assert.match(index, /helm-today\.js\?v=2/, 'today v2 未覆蓋');
   assert.match(index, /helm-sailor\.js\?v=13/, 'sailor v13 未覆蓋');
   assert.match(index, /helm-skyeyes\.js\?v=6/, 'skyeyes v6 未覆蓋');
-  assert.match(index, /helm-brain\.js\?v=5/, 'brain v5 未覆蓋');
+  assert.match(index, /helm-brain\.js\?v=6/, 'brain v6 未覆蓋');
 });
 await browser.close();
 server.close();
