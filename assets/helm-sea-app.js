@@ -27,6 +27,7 @@
   }
   function esc(v){ return String(v==null?'':v).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
   function fmt(n, d){ if (n==null || n==='' || isNaN(Number(n))) return '—'; return Number(n).toLocaleString('zh-TW', {maximumFractionDigits: d==null?2:d}); }
+  function fmtAmt(n){ if (n==null || n==='' || isNaN(Number(n))) return '—'; var v=Number(n); var dec = Math.abs(v % 1) > 0.0000001; return v.toLocaleString('zh-TW', {minimumFractionDigits: dec?2:0, maximumFractionDigits: dec?2:0}); }
   async function accessToken() {
     /* The main app owns, refreshes and stores the login. This file keeps no private session and never refreshes. */
     try { if (typeof window.__helmAccessToken === 'function') { var t = await window.__helmAccessToken(); if (t) return t; } } catch (e) {}
@@ -337,10 +338,10 @@
     var rows = SZ.events.filter(function(ev){return ev.gift_card_id===cardId;}).slice(0,10).map(function(ev){
       var sign = ev.kind==='topup' ? '+' : '\u2212';
       var extra = [];
-      if (ev.paid_amount != null) extra.push('\u5be6\u4ed8 '+fmt(ev.paid_amount,0)+' '+esc(ev.paid_currency||'TWD'));
+      if (ev.paid_amount != null) extra.push('\u5be6\u4ed8 '+fmtAmt(ev.paid_amount)+' '+esc(ev.paid_currency||'TWD'));
       if (ev.reference) extra.push(esc(ev.reference));
       if (ev.note) extra.push(esc(ev.note));
-      return '<tr><td>'+esc(ev.occurred_on)+'</td><td>'+(ev.kind==='topup'?'\u5132\u503c':'\u6263\u6b3e')+'</td><td>'+sign+fmt(Math.abs(ev.amount),0)+'</td><td><small class="hi-dim">'+extra.join(' \u00b7 ')+'</small></td></tr>';
+      return '<tr><td>'+esc(ev.occurred_on)+'</td><td>'+(ev.kind==='topup'?'\u5132\u503c':'\u6263\u6b3e')+'</td><td>'+sign+fmtAmt(Math.abs(ev.amount))+'</td><td><small class="hi-dim">'+extra.join(' \u00b7 ')+'</small></td></tr>';
     });
     if (!rows.length) return '<p class="hi-dim">\u5c1a\u7121\u7d00\u9304</p>';
     return '<table class="hi-table sz-ledger"><thead><tr><th>\u65e5\u671f</th><th>\u884c\u70ba</th><th>\u9ede\u6578</th><th>\u5099\u8a3b</th></tr></thead><tbody>'+rows.join('')+'</tbody></table>';
@@ -372,7 +373,7 @@
       return '<div class="sz-row'+(open?' open':'')+'">'+
         '<button type="button" class="sz-row-head" data-sz-toggle="'+s.id+'" aria-expanded="'+open+'">'+
           '<span class="sz-row-name">'+esc(s.name)+'</span>'+
-          '<span class="sz-row-amt">'+fmt(s.amount,0)+' '+esc(s.currency)+'</span>'+
+          '<span class="sz-row-amt">'+fmtAmt(s.amount)+' '+esc(s.currency)+'</span>'+
           '<span class="sz-row-date" title="續訂日 '+esc(s.next_renewal_on)+'">'+esc(String(s.next_renewal_on||'').slice(5))+'</span>'+
           badge(d)+
           '<span class="sz-row-chev" aria-hidden="true">'+(open?'▾':'›')+'</span>'+
@@ -383,11 +384,11 @@
       var info = topupInfo(c);
       var open = SZ.cardOpenId === c.id;
       var cover = info.linkedCount===0 ? '尚未連結訂閱' :
-        (info.firstShort ? '可用到 '+(info.coveredUntil?info.coveredUntil.slice(0,7):'（不足一期）')+' · <b class="sz-warn">建議 '+info.firstShort.date+' 前儲值 '+fmt(info.firstShort.short,0)+' '+esc(c.currency)+'</b>'
+        (info.firstShort ? '可用到 '+(info.coveredUntil?info.coveredUntil.slice(0,7):'（不足一期）')+' · <b class="sz-warn">建議 '+info.firstShort.date+' 前儲值 '+fmtAmt(info.firstShort.short)+' '+esc(c.currency)+'</b>'
                          : '未來 24 個月內現額足夠');
       var detail = open ? '<div class="sz-row-detail">'+
         ((c.card_type||c.region||c.purchase_account)?'<div class="sz-row-sub">'+[c.card_type,c.region,c.purchase_account].filter(Boolean).map(esc).join(' · ')+'</div>':'')+
-        '<div class="sz-row-sub">每月固定扣款 '+fmt(info.burn,0)+' · 連結訂閱 '+info.linkedCount+' 個</div>'+
+        '<div class="sz-row-sub">每月固定扣款 '+fmtAmt(info.burn)+' · 連結訂閱 '+info.linkedCount+' 個</div>'+
         '<div class="sz-row-sub">'+cover+'</div>'+
         '<div class="sz-card-acts"><input type="number" min="1" step="1" placeholder="儲值點數" data-sz-topup-amt="'+c.id+'">'+
         '<input type="number" min="0" step="1" placeholder="實付台幣（可留空）" data-sz-topup-paid="'+c.id+'">'+
@@ -397,7 +398,7 @@
       return '<div class="sz-row sz-gcard'+(open?' open':'')+'">'+
         '<button type="button" class="sz-row-head" data-sz-card-toggle="'+c.id+'" aria-expanded="'+open+'">'+
           '<span class="sz-row-name">'+esc(c.name)+'</span>'+
-          '<span class="sz-row-amt">現額 '+fmt(info.balance,0)+' '+esc(c.currency)+'</span>'+
+          '<span class="sz-row-amt">現額 '+fmtAmt(info.balance)+' '+esc(c.currency)+'</span>'+
           '<span class="sz-row-chev" aria-hidden="true">'+(open?'▾':'›')+'</span>'+
         '</button>'+detail+'</div>';
     });
@@ -581,9 +582,9 @@
       + '#helm-invest-overlay .sz-acts button{margin-right:6px}'
       + '#helm-invest-overlay .sz-form{background:var(--helm-surface);border:1px solid rgba(63,217,255,.35);border-radius:10px;padding:14px;margin-bottom:14px}'
       + '#helm-invest-overlay .sz-form h4{margin:0 0 10px;color:var(--helm-accent);font-size:14px}'
-      + '#helm-invest-overlay .sz-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:8px}'
-      + '#helm-invest-overlay .sz-grid label{display:flex;flex-direction:column;gap:4px;font-size:12px;opacity:.9}'
-      + '#helm-invest-overlay .sz-grid input,#helm-invest-overlay .sz-grid select{background:var(--helm-bg);border:1px solid rgba(63,217,255,.35);color:var(--helm-text);border-radius:6px;padding:7px 9px;font-size:13px}'
+      + '#helm-invest-overlay .sz-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(160px,100%),1fr));gap:8px}'
+      + '#helm-invest-overlay .sz-grid label{display:flex;flex-direction:column;gap:4px;font-size:12px;opacity:.9;min-width:0}'
+      + '#helm-invest-overlay .sz-grid input,#helm-invest-overlay .sz-grid select{background:var(--helm-bg);border:1px solid rgba(63,217,255,.35);color:var(--helm-text);border-radius:6px;padding:7px 9px;font-size:13px;width:100%;max-width:100%;min-width:0;box-sizing:border-box}'
       + '#helm-invest-overlay .sz-form-acts{display:flex;gap:8px;margin-top:12px}'
       + '#helm-invest-overlay .sz-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px}'
       + '#helm-invest-overlay .sz-card{background:var(--helm-surface);border:1px solid rgba(63,217,255,.3);border-radius:10px;padding:12px 14px}'
@@ -678,7 +679,7 @@
       + '#helm-invest-overlay .hi-dash-compact .hi-block span{font-size:12px;color:var(--helm-text-2);line-height:1.45;opacity:1}'
       + '#helm-invest-overlay .hi-dash-compact .hi-block span.hi-pl-up{color:#d92d20;font-weight:700}#helm-invest-overlay .hi-dash-compact .hi-block span.hi-pl-dn{color:#12805c;font-weight:700}'
       + '#helm-invest-overlay .hi-dash-compact .hi-block span.hi-warn{color:var(--helm-sea-recv);font-weight:700}'
-      + '@media (max-width:760px){#helm-invest-overlay > .hi-tabs{margin:0 12px 10px}#helm-invest-overlay [data-hi-tab]{min-height:44px;white-space:nowrap;padding:6px 2px;font-size:12.5px}#helm-invest-overlay .hi-tabs button .hi-seg-ico{margin-right:2px;font-size:11px}#helm-invest-overlay [data-hi-main]{padding:10px 12px 32px}#helm-invest-overlay .hi-head{padding:10px 12px}#helm-invest-overlay .hi-dash-compact{grid-template-columns:repeat(2,minmax(0,1fr))}#helm-invest-overlay .hi-cards{grid-template-columns:repeat(3,1fr);gap:8px}#helm-invest-overlay .hi-card{padding:8px 10px}#helm-invest-overlay .hi-card b{font-size:16px}#helm-invest-overlay .sz-cards{grid-template-columns:1fr}#helm-invest-overlay .sz-card-acts{flex-wrap:wrap}#helm-invest-overlay .sz-card-acts input{flex:1 1 100px;width:auto;min-width:0;min-height:44px;font-size:16px}#helm-invest-overlay .sz-grid{grid-template-columns:1fr 1fr}#helm-invest-overlay .sz-grid input,#helm-invest-overlay .sz-grid select{min-height:44px;font-size:16px}#helm-invest-overlay [data-hi-tcamt]{padding:10px}#helm-invest-overlay [data-hi-tcamt] input,#helm-invest-overlay [data-hi-tcamt] select,#helm-invest-overlay [data-hi-tcamt] button{min-height:44px}}';
+      + '@media (max-width:760px){#helm-invest-overlay > .hi-tabs{margin:0 12px 10px}#helm-invest-overlay [data-hi-tab]{min-height:44px;white-space:nowrap;padding:6px 2px;font-size:12.5px}#helm-invest-overlay .hi-tabs button .hi-seg-ico{margin-right:2px;font-size:11px}#helm-invest-overlay [data-hi-main]{padding:10px 12px 32px}#helm-invest-overlay .hi-head{padding:10px 12px}#helm-invest-overlay .hi-dash-compact{grid-template-columns:repeat(2,minmax(0,1fr))}#helm-invest-overlay .hi-cards{grid-template-columns:repeat(3,1fr);gap:8px}#helm-invest-overlay .hi-card{padding:8px 10px}#helm-invest-overlay .hi-card b{font-size:16px}#helm-invest-overlay .sz-cards{grid-template-columns:1fr}#helm-invest-overlay .sz-card-acts{flex-wrap:wrap}#helm-invest-overlay .sz-card-acts input{flex:1 1 100px;width:auto;min-width:0;min-height:44px;font-size:16px}#helm-invest-overlay .sz-grid{grid-template-columns:repeat(2,minmax(0,1fr))}#helm-invest-overlay .sz-grid input,#helm-invest-overlay .sz-grid select{min-height:44px;font-size:16px}#helm-invest-overlay [data-hi-tcamt]{padding:10px}#helm-invest-overlay [data-hi-tcamt] input,#helm-invest-overlay [data-hi-tcamt] select,#helm-invest-overlay [data-hi-tcamt] button{min-height:44px}}@media (max-width:360px){#helm-invest-overlay .sz-grid{grid-template-columns:minmax(0,1fr)}}';
     (document.head||document.documentElement).appendChild(st);
   }
 
