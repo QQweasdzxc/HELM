@@ -596,6 +596,7 @@
   // ---------- UI（內建頁面：內容區、左欄保留） ----------
   const css=`
 [data-helm-sikuo-open] > main.workspace{display:none}
+body:has(#${ROOT}) main:not(.workspace){display:none!important}
 #${ROOT}{--bg:var(--helm-surface);--page:var(--helm-surface);--ink:var(--helm-text);--edge:var(--helm-border);--accent:var(--helm-sikuo-accent);--quiet:var(--helm-sikuo-quiet);--soft:var(--helm-sikuo-soft);--alert:var(--helm-sikuo-alert);flex:1;min-width:0;min-height:0;overflow-y:auto;overflow-x:hidden;background:var(--page);color:var(--ink);font:15px/1.55 system-ui,sans-serif;box-sizing:border-box}
 html[data-theme="dark"] #${ROOT}{--accent:#b5daff;--quiet:#c2cad7;--soft:#28384e;--alert:#ffc0af}
 html[data-helm-theme="christmas"] #${ROOT}{--accent:var(--helm-sikuo-accent);--quiet:var(--helm-sikuo-quiet);--soft:var(--helm-sikuo-soft)}
@@ -853,6 +854,7 @@ html[data-helm-theme="christmas"] #${ROOT}{--accent:var(--helm-sikuo-accent);--q
     if(res&&state.result)res.scrollIntoView({behavior:'smooth',block:'start'});
   }
   function close(){
+    document.querySelectorAll('main[data-helm-sikuo-hidden]').forEach(el=>{el.style.removeProperty('display');if(el.dataset.helmSikuoHidden)el.style.display=el.dataset.helmSikuoHidden;delete el.dataset.helmSikuoHidden;});
     document.querySelectorAll('[data-helm-sikuo-open]').forEach(el=>el.removeAttribute('data-helm-sikuo-open'));
     if(root){root.remove();root=null;}
     document.removeEventListener('click',closeOnNav,true);
@@ -873,10 +875,10 @@ html[data-helm-theme="christmas"] #${ROOT}{--accent:var(--helm-sikuo-accent);--q
     root=document.createElement('section');root.id=ROOT;root.setAttribute('aria-label',LABEL);
     root.innerHTML='<div class="hmt-wrap"><div class="hmt-view"></div></div>';
     const main=document.querySelector('main.workspace');
-    if(main){main.after(root);main.parentElement.setAttribute('data-helm-sikuo-open','');}
-    else document.body.append(root);
+    if(main){main.after(root);main.parentElement.setAttribute('data-helm-sikuo-open','');document.querySelectorAll('main:not(.workspace)').forEach(el=>{if(!el.contains(root)){el.dataset.helmSikuoHidden=el.style.display;el.style.setProperty('display','none','important');}});}
+    else {const shell=document.querySelector('.tf-sb-root')||document.getElementById('root')||document.body;shell.append(root);shell.setAttribute('data-helm-sikuo-open','');}
     document.addEventListener('click',closeOnNav,true);
-    root.scrollTop=0; repaint();
+    root.scrollTop=0; window.scrollTo(0,0); repaint();
   }
   function clearPath(){const u=new URL(location.href);
     if(u.searchParams.get('guide')===QUERY){u.searchParams.delete('guide');history.replaceState(history.state,'',u);}}
