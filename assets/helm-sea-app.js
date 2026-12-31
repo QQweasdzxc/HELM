@@ -1,6 +1,7 @@
 /* 海門望潮(2026-12-22 重做;2026-12-25 融合第4批改吃 helm-core token、監看登記註冊表,畫面行為不動):總覽/投資/應收/訂閱與現額/發票五分頁,全內建不跳外站。
    投資:內嵌原股票網站 stock-dashboard.qq1025.workers.dev 完整功能,不另開新頁。
    發票:POST /functions/v1/helm-invoice-bridge {action:'read'},前端依 winning 號碼自動對獎。
+   載具 CSV 匯入(2026-12-31):瀏覽器本機解析(UTF-8/Big5),原始檔不上傳雲端;解析後的發票只存這台裝置(localStorage,依帳號分開),與 Gmail 資料依發票號碼去重合併並標來源。
    後端串接保留(海門 helm_issue_amounts_v1/investment_*;任務卡 helm_task_amounts_v1,gate 分開),舊8支封存assets/archive/sea/。 */
 (function () {
   if (window.__helmInvest) return; window.__helmInvest = 1;
@@ -663,6 +664,18 @@
       + '#helm-invest-overlay .inv-winnums{margin-bottom:10px;font-size:13px}#helm-invest-overlay .inv-winnums summary{min-height:44px;display:flex;align-items:center;cursor:pointer;font-weight:600}'
       + '#helm-invest-overlay .inv-winnums div{padding:2px 0;color:var(--helm-text-2);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}'
       + '#helm-invest-overlay .hi-retry{min-height:44px;padding:8px 16px;border-radius:10px;border:1px solid var(--helm-border);background:var(--helm-surface);color:var(--helm-text);font-size:14px;cursor:pointer;margin-top:8px}'
+      + '#helm-invest-overlay .inv-import{background:var(--helm-surface);border:1px solid var(--helm-border);border-radius:12px;padding:10px 12px;margin-bottom:10px;box-sizing:border-box;max-width:100%}'
+      + '#helm-invest-overlay .inv-import-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}'
+      + '#helm-invest-overlay .inv-import-btn{min-height:44px;padding:8px 16px;border-radius:10px;border:1px solid var(--helm-border);background:var(--helm-surface-muted);color:var(--helm-text);font-size:14px;font-weight:600;cursor:pointer;font-family:inherit}'
+      + '#helm-invest-overlay .inv-import-btn:disabled{opacity:.55;cursor:default}'
+      + '#helm-invest-overlay .inv-import-note{flex:1 1 180px;min-width:0;font-size:12px;color:var(--helm-text-3);line-height:1.5;overflow-wrap:anywhere}'
+      + '#helm-invest-overlay .inv-import-clear{min-height:44px;padding:8px 10px;border:0;background:none;color:var(--helm-text-3);font-size:13px;cursor:pointer;font-family:inherit}'
+      + '#helm-invest-overlay .inv-help{font-size:13px;color:var(--helm-text-2);margin-top:2px}'
+      + '#helm-invest-overlay .inv-help summary{min-height:44px;display:flex;align-items:center;cursor:pointer;font-weight:600;color:var(--helm-text)}'
+      + '#helm-invest-overlay .inv-help ol{margin:2px 0 8px;padding-left:22px;line-height:1.7;overflow-wrap:anywhere}'
+      + '#helm-invest-overlay .inv-csv-msg{font-size:13px;line-height:1.6;margin-top:6px;overflow-wrap:anywhere}'
+      + '#helm-invest-overlay .inv-csv-msg.err{color:var(--helm-danger)}'
+      + '#helm-invest-overlay .inv-src{display:inline-block;margin-left:8px;padding:0 7px;border-radius:999px;background:var(--helm-surface-muted);color:var(--helm-text-2);font-size:11px;line-height:1.7;letter-spacing:0;white-space:nowrap}'
       /* 總覽四卡:Apple 小精簡——白卡+彩色 icon 磚+大數字,無彩色底無廢話。四卡等高等寬:
          grid-auto-rows:1fr 讓手機 2x2 兩列同高、桌機一排同高,投資卡多一行也不比較高 */
       + '#helm-invest-overlay .hi-dash-compact{grid-template-columns:repeat(auto-fit,minmax(170px,1fr));grid-auto-rows:1fr;align-items:stretch;gap:12px;margin-top:2px}'
@@ -941,7 +954,7 @@
   }
 
   /* ---- 發票分頁:像發票 app,期別切換 + 前端自動對獎 ---- */
-  var INV = {data:null, err:'', period:null};
+  var INV = {data:null, err:'', period:null, csv:[], csvLoadP:null, csvUid:'', csvMsg:'', csvErr:false, csvBusy:false};
   var PRIZE_AMOUNTS = {'特別獎':10000000,'特獎':2000000,'頭獎':200000,'二獎':40000,'三獎':10000,'四獎':4000,'五獎':1000,'六獎':200,'增開六獎':200};
   function invDigits(v){ return String(v == null ? '' : v).replace(/\D/g, ''); }
   function periodOf(year, month){ /* 回 {roc, start(奇數月)} */
@@ -1002,6 +1015,248 @@
     if (extras.indexOf(num.slice(-3)) >= 0) return '增開六獎';
     return null;
   }
+
+  /* ---- 載具發票 CSV 匯入:本機解析、不上傳原始檔;解析結果存這台裝置(依帳號分開) ---- */
+  function invNumberKey(v){ return String(v == null ? '' : v).toUpperCase().replace(/[^A-Z0-9]/g, ''); }
+  function csvStoreKey(uid){ return 'helm.sea.invoice-csv.v1:' + uid; }
+  async function invUid(){
+    var tok = await accessToken();
+    try {
+      var part = String(tok || '').split('.')[1];
+      if (!part) return '';
+      var json = atob(part.replace(/-/g, '+').replace(/_/g, '/'));
+      var payload = JSON.parse(decodeURIComponent(json.split('').map(function(c){ return '%' + ('00' + c.charCodeAt(0).toString(16)).slice(-2); }).join('')));
+      return String(payload.sub || '');
+    } catch (e) { return ''; }
+  }
+  function ensureCsvLoaded(){
+    if (!INV.csvLoadP) INV.csvLoadP = loadCsvStore();
+    return INV.csvLoadP;
+  }
+  async function loadCsvStore(){
+    try {
+      INV.csvUid = await invUid();
+      if (!INV.csvUid) return INV.csv;
+      var raw = localStorage.getItem(csvStoreKey(INV.csvUid));
+      var rows = raw ? JSON.parse(raw) : [];
+      if (Array.isArray(rows)) {
+        INV.csv = rows.filter(function(r){ return r && /^[A-Z]{2}\d{8}$/.test(invNumberKey(r.number)); })
+          .map(function(r){ return {number:invNumberKey(r.number), date:String(r.date || ''), merchant:String(r.merchant || ''), amount:(r.amount == null || isNaN(Number(r.amount))) ? null : Number(r.amount), source:'載具匯入'}; });
+      }
+    } catch (e) { /* 讀不到就當沒有匯入過,不擋 Gmail 發票 */ }
+    return INV.csv;
+  }
+  function saveCsvStore(){
+    if (!INV.csvUid) return false;
+    try { localStorage.setItem(csvStoreKey(INV.csvUid), JSON.stringify(INV.csv)); return true; }
+    catch (e) { return false; }
+  }
+  /* Gmail 資料 + 載具匯入合併:同號碼只留一張(Gmail 優先),每張標來源 */
+  function mergedInvoices(gmailInvoices){
+    var seen = {}, out = [];
+    (gmailInvoices || (INV.data && INV.data.invoices) || []).forEach(function(inv){
+      var k = invNumberKey(inv.number);
+      if (k) { if (seen[k]) return; seen[k] = 1; }
+      out.push(Object.assign({}, inv, {source: inv.source || 'Gmail'}));
+    });
+    INV.csv.forEach(function(inv){
+      var k = invNumberKey(inv.number);
+      if (!k || seen[k]) return;
+      seen[k] = 1;
+      out.push(Object.assign({}, inv, {source:'載具匯入'}));
+    });
+    return out;
+  }
+  function decodeCsvText(buf){
+    try { return new TextDecoder('utf-8', {fatal:true}).decode(buf); }
+    catch (e) {
+      try { return new TextDecoder('big5').decode(buf); }
+      catch (e2) { throw new Error('這個檔案讀不出來，請確認是財政部平台或發票存摺匯出的 CSV 檔。'); }
+    }
+  }
+  function parseCsvRows(text){
+    var clean = String(text || '').replace(/^\uFEFF/, '');
+    var firstLine = clean.split(/\r\n|\r|\n/)[0] || '';
+    var delim = ',';
+    ['\t', ';'].forEach(function(d){ if (firstLine.split(d).length > firstLine.split(delim).length) delim = d; });
+    var rows = [], row = [], cell = '', quoted = false;
+    for (var i = 0; i < clean.length; i++) {
+      var c = clean[i];
+      if (quoted) {
+        if (c === '"') {
+          if (clean[i + 1] === '"') { cell += '"'; i++; }
+          else quoted = false;
+        } else cell += c;
+      } else if (c === '"' && cell === '') quoted = true;
+      else if (c === delim) { row.push(cell); cell = ''; }
+      else if (c === '\r' || c === '\n') {
+        if (c === '\r' && clean[i + 1] === '\n') i++;
+        row.push(cell); cell = ''; rows.push(row); row = [];
+      } else cell += c;
+    }
+    if (cell !== '' || row.length) { row.push(cell); rows.push(row); }
+    return rows;
+  }
+  function csvHeaderKey(v){ return String(v == null ? '' : v).replace(/[\s\u3000()（）:：]/g, '').toLowerCase(); }
+  var CSV_COLS = {
+    number:['發票號碼','發票號','號碼','invoicenumber','invoiceno','invoice'],
+    date:['發票日期','開立日期','開立時間','消費日期','消費時間','交易日期','日期','invoicedate','date'],
+    amount:['發票總金額','總金額','發票金額','消費金額','實付金額','金額','總計','合計','應付金額','amount','total'],
+    merchant:['賣方營業人名稱','賣方名稱','賣方','商家名稱','商家','店家名稱','店家','店名','營業人名稱','商店名稱','merchant','seller','store']
+  };
+  function findCsvColumns(rows){
+    for (var r = 0; r < Math.min(rows.length, 10); r++) {
+      var heads = rows[r].map(csvHeaderKey), col = {};
+      Object.keys(CSV_COLS).forEach(function(k){
+        col[k] = -1;
+        for (var i = 0; i < heads.length && col[k] < 0; i++) {
+          if (CSV_COLS[k].indexOf(heads[i]) >= 0) col[k] = i;
+        }
+        if (col[k] < 0) { /* 容忍「金額元」「發票號碼字軌」這類後綴,但統編/載具不是賣方名稱 */
+          for (var j = 0; j < heads.length && col[k] < 0; j++) {
+            if (/統編|統一編號|載具/.test(heads[j])) continue;
+            if (CSV_COLS[k].some(function(name){ return name.length >= 2 && heads[j].indexOf(name) === 0; })) col[k] = j;
+          }
+        }
+      });
+      if (col.number >= 0 && (col.date >= 0 || col.amount >= 0)) return {headerRow:r, col:col};
+    }
+    /* 沒有表頭:用內容猜欄位(號碼長相、日期長相、純數字金額) */
+    var counts = {};
+    rows.slice(0, 50).forEach(function(row){
+      row.forEach(function(cell, i){
+        if (/^[A-Za-z]{2}-?\d{8}$/.test(String(cell).trim())) counts[i] = (counts[i] || 0) + 1;
+      });
+    });
+    var numCol = -1, best = 0;
+    Object.keys(counts).forEach(function(i){ if (counts[i] > best) { best = counts[i]; numCol = Number(i); } });
+    if (numCol < 0) return null;
+    var col2 = {number:numCol, date:-1, amount:-1, merchant:-1};
+    rows.slice(0, 50).forEach(function(row){
+      row.forEach(function(cell, i){
+        if (i === numCol) return;
+        var v = String(cell).trim();
+        if (col2.date < 0 && parseCsvDate(v)) col2.date = i;
+        else if (col2.amount < 0 && v !== '' && !isNaN(Number(v.replace(/,/g, ''))) && /\d/.test(v)) col2.amount = i;
+      });
+    });
+    return {headerRow:-1, col:col2};
+  }
+  function parseCsvDate(v){
+    var t = String(v == null ? '' : v).trim();
+    var m = t.match(/(\d{3,4})[\/\-.年](\d{1,2})[\/\-.月](\d{1,2})/);
+    var y, mo, d;
+    if (m) { y = Number(m[1]); mo = Number(m[2]); d = Number(m[3]); }
+    else if (/^\d{8}$/.test(t)) { y = Number(t.slice(0, 4)); mo = Number(t.slice(4, 6)); d = Number(t.slice(6, 8)); }
+    else if (/^\d{7}$/.test(t)) { y = Number(t.slice(0, 3)); mo = Number(t.slice(3, 5)); d = Number(t.slice(5, 7)); }
+    else return '';
+    if (y < 1911) y += 1911; /* 民國年 */
+    var dt = new Date(Date.UTC(y, mo - 1, d));
+    if (dt.getUTCFullYear() !== y || dt.getUTCMonth() !== mo - 1 || dt.getUTCDate() !== d) return '';
+    return y + '-' + String(mo).padStart(2, '0') + '-' + String(d).padStart(2, '0');
+  }
+  function parseCsvAmount(v){
+    var t = String(v == null ? '' : v).replace(/,/g, '').replace(/^(NT\$|\$|新台幣)/i, '').trim();
+    if (!t) return null;
+    var n = Number(t);
+    return isFinite(n) ? n : null;
+  }
+  /* 回 {added:[...], dup:n, skipped:n};壞列跳過不整批失敗 */
+  function parseInvoiceCsv(text){
+    var rows = parseCsvRows(text);
+    var found = findCsvColumns(rows);
+    if (!found) throw new Error('找不到「發票號碼」欄位。請確認這是財政部電子發票平台或發票存摺匯出的 CSV，再試一次。');
+    var col = found.col, out = [], skipped = 0;
+    for (var r = found.headerRow + 1; r < rows.length; r++) {
+      var cells = rows[r];
+      if (!cells.some(function(c){ return String(c).trim() !== ''; })) continue;
+      var number = invNumberKey(cells[col.number]);
+      var date = col.date >= 0 ? parseCsvDate(cells[col.date]) : '';
+      if (!/^[A-Z]{2}\d{8}$/.test(number) || !date) { skipped++; continue; }
+      out.push({
+        number:number, date:date,
+        merchant: col.merchant >= 0 ? String(cells[col.merchant] || '').trim() : '',
+        amount: col.amount >= 0 ? parseCsvAmount(cells[col.amount]) : null,
+        source:'載具匯入'
+      });
+    }
+    if (!out.length && !skipped) throw new Error('這個 CSV 裡沒有發票資料，請確認匯出時有選到發票，再試一次。');
+    return {rows:out, skipped:skipped};
+  }
+  async function importInvoiceCsv(root, file){
+    if (!file || INV.csvBusy) return;
+    INV.csvBusy = true; INV.csvMsg = ''; INV.csvErr = false;
+    paintInvoice(root);
+    try {
+      if (file.size > 10 * 1024 * 1024) throw new Error('檔案太大了（超過 10MB）。請分期別匯出小一點的 CSV 再試。');
+      var text = decodeCsvText(await file.arrayBuffer());
+      var parsed = parseInvoiceCsv(text);
+      await ensureCsvLoaded();
+      var seen = {};
+      mergedInvoices().forEach(function(inv){ var k = invNumberKey(inv.number); if (k) seen[k] = 1; });
+      var added = [], dup = 0;
+      parsed.rows.forEach(function(inv){
+        if (seen[inv.number]) { dup++; return; }
+        seen[inv.number] = 1;
+        added.push(inv);
+      });
+      INV.csv = INV.csv.concat(added);
+      var saved = saveCsvStore();
+      INV.csvMsg = '匯入完成：新增 ' + added.length + ' 張、重複 ' + dup + ' 張（已自動略過）、跳過 ' + parsed.skipped + ' 列（格式不對）。'
+        + (added.length && !saved ? '這台裝置存不下，重新整理後匯入的發票會消失，請換一台裝置或清出空間再匯一次。' : '');
+      if (added.length) {
+        var latest = null;
+        added.forEach(function(inv){
+          var pp = parsePeriod('', inv.date);
+          if (pp && (!latest || periodKey(pp) > periodKey(latest))) latest = pp;
+        });
+        if (latest) INV.period = latest;
+      }
+    } catch (e) {
+      INV.csvErr = true;
+      INV.csvMsg = e.message || '匯入失敗，請確認檔案後再試一次。';
+    }
+    INV.csvBusy = false;
+    if (isActiveTab(root, 'invoice')) paintInvoice(root);
+  }
+  function invImportHtml(){
+    return '<div class="inv-import">' +
+      '<div class="inv-import-row">' +
+      '<button type="button" class="inv-import-btn" data-inv-csv-btn' + (INV.csvBusy ? ' disabled' : '') + '>' + (INV.csvBusy ? '匯入中…' : '匯入載具發票') + '</button>' +
+      '<span class="inv-import-note">財政部平台或發票存摺匯出的 CSV 直接選檔匯入。檔案只在這台裝置解析、不上傳，匯入的發票與 Gmail 的自動去重合併。</span>' +
+      (INV.csv.length ? '<button type="button" class="inv-import-clear" data-inv-csv-clear>清除已匯入（' + INV.csv.length + ' 張）</button>' : '') +
+      '</div>' +
+      '<input type="file" accept=".csv,text/csv" data-inv-csv-file hidden aria-label="選擇載具發票 CSV 檔">' +
+      '<details class="inv-help"><summary>怎麼匯出 CSV？</summary><ol>' +
+      '<li>財政部電子發票整合服務平台：用手機條碼載具登入，到發票查詢選好期別，下載／匯出 CSV。</li>' +
+      '<li>發票存摺 App：到發票列表或設定裡選匯出，存成 CSV 檔。</li>' +
+      '<li>回到這裡按「匯入載具發票」，選剛剛那個 CSV 就好。重複匯同一份也沒關係，同號碼會自動略過。</li>' +
+      '</ol></details>' +
+      (INV.csvMsg ? '<div class="inv-csv-msg' + (INV.csvErr ? ' err' : '') + '" role="status" aria-live="polite">' + esc(INV.csvMsg) + '</div>' : '') +
+      '</div>';
+  }
+  function bindInvImport(root){
+    var main = root.querySelector('[data-hi-main]');
+    var btn = main.querySelector('[data-inv-csv-btn]');
+    var input = main.querySelector('[data-inv-csv-file]');
+    if (btn && input) {
+      btn.addEventListener('click', function(){ input.click(); });
+      input.addEventListener('change', function(){
+        var file = input.files && input.files[0];
+        input.value = '';
+        importInvoiceCsv(root, file);
+      });
+    }
+    var clear = main.querySelector('[data-inv-csv-clear]');
+    if (clear) clear.addEventListener('click', function(){
+      if (!window.confirm('清除這台裝置上已匯入的 ' + INV.csv.length + ' 張載具發票？Gmail 的發票不受影響。')) return;
+      INV.csv = [];
+      saveCsvStore();
+      INV.csvMsg = '已清除匯入的載具發票。';
+      INV.csvErr = false;
+      paintInvoice(root);
+    });
+  }
   async function fetchInvoices(){
     var tok = await accessToken();
     var r;
@@ -1028,11 +1283,12 @@
       root.querySelector('[data-hi-main]').innerHTML = '<p class="hi-status">發票讀取中…</p>';
     }
     try {
-      INV.data = await fetchInvoices();
+      var fetched = await Promise.all([fetchInvoices(), ensureCsvLoaded()]);
+      INV.data = fetched[0];
       INV.err = '';
       if (!INV.period) {
         var latest = null;
-        INV.data.invoices.forEach(function(inv){
+        mergedInvoices().forEach(function(inv){
           var p = parsePeriod(inv.period, inv.date);
           if (p && (!latest || periodKey(p) > periodKey(latest))) latest = p;
         });
@@ -1040,6 +1296,7 @@
         INV.period = latest || periodOf(Number(t[0]), Number(t[1]));
       }
     } catch (e) {
+      await ensureCsvLoaded();
       INV.err = e.message || '發票讀取失敗，請稍後再試。';
       if (!INV.period) { var t2 = todayTW().split('-'); INV.period = periodOf(Number(t2[0]), Number(t2[1])); }
     }
@@ -1058,21 +1315,22 @@
       main.querySelector('[data-inv-prev]').addEventListener('click', function(){ INV.period = shiftPeriod(INV.period, -1); paintInvoice(root); });
       main.querySelector('[data-inv-next]').addEventListener('click', function(){ INV.period = shiftPeriod(INV.period, 1); paintInvoice(root); });
     }
-    if (INV.err && !INV.data) {
-      main.innerHTML = nav + '<p class="hi-status">' + esc(INV.err) + '</p><button type="button" class="hi-retry" data-inv-retry>重新讀取</button>';
+    if (INV.err && !INV.data && !INV.csv.length) {
+      main.innerHTML = nav + invImportHtml() + '<p class="hi-status">' + esc(INV.err) + '</p><button type="button" class="hi-retry" data-inv-retry>重新讀取</button>';
       bindNav();
+      bindInvImport(root);
       main.querySelector('[data-inv-retry]').addEventListener('click', function(){ INV.err=''; loadInvoice(root); });
       return;
     }
     var key = periodKey(p);
     var win = null;
-    (INV.data.winning || []).forEach(function(w){
+    ((INV.data && INV.data.winning) || []).forEach(function(w){
       var wp = parsePeriod(w.period, '');
       if (wp && periodKey(wp) === key) win = w;
     });
     /* 中獎置頂(不用往下滑找),其餘新到舊 */
     function isWinInv(inv){ return !!(matchPrize(inv.number, win) || inv.win); }
-    var list = INV.data.invoices.filter(function(inv){
+    var list = mergedInvoices().filter(function(inv){
       var ip = parsePeriod(inv.period, inv.date);
       return ip && periodKey(ip) === key;
     }).sort(function(a, b){
@@ -1107,7 +1365,7 @@
         '<div class="inv-day"><b>' + esc(day) + '</b><span>' + esc(mon) + '</span></div>' +
         '<div class="inv-merchant">' + esc(inv.merchant || '（未知商家）') + (inv.category ? '<span class="inv-cat">' + esc(inv.category) + '</span>' : '') + '</div>' +
         '<div class="inv-amt">' + (amt == null ? '—' : fmt(amt, 0)) + '</div>' +
-        '<div class="inv-num">' + esc(inv.number || '') + '</div>' +
+        '<div class="inv-num">' + esc(inv.number || '') + '<span class="inv-src">' + esc(inv.source || 'Gmail') + '</span></div>' +
         '<div class="inv-state' + stateCls + '">' + esc(state) + '</div></div>';
     });
     var dd = drawDate(p);
@@ -1127,7 +1385,8 @@
         (extras.length ? '<div>增開六獎 ' + esc(extras.join('、')) + '</div>' : '') +
         '</details>';
     }
-    main.innerHTML = nav +
+    main.innerHTML = nav + invImportHtml() +
+      (INV.err && !INV.data ? '<p class="hi-status">Gmail 發票暫時讀不到（' + esc(INV.err) + '），先顯示已匯入的載具發票。</p>' : '') +
       '<div class="inv-meta"><span class="inv-countdown">' + esc(countdown) + '</span>' +
       '<span>共 <b>' + list.length + ' 張</b></span><span>總金額 <b>' + fmt(total, 0) + ' 元</b></span>' +
       (winCount ? '<span>中獎 <b>' + winCount + ' 張</b></span>' : '') + '</div>' +
@@ -1135,6 +1394,7 @@
       (rows.length ? '<div class="inv-list">' + rows.join('') + '</div>'
                    : '<p class="hi-status">這一期還沒有發票。</p>');
     bindNav();
+    bindInvImport(root);
   }
 
   /* 總覽:小卡一眼看完。投資/發票點進內建分頁,不跳外站。
@@ -1222,13 +1482,14 @@
     }).catch(function(e){
       paintTile('invest', '↗', '投資市值', '暫時無法取得', '', 'invest', 'hi-b-invest');
     });
-    var invP = fetchInvoices().then(function(invData){
+    var invP = Promise.all([fetchInvoices(), ensureCsvLoaded()]).then(function(fetched){
+      var invData = fetched[0];
       var tNow = todayTW().split('-');
       var curP = periodOf(Number(tNow[0]), Number(tNow[1]));
       var curKey = periodKey(curP);
       var winCur = null;
       (invData.winning || []).forEach(function(w){ var wp = parsePeriod(w.period, ''); if (wp && periodKey(wp) === curKey) winCur = w; });
-      var curInvs = invData.invoices.filter(function(inv){ var ip = parsePeriod(inv.period, inv.date); return ip && periodKey(ip) === curKey; });
+      var curInvs = mergedInvoices(invData.invoices).filter(function(inv){ var ip = parsePeriod(inv.period, inv.date); return ip && periodKey(ip) === curKey; });
       var winN = curInvs.filter(function(inv){ return !!(matchPrize(inv.number, winCur) || inv.win); }).length;
       paintTile('invoice', '▤', '發票', curInvs.length + ' 張',
         periodLabel(curP) + (winCur ? (winN ? ' · <span class="hi-warn">中獎 ' + winN + ' 張</span>' : ' · 未中獎') : ' · 尚未開獎'),
