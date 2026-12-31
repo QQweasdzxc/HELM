@@ -11,7 +11,7 @@
   }});
   const LOGIN_URL='https://qqweasdzxc.github.io/HELM/';
   const READ_TABS={assets:'資產',seats:'座位圖',sessions:'盤點場次',observations:'現場觀察',records:'盤點紀錄',movements:'流轉紀錄',sites:'位置表'};
-  const state={mode:'mobile',mobilePage:'today',desktopPage:'today',loaded:false,loadError:'',failureKind:'',token:null,sessionPresent:false,sessionStale:false,sessionName:'',requestGeneration:0,authVersion:0,authSession:null,authAccount:'',inventorySession:null,scanTargetOverride:null,selectedSite:'',mapSite:'',selectedMapId:'',selectedSeat:null,selectedAsset:'',assetSearch:'',manualScanCode:'',statusFilter:'all',filter:'all',assets:[],sessions:[],observations:[],records:[],movements:[],batches:[],sites:[],seatMaps:[],seatBindings:[],raw:{}};
+  const state={mode:'mobile',mobilePage:'today',desktopPage:'today',loaded:false,loadError:'',failureKind:'',token:null,sessionPresent:false,sessionStale:false,sessionName:'',requestGeneration:0,authVersion:0,authSession:null,authAccount:'',inventorySession:null,scanTargetOverride:null,selectedSite:'',mapSite:'',selectedMapId:'',selectedSeat:null,selectedAsset:'',assetSearch:'',manualScanCode:'',statusFilter:'all',filter:'all',assets:[],sessions:[],observations:[],records:[],movements:[],batches:[],sites:[],seatMaps:[],seatBindings:[],raw:{},loans:[],loansLoaded:false,loansError:'',loanCode:'',loanPick:'',loanMsg:'',loanBusy:false,loanBorrower:'',loanDue:'',loanNote:'',loanHistory:false};
   const $=id=>window.__erpR.getElementById(id);
   const placeKey=p=>JSON.stringify([p.map,p.site,p.zone,p.seat,p.sessionId]);
   let previousSealContext=null;
@@ -88,7 +88,7 @@
   function decisionAssets(){return latestRecords(activeRecords()).filter(record=>mismatch(record,assetForCode(record.code))).map(record=>Object.assign({},assetForCode(record.code)||{code:record.code,name:record.model||'現場觀察',model:record.model||'',legacySnapshot:{}},{observedSite:record.site,observedZone:record.zone,decisionRecord:record}))}
   function statusGroupOf(a){const s=String(a.status||'');if(s==='使用中')return'using';if(s.indexOf('待移回')===0)return'move';if(s.indexOf('待查')===0)return'pending';if(s.indexOf('汰換')===0)return'retire';return'other'}function statusFilterPills(){return'<div class="pill-row" style="margin-bottom:13px">'+[['all','全部'],['using','使用中'],['move','待移回'],['pending','待查'],['retire','汰換']].map(f=>'<button class="pill-filter '+(state.statusFilter===f[0]?'active':'')+'" data-sfilter="'+f[0]+'">'+f[1]+'</button>').join('')+'</div>'}function assetRows(){const q=state.assetSearch.trim().toLowerCase();return state.assets.filter(a=>(state.statusFilter==='all'||statusGroupOf(a)===state.statusFilter)&&(!q||[a.code,a.serial,a.name,a.model,a.owner,a.site,a.zone].some(v=>String(v||'').toLowerCase().includes(q))))}
   function currentSeatSelection(){if(!state.selectedSeat)return null;const map=getMap(state.selectedSeat.mapId);if(!map)return null;const seat=(map.seats||[]).find(s=>Number(s.number)===Number(state.selectedSeat.number));return seat?{map,seat,asset:assetAtSeat(map,seat)}:null}
-  function failToEmpty(error,kind){clearSealContext();state.loaded=false;state.loadError=String(error&&error.message||'讀取失敗');state.failureKind=kind||(error&&(error.name==='TypeError'||/Failed to fetch/i.test(error.message||''))?'network':'read');state.token=null;state.inventorySession=null;state.scanTargetOverride=null;state.authSession=null;state.authAccount='';state.assets=[];state.sessions=[];state.observations=[];state.records=[];state.movements=[];state.batches=[];state.sites=[];state.seatMaps=[];state.seatBindings=[];state.raw={};state.selectedAsset='';state.selectedSeat=null;render()}
+  function failToEmpty(error,kind){clearSealContext();state.loaded=false;state.loadError=String(error&&error.message||'讀取失敗');state.failureKind=kind||(error&&(error.name==='TypeError'||/Failed to fetch/i.test(error.message||''))?'network':'read');state.token=null;state.inventorySession=null;state.scanTargetOverride=null;state.authSession=null;state.authAccount='';state.assets=[];state.sessions=[];state.observations=[];state.records=[];state.movements=[];state.batches=[];state.sites=[];state.seatMaps=[];state.seatBindings=[];state.raw={};state.loans=[];state.loansLoaded=false;state.loanPick='';stopLoanCamera(false);state.selectedAsset='';state.selectedSeat=null;render()}
   let refreshTimer=null;
   function tokenExpiring(){return (state.authStamp?.expiresAt||0)<Date.now()+120000}
   function scheduleTokenRefresh(){if(refreshTimer)clearTimeout(refreshTimer);refreshTimer=setTimeout(()=>{if(!state.sessionStale)void loadExistingSession()},Math.min(1800000,Math.max(30000,(state.authStamp?.expiresAt||0)-Date.now()-120000)))}
@@ -119,7 +119,7 @@
         applySession(active);await loadBridgeData(active.token,generation);
       }
       if(!running()||!sessionCurrent(active))return;
-      void scanFlow.loadObservations();scheduleTokenRefresh();
+      void scanFlow.loadObservations();void loadLoans();scheduleTokenRefresh();
     }catch(error){
       if(!running())return;
       if(error.status===401){scanFlow.authChanged();state.authVersion++;}
@@ -138,6 +138,183 @@
   const scanFlow=window.ErpNextScanFlow.create({state,bridgeUrl:BRIDGE_URL,loadDecoder:window.__helmLoadSkyeyeDecoder,readAuth:()=>{const active=canonical.snapshot();return canonical.same(state.authStamp,active)&&active.expiresAt>Date.now()?active:null},applyRead:applyAdapterRead,applyScanResult,afterSession:afterSharedSession,render,getTarget:getScanTarget,getZone:()=>state.scanTargetOverride?.zone||currentSeatSelection()?.map.zone||'',});
 
 
+  // ===== 借還(TQ-372):手機掃碼借出/歸還只確認,電腦詳細管理;逾期只在天眼內提醒 =====
+  const LOANS_URL=SUPABASE_URL+'/rest/v1/helm_asset_loans';
+  function loanHeaders(extra){return Object.assign({apikey:SUPABASE_ANON_KEY,Authorization:'Bearer '+state.token,'Content-Type':'application/json'},extra||{})}
+  function openLoans(){return state.loans.filter(l=>!l.returned_at)}
+  function overdueLoans(){const t=todayKey();return openLoans().filter(l=>l.due_date&&String(l.due_date).slice(0,10)<t)}
+  function loanForCode(code){return openLoans().find(l=>l.asset_code===code)||null}
+  function defaultDue(){const d=new Date();d.setDate(d.getDate()+7);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
+  async function loadLoans(){
+    if(!state.token||!state.sessionPresent||state.sessionStale)return;
+    const stamp=state.authStamp,before=overdueLoans().length+'/'+openLoans().length;
+    try{
+      const r=await fetch(LOANS_URL+'?select=*&order=borrowed_at.desc&limit=500',{headers:loanHeaders(),cache:'no-store',credentials:'omit'});
+      if(!r.ok)throw Error('HTTP '+r.status);
+      const rows=await r.json();
+      if(!sessionCurrent(stamp)||state.sessionStale)return;
+      state.loans=Array.isArray(rows)?rows:[];state.loansLoaded=true;state.loansError='';
+      const changed=before!==overdueLoans().length+'/'+openLoans().length;
+      if((view==='loans'||changed)&&!window.__erpR.activeElement?.matches('input,textarea,select'))render();
+    }catch(e){
+      if(!sessionCurrent(stamp))return;
+      state.loansError='借還紀錄讀取失敗，請稍後再試。';
+      if(view==='loans'&&!window.__erpR.activeElement?.matches('input,textarea,select'))render();
+    }
+  }
+  function findLoanAsset(raw){
+    const v=String(raw||'').trim();if(!v)return{error:'請掃描或輸入資產編號。'};
+    const low=v.toLowerCase();
+    const matches=[...new Map(state.assets.filter(a=>a.code.toLowerCase()===low||String(a.serial||'').toLowerCase()===low).map(a=>[a.code,a])).values()];
+    if(matches.length>1)return{error:'這組編號符合多台設備，請輸入資產編號。'};
+    if(matches.length===1)return{asset:matches[0]};
+    const open=openLoans().find(l=>l.asset_code.toLowerCase()===low||String(l.asset_serial||'').toLowerCase()===low);
+    if(open)return{asset:{code:open.asset_code,name:open.asset_name||'',serial:open.asset_serial||'',model:'',site:'',zone:'',owner:''}};
+    return{error:'清冊中找不到「'+v+'」，請確認編號或改手動輸入資產編號。'};
+  }
+  function loanLookup(raw){
+    const found=findLoanAsset(raw);
+    if(found.error){state.loanPick='';state.loanMsg=found.error;}
+    else{state.loanPick=found.asset.code;state.loanMsg='';if(!state.loanDue)state.loanDue=defaultDue();}
+    render();
+  }
+  async function loanWrite(method,query,body){
+    const r=await fetch(LOANS_URL+query,{method,headers:loanHeaders({Prefer:'return=representation'}),body:JSON.stringify(body),cache:'no-store',credentials:'omit'});
+    if(!r.ok){let detail='';try{detail=(await r.json())?.message||''}catch(e){}
+      if(r.status===409||/duplicate|unique/i.test(detail))throw Error('這台已經借出去了，請先確認是否已歸還。');
+      if(r.status===401||r.status===403)throw Error('目前帳號沒有借還權限，請確認天眼鑑庫開關。');
+      throw Error('儲存失敗（HTTP '+r.status+'），請稍後再試。');}
+    const rows=await r.json().catch(()=>[]);
+    return Array.isArray(rows)?rows:[];
+  }
+  async function loanBorrow(){
+    const asset=assetForCode(state.loanPick)||findLoanAsset(state.loanPick).asset;
+    const borrower=String(state.loanBorrower||'').trim();
+    if(!asset){state.loanMsg='請先掃描或輸入資產編號。';render();return;}
+    if(loanForCode(asset.code)){state.loanMsg='這台已經借出去了。';render();return;}
+    if(!borrower){state.loanMsg='請填借用人。';render();$('loanBorrower')?.focus({preventScroll:true});return;}
+    if(state.loanDue&&state.loanDue<todayKey()){state.loanMsg='預計歸還日不能早於今天。';render();return;}
+    state.loanBusy=true;render();
+    try{
+      await loanWrite('POST','',{asset_code:asset.code,asset_name:asset.name||null,asset_serial:asset.serial||null,borrower_name:borrower,due_date:state.loanDue||null,note:String(state.loanNote||'').trim()||null});
+      state.loanMsg='已借出：'+(asset.name||asset.code)+'（'+asset.code+'）→ '+borrower+(state.loanDue?'，預計 '+state.loanDue+' 歸還':'')+'。';
+      state.loanPick='';state.loanCode='';state.loanBorrower='';state.loanNote='';
+      await loadLoans();
+    }catch(e){state.loanMsg=e.message;}
+    state.loanBusy=false;render();
+  }
+  async function loanReturn(id){
+    const loan=state.loans.find(l=>l.id===id);
+    if(!loan||loan.returned_at||state.loanBusy)return;
+    state.loanBusy=true;render();
+    try{
+      const rows=await loanWrite('PATCH','?id=eq.'+encodeURIComponent(id)+'&returned_at=is.null',{returned_at:new Date().toISOString()});
+      state.loanMsg=rows.length?'已歸還：'+(loan.asset_name||loan.asset_code)+'（'+loan.asset_code+'），借用人 '+loan.borrower_name+'。':'這台剛剛已被歸還，紀錄已更新。';
+      if(state.loanPick===loan.asset_code)state.loanPick='';
+      await loadLoans();
+    }catch(e){state.loanMsg=e.message;}
+    state.loanBusy=false;render();
+  }
+  async function loanEdit(id){
+    const due=$('loanDue-'+id)?.value||'',note=$('loanNote-'+id)?.value||'';
+    if(state.loanBusy)return;state.loanBusy=true;render();
+    try{
+      await loanWrite('PATCH','?id=eq.'+encodeURIComponent(id),{due_date:due||null,note:String(note).trim()||null});
+      state.loanMsg='已更新預計歸還日／備註。';await loadLoans();
+    }catch(e){state.loanMsg=e.message;}
+    state.loanBusy=false;render();
+  }
+  let loanCamStream=null,loanCamTimer=null,loanCamBusy=false,loanCamGen=0;
+  function stopLoanCamera(update){
+    loanCamGen++;
+    if(loanCamTimer)clearInterval(loanCamTimer);loanCamTimer=null;
+    if(loanCamStream)for(const t of loanCamStream.getTracks())t.stop();
+    loanCamStream=null;
+    if(update)render();
+  }
+  async function startLoanCamera(){
+    const gen=++loanCamGen;state.loanMsg='';
+    if(!navigator.mediaDevices?.getUserMedia){state.loanMsg='此瀏覽器無法開啟相機，請改用手動輸入編號。';render();return;}
+    try{await window.__helmLoadSkyeyeDecoder?.();}catch(e){}
+    if(gen!==loanCamGen||view!=='loans')return;
+    if(!window.ZXingWASM){state.loanMsg='相機辨識元件未載入，請改用手動輸入編號。';render();return;}
+    window.ZXingWASM.setZXingModuleOverrides?.({locateFile:f=>f.endsWith('.wasm')?new URL('./erp-next/vendor/zxing_reader.wasm',location.href).href:f});
+    try{
+      const stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'},audio:false});
+      if(gen!==loanCamGen||view!=='loans'){for(const t of stream.getTracks())t.stop();return;}
+      loanCamStream=stream;render();
+      const video=$('loanCameraVideo');
+      if(video){video.srcObject=stream;video.play().catch(()=>{});}
+      const canvas=document.createElement('canvas');
+      loanCamTimer=setInterval(async()=>{
+        const v=$('loanCameraVideo');
+        if(!loanCamStream||!v||document.hidden||loanCamBusy||v.readyState<2||view!=='loans')return;
+        loanCamBusy=true;
+        try{
+          canvas.width=v.videoWidth;canvas.height=v.videoHeight;
+          if(!canvas.width||!canvas.height)return;
+          const ctx=canvas.getContext('2d',{willReadFrequently:true});
+          ctx.drawImage(v,0,0,canvas.width,canvas.height);
+          const results=await window.ZXingWASM.readBarcodes(ctx.getImageData(0,0,canvas.width,canvas.height),{formats:['QRCode','Code128','Code39','EAN13','EAN8','ITF','DataMatrix','PDF417','Aztec'],tryHarder:true,maxNumberOfSymbols:1});
+          const hit=results.find(x=>x.isValid&&x.text);
+          if(hit&&gen===loanCamGen){stopLoanCamera(false);loanLookup(hit.text);}
+        }catch(e){/* 單幀失敗不中斷,繼續掃 */}
+        finally{loanCamBusy=false;}
+      },700);
+    }catch(e){
+      state.loanMsg=e&&e.name==='NotAllowedError'?'相機權限被拒絕，可改用手動輸入編號。':'相機開啟失敗，可改用手動輸入編號。';
+      stopLoanCamera(false);render();
+    }
+  }
+  function loanRow(l){
+    const t=todayKey(),due=l.due_date?String(l.due_date).slice(0,10):'';
+    const overdue=!l.returned_at&&due&&due<t,dueToday=!l.returned_at&&due===t;
+    const tag=l.returned_at?'<span class="sk-tag">已歸還 '+esc(dateOf(l.returned_at))+'</span>'
+      :overdue?'<span class="sk-tag sk-overdue">逾期未還（預計 '+esc(due)+'）</span>'
+      :dueToday?'<span class="sk-tag sk-duetoday">今天到期</span>'
+      :due?'<span class="sk-tag">預計 '+esc(due)+' 歸還</span>':'<span class="sk-tag">未填預計歸還日</span>';
+    let html='<div class="sk-loan"><div class="sk-loan-main"><strong>'+esc(l.asset_name||l.asset_code)+' · '+esc(l.asset_code)+'</strong>'+tag
+      +'<small>借用人 '+esc(l.borrower_name)+' · '+esc(dateOf(l.borrowed_at))+' 借出'+(l.note?' · '+esc(l.note):'')+'</small></div>';
+    if(!l.returned_at)html+='<button type="button" class="sk-ghost sk-loan-return" data-action="loan-return" data-loan-id="'+esc(l.id)+'"'+(state.loanBusy?' disabled':'')+'>歸還</button>';
+    html+='</div>';
+    if(isDesktop()&&!l.returned_at)html+='<div class="sk-row sk-loan-edit"><input id="loanDue-'+esc(l.id)+'" type="date" aria-label="預計歸還日" value="'+esc(due)+'"><input id="loanNote-'+esc(l.id)+'" type="text" maxlength="500" aria-label="備註" placeholder="備註" value="'+esc(l.note||'')+'"><button type="button" class="sk-ghost" data-action="loan-edit" data-loan-id="'+esc(l.id)+'"'+(state.loanBusy?' disabled':'')+'>更新</button></div>';
+    return html;
+  }
+  function renderLoans(root){
+    const open=openLoans(),over=overdueLoans();
+    const picked=state.loanPick?(assetForCode(state.loanPick)||findLoanAsset(state.loanPick).asset):null;
+    const pickedLoan=picked?loanForCode(picked.code):null;
+    let confirm='';
+    if(picked&&pickedLoan){
+      confirm='<section class="sk-card"><h2>'+esc(picked.name||picked.code)+' · '+esc(picked.code)+'</h2>'
+        +'<p>借用人 <strong>'+esc(pickedLoan.borrower_name)+'</strong> · '+esc(dateOf(pickedLoan.borrowed_at))+' 借出'
+        +(pickedLoan.due_date?' · 預計 '+esc(String(pickedLoan.due_date).slice(0,10))+' 歸還':'')+'</p>'
+        +'<button type="button" class="sk-primary sk-big" data-action="loan-return" data-loan-id="'+esc(pickedLoan.id)+'"'+(state.loanBusy?' disabled':'')+'>確認歸還</button></section>';
+    }else if(picked){
+      confirm='<section class="sk-card"><h2>'+esc(picked.name||picked.code)+' · '+esc(picked.code)+'</h2>'
+        +'<p>'+esc([picked.model,picked.site?displaySite(picked.site):'',displayZone(picked.zone),picked.owner?'保管人 '+picked.owner:''].filter(Boolean).join(' · '))+'</p>'
+        +'<div class="sk-field"><label for="loanBorrower">借用人</label><input id="loanBorrower" type="text" maxlength="80" autocomplete="off" placeholder="誰借走的" value="'+esc(state.loanBorrower)+'"></div>'
+        +'<div class="sk-field"><label for="loanDue">預計歸還日</label><input id="loanDue" type="date" value="'+esc(state.loanDue||defaultDue())+'"></div>'
+        +'<div class="sk-field"><label for="loanNote">備註（可不填）</label><input id="loanNote" type="text" maxlength="500" autocomplete="off" value="'+esc(state.loanNote)+'"></div>'
+        +'<button type="button" class="sk-primary sk-big" data-action="loan-borrow"'+(state.loanBusy?' disabled':'')+'>確認借出</button></section>';
+    }
+    const history=state.loans.filter(l=>l.returned_at);
+    root.innerHTML='<header class="sk-head"><button type="button" class="sk-back" data-action="go-sites">‹ 回去</button><h1>借還</h1><p>掃設備條碼／QR，或手動輸入資產編號</p></header>'
+      +(over.length?'<section class="sk-card sk-overdue-card" role="status"><strong>⚠ 有 '+over.length+' 台逾期未還</strong><p>請看下面標「逾期未還」的設備，聯絡借用人歸還。</p></section>':'')
+      +'<section class="sk-card"><h2>掃這台設備</h2><button type="button" class="sk-primary" data-action="'+(loanCamStream?'loan-camera-stop':'loan-camera-start')+'">'+(loanCamStream?'關閉相機':'開啟相機掃描')+'</button>'
+      +'<div class="sk-cam"><video id="loanCameraVideo" playsinline muted aria-label="借還相機掃描畫面"></video></div>'
+      +'<label for="loanCode">掃不到就手動輸入編號</label><div class="sk-row"><input id="loanCode" type="text" autocomplete="off" maxlength="200" placeholder="資產編號或序號" value="'+esc(state.loanCode)+'"><button type="button" class="sk-primary" data-action="loan-lookup">查詢</button></div>'
+      +(state.loanMsg?'<p class="sk-msg" role="status">'+esc(state.loanMsg)+'</p>':'')
+      +(state.loansError?'<p class="sk-warn" role="status">'+esc(state.loansError)+'</p>':'')
+      +'</section>'
+      +confirm
+      +'<section class="sk-card"><h2>借出中（'+open.length+' 台）</h2>'
+      +(state.loansLoaded?(open.length?open.slice().sort((a,b)=>String(a.due_date||'9999').localeCompare(String(b.due_date||'9999'))).map(loanRow).join(''):'<p>目前沒有借出的設備。</p>'):'<p role="status">正在讀取借還紀錄…</p>')
+      +'</section>'
+      +(isDesktop()?'<section class="sk-card"><button type="button" class="sk-ghost" data-action="loan-history" aria-expanded="'+state.loanHistory+'">'+(state.loanHistory?'收起歸還紀錄':'看歸還紀錄（'+history.length+' 筆）')+'</button>'
+        +(state.loanHistory?(history.length?history.slice(0,100).map(loanRow).join(''):'<p>還沒有歸還紀錄。</p>'):'')+'</section>':'');
+    if(loanCamStream){const v=$('loanCameraVideo');if(v&&v.srcObject!==loanCamStream){v.srcObject=loanCamStream;v.play().catch(()=>{});}}
+  }
   function dashboardStats(site){
     const assets=state.assets.filter(a=>!site||a.site===site);
     const codes=new Set(assets.map(a=>a.code));
@@ -164,7 +341,7 @@
   }
   // ===== 天眼鑑庫新畫面(2026-12-20 整盒重做):據點→坑位→掃描對帳 =====
   let view='sites'; const isDesktop=()=>window.matchMedia('(min-width:761px)').matches;
-  function setView(next){view=next;state.mode='mobile';state.mobilePage=next==='scan'?'scan':next==='seats'?'seats':'today';state.desktopPage=next==='query'?'inventory':'today';}
+  function setView(next){if(next!=='loans')stopLoanCamera(false);view=next;state.mode='mobile';state.mobilePage=next==='scan'?'scan':next==='seats'?'seats':'today';state.desktopPage=next==='query'?'inventory':'today';}
   function render(){
     const root=$('skyeyeApp'); if(!root)return;
     if(view==='sites'&&state.mobilePage==='scan'&&state.selectedSeat)setView('scan'); /* 重整後待傳草稿接回原座位掃描頁 */
@@ -173,11 +350,13 @@
     if(view==='scan')return renderScan(root);
     if(view==='result')return renderResult(root);
     if(view==='query')return renderQuery(root);
+    if(view==='loans')return renderLoans(root);
     const all=dashboardStats('');
     root.innerHTML= '<header class="sk-head"><h1>天眼鑑庫</h1><p>總覽：老闆問，直接念這頁</p></header>'
       +'<section class="sk-card sk-dash"><h2>全部據點</h2>'+statGrid(all)+'</section>'
+      +(overdueLoans().length?'<button type="button" class="sk-site sk-overdue-card" data-action="go-loans"><span class="sk-site-name"><strong>⚠ 有 '+overdueLoans().length+' 台逾期未還</strong><small>點這裡看借還</small></span></button>':'')
       +siteNames().map(site=>{const d=dashboardStats(site);return '<button type="button" class="sk-site sk-site-dash'+(state.selectedSite===site?' on':'')+'" data-site="'+esc(site)+'"><span class="sk-site-name"><strong>'+esc(displaySite(site))+'</strong><small>已盤 '+d.checked+'／'+d.total+' · 未盤 '+d.unchecked+' · 待查 '+d.pending+'</small></span><span class="sk-site-num">'+d.total+'<small>台</small></span></button>'}).join('')
-      +(state.selectedSite?'<section class="sk-card sk-dash"><h2>'+esc(displaySite(state.selectedSite))+'</h2>'+statGrid(dashboardStats(state.selectedSite))+'</section><button type="button" class="sk-primary sk-big" data-action="go-seats">開始盤點 ›</button><button type="button" class="sk-ghost" data-action="go-result">盤到哪了</button>'+(isDesktop()?'<button type="button" class="sk-ghost" data-action="go-query">查設備／管理</button>':''):'');
+      +(state.selectedSite?'<section class="sk-card sk-dash"><h2>'+esc(displaySite(state.selectedSite))+'</h2>'+statGrid(dashboardStats(state.selectedSite))+'</section><button type="button" class="sk-primary sk-big" data-action="go-seats">開始盤點 ›</button><button type="button" class="sk-ghost" data-action="go-result">盤到哪了</button><button type="button" class="sk-ghost" data-action="go-loans">借還'+(openLoans().length?'（借出中 '+openLoans().length+' 台'+(overdueLoans().length?'・逾期 '+overdueLoans().length+' 台':'')+'）':'')+'</button>'+(isDesktop()?'<button type="button" class="sk-ghost" data-action="go-query">查設備／管理</button>':''):'');
   }
 
   function areaPits(){
@@ -235,6 +414,14 @@
     if(a==='go-sites'){scanFlow.stopCamera(false);setView('sites');render();}
     else if(a==='go-seats'){scanFlow.stopCamera(false);setView('seats');render();}
     else if(a==='go-query'){setView('query');render();}
+    else if(a==='go-loans'){scanFlow.stopCamera(false);setView('loans');render();void loadLoans();}
+    else if(a==='loan-camera-start')void startLoanCamera();
+    else if(a==='loan-camera-stop')stopLoanCamera(true);
+    else if(a==='loan-lookup'){state.loanCode=$('loanCode')?.value||'';loanLookup(state.loanCode);}
+    else if(a==='loan-borrow')void loanBorrow();
+    else if(a==='loan-return')void loanReturn(t.dataset.loanId);
+    else if(a==='loan-edit')void loanEdit(t.dataset.loanId);
+    else if(a==='loan-history'){state.loanHistory=!state.loanHistory;render();}
     else if(a==='go-result'){scanFlow.stopCamera(false);setView('result');render();}
     else if(a==='start-session'){void scanFlow.ensureSession(state.selectedSite).then(()=>render()).catch(e=>{scanFlow.setScanMessage(e.message);render();});}
     else if(a==='open-seat'){void scanFlow.openCurrentPosition().catch(e=>{scanFlow.setScanMessage(e.message);render();});}
@@ -243,9 +430,9 @@
     else if(a==='scan-camera-stop')scanFlow.stopCamera(true);
     else if(a==='scan-manual-submit'){const input=$('manualScanCode'),value=input?.value||'';void scanFlow.scan(value,'QRCode','manual').then(r=>{if(r.ok){state.manualScanCode='';const gun=$('manualScanCode');if(gun){gun.value='';gun.focus({preventScroll:true});}}}).catch(e=>{scanFlow.setScanMessage(e.message);render();$('manualScanCode')?.focus({preventScroll:true});});}
   });
-  window.__erpR.addEventListener('input',e=>{if(e.target.id==='manualScanCode')state.manualScanCode=e.target.value;if(e.target.id==='assetSearch'){state.assetSearch=e.target.value;render();const i=$('assetSearch');i.focus();i.setSelectionRange(i.value.length,i.value.length);}const f=e.target.dataset?.observationField;if(f)scanFlow.observationField(f,e.target.value);const inf=e.target.dataset?.inventoryField;if(inf){const place=scanFlow.placeForCurrentTarget();if(place)scanFlow.positionInput.field(inf,e.target.value,e.target.dataset.inventoryIssue,place);}});
+  window.__erpR.addEventListener('input',e=>{if(e.target.id==='manualScanCode')state.manualScanCode=e.target.value;if(e.target.id==='loanCode')state.loanCode=e.target.value;if(e.target.id==='loanBorrower')state.loanBorrower=e.target.value;if(e.target.id==='loanDue')state.loanDue=e.target.value;if(e.target.id==='loanNote')state.loanNote=e.target.value;if(e.target.id==='assetSearch'){state.assetSearch=e.target.value;render();const i=$('assetSearch');i.focus();i.setSelectionRange(i.value.length,i.value.length);}const f=e.target.dataset?.observationField;if(f)scanFlow.observationField(f,e.target.value);const inf=e.target.dataset?.inventoryField;if(inf){const place=scanFlow.placeForCurrentTarget();if(place)scanFlow.positionInput.field(inf,e.target.value,e.target.dataset.inventoryIssue,place);}});
   window.__erpR.addEventListener('change',e=>{if(e.target.id==='observationPhoto'&&e.target.files?.[0])void scanFlow.observationPhoto(e.target.files[0]);});
-  window.__erpR.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target?.id==='manualScanCode'){e.preventDefault();window.__erpR.querySelector('[data-action=scan-manual-submit]')?.click();}});
+  window.__erpR.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target?.id==='loanCode'){e.preventDefault();window.__erpR.querySelector('[data-action=loan-lookup]')?.click();}if(e.key==='Enter'&&e.target?.id==='manualScanCode'){e.preventDefault();window.__erpR.querySelector('[data-action=scan-manual-submit]')?.click();}});
 
   document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible'&&state.sessionPresent&&(state.failureKind==='auth'||tokenExpiring()))loadExistingSession()});
   window.addEventListener('storage',function(event){
