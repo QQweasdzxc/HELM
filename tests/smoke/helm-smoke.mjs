@@ -337,6 +337,9 @@ async function open(width, opts = {}) {
         return route.fulfill({ json: {}, headers: cors });
       }
     }
+    if (opts.invoiceBridge && p.includes('/functions/v1/helm-invoice-bridge')) {
+      return route.fulfill({ json: { ok: true, invoices: opts.invoiceBridge.invoices, winning: opts.invoiceBridge.winning || [], invoiceCount: opts.invoiceBridge.invoices.length }, headers: cors });
+    }
     if (opts.vendorBridge && p.includes('/functions/v1/helm-vendor-bridge')) {
       const body = route.request().postDataJSON();
       if (body?.action === 'read') return route.fulfill({ json: { ok: true, rows: opts.vendorBridge.rows, vendorCount: opts.vendorBridge.rows.length }, headers: cors });
@@ -4626,6 +4629,65 @@ await test('海門望潮總覽：訂閱服務讀取失敗時顯示暫時無法�
     assert.deepEqual(errors, []);
   } finally { await page.close(); }
 });
+await test('海門發票：載具 CSV 本機匯入（Big5、去重、壞列、三主題 390px）', async () => {
+  const invoiceBridge = {
+    invoices: [{ date: '2026-11-05', period: '115年11-12月', number: 'AB12345678', merchant: '虛構Gmail商店', amount: 100 }],
+    winning: [{ period: '115年11-12月', specialPrize: '', grandPrize: '', firstPrizes: ['12345678'], extraSixth: '' }],
+  };
+  // 虛構 Big5 CSV：與 Gmail 重複 1、檔內重複 1、壞號碼 1、壞日期 1、金額非數字 1（保留、金額顯示 —）。
+  const big5Csv = Buffer.from('tW+yvLi5vVgstW+yvKTptMEsveak6KZXutkswWCq98NCCkFCMTIzNDU2NzgsMjAyNi8xMS8wNSy16rpjR21haWyw06mxLDEwMApDRDg3NjU0MzIxLDExNS8xMS8yMCy16rpjuPyo47DTqbEsIjEsMjUwIgpDRDg3NjU0MzIxLDIwMjYvMTEvMjAsteq6Y7j8qOOw06mxLDEyNTAKQkFEUk9XLDIwMjYvMTEvMjEsw2GmQ7DTqbEsNTAKRUYxMTExMjIyMiwyMDI2LzEzLzQwLMNhpOm0wbDTqbEsNTAKR0gzMzMzNDQ0NCwyMDI2LzEyLzAxLLXqumOkR7i5sNOpsSxhYmMK', 'base64');
+  for (const theme of ['native', 'hig-dark', 'christmas']) {
+    const { page, errors } = await open(390, { theme, hasTouch: true, isMobile: true, tourDone: true, invoiceBridge });
+    try {
+      await openNav(page, /海門望潮/);
+      await page.locator('#helm-invest-overlay [data-hi-tab="invoice"]').click();
+      const main = page.locator('#helm-invest-overlay [data-hi-main]');
+      const btn = main.locator('[data-inv-csv-btn]');
+      await btn.waitFor();
+      assert.equal(await btn.innerText(), '匯入載具發票', theme);
+      assert.ok((await btn.boundingBox()).height >= 44, theme + ' import button touch target');
+      assert.match(await main.innerText(), /怎麼匯出 CSV？/, theme);
+      assert.match(await main.innerText(), /不上傳/, theme);
+      const fits = await main.evaluate((el) => {
+        const box = el.querySelector('.inv-import').getBoundingClientRect();
+        return { scroll: el.scrollWidth <= el.clientWidth + 1, right: box.right, left: box.left };
+      });
+      assert.ok(fits.scroll && fits.left >= 0 && fits.right <= 390, theme + ' 390px no overflow ' + JSON.stringify(fits));
+      if (theme !== 'native') { assert.deepEqual(errors, []); continue; }
+      // Gmail 那張先在、標來源、已對獎
+      assert.equal(await main.locator('.inv-row').count(), 1);
+      assert.match(await main.innerText(), /Gmail/);
+      assert.match(await main.innerText(), /中獎 · 頭獎/);
+      await main.locator('[data-inv-csv-file]').setInputFiles({ name: '載具發票.csv', mimeType: 'text/csv', buffer: big5Csv });
+      await main.locator('.inv-csv-msg').filter({ hasText: /匯入完成/ }).waitFor();
+      assert.match(await main.locator('.inv-csv-msg').innerText(), /新增 2 張、重複 2 張.*跳過 2 列/);
+      assert.equal(await main.locator('.inv-row').count(), 3, 'Gmail 1 + 載具 2 去重合併');
+      const text = await main.innerText();
+      assert.match(text, /虛構載具商店/, 'Big5 賣方正確解碼');
+      assert.match(text, /1,250/, '引號內千分位金額');
+      assert.equal((text.match(/載具匯入/g) || []).length >= 2, true, '匯入列標來源');
+      const stored = await page.evaluate((uid) => localStorage.getItem('helm.sea.invoice-csv.v1:' + uid), mockUser);
+      assert.ok(stored && JSON.parse(stored).length === 2, '只存解析後發票在裝置');
+      assert.doesNotMatch(stored, /發票號碼,/, '不存原始 CSV');
+      // 壞檔：白話錯誤、既有資料不動
+      await main.locator('[data-inv-csv-file]').setInputFiles({ name: 'bad.csv', mimeType: 'text/csv', buffer: Buffer.from('6YCZ5LiN5piv55m856WoLOWPquaYr+maqOS+v+eahOihqArnlLIs5LmZCg==', 'base64') });
+      await main.locator('.inv-csv-msg.err').filter({ hasText: /找不到「發票號碼」欄位/ }).waitFor();
+      assert.equal(await main.locator('.inv-row').count(), 3, '壞檔不影響已匯入');
+      // 重新整理後還在（裝置內保存）
+      await page.reload();
+      await openNav(page, /海門望潮/);
+      await page.locator('#helm-invest-overlay [data-hi-tab="invoice"]').click();
+      await page.locator('#helm-invest-overlay .inv-row').first().waitFor();
+      assert.equal(await page.locator('#helm-invest-overlay .inv-row').count(), 3, 'reload 後匯入發票還在');
+      // 清除匯入只清載具、Gmail 留著
+      page.once('dialog', (d) => d.accept());
+      await page.locator('#helm-invest-overlay [data-inv-csv-clear]').click();
+      await page.locator('#helm-invest-overlay .inv-csv-msg').filter({ hasText: /已清除/ }).waitFor();
+      assert.equal(await page.locator('#helm-invest-overlay .inv-row').count(), 1, '清除後只剩 Gmail');
+      assert.deepEqual(errors, []);
+    } finally { await page.close(); }
+  }
+});
 await test('P1 千帆海門天眼：訂閱表手機不橫滑、Escape 先關表單、天眼深色變數', async () => {
   const skyCss = await readFile(join(repo, 'assets/erp-native/skyeye-app.css'), 'utf8');
   assert.match(skyCss, /--sk-text:var\(--helm-sky-text/, '天眼文字色要接主題 token,不可落到黑字 fallback');
@@ -6218,8 +6280,11 @@ await test('順序跨裝置同步:專案順序與欄位顯示順序存 helm_ui_p
   assert.match(index, /helm-access.js\?v=59/);
   assert.match(index, /helm-nav-order-stage64\.js\?v=29/);
   assert.match(index, /helm-vendor\.js\?v=16/);
-  assert.match(index, /helm-sea-app\.js\?v=24/);
+  assert.match(index, /helm-sea-app\.js\?v=25/);
   const seaApp = await readFile(join(repo, 'assets/helm-sea-app.js'), 'utf8');
+  assert.match(seaApp, /匯入載具發票/); // 載具 CSV 本機匯入入口
+  assert.match(seaApp, /TextDecoder\('big5'\)/); // Big5 匯出檔可解
+  assert.match(seaApp, /helm\.sea\.invoice-csv\.v1:/); // 只存裝置、依帳號分開,不上傳原始檔
   assert.match(seaApp, /function fmtAmt/); // 現額/訂閱金額有小數顯示兩位,不四捨五入
   assert.match(seaApp, /fmtAmt\(info\.balance\)/);
   assert.match(seaApp, /fmtAmt\(s\.amount\)/);
