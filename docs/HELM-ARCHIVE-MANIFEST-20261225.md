@@ -181,3 +181,10 @@ assets 共 914 檔、150.82 MB。約 88 個圖表 hashed chunk 為主包動態�
 - 引用證據（2026-12-28 重跑）：正式 `index.html`／`ERP/index.html`／manifest／smoke 皆無候選檔名與 preview-ts 引用；GitHub code search 抽查 preview-ts、舊主包、測試頁僅文件提及，舊主包僅被同批候選測試頁引用（整批一起停用無懸空引用）。
 - 刪除路徑老實講：snapshot 批次推送不能刪檔；逐檔 delete_file 需 191 張核准卡，不可行。本批備法比照批 C skyeyes 舊結構：一次推送把 189 檔內容換成停用存根（約 4 張卡），體積幾乎全清、檔名留作墓碑，git 歷史可回滾；不冒充真刪除。preview-ts 內 2 支 PNG 為二進位、文字推送碰不了，留待真刪除時一併處理。
 - assets 歷代世代（903 檔、150.75 MB，含約 88 活 chunk）本批不動：需依賴圖逐檔證明，列 E2 待查，不亂刪活引用。
+
+## 追記（2026-12-31 批 E2 assets 歷代依賴盤點）
+
+- 基準 main `09f1385`（PR #318 合併，brain v6／sea v24／voyage v29／atlas v3）。
+- 方法：以 index.html／ERP/index.html／google-calendar-connect.html／skyeyes/index.html／manifest 為入口，遞迴追 assets 檔名引用（含 Vite chunk 動態 import 字面檔名、天眼 SCRIPTS 清單、根目錄活 CSS 引用）；另查 tests/smoke、docs 與全 repo 其他目錄引用。assets 共 984 檔 153.3 MB，活引用 173 檔（含根 CSS 引用的 2-helm-dark-attachment1130.css）全保留不動。
+- 結果：807 檔可證明無活引用，內容換停用存根（比照批 E，snapshot 不能真刪、檔名留墓碑、git 歷史可回滾），移除約 141.7 MB。未動 index／版號／smoke（PR #319 隨機測試 smoke 進行中）。
+- 封存候選（證明不了、本批不動）：`assets/1-1-8-helm-docs-cards-order.js`（tests/voyage-snapshots.mjs 以此檔名作 fixture 攔截）、`assets/GanttView-Bdkq0oNH.js`（僅被 helm/assets 舊主包引用，該包無入口載入，保守保留）、`assets/archive/README.md`（docs 提及，屬文件）、`assets/archive/skyeye/5-zxing-js-LICENSE.txt`（授權文字保留）。真刪除需逐檔 delete_file 或另找批次路徑，待裁決。
