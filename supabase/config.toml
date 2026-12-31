@@ -19,3 +19,7 @@ verify_jwt = true
 # 共同大腦 AI 閘道：呼叫者是 AI 服務，身分靠專屬鑰匙雜湊（函式內驗證），故 false。
 [functions.helm-brain-gateway]
 verify_jwt = false
+
+# 成員 Drive 連接：函式內自驗 session/登艦核准/功能開關，故 false。
+[functions.helm-member-drive]
+verify_jwt = false
