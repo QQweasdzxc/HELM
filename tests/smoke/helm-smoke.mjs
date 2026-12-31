@@ -6218,7 +6218,13 @@ await test('順序跨裝置同步:專案順序與欄位顯示順序存 helm_ui_p
   assert.match(index, /helm-access.js\?v=59/);
   assert.match(index, /helm-nav-order-stage64\.js\?v=29/);
   assert.match(index, /helm-vendor\.js\?v=16/);
-  assert.match(index, /helm-sea-app\.js\?v=23/);
+  assert.match(index, /helm-sea-app\.js\?v=24/);
+  const seaApp = await readFile(join(repo, 'assets/helm-sea-app.js'), 'utf8');
+  assert.match(seaApp, /function fmtAmt/); // 現額/訂閱金額有小數顯示兩位,不四捨五入
+  assert.match(seaApp, /fmtAmt\(info\.balance\)/);
+  assert.match(seaApp, /fmtAmt\(s\.amount\)/);
+  assert.doesNotMatch(seaApp, /fmt\(info\.balance,0\)/);
+  assert.match(seaApp, /sz-grid\{grid-template-columns:repeat\(2,minmax\(0,1fr\)\)\}/); // 手機編輯表單不溢出
   assert.match(index, /helm-sitemap\.js\?v=19/);
   assert.match(index, /3-helm-board-cols-start-unified\.js\?v=21/);
   assert.match(index, /helm-access\.js\?v=59/);
