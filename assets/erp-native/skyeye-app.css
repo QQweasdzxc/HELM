@@ -37,3 +37,20 @@
 .sk-site-num{font-size:34px;font-weight:700;color:var(--sk-text)}
 .sk-site-num small{font-size:15px;color:var(--sk-muted);margin-left:2px}
 @media(max-width:760px){.sk-stats{grid-template-columns:repeat(4,1fr)}.sk-stat strong{font-size:26px}.sk-stat.big strong{font-size:34px}}
+
+/* 借還(TQ-372):欄位、借出清單、逾期提醒,全走主題 token */
+.sk-field{display:flex;flex-direction:column;gap:4px;margin:10px 0}
+.sk-field label{color:var(--sk-muted);font-size:14px}
+.sk-field input{min-height:48px;font-size:17px;padding:8px 12px;border:1px solid var(--sk-border);border-radius:12px;background:var(--sk-bg);color:inherit;box-sizing:border-box;width:100%}
+.sk-loan{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 0;border-top:1px solid var(--sk-border)}
+.sk-loan-main{display:flex;flex-direction:column;gap:2px;min-width:0}
+.sk-loan-main small{color:var(--sk-muted)}
+.sk-loan .sk-tag{float:none}
+.sk-loan-return{flex:0 0 auto}
+.sk-loan-edit{margin:0 0 10px;flex-wrap:wrap}
+.sk-loan-edit input{flex:1 1 140px;min-height:44px;font-size:16px;padding:6px 10px;border:1px solid var(--sk-border);border-radius:12px;background:var(--sk-bg);color:inherit;box-sizing:border-box}
+.sk-overdue{color:var(--helm-danger,#ff453a);font-weight:700}
+.sk-duetoday{color:var(--helm-warning,#ffd60a);font-weight:700}
+.sk-overdue-card{border-color:var(--helm-danger,#ff453a)}
+.sk-overdue-card strong{color:var(--helm-danger,#ff453a)}
+@media(max-width:760px){.sk-loan-return{width:auto}.sk-loan-edit .sk-ghost{width:auto}}

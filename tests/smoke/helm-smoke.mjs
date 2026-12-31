@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url';
 const { chromium } = await import(process.env.PLAYWRIGHT_MODULE || 'playwright-core');
 import { registerErpNextScanSaveTests } from './erp-next-scan-save.mjs';
 import { registerSkyeyeRouteTests } from './skyeye-route.mjs';
+import { registerSkyeyeLoanTests } from './skyeye-loans.mjs';
 const repo = fileURLToPath(new URL('../..', import.meta.url));
 const types = { html: 'text/html', css: 'text/css', js: 'text/javascript', mjs: 'text/javascript', svg: 'image/svg+xml', json: 'application/json', png: 'image/png', webmanifest: 'application/json' };
 const server = http.createServer(async (req, res) => {
@@ -5607,6 +5608,7 @@ await test('harbor 權限後端拒絕錨點(天眼+空橋同一套)', async () =
 await test('erp-next 版本時間使用同一發布的 Pages 成功時間而非目前時間', async () => { await import('./skyeye-version.mjs'); });
 await registerErpNextScanSaveTests({ test, browser, origin });
 await registerSkyeyeRouteTests({ test, browser, origin });
+await registerSkyeyeLoanTests({ test, browser, origin });
 
 await test('ERP/index.html 是獨立天眼鑑庫殼（標題、base、容器、session 與盤點模組齊全）', async () => {
   // 2026-12-15 起 ERP 入口刻意改為獨立殼，只載入天眼鑑庫盤點模組，
@@ -6608,7 +6610,7 @@ await test('ECP 本機中繼:手動同步不自動送+護欄+打卡補近7天+�
   assert.match(index, /helm-sailor\.js\?v=13/, 'sailor v13 extra-nav未覆蓋');
   assert.match(index, /helm-shortcuts\.js\?v=7/, 'shortcuts v7 extra-nav未覆蓋');
   assert.match(index, /helm-month-close-info\.js\?v=11/, 'month-close v11 extra-nav未覆蓋');
-  assert.match(index, /6-3-entry-formal-r1\.js\?v=27/, 'erp v27 extra-nav未覆蓋');
+  assert.match(index, /6-3-entry-formal-r1\.js\?v=28/, 'erp v28 extra-nav未覆蓋');
   assert.match(index, /helm-atlas\.js\?v=3/, 'atlas v3 整頁切換');
   assert.match(index, /helm-access\.js\?v=59/, 'access v59 山海批未覆蓋');
   assert.ok(!voyage.includes('helm-ecp-sync'), 'voyage 無雲端 helm-ecp-sync 呼叫');
