@@ -1022,7 +1022,7 @@
   }
   /* 中繼下載入口（2026-12-30 第1批）：安裝包只存雲端私有表，RPC 驗航行日誌開關才給，
      不放公開靜態路徑；Mac／Windows 同版 v5（閒置30分鐘自動登出）。 */
-  var ECP_RELAY_VERSION='v5';
+  var ECP_RELAY_VERSION='v6';
   function downloadRelayPackage(platform,btn,say){
     var bridge=window.__helmAccessBridge;
     if(!bridge||!bridge.rpc){say('下載通道尚未就緒，請重新整理 HELM 後再試。',true);return;}
