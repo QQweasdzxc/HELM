@@ -31,7 +31,8 @@
 
   var css = ''
     /* 版面修正:外觀按鈕收進頂列、放在品牌字左邊(12/03 使用者指示:不要懸浮特大顆) */
-    + '.helm-theme-fab{position:static !important;display:inline-flex !important;align-items:center !important;justify-content:center !important;height:26px !important;min-height:0 !important;padding:0 10px !important;font-size:12px !important;line-height:1 !important;border-radius:7px !important;background:color-mix(in srgb,var(--helm-board-line) 12%,transparent) !important;border:1px solid color-mix(in srgb,var(--helm-board-line) 35%,transparent) !important;color:inherit !important;box-shadow:none !important;margin:0 10px 0 auto !important;cursor:pointer !important;}'
+    + '.helm-theme-fab{position:static !important;display:inline-flex !important;align-items:center !important;justify-content:center !important;height:44px !important;min-height:44px !important;padding:0 12px !important;font-size:12px !important;line-height:1 !important;border-radius:9px !important;background:var(--surface-raised,color-mix(in srgb,var(--helm-board-line) 12%,transparent)) !important;border:1px solid color-mix(in srgb,var(--helm-board-line) 35%,transparent) !important;color:inherit !important;box-shadow:0 1px 2px rgba(0,0,0,.18),0 4px 12px rgba(0,0,0,.16) !important;margin:6px 12px 6px auto !important;cursor:pointer !important;}'
+    + 'html body .helm-topbar #helm-theme-fab{margin:6px 12px 6px auto !important;height:44px !important;min-height:44px !important;box-shadow:0 1px 2px rgba(0,0,0,.18),0 4px 12px rgba(0,0,0,.16) !important;}'
     + '.helm-theme-panel{left:auto !important;right:14px !important;top:44px !important;bottom:auto !important;z-index:2100 !important;}'
     /* 聖誕樹移到右下,作為 AI 摘要按鈕的底座(按鈕 z-index 9000 在上,樹在下層) */
     /* 12/11 本人裁示：浮鈕是花盆底座，樹在鈕正上方、樹幹接鈕上緣、不被鈕蓋住。浮鈕 right:18/bottom:18/44px（stage59），鈕心距右 40、鈕頂距底 62；樹 SVG 樹幹已加長到 viewBox 底（y66），樹冠底 y60 在鈕上方，故 bottom = 62（樹幹底恰接鈕頂、無重疊），right = 40 - 樹寬/2。 */
