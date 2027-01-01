@@ -21,8 +21,23 @@
     }).catch(function () {});
   }
   function sendSsoSoon(frame) {
-    sendSso(frame);
-    [600, 1800, 4000].forEach(function (ms) { setTimeout(function () { sendSso(frame); }, ms); });
+    sendSso(frame); sendTheme(frame);
+    [600, 1800, 4000].forEach(function (ms) { setTimeout(function () { sendSso(frame); sendTheme(frame); }, ms); });
+  }
+  /* 三主題同步進 iframe(淺/深/節慶):光明之眼自帶變數,外殼換外觀時即時跟上 */
+  function sendTheme(frame) {
+    if (!frame || !frame.isConnected || !frame.contentWindow) return;
+    var theme = document.documentElement.getAttribute('data-helm-theme') || '';
+    try { frame.contentWindow.postMessage({ type: 'helm-skyeyes-theme', theme: theme }, SKYEYES_ORIGIN); } catch (e) {}
+  }
+  var themeObserver = null;
+  function watchTheme() {
+    if (themeObserver) return;
+    themeObserver = new MutationObserver(function () {
+      var frame = root && root.querySelector('iframe');
+      if (frame) sendTheme(frame);
+    });
+    themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['data-helm-theme'] });
   }
   function ensureSsoListener() {
     if (ssoListening) return;
@@ -32,7 +47,7 @@
       var frame = root && root.querySelector('iframe');
       if (!frame || !frame.contentWindow || event.source !== frame.contentWindow) return;
       if (!event.data || event.data.type !== 'helm-skyeyes-sso-request') return;
-      sendSso(frame);
+      sendSso(frame); sendTheme(frame);
     });
   }
   function bridge(){ return window.__helmAccessBridge || null; }
@@ -104,7 +119,7 @@
       + '<button type="button" data-hse-refresh aria-label="重新整理">↻</button></div>'
       + '<iframe title="光明之眼" src="' + SKYEYES_ORIGIN + '/" allow="geolocation"></iframe>';
     if (!mountPage()) { root.remove(); root = null; return; }
-    ensureSsoListener();
+    ensureSsoListener(); watchTheme();
     var frame = root.querySelector('iframe');
     if (frame) { frame.addEventListener('load', function () { sendSsoSoon(frame); }); sendSsoSoon(frame); }
     watchMount();
