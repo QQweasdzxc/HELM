@@ -658,7 +658,7 @@ async function open(width, opts = {}) {
   const boardAmounts = opts.waitForBoardAmounts
     ? page.waitForResponse((response) => response.url().endsWith('/rpc/helm_task_amounts_v1'))
     : null;
-  await page.goto(opts.path ? origin + opts.path : opts.date ? `${origin}/?date=${encodeURIComponent(opts.date)}` : opts.theme === 'christmas' ? origin + '/?helmdate=2026-12-25' : origin);
+  await page.goto(opts.path ? origin + opts.path : opts.date ? `${origin}/?date=${encodeURIComponent(opts.date)}` : opts.theme === 'christmas' ? origin + '/?helmdate=2026-12-25' : opts.theme === 'cny' ? origin + '/?helmdate=2027-02-06' : origin);
   if (boardAmounts) await (await boardAmounts).finished();
   if (!opts.loggedOut && !opts.skipInitialTaskWait) await page.getByText('測試任務').first().waitFor({ timeout: 20000 });
   return { page, errors };
@@ -3853,6 +3853,27 @@ await test('主題收斂：三種外觀、舊值對應與節慶限定', async ()
       assert.equal(await page.evaluate(() => localStorage.getItem('helm.theme.v2')), 'christmas', 'saved pick kept for next season');
       await page.getByRole('button', { name: '切換外觀主題' }).click();
       assert.equal(await page.locator('.helm-theme-panel button[role="menuitemradio"]').count(), 2);
+    } finally { await page.close(); }
+  }
+  { /* 節慶-新春:農曆年前三週~正月十五期間限定(2027-02-06 初一) */
+    const { page } = await open(1375, { theme: 'cny', tourDone: true });
+    try {
+      assert.equal(await page.locator('html').getAttribute('data-helm-theme'), 'cny');
+      await page.getByRole('button', { name: '切換外觀主題' }).click();
+      const options = page.locator('.helm-theme-panel button[role="menuitemradio"]');
+      assert.equal(await options.count(), 3);
+      assert.deepEqual(await options.locator('b').allTextContents(), ['原生（白）', 'Apple 深色', '節慶-新春 · 期間限定 · 使用中']);
+      await page.keyboard.press('Escape');
+      const bg = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+      assert.equal(bg, 'rgb(29, 12, 15)', 'cny deep red bg');
+    } finally { await page.close(); }
+  }
+  {
+    const { page } = await open(390, { theme: 'cny', path: '/?helmdate=2027-06-01', tourDone: true });
+    try {
+      assert.equal(await page.locator('html').getAttribute('data-helm-theme'), 'native', 'cny outside window falls back');
+      const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+      assert.ok(overflow <= 1, `cny fallback no overflow ${overflow}`);
     } finally { await page.close(); }
   }
 });

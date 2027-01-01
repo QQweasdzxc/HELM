@@ -143,6 +143,13 @@ html:root[data-helm-theme="christmas"]{color-scheme:dark;--bg:#101f17;--header-b
   --helm-harbor-bg:#10231a;--helm-harbor-surface:#1b3527;--helm-harbor-label:#f7f3e8;--helm-harbor-muted:#c9d6c5;
   --helm-harbor-line:#3d5c48;--helm-harbor-accent:#e3b341;--helm-harbor-on:#1e7a4f;--helm-harbor-off:#5c6f60;--helm-harbor-error:#ffb0a8;
   --helm-sky-bg:#10231a;--helm-sky-card:#1b3527;--helm-sky-text:#f7f3e8;--helm-sky-border:#3d5c48;}
+/* 節慶-新春(2027-01-01 使用者交辦準備):深紅底+金箔強調,紅只做強調不鋪滿,正文暖白對比>12:1 */
+html:root[data-helm-theme="cny"]{color-scheme:dark;--bg:#1d0c0f;--header-bg:rgba(29,12,15,.9);--sidebar-bg:rgba(24,9,12,.92);--surface:#2b1418;--surface-raised:#371a1f;--surface-muted:#241014;--surface-hover:#452228;--surface-active:#552a30;--column-header:#241014;--text-primary:#f7ead9;--text-secondary:#eeddc4;--text-tertiary:#d8bd97;--text-quaternary:#b09472;--border:#57323a;--border-strong:#7a4750;--accent:#e8b84b;--accent-hover:#f5cd72;--accent-soft:#e8b84b2e;--danger:#ff9d94;--danger-soft:#c1272d33;--warning:#ffd60a;--success:#5fe3a1;--status-backlog:#c2a37e;--status-todo:#8fc1e8;--status-progress:#e8b84b;--status-review:#7fc98a;--status-blocked:#ff8a7a;--status-done:#d9b8e6;--status-canceled:#c2a37e;--scrollbar-thumb:#e8b84b33;--scrollbar-thumb-hover:#e8b84b77;--card-shadow:0 2px 10px #00000066;--dialog-shadow:0 24px 64px #000000cc, 0 4px 16px #00000080;--cranberry:#c1272d;--cranberry-hi:#e0443a;--cranberry-soft:#c1272d30;--candle:#e8b84b;
+  --helm-seg-thumb:#552a30;
+  --helm-sikuo-accent:#e8b84b;--helm-sikuo-quiet:#d8bd97;--helm-sikuo-soft:#371a1f;
+  --helm-harbor-bg:#220e12;--helm-harbor-surface:#33181d;--helm-harbor-label:#fbf3e4;--helm-harbor-muted:#e0c9a8;
+  --helm-harbor-line:#6b3a42;--helm-harbor-accent:#e8b84b;--helm-harbor-on:#1e7a4f;--helm-harbor-off:#7a5a5e;--helm-harbor-error:#ffb0a8;
+  --helm-sky-bg:#220e12;--helm-sky-card:#33181d;--helm-sky-text:#fbf3e4;--helm-sky-border:#6b3a42;}
 
 /* 內建頁面整頁切換統一規則（2026-12-30 使用者實機抓到右半覆蓋）：
    任一功能頁開啟時，主內容區全部隱藏——不只 main.workspace，
