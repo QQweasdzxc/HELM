@@ -6645,6 +6645,26 @@ await test('光明之眼 CWA：官方預報/特報/雨量/地震走 gate、金�
   assert.equal(htmlJs, 'export const HTML=' + JSON.stringify(pageHtml) + ';\n', 'html.js generated from index.html');
 });
 
+await test('光明之眼輕量導航助手+懸浮小窗:本機儲存/官方導航連結/預覽免責/PiP停住保護/gate端點', async () => {
+  const pageHtml = await readFile(join(repo, 'skyeyes/index.html'), 'utf8');
+  const worker = await readFile(join(repo, 'skyeyes/worker/index.js'), 'utf8');
+  const shell = await readFile(join(repo, 'assets/helm-skyeyes.js'), 'utf8');
+  for (const marker of ['id="navOpen"', 'id="navPanel"', 'id="navDest"', 'skyeyes.nav.v1',
+    '只存在這支手機，不上雲端', '出發前先設定，開車請勿操作手機',
+    'https://www.google.com/maps/dir/?api=1&destination=', 'travelmode=driving',
+    'https://maps.apple.com/?daddr=', 'dirflg=d',
+    '路線僅供沿途鏡頭預覽，正式導航與路況以 Google／Apple 地圖為準',
+    '/api/geocode?q=', '/api/route?from=', 'id="navPipBtn"', '懸浮小窗',
+    'captureStream', 'requestPictureInPicture', 'webkitSetPresentationMode',
+    '資料停住', '這支手機的瀏覽器不支援懸浮小窗', 'helm-skyeyes-theme'])
+    assert.ok(pageHtml.includes(marker), 'nav marker ' + marker);
+  assert.ok(!pageHtml.includes('navDest') || !/localStorage\.setItem\([^)]*dest/i.test(pageHtml), 'destination only via nav store');
+  for (const marker of ['async geocode(q)', 'async route(q)', 'nominatim.openstreetmap.org',
+    'router.project-osrm.org', 'HELM-Skyeyes/1.0'])
+    assert.ok(worker.includes(marker), 'worker nav marker ' + marker);
+  assert.ok(shell.includes('helm-skyeyes-theme'), 'shell syncs theme into skyeyes iframe');
+});
+
 
 
 await test('全站整頁切換:從航行日誌點每個extra主內容整頁取代不覆蓋(桌機+手機)', async () => {
@@ -6707,7 +6727,7 @@ await test('ECP 本機中繼:手動同步不自動送+護欄+打卡補近7天+�
   assert.ok(voyage.includes('!(j.failed&&j.failed.length)'), '同步失敗 detail 不被吞,顯示哪筆為什麼');
   assert.ok(voyage.includes('登出／重新登入'), '已登入顯示登出入口');
   assert.ok(voyage.includes("u.style.display=showLogin?'':'none'"), '已登入隱藏帳密輸入框');
-  assert.match(index, /helm-skyeyes\.js\?v=6/, 'skyeyes v6 extra-nav未覆蓋');
+  assert.match(index, /helm-skyeyes\.js\?v=7/, 'skyeyes v7 extra-nav未覆蓋');
   assert.match(index, /helm-directory\.js\?v=7/, 'directory v7 未覆蓋');
   assert.match(index, /helm-ui-extras\.js\?v=28/, 'ui-extras v28 未覆蓋');
   assert.match(index, /helm-sitemap\.js\?v=19/, 'sitemap v19 未覆蓋');
@@ -6790,7 +6810,7 @@ await test('大副雙頁籤融合:⚓膠囊一顆+摘要/ECP雙頁籤+預設頁+
   assert.match(index, /helm-core\.css\?v=11/, 'core css 相鄰版號未覆蓋(新春批v11)');
   assert.match(index, /helm-access\.js\?v=60/, 'access v60 未覆蓋');
   assert.match(index, /helm-log-cards\.js\?v=54/, 'log-cards v54 未覆蓋');
-  assert.match(index, /helm-skyeyes\.js\?v=6/, 'skyeyes v6 未覆蓋');
+  assert.match(index, /helm-skyeyes\.js\?v=7/, 'skyeyes v7 未覆蓋');
   assert.match(index, /helm-sitemap\.js\?v=19/, 'sitemap v19 未覆蓋');
 });
 await test('ECP中繼閒置30分鐘自動登出:HELM顯示已登出需重新登入+下載v6(voyage v30)', async () => {
@@ -6837,7 +6857,7 @@ await test('資安兩項+雙頁籤分段控制:空白範本即時產生+RLS開�
   assert.match(index, /helm-atlas\.js\?v=3/, 'atlas v3 未覆蓋');
   assert.match(index, /helm-today\.js\?v=2/, 'today v2 未覆蓋');
   assert.match(index, /helm-sailor\.js\?v=13/, 'sailor v13 未覆蓋');
-  assert.match(index, /helm-skyeyes\.js\?v=6/, 'skyeyes v6 未覆蓋');
+  assert.match(index, /helm-skyeyes\.js\?v=7/, 'skyeyes v7 未覆蓋');
   assert.match(index, /helm-brain\.js\?v=7/, 'brain v7 未覆蓋');
 });
 // 隨機互動測試（Bombadil 概念的輕量版）：固定種子亂點導航/頁籤/按鈕＋隨機縮放，

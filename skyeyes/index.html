@@ -128,18 +128,63 @@ main nav button.ghide{display:none}
  .hero .mapAttr{bottom:calc(226px + env(safe-area-inset-bottom))}
  .grid{grid-template-columns:1fr 1fr}
 }
+
+/* ===== 輕量導航助手(2027-01-02):入口 topBar 右側常駐,不遮藍點/篩選列;
+   面板是 hero 內底部抽屜(內建頁面內,不覆蓋全站);三主題由 HELM 外殼傳入 ===== */
+html[data-sky-theme="native"]{--bg:#f2f2f7;--card:#fff;--text:#111;--muted:#6b7280;--accent:#007aff;--border:#e5e7eb}
+html[data-sky-theme="hig-dark"]{--bg:#161618;--card:#1f1f22;--text:#f5f5f7;--muted:#a1a1a6;--accent:#0a84ff;--border:#38383c}
+html[data-sky-theme="christmas"]{--bg:#101f17;--card:#1a2b21;--text:#f2ecdc;--muted:#c8bfa5;--accent:#e3b341;--border:#355040}
+html[data-sky-theme="cny"]{--bg:#1d0c0f;--card:#2b1418;--text:#f7ead9;--muted:#d8bd97;--accent:#e8b84b;--border:#57323a}
+#navOpen{margin-left:auto;background:var(--accent);border-color:var(--accent);color:#fff;font-weight:700}
+body.nav-preview .chips,body.nav-preview .sheet{display:none}
+#navPanel{position:absolute;left:12px;right:12px;bottom:calc(144px + env(safe-area-inset-bottom));z-index:7;max-height:min(72dvh,640px);overflow-y:auto;border-radius:20px;padding:14px 16px calc(14px + env(safe-area-inset-bottom));background:color-mix(in srgb,var(--card) 92%,transparent);backdrop-filter:blur(24px);border:1px solid var(--border);box-shadow:0 12px 40px rgba(0,0,0,.35);color:var(--text)}
+@media(min-width:1024px){#navPanel{left:16px;right:auto;width:min(430px,calc(100% - 32px));bottom:16px}}
+#navPanel[hidden]{display:none}
+#navPanel.preview{max-height:52dvh}
+#navPanel.preview .navLabel,#navPanel.preview #navDest,#navPanel.preview .navQuick,
+#navPanel.preview .navRecent,#navPanel.preview #navPreviewBtn,#navPanel.preview #navPipNote{display:none}
+#navPanel button[hidden]{display:none!important}
+.navHead{display:flex;align-items:center;gap:8px}
+.navHead h2{margin:0;font-size:20px;flex:1}
+#navClose{width:44px;height:44px;min-height:44px;padding:0;border-radius:50%;font-size:18px;flex:0 0 auto}
+.navLabel{display:block;font-size:14px;color:var(--muted);margin:10px 0 6px}
+#navDest{width:100%;min-height:52px;font-size:17px;padding:12px 14px;border-radius:14px;border:1px solid var(--border);background:var(--bg);color:var(--text);font-family:inherit}
+#navDest:focus{outline:2px solid var(--accent);outline-offset:1px}
+.navQuick{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+.navPlace{border:1px solid var(--border);border-radius:16px;padding:8px;background:color-mix(in srgb,var(--bg) 55%,transparent)}
+.navPlaceMain{width:100%;min-height:48px;border:0;background:transparent;font-size:17px;justify-content:center;align-items:flex-start;flex-direction:column;gap:2px;padding:8px;text-align:left}
+.navPlaceMain .navPlaceAddr{display:block;font-size:13px;color:var(--muted);font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.navPlaceOps{display:flex;gap:6px}
+.navPlaceOps button{min-height:44px;flex:1;font-size:14px;padding:6px 8px}
+.navRecent{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.navRecent button{min-height:44px;font-size:15px;padding:8px 14px;max-width:100%}
+.navRecent button span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.navActions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
+.navActions a{min-height:52px}
+.navActions a[aria-disabled="true"]{opacity:.45;pointer-events:none}
+#navPreviewBtn,#navExitBtn,#navPipBtn{width:100%;margin-top:8px;min-height:52px}
+#navPipStage{position:fixed;right:10px;bottom:calc(10px + env(safe-area-inset-bottom));width:80px;height:45px;z-index:6;opacity:.08;pointer-events:none;border-radius:8px;overflow:hidden}
+#navPipStage video{width:100%;height:100%;display:block}
+#navStatus{margin:10px 0 0;font-size:14px;line-height:1.55;color:var(--muted)}
+#navStatus.err{color:#ff453a}
+#navRouteList{display:grid;gap:8px;margin-top:10px}
+#navRouteList:empty{display:none}
+.navNote{font-size:13px;color:var(--muted);line-height:1.6;margin:10px 0 0}
+.mapRoute{position:absolute;inset:0;z-index:2;pointer-events:none}
+.mapDest{position:absolute;width:44px;height:44px;transform:translate(-50%,-100%);z-index:4;display:flex;align-items:center;justify-content:center;font-size:30px;pointer-events:none;filter:drop-shadow(0 2px 4px rgba(0,0,0,.4))}
 </style>
 </head>
 <body>
 <div class="hero">
   <div id="mapWrap" aria-label="附近監視器地圖">
-    <div id="mapTiles"></div><div id="mapPins"></div>
+    <div id="mapTiles"></div><div id="mapRoute"></div><div id="mapPins"></div>
     <div class="mapCtl"><button id="zoomIn" aria-label="放大地圖">＋</button><button id="zoomOut" aria-label="縮小地圖">－</button><button id="followBtn" class="on" aria-label="跟隨我的位置">◎</button></div>
     <div class="mapAttr">© OpenStreetMap contributors</div>
   </div>
   <div class="topBar">
     <svg width="30" height="28" viewBox="0 0 30 28" aria-hidden="true"><path d="M15 2 L28 25 L2 25 Z" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"/><circle cx="15" cy="17" r="4.6" fill="none" stroke="currentColor" stroke-width="2.2"/><circle cx="15" cy="17" r="1.8" fill="currentColor"/></svg>
     <div style="min-width:0"><h1>光明之眼</h1><div class="sub" id="locStatus">正在定位…</div></div>
+    <button id="navOpen" type="button" aria-haspopup="true" aria-expanded="false">🧭 導航</button>
   </div>
   <div class="chips" role="tablist" aria-label="監視器種類">
     <button data-kind="all" class="active">全部</button>
@@ -149,6 +194,32 @@ main nav button.ghide{display:none}
   </div>
   <div class="sheet"><div class="grab"></div><div id="camSel">正在找附近監視器…</div>
   <div class="small">點圖釘看即時影像 · 藍點是你 · 開車請勿操作手機</div></div>
+
+  <div id="navPanel" hidden role="dialog" aria-label="導航助手">
+    <div class="navHead"><h2>🧭 導航助手</h2><button id="navClose" type="button" aria-label="關閉導航助手">✕</button></div>
+    <label class="navLabel" for="navDest">目的地（地址或地名）</label>
+    <input id="navDest" type="text" maxlength="120" autocomplete="off" enterkeyhint="go" placeholder="例：台北車站">
+    <div class="navQuick">
+      <div class="navPlace"><button class="navPlaceMain" id="navHomeGo" type="button">🏠 家<span class="navPlaceAddr" id="navHomeAddr">尚未設定</span></button>
+        <div class="navPlaceOps"><button id="navHomeSet" type="button">設定</button><button id="navHomeClear" type="button">清除</button></div></div>
+      <div class="navPlace"><button class="navPlaceMain" id="navWorkGo" type="button">🏢 公司<span class="navPlaceAddr" id="navWorkAddr">尚未設定</span></button>
+        <div class="navPlaceOps"><button id="navWorkSet" type="button">設定</button><button id="navWorkClear" type="button">清除</button></div></div>
+    </div>
+    <div class="navLabel">最近目的地</div>
+    <div class="navRecent" id="navRecent"></div>
+    <div class="navActions">
+      <a class="btn" id="navGoogle" target="_blank" rel="noopener" aria-disabled="true">Google Maps 導航</a>
+      <a class="btn" id="navApple" target="_blank" rel="noopener" aria-disabled="true">Apple 地圖導航</a>
+    </div>
+    <button id="navPreviewBtn" type="button">👀 沿途監視器預覽</button>
+    <button id="navExitBtn" type="button" hidden>✕ 退出預覽，回到附近監視器</button>
+    <button id="navPipBtn" type="button">🪟 懸浮小窗</button>
+    <p class="navNote" id="navPipNote">切去地圖導航時浮在上面顯示速度（試做）。停車時先開好再出發；定位只在本機繪製，不上傳、不記錄軌跡。</p>
+    <p id="navStatus" aria-live="polite"></p>
+    <div id="navRouteList"></div>
+    <p class="navNote">出發前先設定，開車請勿操作手機。路線僅供沿途鏡頭預覽，正式導航與路況以 Google／Apple 地圖為準（路線 © OpenStreetMap contributors · OSRM）。</p>
+    <p class="navNote">「家」「公司」與最近目的地只存在這支手機，不上雲端；按下「沿途監視器預覽」時，才會把目的地送去查座標與路線。</p>
+  </div>
 </div>
 <main>
 <details class="fold" id="fold-cards"><summary>周邊資訊總覽</summary>
@@ -342,9 +413,16 @@ function waitToken(ms){if(sbToken)return Promise.resolve(sbToken);
     setTimeout(()=>{const i=tokenWaiters.indexOf(f);if(i>=0)tokenWaiters.splice(i,1);res(sbToken)},ms)})}
 function requestTokenFromHelm(){if(EMBEDDED)try{parent.postMessage({type:"helm-skyeyes-sso-request"},HELM_ORIGIN)}catch(e){}}
 window.addEventListener("message",e=>{
-  if(e.origin!==HELM_ORIGIN||e.source!==window.parent)return;
+  if(e.source!==window.parent)return;
+  if(e.data&&e.data.type==="helm-skyeyes-theme"){applySkyTheme(e.data.theme);return}
+  if(e.origin!==HELM_ORIGIN)return;
   if(e.data&&e.data.type==="helm-skyeyes-sso"&&typeof e.data.access_token==="string"&&e.data.access_token)setToken(e.data.access_token);
 });
+/* 三主題跟 HELM 外殼同步(淺/深/節慶含新春);獨立開啟可用 ?theme= 指定,沒指定跟系統深淺 */
+function applySkyTheme(t){
+  if(["native","hig-dark","christmas","cny"].includes(t))document.documentElement.dataset.skyTheme=t;
+}
+applySkyTheme(new URLSearchParams(location.search).get("theme"));
 async function refreshSbToken(){
   if(!sbRefresh)return false;
   try{const r=await fetch(SB_URL+"/auth/v1/token?grant_type=refresh_token",{method:"POST",
@@ -457,6 +535,18 @@ function drawMap(){
   tiles.innerHTML=h;
   const me=proj(center.lat,center.lon,mapZ);
   let pins=`<div class="mapMe" style="left:${me.x-x0}px;top:${me.y-y0}px" title="我的位置"></div>`;
+  const pv=window.__navPreview;
+  if(pv){
+    const pts=pv.route.map(pt=>{const q=proj(pt[0],pt[1],mapZ);return (q.x-x0).toFixed(1)+","+(q.y-y0).toFixed(1)}).join(" ");
+    $("mapRoute").innerHTML=`<svg class="mapRoute" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" aria-hidden="true"><polyline points="${pts}" fill="none" stroke="#fff" stroke-width="9" stroke-linejoin="round" stroke-linecap="round" opacity=".85"/><polyline points="${pts}" fill="none" stroke="var(--accent)" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/></svg>`;
+    const dq=proj(pv.dest.lat,pv.dest.lon,mapZ);
+    pins+=`<div class="mapDest" style="left:${dq.x-x0}px;top:${dq.y-y0}px" title="目的地">📍</div>`;
+    pv.cams.forEach((cam,i)=>{const q=proj(cam.lat,cam.lon,mapZ),x=q.x-x0,y=q.y-y0;
+      if(x<-30||y<-30||x>W+30||y>H+30)return;
+      pins+=`<button class="mapPin kind-${cam.kind||'ground'}${cam.stream===pv.selStream?" sel":""}" style="left:${x}px;top:${y}px" onclick="openRouteCam(${i})" onpointerup="event.stopPropagation();openRouteCam(${i})" aria-label="沿途 ${i+1}：${esc(cam.label)}">${KIND_ICON[cam.kind]||'📷'}</button>`;});
+    $("mapPins").innerHTML=pins;return;
+  }
+  $("mapRoute").innerHTML="";
   const cells=new Map();
   visibleCams().forEach(cam=>{const q=proj(cam.lat,cam.lon,mapZ),x=q.x-x0,y=q.y-y0;
     if(x<-30||y<-30||x>W+30||y>H+30)return;
@@ -553,7 +643,7 @@ async function loadCams(){
 /* 彈窗播放器:點圖釘/清單直接彈窗,不另開新頁。
    新北官方框架頁在 iPhone 內建瀏覽器會黑畫面(誤判桌面走 FLV);改抓官方手機版 HLS 原生播放。
    直連優先(使用者在台灣連得到),失敗再走本站代理;黑畫面偵測+白話錯誤+白話錯誤。 */
-let camPlayIdx=-1,camHls=null,camTimer=null,camSnapTimer=null,camAttempt=0;
+let camPlayIdx=-1,camPlayObj=null,camHls=null,camTimer=null,camSnapTimer=null,camAttempt=0;
 const camEl=id=>document.getElementById(id);
 let camResolveError="";
 async function resolveCamUrls(cam){
@@ -602,7 +692,7 @@ function checkBlack(){
 }
 async function playCamUrl(urls,k){
   if(k>=urls.length){
-    const cam=camItems[camPlayIdx];
+    const cam=camPlayObj;
     if(cam&&cam.image){ // 快照備援:每 5 秒刷新一張
       const img=camEl("camSnap");camEl("camVideo").classList.add("hidden");img.classList.remove("hidden");
       img.onerror=()=>{if(camPlayIdx>=0)camFail("即時串流與快照都連不上，關閉後自己選其他鏡頭。")};
@@ -658,10 +748,12 @@ function playSnap(cam){
   };
   tick(); /* 下一張在上一張載完後約 0.7 秒接著抓,接近即時;官方只有圖片串流,不是影片 */
 }
-async function openCam(i){
-  const cam=camItems[i];if(!cam)return;
-  if(camPlayIdx===i&&camEl("camModal").classList.contains("open")&&Date.now()-(openCam._t||0)<800)return;openCam._t=Date.now();
-  camPlayIdx=i;selectCam(i,false);
+async function openCam(i){return openCamObj(camItems[i],i)}
+async function openCamObj(cam,i){
+  if(!cam)return;
+  if(camPlayObj===cam&&camEl("camModal").classList.contains("open")&&Date.now()-(openCam._t||0)<800)return;openCam._t=Date.now();
+  camPlayIdx=(typeof i==="number"?i:-1);camPlayObj=cam;
+  if(camPlayIdx>=0)selectCam(camPlayIdx,false);
   camEl("camTitle").textContent=(KIND_ICON[cam.kind]||"📷")+" "+cam.label;
   camEl("camDist").textContent="距離約 "+fmtKm(cam.dist)+(cam.source?" · "+cam.source:"");
   camEl("camModal").classList.add("open");
@@ -670,12 +762,12 @@ async function openCam(i){
   if(/mjpg|mjpeg/i.test(cam.stream||"")){playSnap(cam);return}
   camEl("camStatus").textContent="正在找這支的影像…";
   const urls=await resolveCamUrls(cam);
-  if(camPlayIdx!==i)return;
+  if(camPlayObj!==cam)return;
   if(!urls.length){camFail("這支監視器沒有可直接播放的影像，關閉後自己選其他鏡頭。");return}
   playCamUrl(urls,0);
 }
 function closeCam(){stopCam();camAttempt++;camEl("camModal").classList.remove("open");document.body.style.overflow=""}
-window.openCam=openCam;
+window.openCam=openCam;window.openCamObj=openCamObj;
 camEl("camClose").onclick=closeCam;
 camEl("camModal").addEventListener("click",e=>{if(e.target.id==="camModal")closeCam()});
 addEventListener("keydown",e=>{if(e.key==="Escape")closeCam()});
@@ -872,11 +964,14 @@ function refreshAll(){$("locStatus").dataset.updated=new Date().toLocaleTimeStri
   if(center.name!=="我的位置")$("locStatus").textContent=`中心：${center.name}`;
   loadWeather();loadCwa();loadCams();loadFlights();loadTyphoon();loadAQI();loadBus();loadPark();loadOil();loadInvoice();loadStock();loadPorts();loadWind();loadRadar();loadReservoir();
 }
-let watchId=null,lastLoadPos=null,lastLoadAt=0;
+let watchId=null,lastLoadPos=null,lastLoadAt=0,hasRealPos=false,lastPosFix={speed:null,at:0};
 function onPos(p,first){
   const lat=p.coords.latitude,lon=p.coords.longitude;
   const moved=lastLoadPos?km(lastLoadPos.lat,lastLoadPos.lon,lat,lon):999;
-  center={lat,lon,name:"我的位置"};
+  center={lat,lon,name:"我的位置"};hasRealPos=true;
+  lastPosFix={speed:(typeof p.coords.speed==="number"&&isFinite(p.coords.speed))?p.coords.speed:null,
+    at:p.timestamp||Date.now()};
+  if(window.__navUpdateLinks)window.__navUpdateLinks();
   if(following){mapC={lat,lon}}
   $("locStatus").textContent="即時位置跟隨中"+(p.coords.accuracy?" · 精度約 "+Math.round(p.coords.accuracy)+" 公尺":"");
   drawMap();
@@ -895,7 +990,7 @@ function locate(){
   let first=true;
   watchId=navigator.geolocation.watchPosition(
     p=>{onPos(p,first);first=false},
-    e=>{if(first){center={...DEFAULT};refreshAll();first=false}
+    e=>{if(first){center={...DEFAULT};hasRealPos=false;refreshAll();first=false}
       $("locStatus").textContent="定位失敗（"+(e.code===1?"未允許定位，請在瀏覽器設定開啟":e.code===3?"定位逾時":"定位不可用")+"），先用台北市中心。"},
     {enableHighAccuracy:true,timeout:15000,maximumAge:5000});
 }
@@ -938,6 +1033,321 @@ bar.querySelector("#sheetHandle").addEventListener("click",function(){main.class
 nav.querySelectorAll("button").forEach(function(b){b.addEventListener("click",function(){main.classList.add("open")})});
 setGroup("路況");
 var cards=document.getElementById("fold-cards");if(cards)cards.open=true;
+})();
+</script>
+<script>
+/* ===== 輕量導航助手(2027-01-02 使用者拍板):目的地+常用/最近(只存本機)+
+   一鍵開 Google/Apple 地圖導航+沿途監視器預覽。不做逐向語音/車道/測速。
+   預覽路線經本站 Worker /api/geocode(Nominatim)+/api/route(OSRM),皆走既有
+   skyeyes 開關 gate;失敗時導航按鈕照常可用,不編造路線。 */
+(function(){
+const KEY="skyeyes.nav.v1",MAXLEN=120;
+const panel=$("navPanel"),input=$("navDest"),status=$("navStatus");
+let store={home:"",work:"",recent:[]};
+try{const j=JSON.parse(localStorage.getItem(KEY)||"{}");
+  store={home:String(j.home||"").slice(0,MAXLEN),work:String(j.work||"").slice(0,MAXLEN),
+    recent:Array.isArray(j.recent)?j.recent.map(x=>String(x).slice(0,MAXLEN)).filter(Boolean).slice(0,8):[]}}catch(e){}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(store))}catch(e){}}
+const dest=()=>input.value.trim().slice(0,MAXLEN);
+function say(msg,err){status.textContent=msg||"";status.classList.toggle("err",!!err)}
+function navLinks(){
+  const d=dest(),g=$("navGoogle"),a=$("navApple");
+  if(!d){[g,a].forEach(x=>{x.removeAttribute("href");x.setAttribute("aria-disabled","true")});return}
+  const origin=hasRealPos?center.lat.toFixed(6)+","+center.lon.toFixed(6):"";
+  g.href="https://www.google.com/maps/dir/?api=1&destination="+encodeURIComponent(d)
+    +(origin?"&origin="+encodeURIComponent(origin):"")+"&travelmode=driving";
+  a.href="https://maps.apple.com/?daddr="+encodeURIComponent(d)
+    +(origin?"&saddr="+encodeURIComponent(origin):"")+"&dirflg=d";
+  [g,a].forEach(x=>x.removeAttribute("aria-disabled"));
+}
+window.__navUpdateLinks=navLinks;
+function remember(d){
+  if(!d)return;
+  store.recent=[d,...store.recent.filter(x=>x.toLowerCase()!==d.toLowerCase())].slice(0,8);
+  save();renderRecent();
+}
+function renderPlaces(){
+  $("navHomeAddr").textContent=store.home||"尚未設定";
+  $("navWorkAddr").textContent=store.work||"尚未設定";
+}
+function renderRecent(){
+  const box=$("navRecent");box.innerHTML="";
+  if(!store.recent.length){
+    const s=document.createElement("span");s.className="small";
+    s.textContent="還沒有最近目的地，導航過的地方會出現在這裡。";box.appendChild(s);return;
+  }
+  store.recent.forEach(d=>{
+    const b=document.createElement("button");b.type="button";
+    const sp=document.createElement("span");sp.textContent=d;b.appendChild(sp);
+    b.addEventListener("click",()=>{input.value=d;navLinks();say("")});
+    box.appendChild(b);
+  });
+  const c=document.createElement("button");c.type="button";c.textContent="清除最近";
+  c.addEventListener("click",()=>{store.recent=[];save();renderRecent();say("最近目的地已清除。")});
+  box.appendChild(c);
+}
+function setDest(d,msg){input.value=d;navLinks();say(msg||"")}
+input.addEventListener("input",()=>{
+  if(input.value.length>MAXLEN)input.value=input.value.slice(0,MAXLEN);
+  navLinks();if(dest())say("");
+});
+[["navGoogle"],["navApple"]].forEach(([id])=>$(id).addEventListener("click",()=>{
+  const d=dest();if(d)remember(d);
+}));
+function placeGo(which){
+  const v=store[which];
+  if(!v){say("「"+(which==="home"?"家":"公司")+"」還沒設定：先在上面輸入地址，再按「設定」。",true);input.focus();return}
+  setDest(v);
+}
+function placeSet(which){
+  const d=dest();
+  if(!d){say("先在上面輸入地址，再按「設定」。",true);input.focus();return}
+  store[which]=d;save();renderPlaces();
+  say("已把「"+(which==="home"?"家":"公司")+"」存好（只存在這支手機）。");
+}
+function placeClear(which){
+  if(!store[which]){say("「"+(which==="home"?"家":"公司")+"」本來就沒設定。");return}
+  store[which]="";save();renderPlaces();
+  say("「"+(which==="home"?"家":"公司")+"」已清除。");
+}
+$("navHomeGo").addEventListener("click",()=>placeGo("home"));
+$("navWorkGo").addEventListener("click",()=>placeGo("work"));
+$("navHomeSet").addEventListener("click",()=>placeSet("home"));
+$("navWorkSet").addEventListener("click",()=>placeSet("work"));
+$("navHomeClear").addEventListener("click",()=>placeClear("home"));
+$("navWorkClear").addEventListener("click",()=>placeClear("work"));
+let panelOpen=false;
+function setPanel(open){
+  panelOpen=open;panel.hidden=!open;
+  $("navOpen").setAttribute("aria-expanded",String(open));
+  if(open){navLinks()}
+}
+$("navOpen").addEventListener("click",()=>setPanel(!panelOpen));
+$("navClose").addEventListener("click",()=>setPanel(false));
+
+/* ---- 沿途監視器預覽 ---- */
+let prevView=null,previewBusy=false;
+window.__navPreview=null;
+window.openRouteCam=i=>{
+  const pv=window.__navPreview;if(!pv||!pv.cams[i])return;
+  pv.selStream=pv.cams[i].stream;drawMap();openCamObj(pv.cams[i]);
+};
+function routeCum(route){
+  const cum=[0];
+  for(let i=1;i<route.length;i++)cum.push(cum[i-1]+km(route[i-1][0],route[i-1][1],route[i][0],route[i][1]));
+  return cum;
+}
+/* 點到路線的最短距離(km)與沿路線位置(km):等距投影近似,台灣範圍足夠 */
+function distToRoute(lat,lon,route,cum){
+  const kx=111.32*Math.cos(lat*Math.PI/180),ky=110.57;
+  const px=lon*kx,py=lat*ky;let best=1e9,along=0;
+  for(let i=1;i<route.length;i++){
+    const ax=route[i-1][1]*kx,ay=route[i-1][0]*ky,bx=route[i][1]*kx,by=route[i][0]*ky;
+    const dx=bx-ax,dy=by-ay,len2=dx*dx+dy*dy;
+    let t=len2?((px-ax)*dx+(py-ay)*dy)/len2:0;t=Math.max(0,Math.min(1,t));
+    const d=Math.hypot(px-(ax+t*dx),py-(ay+t*dy));
+    if(d<best){best=d;along=cum[i-1]+t*(cum[i]-cum[i-1])}
+  }
+  return{dist:best,along};
+}
+async function fetchRouteCams(route,cum,totalKm){
+  const byStream=new Map();
+  const add=c=>{if(c&&c.stream&&c.lat&&c.lon&&!byStream.has(c.stream))byStream.set(c.stream,c)};
+  camItems.forEach(add);
+  /* 沿路線取樣點補抓鏡頭(既有 /api/tdxcctv,最近兩縣市+國道/快速) */
+  const n=Math.min(5,Math.max(1,Math.ceil(totalKm/18)));
+  const samples=[];
+  for(let k=0;k<n;k++){
+    const target=totalKm*(n===1?0.5:k/(n-1||1));
+    let i=cum.findIndex(v=>v>=target);if(i<0)i=route.length-1;
+    samples.push(route[i]);
+  }
+  const results=await Promise.allSettled(samples.map(pt=>
+    getJSON(`/api/tdxcctv?lat=${pt[0]}&lng=${pt[1]}`)));
+  results.forEach(r=>{
+    if(r.status!=="fulfilled")return;
+    (r.value.items||[]).forEach(i=>add({label:camLabel(i),lat:+i.lat,lon:+i.lon,stream:i.stream,
+      kind:i.kind||"ground",kind_label:i.kind_label||"平面",image:i.image,source:"交通部 TDX",
+      dist:km(center.lat,center.lon,+i.lat,+i.lon)}));
+  });
+  const near=[...byStream.values()]
+    .map(c=>({...c,...distToRoute(c.lat,c.lon,route,cum)}))
+    .filter(c=>c.dist<=1.0)
+    .sort((a,b)=>a.along-b.along);
+  const picked=[];
+  for(const c of near){
+    if(picked.length&&c.along-picked[picked.length-1].along<0.4)continue;
+    picked.push(c);if(picked.length>=24)break;
+  }
+  return picked;
+}
+function fitRoute(route){
+  const w=$("mapWrap"),W=w.clientWidth,H=w.clientHeight;
+  let la0=90,la1=-90,lo0=180,lo1=-180;
+  route.forEach(pt=>{la0=Math.min(la0,pt[0]);la1=Math.max(la1,pt[0]);lo0=Math.min(lo0,pt[1]);lo1=Math.max(lo1,pt[1])});
+  const midLat=(la0+la1)/2,midLon=(lo0+lo1)/2;
+  for(let z=17;z>=8;z--){
+    const a=proj(la1,lo0,z),b=proj(la0,lo1,z);
+    if(b.x-a.x<=W-64&&b.y-a.y<=H*0.34){mapZ=z;break}
+    mapZ=z;
+  }
+  /* 路線置於畫面上半,下半留給預覽面板 */
+  const c=proj(midLat,midLon,mapZ);
+  mapC=unproj(c.x,c.y+H*0.30,mapZ);
+}
+function renderRouteList(pv){
+  const box=$("navRouteList");box.innerHTML="";
+  if(!pv.cams.length){
+    box.innerHTML='<div class="item">這條路線 1 公里內沒有找到監視器，導航按鈕照常可用。</div>';return;
+  }
+  pv.cams.forEach((c,i)=>{
+    const b=document.createElement("button");b.className="camBtn";b.type="button";
+    b.innerHTML=`<span><span class="road">${i+1}. ${KIND_ICON[c.kind]||"📷"} ${esc(c.label)}</span>`
+      +`<div class="dist">${esc(c.kind_label||"平面")} · 出發後約 ${c.along.toFixed(1)} km 處 · 離路線約 ${fmtKm(c.dist)}</div></span>`
+      +`<span class="go">▶ 看即時影像</span>`;
+    b.addEventListener("click",()=>window.openRouteCam(i));
+    box.appendChild(b);
+  });
+}
+async function startPreview(){
+  if(previewBusy)return;
+  const d=dest();
+  if(!d){say("先輸入目的地，再看沿途監視器。",true);input.focus();return}
+  if(!hasRealPos){say("還沒定位到你的位置，預覽需要目前位置；上面的導航按鈕照常可用，地圖 App 會用你的目前位置。",true);return}
+  previewBusy=true;$("navPreviewBtn").disabled=true;
+  say("正在查目的地與路線…");
+  try{
+    const g=await getJSON("/api/geocode?q="+encodeURIComponent(d));
+    if(!g.ok)throw new Error(g.error||"找不到這個目的地，換個寫法試試（例：加縣市）。");
+    const r=await getJSON(`/api/route?from=${center.lat},${center.lon}&to=${g.lat},${g.lon}`);
+    if(!r.ok||!Array.isArray(r.coords)||r.coords.length<2)
+      throw new Error(r.error||"這條路線暫時算不出來，導航按鈕照常可用。");
+    const route=r.coords,cum=routeCum(route),total=cum[cum.length-1];
+    say("路線找到（約 "+r.dist_km+" km），正在找沿途監視器…");
+    const cams=await fetchRouteCams(route,cum,total);
+    if(!window.__navPreview)
+      prevView={mapC:{...mapC},mapZ,following,kindFilter,selCam};
+    window.__navPreview={route,dest:{lat:g.lat,lon:g.lon,label:g.label},cams,selStream:""};
+    document.body.classList.add("nav-preview");
+    panel.classList.add("preview");
+    $("navExitBtn").hidden=false;
+    setFollow(false);fitRoute(route);drawMap();renderRouteList(window.__navPreview);
+    remember(d);
+    say("往「"+d+"」約 "+r.dist_km+" km（預覽路線，不含即時路況）；沿途找到 "+cams.length+" 支監視器，點清單或圖釘看即時影像。");
+  }catch(e){
+    say("無法預覽："+(e.message||e)+"。上面的 Google／Apple 導航按鈕照常可用。",true);
+  }finally{previewBusy=false;$("navPreviewBtn").disabled=false}
+}
+function exitPreview(){
+  if(!window.__navPreview)return;
+  window.__navPreview=null;
+  document.body.classList.remove("nav-preview");
+  panel.classList.remove("preview");
+  $("navExitBtn").hidden=true;
+  $("navRouteList").innerHTML="";
+  if(prevView){
+    mapC=prevView.mapC;mapZ=prevView.mapZ;kindFilter=prevView.kindFilter;
+    document.querySelectorAll(".chips button").forEach(b=>
+      b.classList.toggle("active",b.dataset.kind===kindFilter));
+    setFollow(prevView.following);
+    renderCamList();
+    if(prevView.selCam>=0&&camItems[prevView.selCam])selectCam(prevView.selCam,false);
+    prevView=null;
+  }
+  drawMap();say("已退出預覽，回到附近監視器。");
+}
+
+/* ---- 懸浮小窗試做(2027-01-02,極行式 PiP):canvas 畫速度→captureStream→video→子母畫面。
+   定位只在本機繪製,不上傳、不記錄軌跡;超過 10 秒沒新定位就顯示 -- 並標「資料停住」,
+   絕不把舊速度當即時速度。切去地圖 App 後背景定位是否凍結,須 iPhone 實機驗證。 ---- */
+let pipStage=null,pipCanvas=null,pipVideo=null,pipTimer=null,pipOn=false;
+function pipSupported(){
+  const v=document.createElement("video");
+  return !!(document.createElement("canvas").captureStream
+    &&(document.pictureInPictureEnabled||v.requestPictureInPicture
+      ||(v.webkitSupportsPresentationMode&&v.webkitSupportsPresentationMode("picture-in-picture"))));
+}
+function drawPip(){
+  if(!pipCanvas)return;
+  const ctx=pipCanvas.getContext("2d"),W=pipCanvas.width,H=pipCanvas.height;
+  const stale=!lastPosFix.at||Date.now()-lastPosFix.at>10000;
+  const kmh=(!stale&&lastPosFix.speed!=null)?Math.round(lastPosFix.speed*3.6):null;
+  ctx.fillStyle="#0b1220";ctx.fillRect(0,0,W,H);
+  ctx.textAlign="center";ctx.fillStyle="#fff";
+  ctx.font="700 120px -apple-system,'PingFang TC',sans-serif";
+  ctx.fillText(kmh==null?"--":String(kmh),W/2-34,138);
+  ctx.font="600 34px -apple-system,'PingFang TC',sans-serif";ctx.fillStyle="#9aa7b8";
+  ctx.fillText("km/h",W/2+92,138);
+  ctx.font="500 30px -apple-system,'PingFang TC',sans-serif";
+  if(stale){ctx.fillStyle="#ffd60a";ctx.fillText("資料停住",W/2,192)}
+  else if(camItems.length){
+    let near=null,nd=1e9;
+    camItems.forEach(c=>{const d=km(center.lat,center.lon,c.lat,c.lon);if(d<nd){nd=d;near=c}});
+    if(near){ctx.fillStyle="#e5e7eb";
+      const suffix=" · "+fmtKm(nd);let name=near.label;
+      while(name.length>4&&ctx.measureText("📷 "+name+suffix).width>W-32)name=name.slice(0,-1);
+      let label="📷 "+name+suffix;
+      ctx.fillText(label,W/2,192)}
+  }
+  const d=dest();
+  if(d){ctx.font="500 26px -apple-system,'PingFang TC',sans-serif";ctx.fillStyle="#9aa7b8";
+    let label="往 "+d;
+    while(label.length>4&&ctx.measureText(label).width>W-32)label=label.slice(0,-2);
+    ctx.fillText(label,W/2,236)}
+}
+function pipCleanup(msg){
+  if(pipTimer){clearInterval(pipTimer);pipTimer=null}
+  if(pipVideo&&pipVideo.srcObject){
+    pipVideo.srcObject.getTracks().forEach(t=>t.stop());pipVideo.srcObject=null;
+  }
+  if(pipStage){pipStage.remove();pipStage=null;pipCanvas=null;pipVideo=null}
+  pipOn=false;$("navPipBtn").textContent="🪟 懸浮小窗";
+  if(msg)say(msg);
+}
+async function togglePip(){
+  if(pipOn){
+    try{
+      if(document.pictureInPictureElement)await document.exitPictureInPicture();
+      else if(pipVideo&&pipVideo.webkitSetPresentationMode)pipVideo.webkitSetPresentationMode("inline");
+    }catch(e){}
+    pipCleanup("懸浮小窗已關閉。");return;
+  }
+  if(!pipSupported()){
+    say("這支手機的瀏覽器不支援懸浮小窗，導航助手其他功能照常可用。",true);return;
+  }
+  try{
+    pipStage=document.createElement("div");pipStage.id="navPipStage";
+    pipCanvas=document.createElement("canvas");pipCanvas.width=480;pipCanvas.height=270;
+    pipVideo=document.createElement("video");
+    pipVideo.muted=true;pipVideo.playsInline=true;pipVideo.setAttribute("playsinline","");
+    pipCanvas.style.display="none";pipStage.appendChild(pipCanvas);pipStage.appendChild(pipVideo);document.body.appendChild(pipStage);
+    drawPip();await new Promise(r=>setTimeout(r,120));drawPip();
+    pipVideo.srcObject=pipCanvas.captureStream(5);
+    await pipVideo.play();
+    await new Promise(r=>setTimeout(r,150));drawPip();
+    if(pipVideo.requestPictureInPicture)await pipVideo.requestPictureInPicture();
+    else if(pipVideo.webkitSetPresentationMode)pipVideo.webkitSetPresentationMode("picture-in-picture");
+    else throw new Error("no-pip");
+    pipOn=true;$("navPipBtn").textContent="🪟 關閉懸浮小窗";
+    pipTimer=setInterval(drawPip,500);drawPip();
+    pipVideo.addEventListener("leavepictureinpicture",()=>{if(pipOn)pipCleanup()});
+    pipVideo.addEventListener("webkitpresentationmodechanged",()=>{
+      if(pipOn&&pipVideo.webkitPresentationMode!=="picture-in-picture")pipCleanup();
+    });
+    say("懸浮小窗開好了，現在可以切去地圖導航；速度超過 10 秒沒更新會自己顯示 --。");
+  }catch(e){
+    pipCleanup();
+    say("這支手機的瀏覽器不支援懸浮小窗，導航助手其他功能照常可用。",true);
+  }
+}
+$("navPipBtn").addEventListener("click",togglePip);
+window.__navPipState=()=>({on:pipOn,supported:pipSupported(),
+  stale:!lastPosFix.at||Date.now()-lastPosFix.at>10000,
+  speed:lastPosFix.speed,stage:!!pipStage});
+
+$("navPreviewBtn").addEventListener("click",startPreview);
+$("navExitBtn").addEventListener("click",exitPreview);
+renderPlaces();renderRecent();navLinks();
 })();
 </script>
 </body>

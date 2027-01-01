@@ -1,11 +1,11 @@
 import { HTML } from "./html.js";
 const UA={"User-Agent":"Mozilla/5.0 skyeye-nearby/1.0"};
 const mem=new Map();
-async function fetchCached(url,ttl=60){
+async function fetchCached(url,ttl=60,headers){
   const now=Date.now(), hit=mem.get(url);
   if(hit && now-hit.t<ttl*1000) return hit.body;
   try{
-    const r=await fetch(url,{headers:UA,signal:AbortSignal.timeout(20000)});
+    const r=await fetch(url,{headers:headers||UA,signal:AbortSignal.timeout(20000)});
     if(!r.ok) throw new Error("HTTP "+r.status);
     const body=await r.arrayBuffer();
     mem.set(url,{t:now,body}); return body;
@@ -414,6 +414,51 @@ const api={
    return out({items,note:"經濟部水利署防災資訊服務網即時水情（免金鑰）"})},
  async tdxstatus(q,env){const cid=(env?.TDX_CLIENT_ID||"").trim(),csec=(env?.TDX_CLIENT_SECRET||"").trim();
    return out({configured:!!(cid&&csec),note:cid?"TDX 已設定":"TDX 金鑰待設定（Cloudflare Worker secret）"})}
+
+ /* 輕量導航助手(2027-01-02):地理編碼+路線預覽,走既有 gateApi(登入+skyeyes 開關)。
+    Nominatim/OSRM 公開服務:只由使用者按預覽觸發、無自動完成、結果快取、
+    UA/Referer 表明身分、每秒至多 1 次的政策靠快取+單次觸發守住。 */
+ ,async geocode(q){
+   const query=(q.get("q")||"").trim().slice(0,120);
+   if(query.length<2)return out({ok:false,error:"目的地太短，請輸入地址或地名。"});
+   const u="https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&countrycodes=tw&q="+encodeURIComponent(query);
+   let arr;
+   try{arr=JSON.parse(new TextDecoder().decode(await fetchCached(u,86400,
+     {"User-Agent":"HELM-Skyeyes/1.0 (https://skyeye-nearby.qq1025.workers.dev)",
+      "Referer":"https://skyeye-nearby.qq1025.workers.dev/","Accept-Language":"zh-TW"})))}
+   catch{return out({ok:false,error:"查目的地座標的服務暫時連不上"})}
+   const hit=Array.isArray(arr)&&arr[0];
+   const lat=hit?+hit.lat:NaN,lon=hit?+hit.lon:NaN;
+   if(!hit||!(lat>=21.5&&lat<=26.6&&lon>=117.9&&lon<=122.6))
+     return out({ok:false,error:"找不到這個目的地，換個寫法試試（例：加縣市或區）"});
+   return out({ok:true,lat,lon,label:String(hit.display_name||query).slice(0,120),
+     note:"© OpenStreetMap contributors · Nominatim"});
+ }
+ ,async route(q){
+   const parse=v=>{const m=/^(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)$/.exec((v||"").trim());
+     return m?[+m[1],+m[2]]:null};
+   const from=parse(q.get("from")),to=parse(q.get("to"));
+   const inTw=pt=>pt&&pt[0]>=21.5&&pt[0]<=26.6&&pt[1]>=117.9&&pt[1]<=122.6;
+   if(!inTw(from)||!inTw(to))return out({ok:false,error:"起訖座標不正確，無法預覽路線"});
+   const u=`https://router.project-osrm.org/route/v1/driving/${from[1]},${from[0]};${to[1]},${to[0]}?overview=full&geometries=geojson&steps=false`;
+   let d;
+   try{d=JSON.parse(new TextDecoder().decode(await fetchCached(u,600,
+     {"User-Agent":"HELM-Skyeyes/1.0 (https://skyeye-nearby.qq1025.workers.dev)",
+      "Referer":"https://skyeye-nearby.qq1025.workers.dev/"})))}
+   catch{return out({ok:false,error:"算路線的服務暫時連不上"})}
+   const r=d&&d.code==="Ok"&&d.routes&&d.routes[0];
+   const raw=r&&r.geometry&&r.geometry.coordinates;
+   if(!r||!Array.isArray(raw)||raw.length<2)
+     return out({ok:false,error:"這條路線暫時算不出來"});
+   const stride=Math.max(1,Math.ceil(raw.length/600));
+   const coords=[];
+   for(let i=0;i<raw.length;i+=stride)coords.push([+raw[i][1].toFixed(6),+raw[i][0].toFixed(6)]);
+   const last=raw[raw.length-1];
+   if(coords[coords.length-1][0]!==+last[1].toFixed(6))coords.push([+last[1].toFixed(6),+last[0].toFixed(6)]);
+   return out({ok:true,dist_km:+(r.distance/1000).toFixed(1),
+     dur_min:Math.round(r.duration/60),coords,
+     note:"路線 © OpenStreetMap contributors · OSRM，僅供沿途鏡頭預覽"});
+ }
  ,async tdxcctv(q,env){
    /* 沒指定縣市時,依定位自動抓最近兩個縣市合併(例:三重蘆洲交界同時抓台北+新北),附近優先 */
    const CENTERS={Taipei:[25.04,121.56],NewTaipei:[25.01,121.46],Taoyuan:[24.99,121.30],Taichung:[24.14,120.68],Tainan:[22.99,120.21],Kaohsiung:[22.62,120.31],Keelung:[25.13,121.74],Hsinchu:[24.80,120.97],HsinchuCounty:[24.83,121.01],MiaoliCounty:[24.56,120.82],ChanghuaCounty:[24.05,120.54],NantouCounty:[23.96,120.97],YunlinCounty:[23.71,120.43],Chiayi:[23.48,120.45],ChiayiCounty:[23.45,120.25],PingtungCounty:[22.55,120.55],YilanCounty:[24.70,121.74],HualienCounty:[23.99,121.60],TaitungCounty:[22.76,121.14],PenghuCounty:[23.57,119.58],KinmenCounty:[24.43,118.32],LienchiangCounty:[26.16,119.95]};
