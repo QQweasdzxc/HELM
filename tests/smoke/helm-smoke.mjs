@@ -6299,7 +6299,10 @@ await test('順序跨裝置同步:專案順序與欄位顯示順序存 helm_ui_p
   assert.doesNotMatch(seaApp, /fmt\(info\.balance,0\)/);
   assert.match(seaApp, /sz-grid\{grid-template-columns:repeat\(2,minmax\(0,1fr\)\)\}/); // 手機編輯表單不溢出
   assert.match(index, /helm-sitemap\.js\?v=19/);
-  assert.match(index, /3-helm-board-cols-start-unified\.js\?v=21/);
+  assert.match(index, /3-helm-board-cols-start-unified\.js\?v=22/);
+  const boardCols = await readFile(join(repo, 'assets/3-helm-board-cols-start-unified.js'), 'utf8');
+  assert.match(boardCols, /\.helm-topbar #helm-theme-fab\{margin:6px 12px 6px auto !important;[^}]*box-shadow:0 1px 2px/); // 外觀按鈕上下留白+陰影立體感(12/31 使用者指出太貼線)
+  assert.doesNotMatch(boardCols, /\.helm-theme-fab\{[^}]*box-shadow:none/);
   assert.match(index, /helm-access\.js\?v=60/);
   assert.match(sync, /project-order-v1/);
   assert.match(sync, /board-view-v1/);
