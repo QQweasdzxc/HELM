@@ -445,6 +445,7 @@ html[data-helm-theme="cny"] .view-tab.active,html[data-helm-theme="cny"] .view-t
 :root[data-helm-theme="cny"] ::-webkit-scrollbar-thumb{background:rgba(232,184,75,.4);border-radius:8px}
 :root[data-helm-theme="cny"] ::-webkit-scrollbar-thumb:hover{background:rgba(232,184,75,.65)}
 html[data-helm-theme="cny"] .tf-nav,html[data-helm-theme="cny"] .tf-calendar{--bg:#1d0c0f;--header-bg:#1d0c0f;--sidebar-bg:#18090c;--surface:#2b1418;--surface-raised:#371a1f;--surface-muted:#371a1f;--surface-hover:#452228;--surface-active:#552a30;--column-header:#241014;--text-primary:#f7ead9;--text-secondary:#d8bd97;--accent:#e8b84b;--accent-hover:#f5cd72;--accent-soft:#e8b84b20;--border:#57323a;--border-strong:#7a4750}
+html[data-helm-fx="off"] aside.tf-nav .helm-brand::after{animation:none}
 @media (prefers-reduced-motion:reduce){
   :root[data-helm-theme="cny"] aside.tf-nav .helm-brand::after{animation:none}
   html[data-helm-theme="cny"] .task-card{transition:none}}
