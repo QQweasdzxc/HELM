@@ -4,9 +4,6 @@
 # because it does its own session/cron verification inside the function.
 project_id = "lenpbbhwxyyfwgvjcozf"
 
-[functions.helm-ecp-sync]
-verify_jwt = true
-
 [functions.worklog-google-sync]
 verify_jwt = false
 

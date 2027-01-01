@@ -6718,6 +6718,17 @@ await test('全站整頁切換:從航行日誌點每個extra主內容整頁取�
   }
 });
 
+await test('資安A:ECP雲端同步程式已清除,不得復活(repo/config/文件無殘留)', async () => {
+  const [config, backendDoc] = await Promise.all([
+    readFile(join(repo, 'supabase/config.toml'), 'utf8'),
+    readFile(join(repo, 'docs/HELM-BACKEND-SOURCE-OF-TRUTH.md'), 'utf8'),
+  ]);
+  assert.ok(!config.includes('helm-ecp-sync'), 'config.toml 無 helm-ecp-sync 登記');
+  assert.ok(!backendDoc.includes('ECP_CRED_KEY') && !backendDoc.includes('ECP_CRON_SECRET'), '文件無 ECP 金鑰名稱');
+  await assert.rejects(readFile(join(repo, 'supabase/functions/helm-ecp-sync/index.ts'), 'utf8'), 'repo 無 helm-ecp-sync 程式');
+  const shared = await readFile(join(repo, 'supabase/functions/_shared/helm-auth.ts'), 'utf8');
+  assert.ok(!shared.includes('cronAuthorized'), '共用驗證無 ECP cron 死碼');
+});
 await test('ECP 本機中繼:手動同步不自動送+護欄+打卡補近7天+失敗原因顯示+已登入藏帳密框+中繼下載入口Mac/Windows v6(voyage v30)', async () => {
   const [voyage, index] = await Promise.all([
     readFile(join(repo, 'assets/helm-voyage-gcal-drive1.js'), 'utf8'),
