@@ -6472,7 +6472,7 @@ await test('光明之眼：左欄可排序單位、內建頁面、三主題、�
       const bg = await root.evaluate((el) => getComputedStyle(el).backgroundColor);
       assert.notEqual(bg, 'rgba(0, 0, 0, 0)', theme + ' skyeyes themed background ' + bg);
       // 記憶修正/忘掉/連接教學
-    assert.match(await root.innerText(), /怎麼把 AI 接上/);
+    assert.match(await root.textContent(), /怎麼把 AI 接上/);
     await root.locator('[data-hb-edit="b1"]').click();
     assert.equal(await root.locator('[data-hb-title]').inputValue(), '人生總部', 'edit prefill');
     await root.locator('[data-hb-title]').fill('人生總部（修正）');
