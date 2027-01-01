@@ -71,18 +71,18 @@
 /* appearance v4:淺/深/節慶同一套 token,不漏套(2026-12-24) */
 
 
-:root:is([data-helm-theme="native"],[data-helm-theme="christmas"]) body{background:var(--bg);color:var(--text-primary)}
-:root:is([data-helm-theme="native"],[data-helm-theme="christmas"]) :is(aside.tf-nav,.helm-topbar){
+:root:is([data-helm-theme="native"],[data-helm-theme="christmas"],[data-helm-theme="cny"]) body{background:var(--bg);color:var(--text-primary)}
+:root:is([data-helm-theme="native"],[data-helm-theme="christmas"],[data-helm-theme="cny"]) :is(aside.tf-nav,.helm-topbar){
   backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px)}
-:root:is([data-helm-theme="native"],[data-helm-theme="christmas"]) #helm-settings{background:var(--bg)}
-:root:is([data-helm-theme="native"],[data-helm-theme="christmas"]) #helm-erpnext{
+:root:is([data-helm-theme="native"],[data-helm-theme="christmas"],[data-helm-theme="cny"]) #helm-settings{background:var(--bg)}
+:root:is([data-helm-theme="native"],[data-helm-theme="christmas"],[data-helm-theme="cny"]) #helm-erpnext{
   background:var(--bg)}
 
 /* 導航欄套外觀(2026-12-24 使用者截圖:聖誕版左欄/頂欄仍深藍)
    根因:bundle :root[data-theme=dark] .tf-nav 本地 token(深藍青色)權重高於
    stage60 html[data-helm-theme=christmas] .tf-nav,且 .helm-topbar 寫死 #0a202c,
    只有 native skin 蓋得過。三主題同一套:導航/頂欄一律吃主題 token,不寫死色。 */
-:root:is([data-helm-theme="native"],[data-helm-theme="hig-dark"],[data-helm-theme="christmas"]) aside.tf-nav{
+:root:is([data-helm-theme="native"],[data-helm-theme="hig-dark"],[data-helm-theme="christmas"],[data-helm-theme="cny"]) aside.tf-nav{
   --bg:inherit;--surface:inherit;--surface-raised:inherit;--surface-muted:inherit;
   --surface-hover:inherit;--surface-active:inherit;--column-header:inherit;
   --text-primary:inherit;--text-secondary:inherit;--text-tertiary:inherit;
@@ -92,18 +92,18 @@
   border-right:1px solid var(--border);
   backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);
 }
-:root:is([data-helm-theme="native"],[data-helm-theme="hig-dark"],[data-helm-theme="christmas"]) .helm-topbar{
+:root:is([data-helm-theme="native"],[data-helm-theme="hig-dark"],[data-helm-theme="christmas"],[data-helm-theme="cny"]) .helm-topbar{
   background:var(--header-bg);color:var(--text-primary);
   border-bottom:1px solid var(--border);
   backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);
 }
-:root:is([data-helm-theme="native"],[data-helm-theme="hig-dark"],[data-helm-theme="christmas"]) aside.tf-nav :is(.helm-brand,.helm-brand h1,.helm-brand strong){color:var(--text-primary);-webkit-text-stroke:0;text-shadow:none}
-:root:is([data-helm-theme="native"],[data-helm-theme="hig-dark"],[data-helm-theme="christmas"]) aside.tf-nav :is(.helm-brand small,.helm-eyebrow){color:var(--text-tertiary)}
-:root:is([data-helm-theme="native"],[data-helm-theme="hig-dark"],[data-helm-theme="christmas"]) aside.tf-nav :is(button,a,summary){color:var(--text-primary)}
-:root:is([data-helm-theme="native"],[data-helm-theme="hig-dark"],[data-helm-theme="christmas"]) aside.tf-nav :is(button,a,summary):hover{background:var(--surface-hover)}
-:root:is([data-helm-theme="native"],[data-helm-theme="hig-dark"],[data-helm-theme="christmas"]) aside.tf-nav :is([aria-current="page"],[data-helm-invest-current],[data-helm-vendor-current],.active){
+:root:is([data-helm-theme="native"],[data-helm-theme="hig-dark"],[data-helm-theme="christmas"],[data-helm-theme="cny"]) aside.tf-nav :is(.helm-brand,.helm-brand h1,.helm-brand strong){color:var(--text-primary);-webkit-text-stroke:0;text-shadow:none}
+:root:is([data-helm-theme="native"],[data-helm-theme="hig-dark"],[data-helm-theme="christmas"],[data-helm-theme="cny"]) aside.tf-nav :is(.helm-brand small,.helm-eyebrow){color:var(--text-tertiary)}
+:root:is([data-helm-theme="native"],[data-helm-theme="hig-dark"],[data-helm-theme="christmas"],[data-helm-theme="cny"]) aside.tf-nav :is(button,a,summary){color:var(--text-primary)}
+:root:is([data-helm-theme="native"],[data-helm-theme="hig-dark"],[data-helm-theme="christmas"],[data-helm-theme="cny"]) aside.tf-nav :is(button,a,summary):hover{background:var(--surface-hover)}
+:root:is([data-helm-theme="native"],[data-helm-theme="hig-dark"],[data-helm-theme="christmas"],[data-helm-theme="cny"]) aside.tf-nav :is([aria-current="page"],[data-helm-invest-current],[data-helm-vendor-current],.active){
   background:var(--accent-soft);color:var(--accent);font-weight:650}
-:root:is([data-helm-theme="native"],[data-helm-theme="hig-dark"],[data-helm-theme="christmas"]) .helm-topbar :is(.tf-nav-toggle,span,small){color:inherit}
+:root:is([data-helm-theme="native"],[data-helm-theme="hig-dark"],[data-helm-theme="christmas"],[data-helm-theme="cny"]) .helm-topbar :is(.tf-nav-toggle,span,small){color:inherit}
 /* 聖誕:常青綠漸層+燭金邊,選中燭金(與主區同一套) */
 :root[data-helm-theme="christmas"] aside.tf-nav{
   background:linear-gradient(180deg,rgba(22,38,29,.94),rgba(13,26,19,.96));
@@ -387,3 +387,65 @@ html[data-helm-fx="off"] .hx-gnome { display: none; }
 
 /* ---- night + christmas: re-theme the app's own .tf-nav/.tf-calendar light-teal rules (only data-theme=dark overrode them) ---- */
 html[data-helm-theme="christmas"] .tf-nav, html[data-helm-theme="christmas"] .tf-calendar { --bg:#101f17; --header-bg:#101f17; --sidebar-bg:#0d1a13; --surface:#1a2b21; --surface-raised:#203327; --surface-muted:#203327; --surface-hover:#284031; --surface-active:#314b3a; --column-header:#16261d; --text-primary:#f2ecdc; --text-secondary:#c8bfa5; --accent:#e3b341; --accent-hover:#f0c96a; --accent-soft:#e3b34120; --border:#3a4f40; --border-strong:#546b58; }
+
+/* ===== 節慶-新春(2027-01-01):深紅+金箔,全站一致層,只在 cny 主題 ===== */
+:root[data-helm-theme="cny"] aside.tf-nav{
+  background:linear-gradient(180deg,rgba(43,16,20,.95),rgba(29,10,13,.97));
+  border-right:1px solid rgba(232,184,75,.4)}
+:root[data-helm-theme="cny"] .helm-topbar{
+  background:linear-gradient(90deg,rgba(29,10,13,.95),rgba(43,16,20,.93));
+  border-bottom:1px solid rgba(232,184,75,.4)}
+:root[data-helm-theme="cny"] aside.tf-nav :is(.helm-brand small,.helm-eyebrow){color:var(--accent)}
+html[data-helm-theme="cny"] body,html[data-helm-theme="cny"] #root{background:#1d0c0f}
+html[data-helm-theme="cny"] .column-heading h2::after{content:" 🏮";font-size:10px}
+:root[data-helm-theme="cny"] :is(h1,.hc-title)::after{content:" 🏮";font-size:.62em;vertical-align:.18em}
+:root[data-helm-theme="cny"] :is(#helm-settings,#helm-erpnext,#helm-captain-page) h2::after{content:" 🏮";font-size:.66em}
+/* 左欄品牌區:雙燈籠+祥雲(成景,輕微搖曳) */
+:root[data-helm-theme="cny"] aside.tf-nav .helm-brand::after{
+  content:"";display:block;width:168px;max-width:100%;height:62px;margin-top:8px;pointer-events:none;
+  background:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 168 62'><path d='M8 58 Q30 48 52 56 Q74 64 96 56 Q118 48 140 56 Q154 61 162 57' stroke='%23e8b84b' stroke-width='2.4' fill='none' stroke-linecap='round' opacity='.75'/><path d='M20 62 Q44 54 68 60 Q92 66 116 60 Q136 55 152 60' stroke='%23c1272d' stroke-width='2' fill='none' stroke-linecap='round' opacity='.8'/><g><line x1='44' y1='2' x2='44' y2='12' stroke='%23e8b84b' stroke-width='1.6'/><rect x='38' y='12' width='12' height='4' rx='1.5' fill='%23e8b84b'/><ellipse cx='44' cy='28' rx='15' ry='13' fill='%23c1272d'/><path d='M36 17 Q33 28 36 39 M44 15 V41 M52 17 Q55 28 52 39' stroke='%23e8b84b' stroke-width='1.3' fill='none' opacity='.85'/><text x='44' y='33' font-size='11' text-anchor='middle' fill='%23f5cd72' font-family='serif'>福</text><rect x='38' y='40' width='12' height='4' rx='1.5' fill='%23e8b84b'/><path d='M44 44 v6 M40 44 v5 M48 44 v5' stroke='%23e0443a' stroke-width='1.6' stroke-linecap='round'/></g><g><line x1='118' y1='0' x2='118' y2='8' stroke='%23e8b84b' stroke-width='1.6'/><rect x='113' y='8' width='10' height='3.4' rx='1.4' fill='%23e8b84b'/><ellipse cx='118' cy='21' rx='12' ry='10.5' fill='%23a51f26'/><path d='M111 12 Q109 21 111 30 M118 11 V31 M125 12 Q127 21 125 30' stroke='%23e8b84b' stroke-width='1.1' fill='none' opacity='.85'/><text x='118' y='25.5' font-size='9' text-anchor='middle' fill='%23f5cd72' font-family='serif'>春</text><rect x='113' y='30.5' width='10' height='3.4' rx='1.4' fill='%23e8b84b'/><path d='M118 34 v5 M114.5 34 v4 M121.5 34 v4' stroke='%23e0443a' stroke-width='1.4' stroke-linecap='round'/></g><circle cx='80' cy='14' r='2' fill='%23f5cd72'/><circle cx='92' cy='24' r='1.5' fill='%23e8b84b'/><circle cx='70' cy='28' r='1.4' fill='%23f5cd72'/></svg>") left center/contain no-repeat;
+  animation:helm-cny-sway 4.2s ease-in-out infinite;transform-origin:50% 0}
+@keyframes helm-cny-sway{0%,100%{transform:rotate(-.7deg)}50%{transform:rotate(.7deg)}}
+/* 頂欄/左欄燈籠光點(紅金) */
+:root[data-helm-theme="cny"] .helm-topbar::after{
+  content:"";position:absolute;left:12px;right:12px;bottom:-7px;height:12px;z-index:2;pointer-events:none;
+  background-image:
+    radial-gradient(circle at 5px 6px,#e0443a 2.6px,rgba(224,68,58,.3) 5px,transparent 7px),
+    radial-gradient(circle at 5px 6px,#f5cd72 2.4px,rgba(245,205,114,.3) 5px,transparent 7px);
+  background-size:66px 12px;background-position:0 0,33px 2px;background-repeat:repeat-x}
+:root[data-helm-theme="cny"] aside.tf-nav::before{
+  content:"";position:absolute;left:10px;right:10px;top:4px;height:14px;z-index:2;pointer-events:none;
+  background-image:
+    radial-gradient(circle at 6px 8px,#e0443a 2.8px,rgba(224,68,58,.28) 5px,transparent 7px),
+    radial-gradient(circle at 6px 8px,#f5cd72 2.6px,rgba(245,205,114,.28) 5px,transparent 7px);
+  background-size:54px 14px;background-position:0 0,27px 2px;background-repeat:repeat-x}
+/* 底部祥雲金邊 */
+:root[data-helm-theme="cny"] body::after{
+  content:"";position:fixed;left:0;right:0;bottom:0;height:22px;z-index:44;pointer-events:none;opacity:.8;
+  background:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='240' height='22' viewBox='0 0 240 22'><path d='M0 20 Q30 8 60 16 Q90 24 120 15 Q150 7 180 15 Q210 22 240 14' stroke='%23e8b84b' stroke-width='2' fill='none' opacity='.55'/><path d='M0 22 Q40 14 80 19 Q120 24 160 18 Q200 13 240 19' stroke='%23c1272d' stroke-width='2' fill='none' opacity='.6'/></svg>") repeat-x left bottom/240px 22px}
+/* 選中列金色小星+卡片金箔頂邊+主按鈕新春紅 */
+:root[data-helm-theme="cny"] aside.tf-nav :is([aria-current="page"],[data-helm-invest-current],[data-helm-vendor-current],.active){position:relative}
+:root[data-helm-theme="cny"] aside.tf-nav :is([aria-current="page"],[data-helm-invest-current],[data-helm-vendor-current],.active)::after{
+  content:"✦";position:absolute;right:12px;top:50%;transform:translateY(-50%);color:var(--accent);font-size:12px;pointer-events:none}
+:root[data-helm-theme="cny"] :is(.task-card,[class*="-card"],[class*="Card"]){
+  box-shadow:inset 0 2px 0 rgba(232,184,75,.55),var(--card-shadow,0 2px 10px rgba(0,0,0,.4))}
+:root[data-helm-theme="cny"] :is(button[class*="primary"],.btn-primary,[class*="primary-btn"],button[type="submit"]){
+  background:linear-gradient(180deg,#d0342c,#a51f26);color:#fff3d6;border:1px solid rgba(232,184,75,.7);
+  box-shadow:0 2px 10px rgba(193,39,45,.4)}
+html[data-helm-theme="cny"] .task-card{transition:box-shadow .35s ease,border-color .35s ease}
+html[data-helm-theme="cny"] .task-card:hover{border-color:#e8b84b88;box-shadow:inset 0 2px 0 rgba(232,184,75,.7),0 0 18px 2px rgba(232,184,75,.22),0 2px 10px #00000059}
+html[data-helm-theme="cny"] .column-header{border-bottom:1px solid #e8b84b44}
+html[data-helm-theme="cny"] .helm-ai-fab{background:var(--cranberry) !important;color:#fff3d6 !important;border-color:var(--candle) !important;box-shadow:0 0 12px rgba(224,68,58,.45),0 2px 8px #00000080}
+html[data-helm-theme="cny"] .helm-theme-fab{background:transparent !important;color:inherit !important;border:1px dashed rgba(232,184,75,.5) !important}
+html[data-helm-theme="cny"] .helm-theme-fab:hover{background:rgba(232,184,75,.1) !important}
+html[data-helm-theme="cny"] [role="tab"][aria-selected="true"]:where(:not(#helm-ai-tab-summary,#helm-ai-tab-chat)),
+html[data-helm-theme="cny"] .view-tab.active,html[data-helm-theme="cny"] .view-tab[aria-current="page"]{
+  background:var(--cranberry) !important;color:#fff3d6 !important;border-color:var(--candle) !important}
+:root[data-helm-theme="cny"] hr{border:0;height:1px;background:linear-gradient(90deg,transparent,rgba(232,184,75,.55),transparent)}
+:root[data-helm-theme="cny"] ::-webkit-scrollbar-thumb{background:rgba(232,184,75,.4);border-radius:8px}
+:root[data-helm-theme="cny"] ::-webkit-scrollbar-thumb:hover{background:rgba(232,184,75,.65)}
+html[data-helm-theme="cny"] .tf-nav,html[data-helm-theme="cny"] .tf-calendar{--bg:#1d0c0f;--header-bg:#1d0c0f;--sidebar-bg:#18090c;--surface:#2b1418;--surface-raised:#371a1f;--surface-muted:#371a1f;--surface-hover:#452228;--surface-active:#552a30;--column-header:#241014;--text-primary:#f7ead9;--text-secondary:#d8bd97;--accent:#e8b84b;--accent-hover:#f5cd72;--accent-soft:#e8b84b20;--border:#57323a;--border-strong:#7a4750}
+html[data-helm-fx="off"] aside.tf-nav .helm-brand::after{animation:none}
+@media (prefers-reduced-motion:reduce){
+  :root[data-helm-theme="cny"] aside.tf-nav .helm-brand::after{animation:none}
+  html[data-helm-theme="cny"] .task-card{transition:none}}

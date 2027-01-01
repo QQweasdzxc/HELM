@@ -39,7 +39,11 @@
     return [year, month, 1 + ((weekday - first + 7) % 7) + 7 * (n - 1)];
   }
   var HOLIDAYS = [
-    { id: 'springfestival', name: '春節', theme: null, date: function (y) { return lunarToGregorian(y, 1, 1); } },
+    { id: 'springfestival', name: '春節', theme: 'cny', date: function (y) { return lunarToGregorian(y, 1, 1); },
+      /* 新春期間:農曆年前 21 天(備年貨起)到正月十五後;2027 為 1/16–2/20 */
+      window: function (y) { var d = lunarToGregorian(y, 1, 1); if (!d) return [[y,1,1],[y,1,1]];
+        var a = new Date(Date.UTC(d[0], d[1]-1, d[2]-21)), b = new Date(Date.UTC(d[0], d[1]-1, d[2]+14));
+        return [[a.getUTCFullYear(), a.getUTCMonth()+1, a.getUTCDate()],[b.getUTCFullYear(), b.getUTCMonth()+1, b.getUTCDate()]]; } },
     { id: 'valentine', name: '情人節', theme: null, date: function (y) { return [y, 2, 14]; } },
     { id: 'mothersday', name: '母親節', theme: null, date: function (y) { return nthWeekday(y, 5, 0, 2); } },
     { id: 'dragonboat', name: '端午', theme: null, date: function (y) { return lunarToGregorian(y, 5, 5); } },
@@ -107,7 +111,8 @@
   var THEME_ICONS = {
     'native':    { icon: './assets/helm-icon-native.svg?v=1',    color: '#f5f5f7' },
     'hig-dark':  { icon: './assets/helm-icon-dark.svg?v=1',      color: '#161618' },
-    'christmas': { icon: './assets/helm-icon-christmas.svg?v=1', color: '#123524' }
+    'christmas': { icon: './assets/helm-icon-christmas.svg?v=1', color: '#123524' },
+    'cny':       { icon: './assets/helm-icon-cny.svg?v=1',       color: '#2b0e12' }
   };
   (function applyThemeIcon() {
     var spec = THEME_ICONS[theme] || THEME_ICONS.native;
@@ -134,7 +139,7 @@
     window.__helmTron = 1;
     /* Give JS-side light/dark logic a deterministic answer per theme. */
     try {
-      var wantDark = theme === 'christmas' || theme === 'hig-dark';
+      var wantDark = theme === 'christmas' || theme === 'cny' || theme === 'hig-dark';
       var mm = window.matchMedia.bind(window);
       window.matchMedia = function (q) {
         var r = mm(q);
@@ -146,7 +151,7 @@
         return r;
       };
     } catch (e) {}
-    html.style.colorScheme = (theme === 'christmas' || theme === 'hig-dark') ? 'dark' : 'light';
+    html.style.colorScheme = (theme === 'christmas' || theme === 'cny' || theme === 'hig-dark') ? 'dark' : 'light';
   }
 
   /* The app bundle sets <html lang> to its own UI language ("en"); the UI is Traditional Chinese. */
@@ -223,7 +228,7 @@
     snowRAF = requestAnimationFrame(frame);
   }
   function buildXmas() {
-    if (theme !== 'christmas' || document.getElementById('helm-xmas-vignette')) return;
+    if ((theme !== 'christmas' && theme !== 'cny') || document.getElementById('helm-xmas-vignette')) return;
     applyFx();
     var vg = document.createElement('div');
     vg.id = 'helm-xmas-vignette'; vg.className = 'helm-xmas-vignette'; vg.setAttribute('aria-hidden', 'true');
@@ -239,12 +244,15 @@
       b.style.setProperty('--sag', (Math.sin((i + 0.5) / count * Math.PI) * 6).toFixed(1) + 'px');
       lights.appendChild(b);
     }
-    var cv = document.createElement('canvas');
-    cv.id = 'helm-xmas-snow'; cv.className = 'helm-xmas-snow'; cv.setAttribute('aria-hidden', 'true');
-    document.body.appendChild(vg); document.body.appendChild(lights); document.body.appendChild(cv);
-    startSnow(cv);
+    document.body.appendChild(vg); document.body.appendChild(lights);
+    if (theme === 'christmas') { /* 新春不下雪:只留燈串與暖暈 */
+      var cv = document.createElement('canvas');
+      cv.id = 'helm-xmas-snow'; cv.className = 'helm-xmas-snow'; cv.setAttribute('aria-hidden', 'true');
+      document.body.appendChild(cv);
+      startSnow(cv);
+    }
   }
-  if (theme === 'christmas') {
+  if (theme === 'christmas' || theme === 'cny') {
     applyFx();
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', buildXmas);
     else buildXmas();
@@ -310,7 +318,8 @@
   var LABELS = {
     native: ['原生（白）', '原版白底介面、尺寸與比例，不疊 HELM 外觀層。'],
     'hig-dark': ['Apple 深色', 'Apple HIG 深色：純黑底、高對比文字與柔和層次，夜間舒適。'],
-    christmas: ['節慶-聖誕', '12/1–12/26 期間限定。深常青綠底、燭金色強調，節慶感但維持看板可讀性。']
+    christmas: ['節慶-聖誕', '12/1–12/26 期間限定。深常青綠底、燭金色強調，節慶感但維持看板可讀性。'],
+    cny: ['節慶-新春', '農曆年前三週到正月十五期間限定。深紅底、金箔強調、燈籠祥雲，喜氣但維持看板可讀性。']
   };
 
   function current() { return resolveTheme(); }
@@ -338,6 +347,13 @@
       var h = document.createElement('h2');
       h.textContent = '外觀主題（儲存在此裝置）';
       panel.appendChild(h);
+      if (SEASONAL.indexOf('cny') !== -1) {
+        var note2 = document.createElement('p');
+        note2.className = 'helm-theme-festival-note';
+        note2.style.cssText = 'margin:0 0 8px;font-size:12px;opacity:.75;line-height:1.6;';
+        note2.textContent = '節慶-新春只在農曆年前三週到正月十五出現；手動選擇會保留到期間結束，之後回到你原本的主題。';
+        panel.appendChild(note2);
+      }
       if (SEASONAL.indexOf('christmas') !== -1) {
         var note = document.createElement('p');
         note.className = 'helm-theme-festival-note';
@@ -366,7 +382,7 @@
         panel.appendChild(b);
       });
 
-      if (current() === 'christmas') {
+      if (current() === 'christmas' || current() === 'cny') {
         var fxb = document.createElement('button');
         fxb.type = 'button';
         fxb.className = 'helm-theme-option helm-fx-toggle';
@@ -374,7 +390,7 @@
         var fxn = document.createElement('b');
         fxn.textContent = '節慶動效：' + (fxOn() ? '開' : '關');
         var fxd = document.createElement('span');
-        fxd.textContent = '小燈泡呼吸、飄雪、聖誕樹燈與雪橇飛過。關閉後畫面完全靜止，設定存在此裝置。';
+        fxd.textContent = current() === 'cny' ? '燈籠燈串呼吸與暖暈。關閉後畫面完全靜止，設定存在此裝置。' : '小燈泡呼吸、飄雪、聖誕樹燈與雪橇飛過。關閉後畫面完全靜止，設定存在此裝置。';
         fxb.appendChild(fxn); fxb.appendChild(fxd);
         fxb.addEventListener('click', function () {
           try { localStorage.setItem(FXKEY, fxOn() ? 'off' : 'on'); } catch (e) {}

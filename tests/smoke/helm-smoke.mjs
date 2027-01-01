@@ -658,7 +658,7 @@ async function open(width, opts = {}) {
   const boardAmounts = opts.waitForBoardAmounts
     ? page.waitForResponse((response) => response.url().endsWith('/rpc/helm_task_amounts_v1'))
     : null;
-  await page.goto(opts.path ? origin + opts.path : opts.date ? `${origin}/?date=${encodeURIComponent(opts.date)}` : opts.theme === 'christmas' ? origin + '/?helmdate=2026-12-25' : origin);
+  await page.goto(opts.path ? origin + opts.path : opts.date ? `${origin}/?date=${encodeURIComponent(opts.date)}` : opts.theme === 'christmas' ? origin + '/?helmdate=2026-12-25' : opts.theme === 'cny' ? origin + '/?helmdate=2027-02-06' : origin);
   if (boardAmounts) await (await boardAmounts).finished();
   if (!opts.loggedOut && !opts.skipInitialTaskWait) await page.getByText('測試任務').first().waitFor({ timeout: 20000 });
   return { page, errors };
@@ -3855,6 +3855,27 @@ await test('主題收斂：三種外觀、舊值對應與節慶限定', async ()
       assert.equal(await page.locator('.helm-theme-panel button[role="menuitemradio"]').count(), 2);
     } finally { await page.close(); }
   }
+  { /* 節慶-新春:農曆年前三週~正月十五期間限定(2027-02-06 初一) */
+    const { page } = await open(1375, { theme: 'cny', tourDone: true });
+    try {
+      assert.equal(await page.locator('html').getAttribute('data-helm-theme'), 'cny');
+      await page.getByRole('button', { name: '切換外觀主題' }).click();
+      const options = page.locator('.helm-theme-panel button[role="menuitemradio"]');
+      assert.equal(await options.count(), 3);
+      assert.deepEqual(await options.locator('b').allTextContents(), ['原生（白）', 'Apple 深色', '節慶-新春 · 期間限定 · 使用中']);
+      await page.keyboard.press('Escape');
+      const bg = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+      assert.equal(bg, 'rgb(29, 12, 15)', 'cny deep red bg');
+    } finally { await page.close(); }
+  }
+  {
+    const { page } = await open(390, { theme: 'cny', path: '/?helmdate=2027-06-01', tourDone: true });
+    try {
+      assert.equal(await page.locator('html').getAttribute('data-helm-theme'), 'native', 'cny outside window falls back');
+      const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+      assert.ok(overflow <= 1, `cny fallback no overflow ${overflow}`);
+    } finally { await page.close(); }
+  }
 });
 
 await test('stage117 看板欄位標題對比（三種主題）', async () => {
@@ -6728,7 +6749,7 @@ await test('ECP 本機中繼:手動同步不自動送+護欄+打卡補近7天+�
   assert.ok(!logCards.includes('HelmEcpAutoSync') && !logCards.includes('backgroundSync'), '工時新增編輯刪除不自動觸發同步');
   const coreCss2 = await readFile(join(repo, 'assets/helm-core.css'), 'utf8');
   assert.ok(coreCss2.includes('[data-helm-skyeyes-open] > main') && coreCss2.includes('display:none !important'), '共用層整頁切換統一規則');
-  assert.match(index, /helm-core\.css\?v=10/, 'core css v10');
+  assert.match(index, /helm-core\.css\?v=11/, 'core css v11');
   assert.ok(coreCss2.includes('--bg:#161618') && !coreCss2.includes('--bg:#000000'), '深色不用純黑背景');
   assert.ok(coreCss2.includes('--surface:#232326') && coreCss2.includes('--surface-raised:#2e2e33') && coreCss2.includes('inset 0 1px 0 rgba(255,255,255,.05)'), '深色 surface 分層+卡片高光');
   assert.ok(voyage.includes('renderEcpCapsule') && voyage.includes('⚓') && voyage.includes('#34c759'), '縮小錨膠囊+已登入綠點');
@@ -6766,7 +6787,7 @@ await test('大副雙頁籤融合:⚓膠囊一顆+摘要/ECP雙頁籤+預設頁+
   assert.ok(voyage.includes("fab.style.display=(m||e)?'inline-flex':'none'"), '兩開關皆關膠囊不出現');
   assert.ok(voyage.includes('width:min(380px,calc(100vw - 32px))') && voyage.includes('overflow-x:hidden'), '手機寬度頁籤內容不溢出');
   assert.ok(voyage.includes('background:var(--helm-surface') && voyage.includes('helm-float-tab[aria-selected="true"]'), '三主題實心卡片+頁籤選中態');
-  assert.match(index, /helm-core\.css\?v=(9|10)/, 'core css 相鄰版號未覆蓋(v9或深色批v10)');
+  assert.match(index, /helm-core\.css\?v=11/, 'core css 相鄰版號未覆蓋(新春批v11)');
   assert.match(index, /helm-access\.js\?v=60/, 'access v60 未覆蓋');
   assert.match(index, /helm-log-cards\.js\?v=54/, 'log-cards v54 未覆蓋');
   assert.match(index, /helm-skyeyes\.js\?v=6/, 'skyeyes v6 未覆蓋');
@@ -6782,7 +6803,7 @@ await test('ECP中繼閒置30分鐘自動登出:HELM顯示已登出需重新登�
   assert.ok(voyage.includes('idle_logged_out') && voyage.includes('閒置 30 分鐘已自動登出，請重新登入'), '閒置登出顯示需重新登入');
   assert.ok(voyage.includes('閒置 30 分鐘自動登出'), '面板明寫閒置登出');
   assert.match(index, /helm-mate\.js\?v=4/, 'mate v4 未覆蓋');
-  assert.match(index, /helm-core\.css\?v=10/, 'core css v10 深色批未覆蓋');
+  assert.match(index, /helm-core\.css\?v=11/, 'core css v11 未覆蓋');
   assert.match(index, /helm-access\.js\?v=60/, 'access v60 未覆蓋');
   assert.match(index, /helm-log-cards\.js\?v=54/, 'log-cards v54 未覆蓋');
 });
@@ -6810,7 +6831,7 @@ await test('資安兩項+雙頁籤分段控制:空白範本即時產生+RLS開�
   assert.ok(voyage.includes('[aria-selected="true"]{background:var(--helm-accent,#317cff)') && voyage.includes('color:var(--helm-on-accent,#fff)') && voyage.includes('data-helm-theme="christmas"'), '選中底色+字色對比(含節慶金底深字)');
   assert.ok(voyage.includes('[aria-selected="false"]{opacity:.78}'), '未選中可辨識可點');
   assert.match(index, /helm-mate\.js\?v=4/, 'mate v4 未覆蓋');
-  assert.match(index, /helm-core\.css\?v=10/, 'core css v10 未覆蓋');
+  assert.match(index, /helm-core\.css\?v=11/, 'core css v11 未覆蓋');
   assert.match(index, /helm-access\.js\?v=60/, 'access v60 未覆蓋');
   assert.match(index, /helm-log-cards\.js\?v=54/, 'log-cards v54 未覆蓋');
   assert.match(index, /helm-atlas\.js\?v=3/, 'atlas v3 未覆蓋');
