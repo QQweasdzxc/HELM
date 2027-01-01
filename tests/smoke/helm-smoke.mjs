@@ -6474,7 +6474,7 @@ await test('光明之眼：左欄可排序單位、內建頁面、三主題、�
       assert.ok(await page.locator('aside.tf-nav').count() >= 1, 'left nav remains');
       const bg = await root.evaluate((el) => getComputedStyle(el).backgroundColor);
       assert.notEqual(bg, 'rgba(0, 0, 0, 0)', theme + ' skyeyes themed background ' + bg);
-      await page.evaluate(() => { const b = [...document.querySelectorAll('aside.tf-nav button')].find((x) => x.textContent.includes('全部任務')); if (b) b.click(); });
+    await page.evaluate(() => { const b = [...document.querySelectorAll('aside.tf-nav button')].find((x) => x.textContent.includes('全部任務')); if (b) b.click(); });
       await root.waitFor({ state: 'detached' });
       assert.deepEqual(errors.filter((e) => !/sessionStorage|localStorage/.test(e)), []);
     } finally { await page.close(); }
@@ -6490,7 +6490,7 @@ await test('光明之眼：左欄可排序單位、內建頁面、三主題、�
 await test('共同大腦：左欄內建頁面、空狀態、記一筆、開關關閉隱藏', async () => {
   const writes = [];
   const { page, errors } = await open(390, { tourDone: true, hasTouch: true, brainWrites: writes,
-    brainEntries: [{ id: 'b1', zone: 'common', kind: 'goal', title: '人生總部', body: '只存一份', status: 'doing', assignee: 'zhuge', updated_by: 'captain' }],
+    brainEntries: [{ id: 'b1', zone: 'common', kind: 'goal', title: '人生總部', body: '只存一份', status: 'doing', assignee: 'zhuge', revision: 2, updated_by: 'captain' }],
     brainDispatch: [{ id: 'd0', number: 413, zone: 'work', kind: 'task', title: '已完成範例', status: 'done', assignee: 'gpt', revision: 2, updated_by: 'captain' }, { id: 'd1', number: 414, zone: 'code', kind: 'task', title: '修登入', body: '完成標準：可登入', progress: '已定位', result: 'PR 已開 https://example.com/pr/1', status: 'pending_decision', assignee: 'codex', revision: 3, updated_by: 'codex' }] });
   try {
     const nav = page.locator('#helm-brain-nav');
@@ -6545,6 +6545,16 @@ await test('共同大腦：左欄內建頁面、空狀態、記一筆、開關�
     await root.locator('[data-hb-accept="d1"]').click();
     await page.waitForTimeout(600);
     assert.ok(writes.some((w) => w.rpc === 'helm_brain_decide_v1' && w.p_decision === 'accept' && w.p_revision === 3), 'decide rpc called');
+      // 記憶修正/忘掉/連接教學
+    assert.match(await root.textContent(), /怎麼把 AI 接上/);
+    await root.locator('[data-hb-edit="b1"]').click();
+    assert.equal(await root.locator('[data-hb-title]').inputValue(), '人生總部', 'edit prefill');
+    await root.locator('[data-hb-title]').fill('人生總部（修正）');
+    await root.locator('[data-hb-save]').click(); await page.waitForTimeout(600);
+    assert.ok(writes.some((w) => w.p_entry && w.p_entry.id === 'b1' && w.p_entry.revision === 2 && w.p_entry.title === '人生總部（修正）'), 'edit upsert with id');
+    page.once('dialog', (d) => d.accept());
+    await root.locator('[data-hb-forget="b1"]').click(); await page.waitForTimeout(600);
+    assert.ok(writes.some((w) => w.p_entry && w.p_entry.id === 'b1' && w.p_entry.status === 'archived'), 'forget archives');
     await page.evaluate(() => { const b = [...document.querySelectorAll('aside.tf-nav button')].find((x) => x.textContent.includes('全部任務')); if (b) b.click(); });
     await root.waitFor({ state: 'detached' });
     assert.deepEqual(errors.filter((e) => !/sessionStorage|localStorage/.test(e)), []);
@@ -6681,7 +6691,7 @@ await test('ECP 本機中繼:手動同步不自動送+護欄+打卡補近7天+�
   assert.match(index, /helm-ui-extras\.js\?v=28/, 'ui-extras v28 未覆蓋');
   assert.match(index, /helm-sitemap\.js\?v=19/, 'sitemap v19 未覆蓋');
   assert.match(index, /helm-today\.js\?v=2/, 'today v2 extra-nav未覆蓋');
-  assert.match(index, /helm-brain\.js\?v=6/, 'brain v6 extra-nav未覆蓋');
+  assert.match(index, /helm-brain\.js\?v=7/, 'brain v7 extra-nav未覆蓋');
   assert.match(index, /helm-sailor\.js\?v=13/, 'sailor v13 extra-nav未覆蓋');
   assert.match(index, /helm-shortcuts\.js\?v=7/, 'shortcuts v7 extra-nav未覆蓋');
   assert.match(index, /helm-month-close-info\.js\?v=12/, 'month-close v12 extra-nav未覆蓋');
@@ -6807,7 +6817,7 @@ await test('資安兩項+雙頁籤分段控制:空白範本即時產生+RLS開�
   assert.match(index, /helm-today\.js\?v=2/, 'today v2 未覆蓋');
   assert.match(index, /helm-sailor\.js\?v=13/, 'sailor v13 未覆蓋');
   assert.match(index, /helm-skyeyes\.js\?v=6/, 'skyeyes v6 未覆蓋');
-  assert.match(index, /helm-brain\.js\?v=6/, 'brain v6 未覆蓋');
+  assert.match(index, /helm-brain\.js\?v=7/, 'brain v7 未覆蓋');
 });
 // 隨機互動測試（Bombadil 概念的輕量版）：固定種子亂點導航/頁籤/按鈕＋隨機縮放，
 // 抓欄位溢出、點了整頁空白、JS 錯誤這類定點測試想不到的漏。失敗輸出種子與步驟可重現。
