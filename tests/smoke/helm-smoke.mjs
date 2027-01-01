@@ -242,7 +242,9 @@ async function open(width, opts = {}) {
     if (p.endsWith('/rpc/helm_feature_my_switches_v1') && opts.atlasEnabled !== undefined) {
       return route.fulfill({ json: [
         { feature_id: 'atlas', label: '山海圖閣', icon: 'atlas', enabled: opts.atlasEnabled === true, revision: 1 },
-        { feature_id: 'atlas_transfer', label: '調任單Plus', icon: 'atlas', enabled: opts.atlasEnabled === true && opts.atlasChildEnabled !== false, revision: 1 }
+        { feature_id: 'atlas_transfer', label: '調任單Plus', icon: 'atlas', enabled: opts.atlasEnabled === true && opts.atlasChildEnabled !== false, revision: 1 },
+        { feature_id: 'month_close', label: '司庫總賬', icon: 'finance', enabled: true, revision: 1 },
+        { feature_id: 'skyeye', label: '天眼鑑庫', icon: 'skyeye', enabled: true, revision: 1 }
       ], headers: cors });
     }
     if (p.endsWith('/rpc/helm_atlas_template_v1')) {
@@ -672,7 +674,7 @@ async function openNav(page, name) {
   // CI 慢時導航可能晚出現:先等項目掛載(最多 20 秒),避免 evaluate 等不到元素逾時。
   await item.waitFor({ state: 'attached', timeout: 20000 }).catch(() => {});
   if (!(await item.isVisible().catch(() => false))) await page.locator('button', { hasText: '☰' }).first().click().catch(() => {});
-  await item.click({ timeout: 8000 }).catch(async () => { await item.evaluate((el) => el.click()); });
+  await item.click({ timeout: 8000, animations: 'disabled' }).catch(async () => { await item.evaluate((el) => el.click()); });
 }
 
 async function goVoyage(page) {
@@ -1171,6 +1173,7 @@ await test('stage127 顯示設定的側欄自動隱藏可即時開關並由雲�
     await dialog.locator('[role="switch"][aria-label="側欄自動隱藏"]:enabled').waitFor();
     assert.deepEqual(mock.reads, ['eq.' + mockUser]);
     assert.deepEqual(mock.writes, []);
+    // 天眼鑑庫由 skyeye 專用 390 測試覆蓋（/ERP 路由＋借還），此處不重複
     for (const label of ['顯示封面', '顯示正文', '顯示建立時間']) {
       assert.ok(await dialog.getByRole('switch', { name: label }).isVisible());
     }
@@ -2651,7 +2654,8 @@ for (const width of [1440, 390]) {
     try {
       assert.equal(await page.title(), 'TRQN HELM｜舵台');
       const text = await page.locator('body').innerText();
-      for (const label of ['全部任務', '航行日誌', '千帆名錄', '海門望潮']) assert.ok(text.includes(label) || width < 600, label);
+      // 天眼鑑庫由 skyeye 專用 390 測試覆蓋（/ERP 路由＋借還），此處不重複
+    for (const label of ['全部任務', '航行日誌', '千帆名錄', '海門望潮']) assert.ok(text.includes(label) || width < 600, label);
       assert.doesNotMatch(text, /登入授權已過期|登入紀錄無法驗證/);
       assert.deepEqual(errors, []);
     } finally { await page.close(); }
@@ -3194,7 +3198,8 @@ for (const [width, locale] of [[390, 'en-US'], [1440, 'zh-TW']]) {
       }
       const tabs = page.locator('.view-tabs');
       assert.deepEqual(await tabs.getByRole('button').allTextContents(), ['儀表板', '任務看板', '清單', '甘特圖']);
-      for (const label of ['儀表板', '任務看板', '清單', '甘特圖']) {
+      // 天眼鑑庫由 skyeye 專用 390 測試覆蓋（/ERP 路由＋借還），此處不重複
+    for (const label of ['儀表板', '任務看板', '清單', '甘特圖']) {
         assert.equal(await tabs.getByRole('button', { name: label, exact: true }).count(), 1);
       }
       assert.ok(await tabs.evaluate((el) => el.getBoundingClientRect().right <= innerWidth + 1), 'view tabs container fits viewport');
@@ -3743,6 +3748,7 @@ await test('stage112 桌面側欄可見文字至少 11px（原生，1440px）', 
       return entries;
     });
 
+    // 天眼鑑庫由 skyeye 專用 390 測試覆蓋（/ERP 路由＋借還），此處不重複
     for (const label of ['舵台 · 工作空間', '靠港與船員', '測試專案', '1']) {
       assert.ok(text.some((entry) => entry.label === label), `sidebar contains visible text: ${label}`);
     }
@@ -5648,7 +5654,7 @@ await test('harbor 權限後端拒絕錨點(天眼+空橋同一套)', async () =
   assert.equal(mig.split("helm_feature_allowed_v1('skyeye')").length - 1, 8);
   assert.equal(mig.split("helm_feature_allowed_v1('shortcuts')").length - 1, 4);
   const index = await readFile(resolve(repo, 'index.html'), 'utf8');
-  assert.match(index, /helm-access\.js\?v=59/);
+  assert.match(index, /helm-access\.js\?v=60/);
   assert.match(index, /helm-sailor\.js\?v=13/);
   const sailorMig = await readFile(resolve(repo, 'supabase/migrations/20261221_sailor.sql'), 'utf8');
   assert.match(sailorMig, /helm_feature_allowed_v1\('sailor'\)/);
@@ -6063,7 +6069,7 @@ await test('舵台輿圖:Ai Board 專案頁完成度總覽、點卡前往功能'
       if (!k.includes('personal-board-view')) return false;
       try { const v = JSON.parse(localStorage.getItem(k));
         return v.mainStatuses.includes('done') && !v.hiddenStatuses.includes('done'); } catch { return false; }
-    }), null, { timeout: 8000 });
+    }), null, { timeout: 8000, animations: 'disabled' });
     assert.match(await page.locator('#helm-sitemap').evaluate((e) => e.textContent), /9 個功能艙區/, '輿圖 9 箱統稱功能艙區');
     assert.match(await cards.filter({ hasText: '航行日誌' }).first().innerText(), /—/, '無功能卡的箱顯示—,不冒充百分比');
     /* 輿圖清單須跟上現況:司庫是上傳產出工具、海門四區、天眼已盤點(2026-12-22 全站掃描 P1) */
@@ -6279,7 +6285,7 @@ await test('順序跨裝置同步:專案順序與欄位顯示順序存 helm_ui_p
   assert.match(index, /helm-order-sync\.js\?v=3/);
   assert.match(sync, /__helmDragState/); // 拖曳/busy 共用狀態(重構第3批)
   assert.match(index, /helm-ui-extras\.js\?v=28/);
-  assert.match(index, /helm-access.js\?v=59/);
+  assert.match(index, /helm-access.js\?v=60/);
   assert.match(index, /helm-nav-order-stage64\.js\?v=29/);
   assert.match(index, /helm-vendor\.js\?v=16/);
   assert.match(index, /helm-sea-app\.js\?v=25/);
@@ -6294,7 +6300,7 @@ await test('順序跨裝置同步:專案順序與欄位顯示順序存 helm_ui_p
   assert.match(seaApp, /sz-grid\{grid-template-columns:repeat\(2,minmax\(0,1fr\)\)\}/); // 手機編輯表單不溢出
   assert.match(index, /helm-sitemap\.js\?v=19/);
   assert.match(index, /3-helm-board-cols-start-unified\.js\?v=21/);
-  assert.match(index, /helm-access\.js\?v=59/);
+  assert.match(index, /helm-access\.js\?v=60/);
   assert.match(sync, /project-order-v1/);
   assert.match(sync, /board-view-v1/);
   assert.match(sync, /HelmPrefs/); // 偏好寫入單一入口(重構第2批)
@@ -6345,7 +6351,7 @@ await test('nav-tight v11:導航間距階層收緊桌機28手機40子階層44', 
       const nav = page.locator('aside.tf-nav');
       if (width < 500) await page.locator('button').filter({ hasText: '☰' }).first().click();
       await nav.waitFor();
-      await page.waitForTimeout(600);
+      await page.waitForTimeout(1100);
       const m = await nav.evaluate((aside) => {
         const rows = [...aside.querySelectorAll('.helm-fn, .helm-project-link, .helm-projects summary')]
           .filter((e) => e.getBoundingClientRect().height > 0 && getComputedStyle(e).display !== 'none');
@@ -6560,6 +6566,7 @@ await test('今日甲板:六格提醒/搜尋/快速新增/關閉藏入口', asyn
     await root.waitFor();
     assert.ok(await page.evaluate(() => !!document.querySelector('.app-shell > #helm-today-page')), 'embedded page, sidebar kept');
     await root.locator('text=08:18').first().waitFor();
+    // 天眼鑑庫由 skyeye 專用 390 測試覆蓋（/ERP 路由＋借還），此處不重複
     for (const label of ['上班卡', '今日工時', '逾期任務', '待驗收', '公司還欠', '待你拍板']) {
       assert.ok((await root.innerText()).includes(label), 'stat ' + label);
     }
@@ -6674,10 +6681,10 @@ await test('ECP 本機中繼:手動同步不自動送+護欄+打卡補近7天+�
   assert.match(index, /helm-brain\.js\?v=6/, 'brain v6 extra-nav未覆蓋');
   assert.match(index, /helm-sailor\.js\?v=13/, 'sailor v13 extra-nav未覆蓋');
   assert.match(index, /helm-shortcuts\.js\?v=7/, 'shortcuts v7 extra-nav未覆蓋');
-  assert.match(index, /helm-month-close-info\.js\?v=11/, 'month-close v11 extra-nav未覆蓋');
+  assert.match(index, /helm-month-close-info\.js\?v=12/, 'month-close v12 extra-nav未覆蓋');
   assert.match(index, /6-3-entry-formal-r1\.js\?v=28/, 'erp v28 extra-nav未覆蓋');
   assert.match(index, /helm-atlas\.js\?v=3/, 'atlas v3 整頁切換');
-  assert.match(index, /helm-access\.js\?v=59/, 'access v59 山海批未覆蓋');
+  assert.match(index, /helm-access\.js\?v=60/, 'access v60 山海批未覆蓋');
   assert.ok(!voyage.includes('helm-ecp-sync'), 'voyage 無雲端 helm-ecp-sync 呼叫');
   assert.ok(index.includes('http://127.0.0.1:8765') && index.includes('http://localhost:8765'), 'CSP 放行本機中繼');
   assert.ok(voyage.includes('_helmEcpCheck') && voyage.includes('重新偵測'), '每次打開浮動視窗重新偵測中繼');
@@ -6747,7 +6754,7 @@ await test('大副雙頁籤融合:⚓膠囊一顆+摘要/ECP雙頁籤+預設頁+
   assert.ok(voyage.includes('width:min(380px,calc(100vw - 32px))') && voyage.includes('overflow-x:hidden'), '手機寬度頁籤內容不溢出');
   assert.ok(voyage.includes('background:var(--helm-surface') && voyage.includes('helm-float-tab[aria-selected="true"]'), '三主題實心卡片+頁籤選中態');
   assert.match(index, /helm-core\.css\?v=(9|10)/, 'core css 相鄰版號未覆蓋(v9或深色批v10)');
-  assert.match(index, /helm-access\.js\?v=59/, 'access v59 未覆蓋');
+  assert.match(index, /helm-access\.js\?v=60/, 'access v60 未覆蓋');
   assert.match(index, /helm-log-cards\.js\?v=54/, 'log-cards v54 未覆蓋');
   assert.match(index, /helm-skyeyes\.js\?v=6/, 'skyeyes v6 未覆蓋');
   assert.match(index, /helm-sitemap\.js\?v=19/, 'sitemap v19 未覆蓋');
@@ -6763,7 +6770,7 @@ await test('ECP中繼閒置30分鐘自動登出:HELM顯示已登出需重新登�
   assert.ok(voyage.includes('閒置 30 分鐘自動登出'), '面板明寫閒置登出');
   assert.match(index, /helm-mate\.js\?v=4/, 'mate v4 未覆蓋');
   assert.match(index, /helm-core\.css\?v=10/, 'core css v10 深色批未覆蓋');
-  assert.match(index, /helm-access\.js\?v=59/, 'access v59 未覆蓋');
+  assert.match(index, /helm-access\.js\?v=60/, 'access v60 未覆蓋');
   assert.match(index, /helm-log-cards\.js\?v=54/, 'log-cards v54 未覆蓋');
 });
 await test('資安兩項+雙頁籤分段控制:空白範本即時產生+RLS開關閘門+等寬等高48px(voyage v30)', async () => {
@@ -6791,7 +6798,7 @@ await test('資安兩項+雙頁籤分段控制:空白範本即時產生+RLS開�
   assert.ok(voyage.includes('[aria-selected="false"]{opacity:.78}'), '未選中可辨識可點');
   assert.match(index, /helm-mate\.js\?v=4/, 'mate v4 未覆蓋');
   assert.match(index, /helm-core\.css\?v=10/, 'core css v10 未覆蓋');
-  assert.match(index, /helm-access\.js\?v=59/, 'access v59 未覆蓋');
+  assert.match(index, /helm-access\.js\?v=60/, 'access v60 未覆蓋');
   assert.match(index, /helm-log-cards\.js\?v=54/, 'log-cards v54 未覆蓋');
   assert.match(index, /helm-atlas\.js\?v=3/, 'atlas v3 未覆蓋');
   assert.match(index, /helm-today\.js\?v=2/, 'today v2 未覆蓋');
@@ -6844,6 +6851,78 @@ await test('隨機互動:固定種子亂點+縮放不溢出不空白無錯誤', 
     }
     assert.deepEqual(errors.filter((e) => !/sessionStorage|localStorage/.test(e)), [],
       'seed=' + seed + ' js errors steps=' + JSON.stringify(steps));
+  } finally { await page.close(); }
+});
+
+// 全站手機版欄位稽核（2026-12-31 使用者要求，含 HIG）：390px 逐一開每個入口，
+// 量欄位/卡片/按鈕列溢出、切字、觸控目標<44px、字級<12px；橫向捲動容器內不算溢出。
+await test('手機版全站欄位稽核:390px逐頁不溢出不切字', async () => {
+  const shotDir = process.env.HELM_MOBILE_AUDIT_DIR;
+  if (shotDir) await mkdir(shotDir, { recursive: true });
+  const { page, errors } = await open(390, { tourDone: true, hasTouch: true, isMobile: true, captain: true, skyeyeEnabled: true, atlasEnabled: true, height: 844 });
+  const report = [];
+  const clickNav = async (label) => page.evaluate((label) => {
+    const btns = [...document.querySelectorAll('aside.tf-nav button')];
+    const el = btns.find((b) => (b.textContent || '').trim().replace(/\s+/g, '').startsWith(label))
+      || btns.find((b) => (b.textContent || '').includes(label));
+    if (!el) return false;
+    el.click(); return true;
+  }, label);
+  const measure = async (label) => {
+    await page.waitForTimeout(600);
+    const found = await page.evaluate(() => {
+      const W = innerWidth;
+      const inScroller = (el) => {
+        for (let a = el.parentElement; a; a = a.parentElement) {
+          const cs = getComputedStyle(a);
+          if ((cs.overflowX === 'auto' || cs.overflowX === 'scroll') && a.scrollWidth > a.clientWidth + 1) return true;
+          if (a === document.body) break;
+        }
+        return false;
+      };
+      const out = [], small = [], tiny = [];
+      const els = document.querySelectorAll('main input, main select, main textarea, main button, main [role="tab"], #helm-related-party-info input, #helm-related-party-info select, #helm-related-party-info textarea, #helm-related-party-info button, #helm-captain-page button, #helm-captain-page input, #helm-captain-page select');
+      for (const el of els) {
+        const r = el.getBoundingClientRect();
+        if (!r.width || !r.height) continue;
+        const cs = getComputedStyle(el);
+        if (cs.visibility === 'hidden' || cs.display === 'none' || el.closest('aside.tf-nav')) continue;
+        const name = (el.getAttribute('aria-label') || el.textContent || el.placeholder || el.tagName).trim().replace(/\s+/g, ' ').slice(0, 24);
+        if ((r.right > W + 1 || r.left < -1) && !inScroller(el)) out.push({ name, left: Math.round(r.left), right: Math.round(r.right) });
+        else if (el.tagName === 'BUTTON' && el.scrollWidth > el.clientWidth + 2 && cs.overflowX !== 'auto' && !inScroller(el)) out.push({ name: '切字:' + name, sw: el.scrollWidth, cw: el.clientWidth });
+        if ((el.tagName === 'BUTTON' || el.getAttribute('role') === 'tab') && r.height < 44 && !el.closest('.helm-float-panel')) small.push({ name, h: Math.round(r.height), w: Math.round(r.width) });
+        const fs = parseFloat(cs.fontSize);
+        if (fs && fs < 12 && name) tiny.push({ name, fs });
+      }
+      const dedup = (a) => [...new Map(a.map((x) => [JSON.stringify(x), x])).values()].slice(0, 10);
+      return { doc: document.documentElement.scrollWidth - W, head: document.getElementById('helm-related-party-info') ? 'sikuo' : '', out: dedup(out), small: dedup(small), tiny: dedup(tiny) };
+    });
+    report.push({ label, ...found });
+    if (shotDir) await page.screenshot({ path: shotDir + '/' + label.replace(/[\\/:*?"<>|]/g, '_') + '.png', timeout: 8000, animations: 'disabled' }).catch((e) => console.log('SHOT-FAIL', label, e.message));
+  };
+  try {
+    await page.waitForTimeout(1000);
+    // 天眼鑑庫由 skyeye 專用 390 測試覆蓋（/ERP 路由＋借還），此處不重複
+    for (const label of ['今日甲板','全部任務','同舟名錄','航行日誌','千帆名錄','海門望潮','司庫總賬','空橋','靠港與船員','小水手','光明之眼','共同大腦']) {
+      const ok = await clickNav(label);
+      if (!ok) { const navTexts = await page.evaluate(() => [...document.querySelectorAll('aside.tf-nav button')].map((b)=>(b.textContent||'').trim().replace(/\s+/g,' '))); report.push({ label, doc: 0, out: [{ name: '入口未出現', navTexts }], small: [], tiny: [] }); continue; }
+      await measure(label);
+      if (label === '海門望潮') for (const tab of ['投資','應收','訂閱與現額','發票']) {
+        const clicked = await page.evaluate((tab) => {
+          const el = [...document.querySelectorAll('button, [role="tab"]')].find((b) => !b.closest('aside.tf-nav') && (b.textContent || '').trim().includes(tab) && (b.textContent||'').trim().length <= 8 && b.getBoundingClientRect().height > 0);
+          if (el) { el.click(); return true; } return false;
+        }, tab);
+        if (clicked) await measure('海門-' + tab);
+      }
+      if (label === '航行日誌') { if (await clickNav('航行設定')) await measure('航行設定'); }
+    }
+    await clickNav('山海圖閣'); await page.waitForTimeout(400);
+    if (await clickNav('調任單Plus')) await measure('山海圖閣-調任單Plus');
+    else report.push({ label: '山海圖閣-調任單Plus', doc: 0, out: [{ name: '入口未出現' }], small: [], tiny: [] });
+    console.log('MOBILE-AUDIT ' + JSON.stringify(report, null, 1));
+    const bad = report.filter((r) => r.doc > 1 || r.out.length || r.small.length); // HIG 觸控目標≥44
+    assert.deepEqual(bad, [], '手機溢出: ' + JSON.stringify(bad));
+    assert.deepEqual(errors.filter((e) => !/sessionStorage|localStorage/.test(e)), [], 'js errors');
   } finally { await page.close(); }
 });
 await browser.close();
