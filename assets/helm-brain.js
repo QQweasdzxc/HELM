@@ -8,7 +8,7 @@
 (function () {
   if (window.__helmBrain) return;
   var root = null, styleEl = null, mountObserver = null, mountFrame = null;
-  var zone = 'common', entries = [], agents = [], dispatch = [], loading = false, notice = '', newKey = '';
+  var zone = 'common', entries = [], agents = [], dispatch = [], loading = false, notice = '', newKey = '', editing = null;
   var ZONES = [
     ['common', '共同'], ['work', '工作'], ['life', '生活'],
     ['creative', '創意'], ['code', '編程'], ['family', '家人']
@@ -193,16 +193,18 @@
               + '<span class="hb-pill' + (e.status === 'pending_decision' ? ' hb-pending' : '') + '">' + esc(STATUS[e.status] || e.status) + '</span>'
               + (e.assignee ? '<span class="hb-pill">負責：' + esc(ACTORS[e.assignee] || e.assignee) + '</span>' : '')
               + '<span>更新：' + esc(ACTORS[e.updated_by] || e.updated_by || '') + '</span></div>'
-              + (e.body ? '<div class="hb-body">' + esc(e.body) + '</div>' : '') + '</article>';
+              + (e.body ? '<div class="hb-body">' + esc(e.body) + '</div>' : '')
+              + '<div class="hb-actions"><button type="button" class="hb-btn" data-hb-edit="' + esc(e.id) + '">修正這筆</button>'
+              + '<button type="button" class="hb-btn" data-hb-forget="' + esc(e.id) + '">忘掉這筆</button></div></article>';
           }).join('')
         : '<div class="hb-card hb-empty">這一區還沒有內容。用下面表單記第一筆，之後各 AI 開工前先讀這裡。</div>')
       + '<section class="hb-card"><h3>記一筆</h3><div class="hb-form">'
-      + '<label>標題<input data-hb-title maxlength="120" placeholder="例如：共同大腦地基"></label>'
-      + '<label>類型<select data-hb-kind>' + Object.keys(KINDS).map(function (k) { return '<option value="' + k + '">' + KINDS[k] + '</option>'; }).join('') + '</select></label>'
-      + '<label>狀態<select data-hb-status>' + Object.keys(STATUS).map(function (k) { return '<option value="' + k + '">' + STATUS[k] + '</option>'; }).join('') + '</select></label>'
+      + '<label>標題<input data-hb-title maxlength="120" placeholder="例如：共同大腦地基" value="' + esc(editing ? editing.title : '') + '"></label>'
+      + '<label>類型<select data-hb-kind>' + Object.keys(KINDS).map(function (k) { return '<option value="' + k + '"' + (editing && editing.kind === k ? ' selected' : '') + '>' + KINDS[k] + '</option>'; }).join('') + '</select></label>'
+      + '<label>狀態<select data-hb-status>' + Object.keys(STATUS).map(function (k) { return '<option value="' + k + '"' + (editing && editing.status === k ? ' selected' : '') + '>' + STATUS[k] + '</option>'; }).join('') + '</select></label>'
       + '<label>負責<select data-hb-assignee><option value="">未指派</option>' + Object.keys(ACTORS).map(function (k) { return '<option value="' + k + '">' + ACTORS[k] + '</option>'; }).join('') + '</select></label>'
-      + '<label class="wide">內容<textarea data-hb-body maxlength="8000" placeholder="目標、決策、進度或卡在哪；不要放帳密金鑰"></textarea></label>'
-      + '<button type="button" class="hb-btn hb-primary wide" data-hb-save>儲存到共同大腦</button></div></section>'
+      + '<label class="wide">內容<textarea data-hb-body maxlength="8000" placeholder="目標、決策、進度或卡在哪；不要放帳密金鑰">' + esc(editing ? editing.body || '' : '') + '</textarea></label>'
+      + "<button type=\"button\" class=\"hb-btn hb-primary wide\" data-hb-save>" + (editing ? '儲存修正' : '儲存到共同大腦') + "</button>" + (editing ? '<button type="button" class="hb-btn wide" data-hb-cancel-edit>取消修正</button>' : '') + "</div></section>"
       + '<section class="hb-card"><h3>AI 鑰匙</h3><div class="hb-sub">每個 AI 一把專屬鑰匙，只能進自己的區；家人區不給任何 AI。鑰匙只顯示一次，請放進該 AI 的安全設定，不要貼聊天。</div>'
       + '<div class="hb-zones" style="margin-top:12px">'
       + '<button type="button" data-hb-agent="gpt">產生 GPT 鑰匙</button>'
@@ -212,6 +214,10 @@
       + (agents.length ? '<div class="hb-meta" style="margin-top:12px">' + agents.map(function (a) {
           return '<span class="hb-pill">' + esc(ACTORS[a.agent] || a.agent) + '：' + (a.enabled ? '啟用' : '停用') + '（' + esc((a.zones || []).join('、')) + '）</span>';
         }).join('') + '</div>' : '<div class="hb-sub" style="margin-top:12px">尚未產生任何 AI 鑰匙。</div>')
+      + '<details style="margin-top:12px"><summary style="cursor:pointer;min-height:44px;display:flex;align-items:center">怎麼把 AI 接上？（一步一步）</summary>'
+      + '<div class="hb-body">1. 上面按「產生某 AI 鑰匙」，複製只顯示一次的鑰匙。\n2. 到該 AI 的安全設定／自訂指令，把鑰匙放進它自己的設定（不要貼聊天、不要截圖）。\n3. 同時貼上下面這段連接說明，讓它開工前先讀大腦、做完回寫待拍板。\n4. 回這裡開卡派工；對方接卡後，狀態列與派工看板就會動。</div>'
+      + '<div class="hb-key" data-hb-connect>你是 HELM 共同大腦的一員。開工前先 POST https://lenpbbhwxyyfwgvjcozf.supabase.co/functions/v1/helm-brain-gateway，標頭 x-helm-agent-key 放你的專屬鑰匙，內容 {"action":"inbox","payload":{}} 看派給你的卡，{"action":"read","payload":{"zone":"common"}} 讀共同理念與進度。接卡用 claim、回報進度用 report、交成果用 deliver（成果先待艦長拍板，不能自己標完成）、卡住用 ask。只能進鑰匙允許的分區；家人區與帳密金鑰永遠不碰。</div>'
+      + '<div class="hb-actions"><button type="button" class="hb-btn" data-hb-copy-connect>複製連接說明</button></div></details>'
       + '</section></div>';
     root.querySelector('[data-hb-refresh]').addEventListener('click', load);
     root.querySelectorAll('[data-hb-zone]').forEach(function (b) {
@@ -227,6 +233,19 @@
     });
     root.querySelectorAll('[data-hb-drag]').forEach(function (h) {
       h.addEventListener('pointerdown', function (ev) { startDrag(ev, h.getAttribute('data-hb-drag')); });
+    });
+    root.querySelectorAll('[data-hb-edit]').forEach(function (b) {
+      b.addEventListener('click', function () { editing = entries.find(function (e) { return String(e.id) === b.getAttribute('data-hb-edit'); }) || null; render(); var t = root.querySelector('[data-hb-title]'); if (t) { t.scrollIntoView({ block: 'center' }); t.focus(); } });
+    });
+    root.querySelectorAll('[data-hb-forget]').forEach(function (b) {
+      b.addEventListener('click', function () { forgetEntry(b.getAttribute('data-hb-forget')); });
+    });
+    var cancelEdit = root.querySelector('[data-hb-cancel-edit]');
+    if (cancelEdit) cancelEdit.addEventListener('click', function () { editing = null; render(); });
+    var copyBtn = root.querySelector('[data-hb-copy-connect]');
+    if (copyBtn) copyBtn.addEventListener('click', function () {
+      var text = root.querySelector('[data-hb-connect]').textContent;
+      if (navigator.clipboard) navigator.clipboard.writeText(text).then(function () { notice = '連接說明已複製 ✓ 鑰匙請另外放進該 AI 的安全設定。'; render(); });
     });
     root.querySelectorAll('[data-hb-agent]').forEach(function (b) {
       b.addEventListener('click', function () { makeAgent(b.getAttribute('data-hb-agent')); });
@@ -258,9 +277,10 @@
       assignee: root.querySelector('[data-hb-assignee]').value || null,
       body: root.querySelector('[data-hb-body]').value.trim()
     };
+    if (editing) { payload.id = editing.id; payload.revision = editing.revision; }
     try {
       await b.rpc('helm_brain_upsert_v1', { p_entry: payload });
-      notice = '已儲存，重新讀回確認中。';
+      notice = editing ? '修正已儲存，重新讀回確認中。' : '已儲存，重新讀回確認中。'; editing = null;
       await load();
       notice = '已儲存到共同大腦 ✓';
       render();
@@ -268,6 +288,17 @@
       notice = '儲存未完成：' + (e && e.message ? e.message : '請稍後再試') + '。輸入還在畫面上，沒有重複送出。';
       render();
     }
+  }
+  async function forgetEntry(id) {
+    var b = bridge(); if (!b) return;
+    var e = entries.find(function (x) { return String(x.id) === String(id); });
+    if (!e) return;
+    if (!window.confirm('忘掉「' + e.title + '」？各 AI 之後讀不到這筆。')) return;
+    try {
+      await b.rpc('helm_brain_upsert_v1', { p_entry: { id: e.id, revision: e.revision, zone: e.zone, kind: e.kind, title: e.title, body: e.body || '', status: 'archived', assignee: e.assignee || null } });
+      if (editing && String(editing.id) === String(id)) editing = null;
+      await load(); notice = '已忘掉這筆 ✓'; render();
+    } catch (err) { notice = '忘掉未完成：' + (err && err.message ? err.message : '請稍後再試') + '。這筆還在。'; render(); }
   }
   async function dispatchCard() {
     var b = bridge(); if (!b || !root) return;
