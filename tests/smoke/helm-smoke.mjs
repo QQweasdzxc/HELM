@@ -6471,16 +6471,6 @@ await test('光明之眼：左欄可排序單位、內建頁面、三主題、�
       assert.ok(await page.locator('aside.tf-nav').count() >= 1, 'left nav remains');
       const bg = await root.evaluate((el) => getComputedStyle(el).backgroundColor);
       assert.notEqual(bg, 'rgba(0, 0, 0, 0)', theme + ' skyeyes themed background ' + bg);
-      // 記憶修正/忘掉/連接教學
-    assert.match(await root.textContent(), /怎麼把 AI 接上/);
-    await root.locator('[data-hb-edit="b1"]').click();
-    assert.equal(await root.locator('[data-hb-title]').inputValue(), '人生總部', 'edit prefill');
-    await root.locator('[data-hb-title]').fill('人生總部（修正）');
-    await root.locator('[data-hb-save]').click(); await page.waitForTimeout(600);
-    assert.ok(writes.some((w) => w.p_entry && w.p_entry.id === 'b1' && w.p_entry.revision === 2 && w.p_entry.title === '人生總部（修正）'), 'edit upsert with id');
-    page.once('dialog', (d) => d.accept());
-    await root.locator('[data-hb-forget="b1"]').click(); await page.waitForTimeout(600);
-    assert.ok(writes.some((w) => w.p_entry && w.p_entry.id === 'b1' && w.p_entry.status === 'archived'), 'forget archives');
     await page.evaluate(() => { const b = [...document.querySelectorAll('aside.tf-nav button')].find((x) => x.textContent.includes('全部任務')); if (b) b.click(); });
       await root.waitFor({ state: 'detached' });
       assert.deepEqual(errors.filter((e) => !/sessionStorage|localStorage/.test(e)), []);
@@ -6552,6 +6542,16 @@ await test('共同大腦：左欄內建頁面、空狀態、記一筆、開關�
     await root.locator('[data-hb-accept="d1"]').click();
     await page.waitForTimeout(600);
     assert.ok(writes.some((w) => w.rpc === 'helm_brain_decide_v1' && w.p_decision === 'accept' && w.p_revision === 3), 'decide rpc called');
+      // 記憶修正/忘掉/連接教學
+    assert.match(await root.textContent(), /怎麼把 AI 接上/);
+    await root.locator('[data-hb-edit="b1"]').click();
+    assert.equal(await root.locator('[data-hb-title]').inputValue(), '人生總部', 'edit prefill');
+    await root.locator('[data-hb-title]').fill('人生總部（修正）');
+    await root.locator('[data-hb-save]').click(); await page.waitForTimeout(600);
+    assert.ok(writes.some((w) => w.p_entry && w.p_entry.id === 'b1' && w.p_entry.revision === 2 && w.p_entry.title === '人生總部（修正）'), 'edit upsert with id');
+    page.once('dialog', (d) => d.accept());
+    await root.locator('[data-hb-forget="b1"]').click(); await page.waitForTimeout(600);
+    assert.ok(writes.some((w) => w.p_entry && w.p_entry.id === 'b1' && w.p_entry.status === 'archived'), 'forget archives');
     await page.evaluate(() => { const b = [...document.querySelectorAll('aside.tf-nav button')].find((x) => x.textContent.includes('全部任務')); if (b) b.click(); });
     await root.waitFor({ state: 'detached' });
     assert.deepEqual(errors.filter((e) => !/sessionStorage|localStorage/.test(e)), []);
