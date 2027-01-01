@@ -449,3 +449,9 @@ html[data-helm-fx="off"] aside.tf-nav .helm-brand::after{animation:none}
 @media (prefers-reduced-motion:reduce){
   :root[data-helm-theme="cny"] aside.tf-nav .helm-brand::after{animation:none}
   html[data-helm-theme="cny"] .task-card{transition:none}}
+
+/* design-md 三套落地(2027-01-02):A 淺色靠底色分層少陰影;B 深色分段軌用階梯底層;
+   C 節慶卡片邊框帶陶土暖色。只作用共用 .helm- 元件,不碰各箱既有樣式。 */
+:root[data-helm-theme="native"] .helm-card{box-shadow:none}
+:root[data-helm-theme="hig-dark"] .helm-segmented{background:var(--helm-dark-1,#0f1011);border:1px solid var(--helm-dark-border,#23252a)}
+:root:is([data-helm-theme="christmas"],[data-helm-theme="cny"]) .helm-card{border-color:color-mix(in srgb,var(--helm-warm-accent,#cc785c) 45%,var(--border))}

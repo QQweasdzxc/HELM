@@ -6769,7 +6769,12 @@ await test('ECP 本機中繼:手動同步不自動送+護欄+打卡補近7天+�
   assert.ok(!logCards.includes('HelmEcpAutoSync') && !logCards.includes('backgroundSync'), '工時新增編輯刪除不自動觸發同步');
   const coreCss2 = await readFile(join(repo, 'assets/helm-core.css'), 'utf8');
   assert.ok(coreCss2.includes('[data-helm-skyeyes-open] > main') && coreCss2.includes('display:none !important'), '共用層整頁切換統一規則');
-  assert.match(index, /helm-core\.css\?v=11/, 'core css v11');
+  assert.match(index, /helm-core\.css\?v=12/, 'core css v12');
+  assert.match(index, /helm-hig-themes-v3\.css\?v=10/, 'hig-themes v10');
+  assert.ok(coreCss2.includes('--accent:#0066cc') && coreCss2.includes('--bg:#f5f5f7') && coreCss2.includes('--text-primary:#1d1d1f'), 'A Apple 淺色對齊 design-md');
+  assert.ok(coreCss2.includes('--helm-radius-l:18px') && coreCss2.includes('--helm-radius-m:12px'), '圓角 l18 Apple/m12 Linear');
+  assert.ok(coreCss2.includes('--helm-dark-1:#0f1011') && coreCss2.includes('--helm-dark-border:#23252a') && coreCss2.includes('--helm-dark-accent:#5e6ad2'), 'B Linear 深色階梯 token');
+  assert.ok(coreCss2.includes('--helm-warm-accent:#cc785c') && coreCss2.includes('--helm-warm-card:#efe9de'), 'C Claude 暖色 token');
   assert.ok(coreCss2.includes('--bg:#161618') && !coreCss2.includes('--bg:#000000'), '深色不用純黑背景');
   assert.ok(coreCss2.includes('--surface:#232326') && coreCss2.includes('--surface-raised:#2e2e33') && coreCss2.includes('inset 0 1px 0 rgba(255,255,255,.05)'), '深色 surface 分層+卡片高光');
   assert.ok(voyage.includes('renderEcpCapsule') && voyage.includes('⚓') && voyage.includes('#34c759'), '縮小錨膠囊+已登入綠點');
@@ -6807,7 +6812,7 @@ await test('大副雙頁籤融合:⚓膠囊一顆+摘要/ECP雙頁籤+預設頁+
   assert.ok(voyage.includes("fab.style.display=(m||e)?'inline-flex':'none'"), '兩開關皆關膠囊不出現');
   assert.ok(voyage.includes('width:min(380px,calc(100vw - 32px))') && voyage.includes('overflow-x:hidden'), '手機寬度頁籤內容不溢出');
   assert.ok(voyage.includes('background:var(--helm-surface') && voyage.includes('helm-float-tab[aria-selected="true"]'), '三主題實心卡片+頁籤選中態');
-  assert.match(index, /helm-core\.css\?v=11/, 'core css 相鄰版號未覆蓋(新春批v11)');
+  assert.match(index, /helm-core\.css\?v=12/, 'core css v12(設計融合批)');
   assert.match(index, /helm-access\.js\?v=60/, 'access v60 未覆蓋');
   assert.match(index, /helm-log-cards\.js\?v=54/, 'log-cards v54 未覆蓋');
   assert.match(index, /helm-skyeyes\.js\?v=7/, 'skyeyes v7 未覆蓋');
@@ -6823,7 +6828,7 @@ await test('ECP中繼閒置30分鐘自動登出:HELM顯示已登出需重新登�
   assert.ok(voyage.includes('idle_logged_out') && voyage.includes('閒置 30 分鐘已自動登出，請重新登入'), '閒置登出顯示需重新登入');
   assert.ok(voyage.includes('閒置 30 分鐘自動登出'), '面板明寫閒置登出');
   assert.match(index, /helm-mate\.js\?v=4/, 'mate v4 未覆蓋');
-  assert.match(index, /helm-core\.css\?v=11/, 'core css v11 未覆蓋');
+  assert.match(index, /helm-core\.css\?v=12/, 'core css v12 未覆蓋');
   assert.match(index, /helm-access\.js\?v=60/, 'access v60 未覆蓋');
   assert.match(index, /helm-log-cards\.js\?v=54/, 'log-cards v54 未覆蓋');
 });
@@ -6851,7 +6856,7 @@ await test('資安兩項+雙頁籤分段控制:空白範本即時產生+RLS開�
   assert.ok(voyage.includes('[aria-selected="true"]{background:var(--helm-accent,#317cff)') && voyage.includes('color:var(--helm-on-accent,#fff)') && voyage.includes('data-helm-theme="christmas"'), '選中底色+字色對比(含節慶金底深字)');
   assert.ok(voyage.includes('[aria-selected="false"]{opacity:.78}'), '未選中可辨識可點');
   assert.match(index, /helm-mate\.js\?v=4/, 'mate v4 未覆蓋');
-  assert.match(index, /helm-core\.css\?v=11/, 'core css v11 未覆蓋');
+  assert.match(index, /helm-core\.css\?v=12/, 'core css v12 未覆蓋');
   assert.match(index, /helm-access\.js\?v=60/, 'access v60 未覆蓋');
   assert.match(index, /helm-log-cards\.js\?v=54/, 'log-cards v54 未覆蓋');
   assert.match(index, /helm-atlas\.js\?v=3/, 'atlas v3 未覆蓋');
