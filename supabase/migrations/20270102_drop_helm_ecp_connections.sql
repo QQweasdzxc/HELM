@@ -12,3 +12,4 @@ begin
     execute 'drop table public.helm_ecp_connections';
   end if;
 end $$;
+-- 2027-01-02 重觸發 smoke 驗證(無邏輯變更)。
