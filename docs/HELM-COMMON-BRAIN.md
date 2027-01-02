@@ -81,3 +81,27 @@ Body: {"action":"heartbeat"|"read"|"upsert"|"inbox"|"claim"|"report"|"deliver"|"
 brain 開關擋、revision 防覆寫）。待拍板拖到已完成＝同意、拖回進行＝退回，
 事件紀錄同拍板；同意／退回按鈕保留給寫備註。AI 仍不能直接標完成。
 已完成欄顯示最近 30 張。手機五欄橫向捲動、拖把手 touch 不捲頁。
+
+
+## MCP 接入（helm-brain-mcp v1，2027-01-02 備齊）
+
+在閘道旁加一層 MCP 轉接（Edge Function `helm-brain-mcp`，Streamable HTTP、
+stateless JSON-RPC 2.0），讓支援 MCP 的 AI 用標準工具介面呼叫同一個閘道。
+它只是翻譯層、不新增權限：身分仍是每位 AI 專屬鑰匙（`x-helm-agent-key`
+header），分區三層、家人區禁入、不能直接 done、不能改派、brain 開關，
+全部沿用 `helm_brain_agent_call_v1` RPC 硬擋；本函式不持有 service_role
+或任何密鑰，鑰匙只在同專案內轉交閘道驗證，不進 URL、不寫 log。
+
+工具（8 個，對映閘道 8 動作）：`brain_heartbeat`、`brain_read`（唯讀）、
+`brain_inbox`（唯讀）、`brain_claim`、`brain_report`、`brain_deliver`
+（進待拍板）、`brain_ask`、`brain_upsert`。參數嚴格驗證（未知欄位拒、
+長度照 RPC 上限、卡片 zone 必須照 inbox 回傳填）；錯誤訊息告訴 AI 下一步。
+initialize 先向閘道 heartbeat 驗鑰匙，錯鑰匙在連線階段就 401。
+
+Codex 接法：`~/.codex/config.toml` 加
+`[mcp_servers.helm-brain]`，url 指向
+`https://lenpbbhwxyyfwgvjcozf.supabase.co/functions/v1/helm-brain-mcp`，
+鑰匙放環境變數 `HELM_BRAIN_KEY` 以 `env_http_headers` 帶入，不寫進設定檔。
+GPT／Gemini 之後各自批次（GPT 先確認方案有自訂 MCP 入口、Gemini 先確認
+CLI/Antigravity 介面），接之前不宣稱接通；驗證照 10 問＋真派一張小卡
+（inbox→claim→report→deliver→艦長拍板，看板可見才算通）。
