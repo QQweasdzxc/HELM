@@ -65,6 +65,8 @@ body.embedded .hero .mapCtl{top:calc(120px + env(safe-area-inset-top))}
 .mapPin.kind-freeway{border-color:#ff9f0a;border-radius:14px}
 .mapPin.kind-elevated{border-color:#bf5af2}
 .mapPin.kind-ground{border-color:var(--accent)}
+.mapPin.kind-speed{border-color:#ff453a;border-radius:14px}
+.chips button[data-kind="speedcam"].active{background:#ff453a;border-color:#ff453a;color:#fff}
 .mapPin.sel{background:var(--accent)}
 .mapPin.kind-freeway.sel{background:#ff9f0a}
 .mapPin.kind-elevated.sel{background:#bf5af2}
@@ -169,6 +171,11 @@ body.nav-preview .chips,body.nav-preview .sheet{display:none}
 #navPipMsg{margin:8px 0 0;font-size:15px;line-height:1.55;color:var(--muted)}
 #navPipMsg:empty{display:none}
 #navPipMsg.err{color:#ff453a;font-weight:600}
+.navVoiceRow{display:flex;align-items:center;gap:10px;margin-top:10px}
+.navVoiceRow .navVoiceLabel{flex:1;font-size:16px}
+#navVoiceBtn{min-height:44px;padding:8px 18px;font-weight:700}
+#navSpeedStatus{margin:8px 0 0;font-size:15px;line-height:1.55;color:var(--muted)}
+#navSpeedStatus.warn{color:#ff453a;font-weight:700}
 #navStatus.err{color:#ff453a}
 #navRouteList{display:grid;gap:8px;margin-top:10px}
 #navRouteList:empty{display:none}
@@ -194,6 +201,7 @@ body.nav-preview .chips,body.nav-preview .sheet{display:none}
     <button data-kind="ground">📷 平面</button>
     <button data-kind="elevated">🌉 高架·快速</button>
     <button data-kind="freeway">🛣️ 國道</button>
+    <button data-kind="speedcam" aria-pressed="false">📸 測速</button>
   </div>
   <div class="sheet"><div class="grab"></div><div id="camSel">正在找附近監視器…</div>
   <div class="small">點圖釘看即時影像 · 藍點是你 · 開車請勿操作手機</div></div>
@@ -218,7 +226,10 @@ body.nav-preview .chips,body.nav-preview .sheet{display:none}
     <button id="navExitBtn" type="button" hidden>✕ 退出預覽，回到附近監視器</button>
     <button id="navPipBtn" type="button">🪟 懸浮小窗</button>
     <p id="navPipMsg" aria-live="polite"></p>
-    <p class="navNote" id="navPipNote">切去地圖導航時浮在上面顯示速度（試做）。停車時先開好再出發；定位只在本機繪製，不上傳、不記錄軌跡。</p>
+    <p id="navSpeedStatus" aria-live="polite"></p>
+    <div class="navVoiceRow"><span class="navVoiceLabel">🔊 測速語音提醒</span><button id="navVoiceBtn" type="button" aria-pressed="true">開</button></div>
+    <p class="navNote" id="navPipNote">切去地圖導航時浮在上面顯示速度，前方有測速照相會顯示距離與速限、超速變紅（試做）。停車時先開好再出發；定位只在本機繪製，不上傳、不記錄軌跡。語音切去地圖後是否會唸，待實機確認。</p>
+    <p class="navNote">測速點資料：內政部警政署「測速執法設置點」開放資料（每日更新），實際速限與設置以現場標示為準。</p>
     <p id="navStatus" aria-live="polite"></p>
     <div id="navRouteList"></div>
     <p class="navNote">出發前先設定，開車請勿操作手機。路線僅供沿途鏡頭預覽，正式導航與路況以 Google／Apple 地圖為準（路線 © OpenStreetMap contributors · OSRM）。</p>
@@ -551,6 +562,11 @@ function drawMap(){
     $("mapPins").innerHTML=pins;return;
   }
   $("mapRoute").innerHTML="";
+  if(window.__speedPinsOn&&window.__speedItems){
+    window.__speedItems.forEach((c,i)=>{const q=proj(c.lat,c.lon,mapZ),x=q.x-x0,y=q.y-y0;
+      if(x<-30||y<-30||x>W+30||y>H+30)return;
+      pins+=`<button class="mapPin kind-speed" style="left:${x}px;top:${y}px" onclick="showSpeedCam(${i})" onpointerup="event.stopPropagation();showSpeedCam(${i})" aria-label="測速照相 ${esc(c.addr||"")} 速限 ${c.limit||""}">📸</button>`;});
+  }
   const cells=new Map();
   visibleCams().forEach(cam=>{const q=proj(cam.lat,cam.lon,mapZ),x=q.x-x0,y=q.y-y0;
     if(x<-30||y<-30||x>W+30||y>H+30)return;
@@ -587,7 +603,8 @@ window.zoomCluster=(lat,lon)=>{mapC={lat,lon};mapZ=Math.min(17,mapZ+2);setFollow
 })();
 function setFollow(on){following=on;const b=$("followBtn");if(b)b.classList.toggle("on",on)}
 document.querySelectorAll(".chips button").forEach(b=>b.addEventListener("click",()=>{
-  document.querySelectorAll(".chips button").forEach(x=>x.classList.remove("active"));
+  if(b.dataset.kind==="speedcam"){if(window.__toggleSpeedPins)window.__toggleSpeedPins(b);return}
+  document.querySelectorAll(".chips button:not([data-kind='speedcam'])").forEach(x=>x.classList.remove("active"));
   b.classList.add("active");kindFilter=b.dataset.kind;renderCamList();drawMap();
   const v=visibleCams();
   if(v.length){const n=v[0];mapZ=n.dist>8?10:n.dist>4?11:n.dist>2?12:n.dist>1?13:14;
@@ -968,14 +985,23 @@ function refreshAll(){$("locStatus").dataset.updated=new Date().toLocaleTimeStri
   if(center.name!=="我的位置")$("locStatus").textContent=`中心：${center.name}`;
   loadWeather();loadCwa();loadCams();loadFlights();loadTyphoon();loadAQI();loadBus();loadPark();loadOil();loadInvoice();loadStock();loadPorts();loadWind();loadRadar();loadReservoir();
 }
-let watchId=null,lastLoadPos=null,lastLoadAt=0,hasRealPos=false,lastPosFix={speed:null,at:0};
+let watchId=null,lastLoadPos=null,lastLoadAt=0,hasRealPos=false,lastPosFix={speed:null,heading:null,at:0};
 function onPos(p,first){
   const lat=p.coords.latitude,lon=p.coords.longitude;
   const moved=lastLoadPos?km(lastLoadPos.lat,lastLoadPos.lon,lat,lon):999;
+  const prevPos=hasRealPos?{lat:center.lat,lon:center.lon}:null;
   center={lat,lon,name:"我的位置"};hasRealPos=true;
+  let heading=(typeof p.coords.heading==="number"&&isFinite(p.coords.heading))?p.coords.heading:null;
+  if(heading==null&&prevPos&&km(prevPos.lat,prevPos.lon,lat,lon)>0.01){
+    const t=x=>x*Math.PI/180;
+    heading=(Math.atan2(Math.sin(t(lon-prevPos.lon))*Math.cos(t(lat)),
+      Math.cos(t(prevPos.lat))*Math.sin(t(lat))-Math.sin(t(prevPos.lat))*Math.cos(t(lat))*Math.cos(t(lon-prevPos.lon)))*180/Math.PI+360)%360;
+  }
   lastPosFix={speed:(typeof p.coords.speed==="number"&&isFinite(p.coords.speed))?p.coords.speed:null,
+    heading:heading!=null?heading:lastPosFix.heading,
     at:p.timestamp||Date.now()};
   if(window.__navUpdateLinks)window.__navUpdateLinks();
+  if(window.__navOnPos)window.__navOnPos();
   if(following){mapC={lat,lon}}
   $("locStatus").textContent="即時位置跟隨中"+(p.coords.accuracy?" · 精度約 "+Math.round(p.coords.accuracy)+" 公尺":"");
   drawMap();
@@ -1176,7 +1202,7 @@ let panelOpen=false;
 function setPanel(open){
   panelOpen=open;panel.hidden=!open;
   $("navOpen").setAttribute("aria-expanded",String(open));
-  if(open){navLinks();pipWarm();pullCloud(false)}
+  if(open){navLinks();pipWarm();pullCloud(false);ensureRoadData(false);voicePrime();updateSpeedStatus()}
   else if(!pipOn&&pipVideo){try{pipVideo.pause()}catch(e){}}
 }
 $("navOpen").addEventListener("click",()=>setPanel(!panelOpen));
@@ -1304,7 +1330,7 @@ function exitPreview(){
   $("navRouteList").innerHTML="";
   if(prevView){
     mapC=prevView.mapC;mapZ=prevView.mapZ;kindFilter=prevView.kindFilter;
-    document.querySelectorAll(".chips button").forEach(b=>
+    document.querySelectorAll(".chips button:not([data-kind='speedcam'])").forEach(b=>
       b.classList.toggle("active",b.dataset.kind===kindFilter));
     setFollow(prevView.following);
     renderCamList();
@@ -1331,33 +1357,202 @@ function pipSupported(){
         ||(v.webkitSupportsPresentationMode&&v.webkitSupportsPresentationMode("picture-in-picture"))));
   }catch(e){return false}
 }
+
+/* ---- 測速提醒+前方交流道(2027-01-02 使用者拍板;交流道為最重要資訊) ----
+   測速:警政署開放資料經 Worker /api/speedcam;交流道:OSM 經 /api/interchange。
+   小窗優先序:測速在 800 公尺內蓋過交流道(安全優先),平常交流道在上、
+   測速在 1 公里內顯示第二行,都沒有退回最近監視器。
+   語音:speechSynthesis 中文,測速 500/200 公尺、交流道 1000/500 公尺各唸一次,
+   同點不重複;切去地圖後 Safari 是否會唸未驗證,待實機。開關本機記住。
+   不做使用者回報測速點(使用者同意不做);區間測速平均與彎道提醒排第二批。 */
+const VOICE_KEY="skyeyes.voice.v1";
+let voiceOn=true;
+try{voiceOn=localStorage.getItem(VOICE_KEY)!=="off"}catch(e){}
+let speedItems=[],speedErr="",speedFetchPos=null,speedFetchAt=0,speedTryAt=0;
+let icItems=[],icErr="",icFetchPos=null,icFetchAt=0,icTryAt=0,icLock=null;
+const spoken=new Map(); // key -> 已唸階段 bitmask
+window.__speedItems=speedItems;window.__speedPinsOn=false;
+const angDiff=(a,b)=>{const d=Math.abs(a-b)%360;return d>180?360-d:d};
+function bearingTo(lat1,lon1,lat2,lon2){
+  const t=x=>x*Math.PI/180;
+  return (Math.atan2(Math.sin(t(lon2-lon1))*Math.cos(t(lat2)),
+    Math.cos(t(lat1))*Math.sin(t(lat2))-Math.sin(t(lat1))*Math.cos(t(lat2))*Math.cos(t(lon2-lon1)))*180/Math.PI+360)%360;
+}
+function aheadSpeedCam(){
+  const h=lastPosFix.heading;
+  if(h==null||!speedItems.length)return null;
+  let best=null;
+  for(const c of speedItems){
+    const d=km(center.lat,center.lon,c.lat,c.lon);
+    if(d>1.0||d<0.02)continue;
+    if(angDiff(bearingTo(center.lat,center.lon,c.lat,c.lon),h)>60)continue; // 只提醒前方
+    if(c.dir&&c.dir.length&&!c.dir.some(b=>angDiff(b,h)<=60))continue; // 對向不提醒
+    if(!best||d<best.distKm)best={...c,distKm:d};
+  }
+  return best;
+}
+function aheadInterchange(){
+  const h=lastPosFix.heading;
+  if(h==null||!icItems.length)return null;
+  const kmh=lastPosFix.speed!=null?lastPosFix.speed*3.6:null;
+  let best=null;
+  for(const c of icItems){
+    const d=km(center.lat,center.lon,c.lat,c.lon);
+    if(d>3||d<0.08)continue;
+    if(angDiff(bearingTo(center.lat,center.lon,c.lat,c.lon),h)>40)continue; // 只顯示前方下一個
+    if(!best||d<best.distKm)best={...c,distKm:d};
+  }
+  if(!best){icLock=null;return null}
+  /* 不在國道/快速道路不亂顯示:速度夠快才認定在快速道路上;
+     一旦鎖定,塞車慢下來也繼續顯示到通過為止 */
+  if(kmh!=null&&kmh>=40)icLock=best.name;
+  if(icLock!==best.name)return null;
+  return best;
+}
+async function ensureRoadData(force){
+  if(!hasRealPos)return;
+  const now=Date.now();
+  const movedFrom=p=>p?km(p.lat,p.lon,center.lat,center.lon):999;
+  if((force||movedFrom(speedFetchPos)>1||now-speedFetchAt>300000)&&now-speedTryAt>30000){
+    speedTryAt=now;
+    try{
+      const d=await getJSON(`/api/speedcam?lat=${center.lat}&lng=${center.lon}`);
+      if(d.ok&&Array.isArray(d.items)){speedItems=d.items;window.__speedItems=speedItems;speedErr="";
+        speedFetchPos={...center};speedFetchAt=now;if(window.__speedPinsOn)drawMap()}
+      else speedErr=d.error||"測速資料暫時拿不到，測速提醒先暫停。";
+    }catch(e){speedErr="測速資料暫時拿不到，測速提醒先暫停。"}
+  }
+  if((force||movedFrom(icFetchPos)>2||now-icFetchAt>300000)&&now-icTryAt>30000){
+    icTryAt=now;
+    try{
+      const d=await getJSON(`/api/interchange?lat=${center.lat}&lng=${center.lon}`);
+      if(d.ok&&Array.isArray(d.items)){icItems=d.items;icErr="";icFetchPos={...center};icFetchAt=now}
+      else icErr=d.error||"交流道資料暫時拿不到。";
+    }catch(e){icErr="交流道資料暫時拿不到。"}
+  }
+  updateSpeedStatus();voiceCheck();
+}
+function fmtDistM(kmv){return kmv<1?Math.round(kmv*1000/10)*10+" 公尺":(Math.round(kmv*10)/10)+" 公里"}
+function updateSpeedStatus(){
+  const el=$("navSpeedStatus");if(!el)return;
+  const sc=aheadSpeedCam(),ic=aheadInterchange();
+  const kmh=lastPosFix.speed!=null?Math.round(lastPosFix.speed*3.6):null;
+  let msg="",warn=false;
+  if(sc){msg="📸 前方測速 "+fmtDistM(sc.distKm)+(sc.limit?"・速限 "+sc.limit:"");
+    if(kmh!=null&&sc.limit&&kmh>sc.limit){msg+="・你目前 "+kmh+"，超速了";warn=true}}
+  else if(speedErr)msg=speedErr;
+  else if(speedItems.length)msg="📸 前方 1 公里內沒有同向測速點";
+  if(ic&&ic.distKm<=2)msg+=(msg?"　":"")+"🛣 前方 "+ic.name+(ic.level?"（"+ic.level+"）":"")
+    +(ic.ref?" 出口"+ic.ref:"")+(ic.dest?" 往"+ic.dest:"")+"・"+fmtDistM(ic.distKm)
+    +(ic.road?"（"+ic.road+"）":"");
+  else if(icErr&&!msg)msg=icErr;
+  if(el.textContent!==msg)el.textContent=msg;
+  el.classList.toggle("warn",warn);
+}
+function speak(text){
+  if(!voiceOn||!("speechSynthesis" in window))return;
+  try{
+    const u=new SpeechSynthesisUtterance(text);
+    u.lang="zh-TW";u.rate=1.05;
+    const v=speechSynthesis.getVoices().find(v=>/^zh[-_]TW/i.test(v.lang))
+      ||speechSynthesis.getVoices().find(v=>/^zh/i.test(v.lang));
+    if(v)u.voice=v;
+    speechSynthesis.speak(u);
+  }catch(e){}
+}
+function voicePrime(){ /* iOS 語音要在使用者手勢裡先解鎖一次 */
+  if(!("speechSynthesis" in window))return;
+  try{const u=new SpeechSynthesisUtterance(" ");u.volume=0;u.lang="zh-TW";speechSynthesis.speak(u)}catch(e){}
+}
+function voiceCheck(){
+  if(!voiceOn)return;
+  const kmh=lastPosFix.speed!=null?lastPosFix.speed*3.6:null;
+  if(kmh==null||kmh<10)return; // 停著不吵
+  const sc=aheadSpeedCam();
+  if(sc){
+    const key="sc|"+sc.lat+","+sc.lon,stage=sc.distKm<=0.2?2:sc.distKm<=0.5?1:0;
+    if(stage&&!(spoken.get(key)&stage)){
+      spoken.set(key,(spoken.get(key)||0)|stage);
+      speak("前方 "+Math.max(100,Math.round(sc.distKm*1000/100)*100)+" 公尺，測速照相"+(sc.limit?"，速限 "+sc.limit:""));
+    }
+  }
+  const ic=aheadInterchange();
+  if(ic){
+    const key="ic|"+ic.name+"|"+ic.lat+","+ic.lon,stage=ic.distKm<=0.5?2:ic.distKm<=1.0?1:0;
+    if(stage&&!(spoken.get(key)&stage)){
+      spoken.set(key,(spoken.get(key)||0)|stage);
+      speak("前方 "+(stage===2?"500 公尺":"1 公里")+"，"+ic.name+(ic.level?"，"+ic.level+"出口":"")+(ic.dest?"，往"+ic.dest:""));
+    }
+  }
+  if(spoken.size>40)spoken.clear();
+}
+window.__navOnPos=()=>{ensureRoadData(false);voiceCheck();updateSpeedStatus()};
+window.__toggleSpeedPins=b=>{
+  window.__speedPinsOn=!window.__speedPinsOn;
+  b.classList.toggle("active",window.__speedPinsOn);
+  b.setAttribute("aria-pressed",String(window.__speedPinsOn));
+  if(window.__speedPinsOn)ensureRoadData(true).then(()=>drawMap());
+  drawMap();
+};
+window.showSpeedCam=i=>{
+  const c=speedItems[i];if(!c)return;
+  $("camSel").innerHTML=`<b style="font-size:17px">📸 測速照相</b><div class="small">${esc(c.city||"")} ${esc(c.addr||"")} · 速限 ${c.limit||"—"} · 拍攝方向 ${esc(c.direct||"—")} · 距離約 ${fmtKm(km(center.lat,center.lon,c.lat,c.lon))}<br>警政署開放資料，實際以現場標示為準</div>`;
+};
+(function voiceBtnInit(){
+  const b=$("navVoiceBtn");if(!b)return;
+  const paint=()=>{b.textContent=voiceOn?"開":"關";b.setAttribute("aria-pressed",String(voiceOn))};
+  paint();
+  b.addEventListener("click",()=>{
+    voiceOn=!voiceOn;paint();
+    try{localStorage.setItem(VOICE_KEY,voiceOn?"on":"off")}catch(e){}
+    if(voiceOn){voicePrime();speak("測速語音提醒已開啟")}
+    else if("speechSynthesis" in window)try{speechSynthesis.cancel()}catch(e){}
+  });
+})();
+
 function drawPip(){
   if(!pipCanvas)return;
   const ctx=pipCanvas.getContext("2d"),W=pipCanvas.width,H=pipCanvas.height;
   const stale=!lastPosFix.at||Date.now()-lastPosFix.at>10000;
   const kmh=(!stale&&lastPosFix.speed!=null)?Math.round(lastPosFix.speed*3.6):null;
+  const sc=stale?null:aheadSpeedCam();
+  const ic=stale?null:aheadInterchange();
+  const over=!!(sc&&kmh!=null&&sc.limit&&kmh>sc.limit);
   ctx.fillStyle="#0b1220";ctx.fillRect(0,0,W,H);
-  ctx.textAlign="center";ctx.fillStyle="#fff";
+  ctx.textAlign="center";
   ctx.font="700 120px -apple-system,'PingFang TC',sans-serif";
-  ctx.fillText(kmh==null?"--":String(kmh),W/2-34,138);
+  ctx.fillStyle=over?"#ff453a":"#fff";
+  ctx.fillText(kmh==null?"--":String(kmh),W/2-34,132);
   ctx.font="600 34px -apple-system,'PingFang TC',sans-serif";ctx.fillStyle="#9aa7b8";
-  ctx.fillText("km/h",W/2+92,138);
-  ctx.font="500 30px -apple-system,'PingFang TC',sans-serif";
-  if(stale){ctx.fillStyle="#ffd60a";ctx.fillText("資料停住",W/2,192)}
+  ctx.fillText("km/h",W/2+92,132);
+  const fit=(label,size)=>{ // 先縮字級保完整資訊,真的塞不下才截尾
+    for(const sz of[size,size-3,size-6,size-9]){
+      ctx.font="600 "+sz+"px -apple-system,'PingFang TC',sans-serif";
+      if(ctx.measureText(label).width<=W-28)return label;
+    }
+    while(label.length>4&&ctx.measureText(label).width>W-28)label=label.slice(0,-1);return label};
+  const scLine=sc?"📸 前方測速 "+fmtDistM(sc.distKm)+(sc.limit?"・速限 "+sc.limit:""):null;
+  let icLine=null;
+  if(ic&&ic.distKm<=2){
+    const base="🛣 "+ic.name+(ic.level?"（"+ic.level+"）":"")+(ic.ref?" 出口"+ic.ref:"");
+    icLine=base+(ic.dest?" 往"+ic.dest:"")+"・"+fmtDistM(ic.distKm);
+    ctx.font="600 31px -apple-system,'PingFang TC',sans-serif";
+    if(ctx.measureText(icLine).width>W-28)icLine=base+"・"+fmtDistM(ic.distKm); // 太長先捨往向,距離必留
+  }
+  let line1=null,line2=null,line1Color="#e5e7eb";
+  if(stale){line1="資料停住";line1Color="#ffd60a"}
+  else if(sc&&sc.distKm<=0.8){line1=scLine;line1Color=over?"#ff453a":"#ffd60a";line2=icLine}
+  else if(ic){line1=icLine;line2=scLine}
+  else if(sc){line1=scLine}
   else if(camItems.length){
     let near=null,nd=1e9;
     camItems.forEach(c=>{const d=km(center.lat,center.lon,c.lat,c.lon);if(d<nd){nd=d;near=c}});
-    if(near){ctx.fillStyle="#e5e7eb";
-      const suffix=" · "+fmtKm(nd);let name=near.label;
-      while(name.length>4&&ctx.measureText("📷 "+name+suffix).width>W-32)name=name.slice(0,-1);
-      let label="📷 "+name+suffix;
-      ctx.fillText(label,W/2,192)}
+    if(near)line1="📷 "+near.label+" · "+fmtKm(nd);
   }
+  if(line1){ctx.fillStyle=line1Color;ctx.fillText(fit(line1,31),W/2,186)}
   const d=dest();
-  if(d){ctx.font="500 26px -apple-system,'PingFang TC',sans-serif";ctx.fillStyle="#9aa7b8";
-    let label="往 "+d;
-    while(label.length>4&&ctx.measureText(label).width>W-32)label=label.slice(0,-2);
-    ctx.fillText(label,W/2,236)}
+  if(line2){ctx.fillStyle="#9aa7b8";ctx.fillText(fit(line2,26),W/2,228)}
+  else if(d){ctx.fillStyle="#9aa7b8";ctx.fillText(fit("往 "+d,26),W/2,228)}
 }
 /* 預熱(2027-01-02 實機修正):iOS Safari 的 PiP 必須在按下按鈕的同一個手勢裡
    同步呼叫,中間只要 await(等影片播放/等幾百毫秒)手勢授權就過期,按了沒動靜。
@@ -1394,7 +1589,7 @@ function pipEntered(){
   if(pipOn||!pipVideo)return;
   pipOn=true;$("navPipBtn").textContent="🪟 關閉懸浮小窗";
   if(pipTimer)clearInterval(pipTimer);
-  pipTimer=setInterval(drawPip,500);drawPip();
+  pipTimer=setInterval(drawPip,500);drawPip();ensureRoadData(true);voicePrime();
   pipMsg("懸浮小窗開好了，現在可以切去地圖導航；速度超過 10 秒沒更新會自己顯示 --。");
 }
 function pipCleanup(msg){
