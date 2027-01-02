@@ -359,6 +359,84 @@ function moenvStations(rows,lat,lon){
 }
 
 
+/* ===== 測速提醒第一版(2027-01-02 使用者拍板):警政署開放資料「測速執法設置點」
+   (data.gov.tw dataset 7320,政府資料開放授權,每日更新)。Worker 抓 CSV 快取 12 小時,
+   依定位回 3 公里內點位,不把全國整包塞前端;走既有 gateApi(登入+skyeyes 開關)。
+   下載網址先向 data.gov.tw API 查最新 resource,查不到用已知網址備援。
+   direct 拍攝方向是自由文字(143 種寫法):解析成行進方位角陣列,解析不了回 null
+   (前端只用「在前方」過濾,不亂猜方向)。抓不到資料回 ok:false 白話,不編造點位。 */
+const SPEEDCAM_FALLBACK="https://opdadm.moi.gov.tw/api/v1/no-auth/resource/api/dataset/EA5E6FCD-B82D-43B7-A5CF-E9893253187E/resource/57BEC507-0CF2-447A-96EF-3BBE772477C4/download";
+const SC_DIRS={"北":0,"東北":45,"東":90,"東南":135,"南":180,"西南":225,"西":270,"西北":315};
+function scBearings(direct){
+  let s=String(direct||"").trim().replace(/[(（]區間測速[)）]/g,"").trim();
+  if(!s)return null;
+  if(/雙向|多向|相向/.test(s)){
+    if(s.includes("南北"))return[0,180];
+    if(s.includes("東西"))return[90,270];
+    return[0,90,180,270];
+  }
+  if(s==="南北"||s==="南北向")return[0,180];
+  if(s==="東西"||s==="東西向")return[90,270];
+  let m=s.match(/^(東北|東南|西北|西南|北|東|南|西)(?:向|往)(東北|東南|西北|西南|北|東|南|西)/);
+  if(m)return[SC_DIRS[m[2]]];
+  if(s.startsWith("南下"))return[180];
+  if(s.startsWith("北上"))return[0];
+  m=s.match(/^往(東北|東南|西北|西南|北|東|南|西)(?:方向)?$/);
+  if(m)return[SC_DIRS[m[1]]];
+  m=s.match(/^(東北|東南|西北|西南|北|東|南|西)向$/);
+  if(m)return[SC_DIRS[m[1]]];
+  m=s.match(/往(東北|東南|西北|西南|北|東|南|西)$/);
+  if(m)return[SC_DIRS[m[1]]];
+  return null;
+}
+function scParseCsv(csv){
+  const rows=[];let row=[],cell="",q=false;
+  const src=csv.replace(/^\uFEFF/,"");
+  for(let i=0;i<src.length;i++){
+    const c=src[i];
+    if(q){if(c==='"'){if(src[i+1]==='"'){cell+='"';i++}else q=false}else cell+=c}
+    else if(c==='"')q=true;
+    else if(c===","){row.push(cell);cell=""}
+    else if(c==="\n"||c==="\r"){if(c==="\r"&&src[i+1]==="\n")i++;row.push(cell);cell="";if(row.length>1)rows.push(row);row=[]}
+    else cell+=c;
+  }
+  if(cell||row.length){row.push(cell);if(row.length>1)rows.push(row)}
+  if(!rows.length)return[];
+  const head=rows[0].map(h=>h.trim());
+  const idx=k=>head.indexOf(k);
+  const iCity=idx("CityName"),iAddr=idx("Address"),iLon=idx("Longitude"),iLat=idx("Latitude"),iDir=idx("direct"),iLim=idx("limit");
+  const items=[];
+  for(const r of rows.slice(1)){
+    const lat=parseFloat(r[iLat]),lon=parseFloat(r[iLon]),limit=parseInt(r[iLim],10);
+    if(!(lat>=21&&lat<=26.6&&lon>=117.9&&lon<=122.6))continue; // 含中文表頭列
+    items.push({lat,lon,limit:Number.isFinite(limit)&&limit>0?limit:null,
+      dir:scBearings(r[iDir]),direct:String(r[iDir]||"").trim().slice(0,30),
+      addr:String(r[iAddr]||"").trim().slice(0,60),city:String(r[iCity]||"").trim().slice(0,10)});
+  }
+  return items;
+}
+let scCache=null; // {t,items}
+async function scFetchAll(){
+  const now=Date.now();
+  if(scCache&&now-scCache.t<12*3600*1000)return{items:scCache.items,stale:false};
+  try{
+    let url=SPEEDCAM_FALLBACK;
+    try{
+      const meta=await json("https://data.gov.tw/api/v2/rest/dataset/7320",12*3600);
+      const dist=(meta?.result?.distribution||[]).find(d=>d.resourceDownloadUrl);
+      if(dist)url=dist.resourceDownloadUrl;
+    }catch(e){/* 用備援網址 */}
+    const csv=new TextDecoder().decode(await fetchCached(url,12*3600));
+    const items=scParseCsv(csv);
+    if(items.length<100)throw new Error("測速資料格式異常");
+    scCache={t:now,items};
+    return{items,stale:false};
+  }catch(e){
+    if(scCache)return{items:scCache.items,stale:true};
+    throw new Error("測速資料暫時拿不到");
+  }
+}
+
 const api={
  async flights(q){const[lat,lon]=latlon(q);const nm=Math.max(1,Math.min(250,+q.get("nm")||25));
    const body=await fetchCached(`https://api.adsb.lol/v2/point/${lat}/${lon}/${nm}`,15);
@@ -548,6 +626,73 @@ const api={
      return out({configured:true,ok:false,error:String(e.message||e).slice(0,120)});
    }}
 
+ ,async speedcam(q){
+   const[lat,lon]=latlon(q);
+   let all;
+   try{all=await scFetchAll()}
+   catch(e){return out({ok:false,error:"測速資料暫時拿不到，測速提醒先暫停；小窗速度照常顯示。"})}
+   const items=all.items
+     .map(i=>({...i,dist_km:+km(lat,lon,i.lat,i.lon).toFixed(3)}))
+     .filter(i=>i.dist_km<=3)
+     .sort((a,b)=>a.dist_km-b.dist_km)
+     .slice(0,60);
+   return out({ok:true,stale:all.stale,total:all.items.length,items,
+     note:"內政部警政署「測速執法設置點」開放資料（data.gov.tw dataset 7320），每日更新；實際速限與設置以現場標示為準"});
+ }
+ ,async interchange(q){
+   /* 前方交流道/出口(2027-01-02 使用者定調最重要資訊,五股高架/平面分流最易走錯):
+      OSM motorway_junction 節點(國道+快速道路+市區快速路出口,名稱/出口編號/目的地),
+      再查節點連接的 motorway/trunk 路段標籤判層級:路段名含「高架」或 layer>=2 標高架,
+      ref 以「高架」開頭亦同;分不出就不標,不假裝分得出平面。路名一併回(例:汐止五股高架道路)。
+      Overpass 以 0.05 度格網快取 1 天,主站失敗換備援站;走既有 gateApi。
+      高公局「高速公路交流道座標」CSV 統計至 2023 且分路線 BIG5,OSM 較新且含快速道路,故擇 OSM。 */
+   const[lat,lon]=latlon(q);
+   const glat=Math.round(lat/0.05)*0.05,glon=Math.round(lon/0.05)*0.05;
+   const query=`[out:json][timeout:20];node["highway"="motorway_junction"](around:9000,${glat.toFixed(3)},${glon.toFixed(3)})->.j;.j out body;way(bn.j)["highway"~"^(motorway|trunk)(_link)?$"];out body;`;
+   let data=null;
+   for(const host of["https://overpass-api.de/api/interpreter","https://overpass.kumi.systems/api/interpreter"]){
+     try{
+       const body=await fetchCached(host+"?data="+encodeURIComponent(query),86400,
+         {"User-Agent":"HELM-Skyeyes/1.0 (https://skyeye-nearby.qq1025.workers.dev)",
+          "Referer":"https://skyeye-nearby.qq1025.workers.dev/"});
+       data=JSON.parse(new TextDecoder().decode(body));
+       if(data&&Array.isArray(data.elements))break;
+       data=null;
+     }catch(e){/* 換備援站 */}
+   }
+   if(!data)return out({ok:false,error:"交流道資料暫時拿不到，先顯示其他資訊。"});
+   const waysByNode=new Map();
+   for(const e of data.elements){
+     if(e.type!=="way"||!Array.isArray(e.nodes))continue;
+     for(const nid of e.nodes){
+       if(!waysByNode.has(nid))waysByNode.set(nid,[]);
+       waysByNode.get(nid).push(e.tags||{});
+     }
+   }
+   const byName=new Map();
+   for(const e of data.elements){
+     if(e.type!=="node")continue;
+     const t=e.tags||{},name=(t["name:zh"]||t.name||"").trim();
+     if(!name||!(e.lat>=21&&e.lat<=26.6&&e.lon>=117.9&&e.lon<=122.6))continue;
+     const ways=waysByNode.get(e.id)||[];
+     const main=ways.filter(w=>/^(motorway|trunk)$/.test(w.highway||""));
+     const roadWay=main.find(w=>w.name)||ways.find(w=>w.name);
+     /* 只在資料明確時標高架(出口編號或所在路段名含高架);節點常同時連高架與平面,
+        用 layer 猜會誤標,寧可不標也不假裝分得出 */
+     const elevated=String(t.ref||"").startsWith("高架")
+       ||/高架/.test(roadWay?.name||"");
+     const item={name:name.slice(0,24),ref:String(t.ref||"").trim().slice(0,8)||null,
+       dest:String(t.destination||t.exit_to||"").split(";")[0].trim().slice(0,24)||null,
+       road:roadWay?String(roadWay.name).slice(0,24):null,
+       level:elevated?"高架":null,
+       lat:e.lat,lon:e.lon,dist_km:+km(lat,lon,e.lat,e.lon).toFixed(3)};
+     if(item.dist_km>8)continue;
+     const key=item.name+"|"+(item.ref||"")+"|"+(item.level||"");
+     if(!byName.has(key)||item.dist_km<byName.get(key).dist_km)byName.set(key,item);
+   }
+   const items=[...byName.values()].sort((a,b)=>a.dist_km-b.dist_km).slice(0,30);
+   return out({ok:true,items,note:"交流道/出口 © OpenStreetMap contributors（motorway_junction+路段標籤判高架）,實際出口以現場標誌為準"});
+ }
 };
 export default{async fetch(req,env){
   const u=new URL(req.url);
