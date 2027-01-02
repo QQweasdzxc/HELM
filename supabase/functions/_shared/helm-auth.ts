@@ -48,11 +48,3 @@ export async function featureAllowed(request: Request, supabaseUrl: string, anon
   if (error) throw new HttpError(failMessage, 502, "FEATURE_CHECK_FAILED");
   return data === true;
 }
-// Cron/service callers (helm-ecp-sync): service role key or shared cron
-// secret, via Authorization bearer or x-cron-secret header.
-export function cronAuthorized(request: Request, serviceKey: string, cronSecret: string | undefined) {
-  const auth = (request.headers.get("Authorization") || "").replace("Bearer ", "");
-  const headerSecret = request.headers.get("x-cron-secret") || "";
-  // Empty/unset secret or service key never authorizes (fail-closed).
-  return (!!serviceKey && auth === serviceKey) || (!!cronSecret && (auth === cronSecret || headerSecret === cronSecret));
-}
