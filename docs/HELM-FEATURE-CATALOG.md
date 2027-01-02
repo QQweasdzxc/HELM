@@ -25,7 +25,7 @@
 | 7 | projects | 專案 | 箱 | projects | 有 | access 另藏 .helm-projects | board 系 RLS 雙查、helm_project_* RPC | 開 |
 | 8 | directory | 同舟名錄 | 箱 | directory | 有 | FEATURE_SET | helm_directory_* RPC | 開 |
 | 9 | month_close | 司庫總賬 | 箱（core key=sikuo） | sikuo→month_close | 有 | helm-month-close-info 明確 opt-in（__helmExplicitFeatureOn） | helm_month_close_local_* RPC | **關** |
-| 10 | ecp_sync | ECP 同步 | 子開關（航行日誌同步） | SUB_SWITCHES | 有 | 無入口（子功能） | helm-ecp-sync Edge Function 逐人查（cron_punch 豁免已登記）、worklog-google-sync | 開 |
+| 10 | ecp_sync | ECP 同步 | 子開關（航行日誌同步） | SUB_SWITCHES | 有 | 無入口（子功能） | 本機中繼同步（帳密只在本機程序記憶體、不進雲端）、打卡 RPC 開關檢查 | 開 |
 | 11 | mate | 大副 | 子開關（靠港與船員內） | SUB_SWITCHES | 有 | helm-mate featureEnabled('mate') | helm_mate_tasks_v1 RPC | 開 |
 | 12 | sailor | 小水手 | extra（9 箱外家人區） | sailor | 有 | FEATURE_SET | helm_sailor_v1 RPC | **關** |
 | 13 | skyeyes | 光明之眼 | extra（9 箱外） | skyeyes | 有 | FEATURE_SET | skyeye-nearby Worker 驗 helm_feature_allowed_v1('skyeyes')（批A） | 開 |

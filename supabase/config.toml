@@ -4,9 +4,6 @@
 # because it does its own session/cron verification inside the function.
 project_id = "lenpbbhwxyyfwgvjcozf"
 
-[functions.helm-ecp-sync]
-verify_jwt = true
-
 [functions.worklog-google-sync]
 verify_jwt = false
 
@@ -22,4 +19,10 @@ verify_jwt = false
 
 # 成員 Drive 連接：函式內自驗 session/登艦核准/功能開關，故 false。
 [functions.helm-member-drive]
+verify_jwt = false
+
+# 追加到 supabase/config.toml 尾端（本批唯一 config 變更）：
+# 共同大腦 MCP 轉接層：呼叫者是 AI 服務（Codex 等），身分靠專屬鑰匙，
+# 本函式只轉交給 helm-brain-gateway 驗證、不持任何密鑰，故 false。
+[functions.helm-brain-mcp]
 verify_jwt = false
