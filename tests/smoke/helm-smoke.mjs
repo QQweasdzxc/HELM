@@ -6645,12 +6645,12 @@ await test('光明之眼 CWA：官方預報/特報/雨量/地震走 gate、金�
   assert.equal(htmlJs, 'export const HTML=' + JSON.stringify(pageHtml) + ';\n', 'html.js generated from index.html');
 });
 
-await test('光明之眼輕量導航助手+懸浮小窗:本機儲存/官方導航連結/預覽免責/PiP停住保護/gate端點', async () => {
+await test('光明之眼輕量導航助手+懸浮小窗:雲端同步跟帳號/官方導航連結/預覽免責/PiP停住保護/gate端點', async () => {
   const pageHtml = await readFile(join(repo, 'skyeyes/index.html'), 'utf8');
   const worker = await readFile(join(repo, 'skyeyes/worker/index.js'), 'utf8');
   const shell = await readFile(join(repo, 'assets/helm-skyeyes.js'), 'utf8');
   for (const marker of ['id="navOpen"', 'id="navPanel"', 'id="navDest"', 'skyeyes.nav.v1',
-    '只存在這支手機，不上雲端', '出發前先設定，開車請勿操作手機',
+    '會同步到你的帳號（只有你本人看得到）','helm_skyeyes_nav_settings','已同步雲端最新設定','skyeyes.nav.meta.v1', '出發前先設定，開車請勿操作手機',
     'https://www.google.com/maps/dir/?api=1&destination=', 'travelmode=driving',
     'https://maps.apple.com/?daddr=', 'dirflg=d',
     '路線僅供沿途鏡頭預覽，正式導航與路況以 Google／Apple 地圖為準',

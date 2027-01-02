@@ -222,7 +222,7 @@ body.nav-preview .chips,body.nav-preview .sheet{display:none}
     <p id="navStatus" aria-live="polite"></p>
     <div id="navRouteList"></div>
     <p class="navNote">出發前先設定，開車請勿操作手機。路線僅供沿途鏡頭預覽，正式導航與路況以 Google／Apple 地圖為準（路線 © OpenStreetMap contributors · OSRM）。</p>
-    <p class="navNote">「家」「公司」與最近目的地只存在這支手機，不上雲端；按下「沿途監視器預覽」時，才會把目的地送去查座標與路線。</p>
+    <p class="navNote">「家」「公司」與最近目的地會同步到你的帳號（只有你本人看得到），換手機登入就回來；按下「沿途監視器預覽」時，才會把目的地送去查座標與路線。</p>
   </div>
 </div>
 <main>
@@ -1040,18 +1040,70 @@ var cards=document.getElementById("fold-cards");if(cards)cards.open=true;
 })();
 </script>
 <script>
-/* ===== 輕量導航助手(2027-01-02 使用者拍板):目的地+常用/最近(只存本機)+
+/* ===== 輕量導航助手(2027-01-02 使用者拍板):目的地+常用/最近(雲端同步跟帳號、本機快取離線可用)+
    一鍵開 Google/Apple 地圖導航+沿途監視器預覽。不做逐向語音/車道/測速。
    預覽路線經本站 Worker /api/geocode(Nominatim)+/api/route(OSRM),皆走既有
    skyeyes 開關 gate;失敗時導航按鈕照常可用,不編造路線。 */
 (function(){
-const KEY="skyeyes.nav.v1",MAXLEN=120;
+const KEY="skyeyes.nav.v1",META="skyeyes.nav.meta.v1",MAXLEN=120;
 const panel=$("navPanel"),input=$("navDest"),status=$("navStatus");
-let store={home:"",work:"",recent:[]};
+let store={home:"",work:"",recent:[]},meta={updatedAt:0,dirty:false};
 try{const j=JSON.parse(localStorage.getItem(KEY)||"{}");
   store={home:String(j.home||"").slice(0,MAXLEN),work:String(j.work||"").slice(0,MAXLEN),
     recent:Array.isArray(j.recent)?j.recent.map(x=>String(x).slice(0,MAXLEN)).filter(Boolean).slice(0,8):[]}}catch(e){}
-function save(){try{localStorage.setItem(KEY,JSON.stringify(store))}catch(e){}}
+try{const m=JSON.parse(localStorage.getItem(META)||"{}");
+  meta={updatedAt:+m.updatedAt||0,dirty:!!m.dirty}}catch(e){}
+/* 雲端同步(2027-01-02 使用者要求不要只有本機):設定跟帳號走,存 Supabase
+   helm_skyeyes_nav_settings(RLS 只本人+skyeyes 開關伺服器擋)。地址屬敏感資料:
+   不寫 console/log、不進 URL;本機快取離線可用;衝突以雲端最新為準並提示。 */
+let pushTimer=null,cloudOff=false,lastPull=0;
+function saveMeta(){try{localStorage.setItem(META,JSON.stringify(meta))}catch(e){}}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(store))}catch(e){}
+  meta.updatedAt=Date.now();meta.dirty=true;saveMeta();schedulePush()}
+function saveLocalOnly(){try{localStorage.setItem(KEY,JSON.stringify(store))}catch(e){}saveMeta()}
+function jwtSub(t){try{const b=t.split(".")[1].replace(/-/g,"+").replace(/_/g,"/");
+  return JSON.parse(atob(b)).sub||""}catch(e){return""}}
+async function cloudReq(method,body){
+  const tok=sbToken||await waitToken(4000);if(!tok)throw new Error("no-token");
+  const r=await fetch(SB_URL+"/rest/v1/helm_skyeyes_nav_settings"
+    +(method==="GET"?"?select=home,work,recent,updated_at":""),{
+    method,headers:{apikey:SB_ANON,Authorization:"Bearer "+tok,
+      "Content-Type":"application/json",
+      ...(method==="POST"?{Prefer:"resolution=merge-duplicates"}:{})},
+    body:body?JSON.stringify(body):undefined});
+  if(r.status===403)cloudOff=true;
+  if(!r.ok)throw new Error("cloud-"+r.status);
+  return method==="GET"?r.json():null;
+}
+async function pushCloud(){
+  if(cloudOff||!meta.dirty)return;
+  const tok=sbToken||await waitToken(4000);const uid=jwtSub(tok);
+  if(!uid)return;
+  try{await cloudReq("POST",{user_id:uid,home:store.home,work:store.work,
+      recent:store.recent,updated_at:new Date(meta.updatedAt||Date.now()).toISOString()});
+    meta.dirty=false;saveMeta();
+  }catch(e){/* 離線/未登入:保留 dirty,下次開啟或連線恢復再推,不打擾 */}
+}
+function schedulePush(){clearTimeout(pushTimer);pushTimer=setTimeout(pushCloud,800)}
+async function pullCloud(force){
+  if(cloudOff)return;
+  if(!force&&Date.now()-lastPull<60000)return;
+  lastPull=Date.now();
+  let rows;try{rows=await cloudReq("GET")}catch(e){return}
+  const row=Array.isArray(rows)?rows[0]:null;
+  if(!row){ if(store.home||store.work||store.recent.length){meta.dirty=true;saveMeta();pushCloud()} return }
+  const cloudAt=Date.parse(row.updated_at)||0;
+  const cloud={home:String(row.home||"").slice(0,MAXLEN),work:String(row.work||"").slice(0,MAXLEN),
+    recent:Array.isArray(row.recent)?row.recent.map(x=>String(x).slice(0,MAXLEN)).filter(Boolean).slice(0,8):[]};
+  const same=JSON.stringify(cloud)===JSON.stringify(store);
+  if(cloudAt>=meta.updatedAt){
+    if(!same){store=cloud;meta={updatedAt:cloudAt,dirty:false};saveLocalOnly();
+      renderPlaces();renderRecent();say("已同步雲端最新設定。")}
+    else{meta.updatedAt=cloudAt;meta.dirty=false;saveMeta()}
+  }else if(meta.dirty){pushCloud()}
+}
+window.__navCloudSync=()=>pullCloud(true);
+window.addEventListener("online",()=>{pushCloud();pullCloud(true)});
 const dest=()=>input.value.trim().slice(0,MAXLEN);
 function say(msg,err){status.textContent=msg||"";status.classList.toggle("err",!!err)}
 function navLinks(){
@@ -1107,7 +1159,7 @@ function placeSet(which){
   const d=dest();
   if(!d){say("先在上面輸入地址，再按「設定」。",true);input.focus();return}
   store[which]=d;save();renderPlaces();
-  say("已把「"+(which==="home"?"家":"公司")+"」存好（只存在這支手機）。");
+  say("已把「"+(which==="home"?"家":"公司")+"」存好，會同步到你的帳號。");
 }
 function placeClear(which){
   if(!store[which]){say("「"+(which==="home"?"家":"公司")+"」本來就沒設定。");return}
@@ -1124,7 +1176,7 @@ let panelOpen=false;
 function setPanel(open){
   panelOpen=open;panel.hidden=!open;
   $("navOpen").setAttribute("aria-expanded",String(open));
-  if(open){navLinks();pipWarm()}
+  if(open){navLinks();pipWarm();pullCloud(false)}
   else if(!pipOn&&pipVideo){try{pipVideo.pause()}catch(e){}}
 }
 $("navOpen").addEventListener("click",()=>setPanel(!panelOpen));
@@ -1398,7 +1450,7 @@ window.__navPipState=()=>({on:pipOn,supported:pipSupported(),
 
 $("navPreviewBtn").addEventListener("click",startPreview);
 $("navExitBtn").addEventListener("click",exitPreview);
-renderPlaces();renderRecent();navLinks();
+renderPlaces();renderRecent();navLinks();pullCloud(true);
 })();
 </script>
 </body>
