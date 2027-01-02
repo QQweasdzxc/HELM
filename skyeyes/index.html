@@ -166,6 +166,9 @@ body.nav-preview .chips,body.nav-preview .sheet{display:none}
 #navPipStage{position:fixed;right:10px;bottom:calc(10px + env(safe-area-inset-bottom));width:80px;height:45px;z-index:6;opacity:.08;pointer-events:none;border-radius:8px;overflow:hidden}
 #navPipStage video{width:100%;height:100%;display:block}
 #navStatus{margin:10px 0 0;font-size:14px;line-height:1.55;color:var(--muted)}
+#navPipMsg{margin:8px 0 0;font-size:15px;line-height:1.55;color:var(--muted)}
+#navPipMsg:empty{display:none}
+#navPipMsg.err{color:#ff453a;font-weight:600}
 #navStatus.err{color:#ff453a}
 #navRouteList{display:grid;gap:8px;margin-top:10px}
 #navRouteList:empty{display:none}
@@ -214,6 +217,7 @@ body.nav-preview .chips,body.nav-preview .sheet{display:none}
     <button id="navPreviewBtn" type="button">👀 沿途監視器預覽</button>
     <button id="navExitBtn" type="button" hidden>✕ 退出預覽，回到附近監視器</button>
     <button id="navPipBtn" type="button">🪟 懸浮小窗</button>
+    <p id="navPipMsg" aria-live="polite"></p>
     <p class="navNote" id="navPipNote">切去地圖導航時浮在上面顯示速度（試做）。停車時先開好再出發；定位只在本機繪製，不上傳、不記錄軌跡。</p>
     <p id="navStatus" aria-live="polite"></p>
     <div id="navRouteList"></div>
@@ -1120,7 +1124,8 @@ let panelOpen=false;
 function setPanel(open){
   panelOpen=open;panel.hidden=!open;
   $("navOpen").setAttribute("aria-expanded",String(open));
-  if(open){navLinks()}
+  if(open){navLinks();pipWarm()}
+  else if(!pipOn&&pipVideo){try{pipVideo.pause()}catch(e){}}
 }
 $("navOpen").addEventListener("click",()=>setPanel(!panelOpen));
 $("navClose").addEventListener("click",()=>setPanel(false));
@@ -1260,12 +1265,19 @@ function exitPreview(){
 /* ---- 懸浮小窗試做(2027-01-02,極行式 PiP):canvas 畫速度→captureStream→video→子母畫面。
    定位只在本機繪製,不上傳、不記錄軌跡;超過 10 秒沒新定位就顯示 -- 並標「資料停住」,
    絕不把舊速度當即時速度。切去地圖 App 後背景定位是否凍結,須 iPhone 實機驗證。 ---- */
-let pipStage=null,pipCanvas=null,pipVideo=null,pipTimer=null,pipOn=false;
+let pipStage=null,pipCanvas=null,pipVideo=null,pipTimer=null,pipOn=false,pipAttempt=0;
+function pipMsg(msg,err){
+  const el=$("navPipMsg");el.textContent=msg||"";el.classList.toggle("err",!!err);
+  say(msg,err);
+  if(msg)el.scrollIntoView({block:"nearest"});
+}
 function pipSupported(){
-  const v=document.createElement("video");
-  return !!(document.createElement("canvas").captureStream
-    &&(document.pictureInPictureEnabled||v.requestPictureInPicture
-      ||(v.webkitSupportsPresentationMode&&v.webkitSupportsPresentationMode("picture-in-picture"))));
+  try{
+    const v=document.createElement("video");
+    return !!(document.createElement("canvas").captureStream
+      &&(document.pictureInPictureEnabled||v.requestPictureInPicture
+        ||(v.webkitSupportsPresentationMode&&v.webkitSupportsPresentationMode("picture-in-picture"))));
+  }catch(e){return false}
 }
 function drawPip(){
   if(!pipCanvas)return;
@@ -1295,50 +1307,89 @@ function drawPip(){
     while(label.length>4&&ctx.measureText(label).width>W-32)label=label.slice(0,-2);
     ctx.fillText(label,W/2,236)}
 }
-function pipCleanup(msg){
-  if(pipTimer){clearInterval(pipTimer);pipTimer=null}
-  if(pipVideo&&pipVideo.srcObject){
-    pipVideo.srcObject.getTracks().forEach(t=>t.stop());pipVideo.srcObject=null;
-  }
-  if(pipStage){pipStage.remove();pipStage=null;pipCanvas=null;pipVideo=null}
-  pipOn=false;$("navPipBtn").textContent="🪟 懸浮小窗";
-  if(msg)say(msg);
+/* 預熱(2027-01-02 實機修正):iOS Safari 的 PiP 必須在按下按鈕的同一個手勢裡
+   同步呼叫,中間只要 await(等影片播放/等幾百毫秒)手勢授權就過期,按了沒動靜。
+   所以面板一打開就先把 canvas→video 串流建好播著,按下時直接同步進 PiP。 */
+function pipWarm(){
+  if(!pipSupported())return;
+  try{
+    if(!pipStage){
+      pipStage=document.createElement("div");pipStage.id="navPipStage";
+      pipCanvas=document.createElement("canvas");pipCanvas.width=480;pipCanvas.height=270;
+      pipVideo=document.createElement("video");
+      pipVideo.muted=true;pipVideo.defaultMuted=true;pipVideo.autoplay=true;
+      pipVideo.playsInline=true;pipVideo.setAttribute("playsinline","");
+      pipVideo.setAttribute("webkit-playsinline","");pipVideo.disableRemotePlayback=true;
+      pipCanvas.style.display="none";pipStage.appendChild(pipCanvas);pipStage.appendChild(pipVideo);
+      document.body.appendChild(pipStage);
+      drawPip();drawPip();
+      pipVideo.srcObject=pipCanvas.captureStream(5);
+      pipVideo.addEventListener("leavepictureinpicture",()=>{if(pipOn)pipCleanup("懸浮小窗已關閉。")});
+      pipVideo.addEventListener("webkitpresentationmodechanged",()=>{
+        if(pipVideo.webkitPresentationMode==="picture-in-picture")pipEntered();
+        else if(pipOn)pipCleanup("懸浮小窗已關閉。");
+      });
+    }
+    drawPip();
+    const pr=pipVideo.play();if(pr&&pr.catch)pr.catch(()=>{});
+  }catch(e){/* 預熱失敗不吵使用者,按下時 pipMsg 會講清楚 */}
 }
-async function togglePip(){
+function pipInPip(){
+  return !!(pipVideo&&(document.pictureInPictureElement===pipVideo
+    ||pipVideo.webkitPresentationMode==="picture-in-picture"));
+}
+function pipEntered(){
+  if(pipOn||!pipVideo)return;
+  pipOn=true;$("navPipBtn").textContent="🪟 關閉懸浮小窗";
+  if(pipTimer)clearInterval(pipTimer);
+  pipTimer=setInterval(drawPip,500);drawPip();
+  pipMsg("懸浮小窗開好了，現在可以切去地圖導航；速度超過 10 秒沒更新會自己顯示 --。");
+}
+function pipCleanup(msg){
+  pipAttempt++;
+  if(pipTimer){clearInterval(pipTimer);pipTimer=null}
+  pipOn=false;$("navPipBtn").textContent="🪟 懸浮小窗";
+  /* 串流保留預熱,下次按下才能同步進 PiP;面板關閉時會暫停影片省電 */
+  if(msg)pipMsg(msg);
+}
+function pipFail(){
+  pipOn=false;$("navPipBtn").textContent="🪟 懸浮小窗";
+  pipWarm();
+  pipMsg("小窗還沒開起來，已經先幫你準備好了，請再按一次「懸浮小窗」。若再按還是沒反應，就是這支手機的瀏覽器擋住了，導航助手其他功能照常可用。",true);
+}
+function togglePip(){
   if(pipOn){
     try{
-      if(document.pictureInPictureElement)await document.exitPictureInPicture();
+      if(document.pictureInPictureElement)document.exitPictureInPicture();
       else if(pipVideo&&pipVideo.webkitSetPresentationMode)pipVideo.webkitSetPresentationMode("inline");
     }catch(e){}
     pipCleanup("懸浮小窗已關閉。");return;
   }
+  pipMsg("正在開啟懸浮小窗…");
   if(!pipSupported()){
-    say("這支手機的瀏覽器不支援懸浮小窗，導航助手其他功能照常可用。",true);return;
+    pipMsg("這支手機的瀏覽器不支援懸浮小窗，導航助手其他功能照常可用。",true);return;
   }
+  pipWarm();
+  if(!pipVideo){pipFail();return}
+  drawPip();
+  /* 同步呼叫 PiP:這裡之前絕對不能 await。iOS 優先 webkit 呈現模式。 */
+  const attempt=++pipAttempt;
+  let req=null;
   try{
-    pipStage=document.createElement("div");pipStage.id="navPipStage";
-    pipCanvas=document.createElement("canvas");pipCanvas.width=480;pipCanvas.height=270;
-    pipVideo=document.createElement("video");
-    pipVideo.muted=true;pipVideo.playsInline=true;pipVideo.setAttribute("playsinline","");
-    pipCanvas.style.display="none";pipStage.appendChild(pipCanvas);pipStage.appendChild(pipVideo);document.body.appendChild(pipStage);
-    drawPip();await new Promise(r=>setTimeout(r,120));drawPip();
-    pipVideo.srcObject=pipCanvas.captureStream(5);
-    await pipVideo.play();
-    await new Promise(r=>setTimeout(r,150));drawPip();
-    if(pipVideo.requestPictureInPicture)await pipVideo.requestPictureInPicture();
-    else if(pipVideo.webkitSetPresentationMode)pipVideo.webkitSetPresentationMode("picture-in-picture");
-    else throw new Error("no-pip");
-    pipOn=true;$("navPipBtn").textContent="🪟 關閉懸浮小窗";
-    pipTimer=setInterval(drawPip,500);drawPip();
-    pipVideo.addEventListener("leavepictureinpicture",()=>{if(pipOn)pipCleanup()});
-    pipVideo.addEventListener("webkitpresentationmodechanged",()=>{
-      if(pipOn&&pipVideo.webkitPresentationMode!=="picture-in-picture")pipCleanup();
-    });
-    say("懸浮小窗開好了，現在可以切去地圖導航；速度超過 10 秒沒更新會自己顯示 --。");
-  }catch(e){
-    pipCleanup();
-    say("這支手機的瀏覽器不支援懸浮小窗，導航助手其他功能照常可用。",true);
-  }
+    if(pipVideo.webkitSupportsPresentationMode
+        &&pipVideo.webkitSupportsPresentationMode("picture-in-picture")
+        &&pipVideo.webkitSetPresentationMode){
+      pipVideo.webkitSetPresentationMode("picture-in-picture");
+    }else if(pipVideo.requestPictureInPicture){
+      req=pipVideo.requestPictureInPicture();
+    }else throw new Error("no-pip");
+  }catch(e){pipFail();return}
+  const pr=pipVideo.play();if(pr&&pr.catch)pr.catch(()=>{});
+  if(req&&req.then)req.then(()=>pipEntered()).catch(()=>{if(attempt===pipAttempt&&!pipOn)pipFail()});
+  setTimeout(()=>{
+    if(attempt!==pipAttempt||pipOn)return;
+    if(pipInPip())pipEntered();else pipFail();
+  },700);
 }
 $("navPipBtn").addEventListener("click",togglePip);
 window.__navPipState=()=>({on:pipOn,supported:pipSupported(),
